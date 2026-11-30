@@ -1,0 +1,41 @@
+{
+  "format": "jerem_toolbox_chain",
+  "name": "Avant rendu",
+  "description": "Juste avant d'envoyer en rendu : bloque s'il manque des textures, puis Save +1.",
+  "undo_single": true,
+  "snapshot": "never",
+  "stop_on_error": true,
+  "steps": [
+    {
+      "step": "sd_gate",
+      "enabled": true,
+      "params": {
+        "check": "missing_textures"
+      }
+    },
+    {
+      "step": "sd_gate",
+      "enabled": true,
+      "params": {
+        "check": "unloaded_refs"
+      }
+    },
+    {
+      "step": "sd_gate",
+      "enabled": true,
+      "params": {
+        "check": "suspect_scripts"
+      }
+    },
+    {
+      "step": "fix_colorspaces",
+      "enabled": true,
+      "params": {}
+    },
+    {
+      "step": "save_plus",
+      "enabled": true,
+      "params": {}
+    }
+  ]
+}

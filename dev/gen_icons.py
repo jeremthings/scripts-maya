@@ -119,6 +119,8 @@ GLYPHS = {
     "ngon_fixer": '<path d="M12 3.5l8 5.8-3 9.2H7l-3-9.2z"/><path d="M12 12V3.5M12 12l8-2.7M12 12l-5 6.5" opacity=".75"/><circle cx="12" cy="12" r="1.2"/>',
     "grid_fill": '<circle cx="12" cy="12" r="8.5" stroke-dasharray="2.4 1.6"/><path d="M8 6.5v11M12 3.5v17M16 6.5v11M6.5 8h11M3.5 12h17M6.5 16h11" opacity=".75"/>',
     "crash_test": '<path d="M9 3h6M10 3v6l-5.5 9.5A1.7 1.7 0 0 0 6 21h12a1.7 1.7 0 0 0 1.5-2.5L14 9V3"/><path d="M7.5 15h9" opacity=".7"/><circle cx="11" cy="18" r=".8"/><circle cx="14" cy="17" r=".6"/>',
+    "model_check": '<path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z" opacity=".55"/><path d="M8 12.2l2.7 2.7L16.5 9"/>',
+    "chains": '<rect x="3" y="4" width="7" height="5" rx="1.5"/><rect x="14" y="10" width="7" height="5" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/><path d="M10 6.5h3a2 2 0 0 1 2 2V10M14 12.5h-1.5a2 2 0 0 0-2 2V16" opacity=".75"/>',
     "settings_io": '<path d="M12 3v11M8 10l4 4 4-4"/><path d="M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/>',
 }
 

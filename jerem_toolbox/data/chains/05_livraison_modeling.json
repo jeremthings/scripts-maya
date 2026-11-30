@@ -1,0 +1,57 @@
+{
+  "format": "jerem_toolbox_chain",
+  "name": "Livraison modeling (strict)",
+  "description": "Sélectionne l'asset modélisé : nettoie, puis contrôle strict, pause pour regarder, Save +1.",
+  "undo_single": true,
+  "snapshot": "always",
+  "stop_on_error": true,
+  "steps": [
+    {
+      "step": "sel_meshes",
+      "enabled": true,
+      "params": {}
+    },
+    {
+      "step": "clean_names",
+      "enabled": true,
+      "params": {}
+    },
+    {
+      "step": "delete_history",
+      "enabled": true,
+      "params": {}
+    },
+    {
+      "step": "freeze",
+      "enabled": true,
+      "params": {}
+    },
+    {
+      "step": "ngon_convert",
+      "enabled": true,
+      "params": {
+        "rotate": false
+      }
+    },
+    {
+      "step": "model_check",
+      "enabled": true,
+      "params": {
+        "profile": "Livraison modeling (strict)",
+        "stop": true
+      }
+    },
+    {
+      "step": "pause",
+      "enabled": true,
+      "params": {
+        "message": "Model Check OK. Un dernier coup d'oeil avant Save +1 ?"
+      }
+    },
+    {
+      "step": "save_plus",
+      "enabled": true,
+      "params": {}
+    }
+  ]
+}

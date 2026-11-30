@@ -368,6 +368,26 @@ TOOLS = [
                u"s'arrête au lieu d'annuler ton geste. Segments = anneaux de quads autour du centre.",
          origin=u"Nouvel outil (demande 'Grid Fill'), code original",
          keywords="grid fill trou hole boucher fermer capuchon cap quad"),
+    Tool("model_check", "Model Check", "modeling",
+         T + "modeling.model_check", "show", "model_check",
+         short=u"Contrôle qualité d'un modèle : 27 contrôles (noms, transforms, topologie, UV), "
+               u"jusqu'à la face fautive.",
+         when=u"Avant de livrer ou publier un asset, après un import, après une retopo ; quand "
+              u"un rendu, un smooth ou un export fait n'importe quoi sur un objet.",
+         how=u"1. Sélectionne l'asset (ou rien = toute la scène).\n"
+             u"2. Choisis un profil (Asset set dress, Livraison modeling, Temps réel, Essentiel).\n"
+             u"3. [VÉRIFIER] : chaque contrôle passe au vert ✔ ou donne un nombre.\n"
+             u"4. Clic sur une ligne = les faces / arêtes / objets en cause sont sélectionnés.\n"
+             u"5. [Réparer] quand c'est possible, sinon le bouton → ouvre l'outil qui règle ça.",
+         level="safe",
+         notes=u"Ne modifie rien tant que tu ne cliques pas sur Réparer (un Ctrl+Z). Coche / "
+               u"décoche les contrôles, clic droit = gravité, [Sauver...] = ton profil (JSON). "
+               u"Rapport JSON pour une livraison. Scene Doctor = santé de la SCÈNE ; Model Check "
+               u"= qualité de la GÉOMÉTRIE. Les contrôles communs utilisent la même règle.",
+         origin=u"modelChecker de Jakob Kousholt (MIT, docs/THIRD_PARTY.md) : liste de contrôles ; "
+                u"moteur, profils, réparations et interface réécrits",
+         keywords="model checker qc quality controle qualite topologie lamina manifold uv overlap "
+                  "pole triangle ngon livraison"),
     Tool("anti_tiling", "Anti-tiling & OSL", "shading",
          T + "shading.anti_tiling", "show", "anti_tiling",
          short=u"Casse la répétition des textures : rotation / décalage d'UV aléatoires par "
@@ -497,6 +517,23 @@ TOOLS = [
          notes=u"Le presse-papier est un .mb dans Documents/maya/jerem_toolbox/.",
          origin=u"Maya Clipboard (LeDamsss)",
          keywords="copier coller clipboard pasted"),
+    Tool("chains", "Enchaînements", "pipeline",
+         T + "pipeline.chains", "show", "chains",
+         short=u"Enchaîne plusieurs outils en un clic (et un seul Ctrl+Z) : tes recettes, "
+               u"automatisées.",
+         when=u"Dès que tu refais toujours la même suite de gestes : nettoyer un import, publier "
+              u"un asset, recevoir une scène, avant rendu, exporter le set dress.",
+         how=u"1. Choisis un enchaînement à gauche (★ = fourni) ou [+ Nouveau].\n"
+             u"2. [+ Ajouter une étape] (par famille), glisse pour réordonner, double-clic = réglages.\n"
+             u"3. Sélectionne ce sur quoi travailler, [▶ LANCER] : le journal montre chaque étape.\n"
+             u"4. [Enregistrer], puis [Ajouter à l'étagère] pour le lancer sans fenêtre.",
+         level="edit",
+         notes=u"Les étapes barrière (Model Check, Bloquer si...) arrêtent l'enchaînement s'il y a "
+               u"un problème ; la Pause te laisse regarder. Snapshot automatique avant une étape "
+               u"risquée (rouge). Pas de code libre dans un enchaînement : ceux d'un collègue "
+               u"s'importent sans risque. En script : jerem_toolbox.run_chain(\"nom\").",
+         origin=u"Demande Jérémie (v0.6) : « une page d'enchaînements type recette »",
+         keywords="enchainement chaine recette macro batch workflow automatiser sequence pipeline"),
     Tool("crash_test", "Crash Test", "pipeline",
          T + "pipeline.crash_test", "show", "crash_test",
          short=u"Crée une scène neuve pleine de problèmes volontaires pour éprouver la toolbox.",

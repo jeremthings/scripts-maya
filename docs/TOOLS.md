@@ -37,6 +37,7 @@ Chaque fiche répond à trois questions : **ce que ça fait**, **quand l'utilise
   - [UV Straighten](#uv-tools) - Redresse les îles UV en un clic (bandes droites, courbes, en arc), range, trie, tourne, vérifie au damier et transfère les UV.
   - [NGon Fixer](#ngon-fixer) - Trouve les faces de 5 côtés et plus et les convertit en quads, en un clic.
   - [Grid Fill](#grid-fill) - Bouche un trou avec une grille de quads propre, aperçu en direct.
+  - [Model Check](#model-check) - Contrôle qualité d'un modèle : 27 contrôles (noms, transforms, topologie, UV), jusqu'à la face fautive.
 - **Lighting** - Poser, disperser et régler les lights rapidement.
   - [Light Scatter](#light-scatter) - Disperse des lights Arnold sur des meshes (centre, surface, vertices) avec couleurs en température, dégradé ou palette.
   - [Light Tools](#light-tools) - Exposure +/- en stops, sélection de toutes les lights, area light -> plane, light groups AOV.
@@ -48,6 +49,7 @@ Chaque fiche répond à trois questions : **ce que ça fait**, **quand l'utilise
   - [Export par Asset](#export-assets) - Exporte chaque asset de la scène dans son propre .ma, avec ses shaders.
   - [Thumb Cam](#thumb-cam) - Génère des vignettes carrées d'assets (caméra + lights auto, batch).
   - [Maya Clipboard](#maya-clipboard) - Copier-coller propre entre scènes Maya (sans pasted__ ni namespaces).
+  - [Enchaînements](#chains) - Enchaîne plusieurs outils en un clic (et un seul Ctrl+Z) : tes recettes, automatisées.
   - [Crash Test](#crash-test) - Crée une scène neuve pleine de problèmes volontaires pour éprouver la toolbox.
 - **Actions rapides** (barre du haut)
   - History - Supprime l'historique de construction de la sélection.
@@ -466,6 +468,26 @@ Bouche un trou avec une grille de quads propre, aperçu en direct.
 
 <sub>Module `jerem_toolbox.tools.modeling.grid_fill.show` · origine : Nouvel outil (demande 'Grid Fill'), code original</sub>
 
+<a id="model-check"></a>
+
+### <img src="../jerem_toolbox/resources/icons/model_check.png" width="22"> Model Check
+
+Contrôle qualité d'un modèle : 27 contrôles (noms, transforms, topologie, UV), jusqu'à la face fautive.
+
+- **Niveau** : 🟢 Sûr - ne détruit rien
+- **Quand l'utiliser** : Avant de livrer ou publier un asset, après un import, après une retopo ; quand un rendu, un smooth ou un export fait n'importe quoi sur un objet.
+- **Comment** :
+
+  1. Sélectionne l'asset (ou rien = toute la scène).  
+  2. Choisis un profil (Asset set dress, Livraison modeling, Temps réel, Essentiel).  
+  3. [VÉRIFIER] : chaque contrôle passe au vert ✔ ou donne un nombre.  
+  4. Clic sur une ligne = les faces / arêtes / objets en cause sont sélectionnés.  
+  5. [Réparer] quand c'est possible, sinon le bouton → ouvre l'outil qui règle ça.  
+
+> **À savoir** : Ne modifie rien tant que tu ne cliques pas sur Réparer (un Ctrl+Z). Coche / décoche les contrôles, clic droit = gravité, [Sauver...] = ton profil (JSON). Rapport JSON pour une livraison. Scene Doctor = santé de la SCÈNE ; Model Check = qualité de la GÉOMÉTRIE. Les contrôles communs utilisent la même règle.
+
+<sub>Module `jerem_toolbox.tools.modeling.model_check.show` · origine : modelChecker de Jakob Kousholt (MIT, docs/THIRD_PARTY.md) : liste de contrôles ; moteur, profils, réparations et interface réécrits</sub>
+
 ---
 
 ## Lighting
@@ -620,6 +642,25 @@ Copier-coller propre entre scènes Maya (sans pasted__ ni namespaces).
 > **À savoir** : Le presse-papier est un .mb dans Documents/maya/jerem_toolbox/.
 
 <sub>Module `jerem_toolbox.tools.pipeline.maya_clipboard.show_dialog` · origine : Maya Clipboard (LeDamsss)</sub>
+
+<a id="chains"></a>
+
+### <img src="../jerem_toolbox/resources/icons/chains.png" width="22"> Enchaînements
+
+Enchaîne plusieurs outils en un clic (et un seul Ctrl+Z) : tes recettes, automatisées.
+
+- **Niveau** : 🟠 Modifie la scène - Ctrl+Z annule tout le clic
+- **Quand l'utiliser** : Dès que tu refais toujours la même suite de gestes : nettoyer un import, publier un asset, recevoir une scène, avant rendu, exporter le set dress.
+- **Comment** :
+
+  1. Choisis un enchaînement à gauche (★ = fourni) ou [+ Nouveau].  
+  2. [+ Ajouter une étape] (par famille), glisse pour réordonner, double-clic = réglages.  
+  3. Sélectionne ce sur quoi travailler, [▶ LANCER] : le journal montre chaque étape.  
+  4. [Enregistrer], puis [Ajouter à l'étagère] pour le lancer sans fenêtre.  
+
+> **À savoir** : Les étapes barrière (Model Check, Bloquer si...) arrêtent l'enchaînement s'il y a un problème ; la Pause te laisse regarder. Snapshot automatique avant une étape risquée (rouge). Pas de code libre dans un enchaînement : ceux d'un collègue s'importent sans risque. En script : jerem_toolbox.run_chain("nom").
+
+<sub>Module `jerem_toolbox.tools.pipeline.chains.show` · origine : Demande Jérémie (v0.6) : « une page d'enchaînements type recette »</sub>
 
 <a id="crash-test"></a>
 

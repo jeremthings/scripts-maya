@@ -103,10 +103,24 @@ def is_referenced(node):
 
 
 # ---------------------------------------------------------------- messages
+_QUIET = {"on": 0}
+
+
+@contextlib.contextmanager
+def quiet():
+    """Pas de message dans le viewport pendant le bloc (Enchainements : une etape = une ligne
+    dans le journal, pas une pluie de bulles). Le Script Editor garde tout."""
+    _QUIET["on"] += 1
+    try:
+        yield
+    finally:
+        _QUIET["on"] -= 1
+
+
 def info(msg, tool="Toolbox", popup=True):
     """Message vert dans le viewport + Script Editor."""
     print("[{}] {}".format(tool, msg))
-    if popup:
+    if popup and not _QUIET["on"]:
         try:
             cmds.inViewMessage(
                 amg='<span style="color:#9be29b">{}</span>'.format(msg),
@@ -118,7 +132,7 @@ def info(msg, tool="Toolbox", popup=True):
 def warn(msg, tool="Toolbox", popup=True):
     """Warning jaune dans la ligne de commande + viewport."""
     cmds.warning("[{}] {}".format(tool, msg))
-    if popup:
+    if popup and not _QUIET["on"]:
         try:
             cmds.inViewMessage(
                 amg='<span style="color:#f0c060">{}</span>'.format(msg),

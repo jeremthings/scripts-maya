@@ -12,6 +12,12 @@ Format : une entrée par session, la plus récente en haut.
 
 > Mémoire de travail qui survit aux coupures de session. Mise à jour à chaque itération.
 
+**v0.6.0 en cours** : fait = Model Check (modelChecker MIT, docs/THIRD_PARTY.md), Enchaînements
+(tools/pipeline/chains.py + data/chains/*.json), mode `quiet()` des messages. Reste : Shader Library
+« Remplacer le shader de la sélection » ; UV Straighten damier auto à l'ouverture ; Smart Assign UDIM
+glisser-déposer du dossier ; empreinte d'instance avec hash des UV ; Ingest choix du modèle + par lot ;
+liste finale de l'entonnoir ; GIF illustratifs (on les garde) ; passe UI/UX ; docs, version, zip.
+
 **Idée en réflexion (Jérémie, ne rien coder avant validation)** : système de calques
 (layering) pour lighting / set dress dans une barre au-dessus du time slider, sur le modèle
 visuel d'un « Per-Object Undo History » (timeline de crans). Propositions faites en chat,

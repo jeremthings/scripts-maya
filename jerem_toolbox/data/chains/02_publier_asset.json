@@ -1,0 +1,50 @@
+{
+  "format": "jerem_toolbox_chain",
+  "name": "Publier un asset",
+  "description": "Avant d'ajouter un asset à la bibliothèque ou de le livrer : sélectionne son groupe.",
+  "undo_single": true,
+  "snapshot": "always",
+  "stop_on_error": true,
+  "steps": [
+    {
+      "step": "clean_names",
+      "enabled": true,
+      "params": {}
+    },
+    {
+      "step": "delete_history",
+      "enabled": true,
+      "params": {}
+    },
+    {
+      "step": "freeze",
+      "enabled": true,
+      "params": {}
+    },
+    {
+      "step": "bottom_pivot",
+      "enabled": true,
+      "params": {}
+    },
+    {
+      "step": "model_check",
+      "enabled": true,
+      "params": {
+        "profile": "Asset set dress",
+        "stop": true
+      }
+    },
+    {
+      "step": "sd_gate",
+      "enabled": true,
+      "params": {
+        "check": "missing_textures"
+      }
+    },
+    {
+      "step": "save_plus",
+      "enabled": true,
+      "params": {}
+    }
+  ]
+}

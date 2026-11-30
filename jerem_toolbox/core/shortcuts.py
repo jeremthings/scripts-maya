@@ -31,27 +31,32 @@ def _repo_bootstrap():
             % jerem_toolbox.ROOT_DIR.replace("\\", "/"))
 
 
-def add_to_shelf(tool):
+def add_command_to_shelf(label, tip, icon_name, command):
+    """Bouton d'etagere JeremToolbox (remplace un bouton de meme nom)."""
     import maya.mel as mel
     from jerem_toolbox.ui import style
     if not cmds.shelfLayout(SHELF, exists=True):
         mel.eval('addNewShelfTab "%s";' % SHELF)
-    label = tool.name
     for child in cmds.shelfLayout(SHELF, query=True, childArray=True) or []:
         try:
             if cmds.shelfButton(child, query=True, label=True) == label:
                 cmds.deleteUI(child)
         except RuntimeError:
             pass
-    icon = style.icon_path(tool.icon)
-    cmds.shelfButton(parent=SHELF, label=label, annotation=tool.short,
+    icon = style.icon_path(icon_name)
+    cmds.shelfButton(parent=SHELF, label=label, annotation=tip,
                      image=icon if icon and os.path.isfile(icon) else "pythonFamily.png",
-                     sourceType="python", command=_repo_bootstrap() + python_command(tool))
+                     imageOverlayLabel=label[:6] if icon_name == "chains" else "",
+                     sourceType="python", command=_repo_bootstrap() + command)
     try:
         mel.eval("saveAllShelves $gShelfTopLevel;")
     except RuntimeError:
         pass
-    info(u"'%s' ajouté à l'étagère %s." % (tool.name, SHELF), TOOL)
+    info(u"'%s' ajouté à l'étagère %s." % (label, SHELF), TOOL)
+
+
+def add_to_shelf(tool):
+    add_command_to_shelf(tool.name, tool.short, tool.icon, python_command(tool))
 
 
 def parse_keys(text):

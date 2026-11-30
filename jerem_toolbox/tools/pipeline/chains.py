@@ -1,0 +1,878 @@
+# -*- coding: utf-8 -*-
+"""
+Enchaînements - enchaîner plusieurs outils de la toolbox en UN clic (et un seul Ctrl+Z).
+
+Une recette de docs/RECETTES.md qui se lance toute seule :
+
+    « Nettoyer un import »  =  Noms propres -> Historique -> Freeze -> Pivot en bas
+                               -> Model Check (s'arrête s'il y a des erreurs) -> Scene Doctor (sûr)
+
+    - Chaque étape est un outil de la toolbox, utilisé SANS fenêtre, sur la sélection de départ
+      (les étapes « Sélectionner... » changent la sélection de travail pour la suite).
+    - Étapes « barrière » (Model Check, Bloquer si...) : arrêtent l'enchaînement s'il y a un
+      problème, avec le message. Étape « Pause » : te demande de regarder avant de continuer.
+    - Un snapshot de la scène est fait avant (automatique si une étape est risquée).
+    - Tout l'enchaînement s'annule d'un seul Ctrl+Z (option).
+    - Enchaînements fournis : jerem_toolbox/data/chains/*.json (lecture seule : « Dupliquer »).
+      Les tiens : Documents/maya/jerem_toolbox/chains/*.json (exportables, partageables).
+    - Script / étagère :  jerem_toolbox.run_chain("Nettoyer un import")
+
+Sécurité : un enchaînement ne contient QUE des étapes de cette liste (pas de code libre),
+on peut donc importer sans risque celui d'un collègue.
+"""
+from __future__ import print_function
+
+import io
+import json
+import os
+import re
+import time
+
+TOOL = "Enchaînements"
+FORMAT = "jerem_toolbox_chain"
+HERE = os.path.dirname(os.path.abspath(__file__))
+BUILTIN_DIR = os.path.join(os.path.dirname(os.path.dirname(HERE)), "data", "chains")
+
+
+class Step(object):
+    def __init__(self, id, label, group, func, params=(), level="edit", help="", selects=False):
+        self.id = id
+        self.label = label
+        self.group = group
+        self.func = func            # nom d'une fonction _s_<id> de ce module
+        self.params = list(params)  # [(cle, libelle, type, defaut, choix)]
+        self.level = level          # safe | edit | danger
+        self.help = help
+        self.selects = selects      # change la selection de travail
+
+
+def _p(key, label, kind, default, choices=None):
+    return (key, label, kind, default, choices)
+
+
+SD_FIXES = [("unused_shading", u"Shaders / SG inutilisés"), ("empty_namespaces", u"Namespaces vides"),
+            ("empty_layers", u"Display layers vides"), ("empty_groups", u"Groupes vides"),
+            ("pasted", u"Noms pasted__"), ("shape_names", u"Shapes mal nommées"),
+            ("duplicate_names", u"Noms en double"), ("empty_uv_sets", u"UV sets vides"),
+            ("unknown_nodes", u"Noeuds inconnus"), ("unknown_plugins", u"Plugins inconnus"),
+            ("turtle", u"Noeuds Turtle"), ("suspect_scripts", u"Script nodes suspects"),
+            ("orphan_intermediates", u"Shapes intermédiaires orphelines"),
+            ("bad_colorspace", u"Colorspaces suspects")]
+SD_GATES = [("missing_textures", u"Textures introuvables"), ("suspect_scripts", u"Script nodes suspects"),
+            ("no_shader", u"Objets sans shader"), ("no_uvs", u"Meshes sans UV"),
+            ("unloaded_refs", u"Références déchargées"), ("ngons", u"N-gons"),
+            ("duplicate_names", u"Noms en double"), ("bad_colorspace", u"Colorspaces suspects")]
+MC_PROFILES = [(u"Asset set dress", u"Asset set dress"),
+               (u"Livraison modeling (strict)", u"Livraison modeling (strict)"),
+               (u"Temps réel / jeu", u"Temps réel / jeu"), (u"Essentiel (rapide)", u"Essentiel (rapide)")]
+
+STEPS = [
+    # ------------------------------------------------------------ selection
+    Step("sel_meshes", u"Sélection : ses meshes (enfants compris)", u"Sélection", "_s_sel_meshes",
+         level="safe", selects=True,
+         help=u"Remplace la sélection par tous les meshes qu'elle contient (groupes ouverts)."),
+    Step("sel_all_meshes", u"Sélection : tous les meshes de la scène", u"Sélection", "_s_sel_all_meshes",
+         level="safe", selects=True),
+    Step("sel_top_groups", u"Sélection : groupes de premier niveau", u"Sélection", "_s_sel_top_groups",
+         level="safe", selects=True, help=u"Utile avant Export par Asset."),
+    Step("sel_pattern", u"Sélection : par nom", u"Sélection", "_s_sel_pattern",
+         [_p("pattern", u"Motif (ex : *_GEO, Rock*)", "str", "*_GEO")], level="safe", selects=True),
+    # ------------------------------------------------------------ nettoyage
+    Step("clean_names", u"Noms propres (pasted__, FBXASC, shapes)", u"Nettoyage", "_s_clean_names"),
+    Step("delete_history", u"Supprimer l'historique", u"Nettoyage", "_s_delete_history"),
+    Step("freeze", u"Freeze transforms", u"Nettoyage", "_s_freeze"),
+    Step("center_pivot", u"Pivot au centre", u"Nettoyage", "_s_center_pivot"),
+    Step("bottom_pivot", u"Pivot en bas", u"Nettoyage", "_s_bottom_pivot"),
+    Step("sd_safe", u"Scene Doctor : tout réparer (sûr)", u"Nettoyage", "_s_sd_safe", level="danger",
+         help=u"Les réparations « sûres » du Scene Doctor (poids mort, noms, virus...)."),
+    Step("sd_fix", u"Scene Doctor : réparer un contrôle", u"Nettoyage", "_s_sd_fix",
+         [_p("check", u"Contrôle", "choice", "unused_shading", SD_FIXES)], level="danger"),
+    # ------------------------------------------------------------ modeling
+    Step("ngon_convert", u"NGon Fixer : convertir les n-gons", u"Modeling", "_s_ngon_convert",
+         [_p("rotate", u"Tourner le motif d'un cran", "bool", False)]),
+    Step("uv_arrange", u"UV : ranger les îles dans 0-1", u"Modeling", "_s_uv_arrange"),
+    Step("model_check", u"Model Check (barrière)", u"Contrôle", "_s_model_check",
+         [_p("profile", u"Profil", "choice", u"Asset set dress", MC_PROFILES),
+          _p("stop", u"S'arrêter s'il y a des erreurs", "bool", True)], level="safe",
+         help=u"Contrôle qualité de la sélection ; arrête l'enchaînement s'il trouve des erreurs."),
+    # ------------------------------------------------------------ shading / set dress
+    Step("smart_assign", u"Smart Assign : shaders par nom de mesh", u"Shading", "_s_smart_assign",
+         [_p("only_selection", u"Seulement dans la sélection", "bool", True)]),
+    Step("fix_colorspaces", u"Colorspaces : corriger (données Raw, couleur sRGB)", u"Shading",
+         "_s_fix_colorspaces"),
+    Step("group_smart", u"Grouper (nom deviné, pivot en bas)", u"Set dress", "_s_group_smart",
+         selects=True),
+    Step("drop_ground", u"Poser au sol (Y = hauteur)", u"Set dress", "_s_drop_ground",
+         [_p("height", u"Hauteur", "float", 0.0)]),
+    # ------------------------------------------------------------ controle
+    Step("sd_gate", u"Bloquer si... (Scene Doctor)", u"Contrôle", "_s_sd_gate",
+         [_p("check", u"Problème", "choice", "missing_textures", SD_GATES)], level="safe",
+         help=u"Arrête l'enchaînement si le Scene Doctor trouve ce problème."),
+    Step("pause", u"Pause : vérifier avant de continuer", u"Contrôle", "_s_pause",
+         [_p("message", u"Message", "str", u"Vérifie le résultat avant la suite.")], level="safe",
+         help=u"Fenêtre « Continuer / Arrêter ». La scène reste manipulable dans le viewport après."),
+    # ------------------------------------------------------------ pipeline
+    Step("snapshot", u"Snapshot de la scène", u"Pipeline", "_s_snapshot", level="safe"),
+    Step("save_plus", u"Save +1", u"Pipeline", "_s_save_plus", level="safe"),
+    Step("export_assets", u"Export par Asset (sélection)", u"Pipeline", "_s_export_assets",
+         [_p("folder", u"Dossier (vide = dernier utilisé)", "path", u""),
+          _p("zero", u"Recentrer à l'origine", "bool", True),
+          _p("skip_existing", u"Ne pas réécrire les fichiers à jour", "bool", False)], level="safe"),
+    Step("frame_all", u"Cadrer dans tous les viewports", u"Vue", "_s_frame_all", level="safe"),
+]
+BY_ID = {s.id: s for s in STEPS}
+GROUP_ORDER = (u"Sélection", u"Nettoyage", u"Modeling", u"Shading", u"Set dress", u"Contrôle",
+               u"Pipeline", u"Vue")
+
+
+# =========================================================================== pur (teste)
+def default_params(step_id):
+    return {k: d for k, _l, _t, d, _c in BY_ID[step_id].params}
+
+
+def validate(chain):
+    """(chaîne propre, [avertissements]) : étapes inconnues retirées, paramètres complétés."""
+    warnings = []
+    if not isinstance(chain, dict) or chain.get("format") != FORMAT:
+        raise ValueError(u"Ce fichier n'est pas un enchaînement de la Jerem Toolbox.")
+    steps = []
+    for raw in chain.get("steps") or []:
+        sid = (raw or {}).get("step")
+        if sid not in BY_ID:
+            warnings.append(u"étape inconnue ignorée : %s" % sid)
+            continue
+        params = default_params(sid)
+        for k, v in ((raw.get("params") or {}).items()):
+            if k in params:
+                params[k] = v
+        steps.append({"step": sid, "enabled": bool(raw.get("enabled", True)), "params": params})
+    clean = {"format": FORMAT, "name": (chain.get("name") or u"Sans nom").strip(),
+             "description": chain.get("description") or u"",
+             "undo_single": bool(chain.get("undo_single", True)),
+             "snapshot": chain.get("snapshot") if chain.get("snapshot") in ("auto", "always", "never") else "auto",
+             "stop_on_error": bool(chain.get("stop_on_error", True)),
+             "steps": steps}
+    return clean, warnings
+
+
+def new_chain(name=u"Nouvel enchaînement"):
+    return validate({"format": FORMAT, "name": name, "steps": []})[0]
+
+
+def needs_snapshot(chain):
+    mode = chain.get("snapshot", "auto")
+    if mode == "always":
+        return True
+    if mode == "never":
+        return False
+    return any(BY_ID[s["step"]].level == "danger" for s in chain["steps"] if s["enabled"])
+
+
+def step_summary(step):
+    """« Pivot en bas » ou « Model Check (barrière) - Profil : Asset set dress »."""
+    st = BY_ID[step["step"]]
+    bits = []
+    for k, lab, kind, _d, choices in st.params:
+        v = step["params"].get(k)
+        if kind == "bool":
+            if v:
+                bits.append(lab)
+            continue
+        if kind == "choice":
+            v = dict(choices).get(v, v)
+        if v not in (None, u""):
+            bits.append(u"%s : %s" % (lab.split(" (")[0], v))
+    return st.label + (u"  -  " + u", ".join(bits) if bits else u"")
+
+
+def file_name(name):
+    base = re.sub(r"[^\w\-]+", "_", name, flags=re.UNICODE).strip("_") or "enchainement"
+    return base + ".json"
+
+
+# =========================================================================== stockage
+def user_dir():
+    from jerem_toolbox.core import prefs
+    d = os.path.join(prefs.user_dir(), "chains").replace("\\", "/")
+    if not os.path.isdir(d):
+        os.makedirs(d)
+    return d
+
+
+def _read(path):
+    with io.open(path, "r", encoding="utf-8") as f:
+        return json.loads(f.read())
+
+
+def load_all():
+    """[chaîne] : fournies (builtin=True) puis les tiennes. Les tiennes gagnent à nom égal."""
+    out = {}
+    for folder, builtin in ((BUILTIN_DIR, True), (user_dir(), False)):
+        if not os.path.isdir(folder):
+            continue
+        for f in sorted(os.listdir(folder)):
+            if not f.lower().endswith(".json"):
+                continue
+            path = os.path.join(folder, f)
+            try:
+                chain, _w = validate(_read(path))
+            except (ValueError, IOError, OSError) as e:
+                print("[%s] %s ignoré : %s" % (TOOL, f, e))
+                continue
+            chain["builtin"] = builtin
+            chain["path"] = path.replace("\\", "/")
+            out[chain["name"]] = chain
+    return sorted(out.values(), key=lambda c: (not c["builtin"], c["name"].lower()))
+
+
+def find(name):
+    for c in load_all():
+        if c["name"] == name:
+            return c
+    return None
+
+
+def save(chain, path=None):
+    from jerem_toolbox.core import settings_io
+    clean, _w = validate(dict(chain, format=FORMAT))
+    path = path or os.path.join(user_dir(), file_name(clean["name"]))
+    settings_io.write_json(path, clean)
+    return path.replace("\\", "/")
+
+
+def delete(chain):
+    if chain.get("builtin") or not chain.get("path"):
+        return False
+    try:
+        os.remove(chain["path"])
+        return True
+    except OSError:
+        return False
+
+
+def import_file(path):
+    chain, warnings = validate(_read(path))
+    return save(chain), warnings
+
+
+# =========================================================================== étapes
+def _sel():
+    import maya.cmds as cmds
+    return cmds.ls(selection=True, long=True) or []
+
+
+def _need_sel():
+    return None if _sel() else ("warn", u"rien de sélectionné, étape sautée")
+
+
+def _s_sel_meshes(_p):
+    from jerem_toolbox.tools.modeling import model_check
+    trs = model_check.targets(_sel() or None)
+    import maya.cmds as cmds
+    cmds.select(trs, replace=True) if trs else cmds.select(clear=True)
+    return "ok", u"%d mesh(es)" % len(trs)
+
+
+def _s_sel_all_meshes(_p):
+    from jerem_toolbox.tools.modeling import model_check
+    import maya.cmds as cmds
+    trs = model_check.targets([])
+    cmds.select(trs, replace=True) if trs else cmds.select(clear=True)
+    return "ok", u"%d mesh(es)" % len(trs)
+
+
+def _s_sel_top_groups(_p):
+    import maya.cmds as cmds
+    skip = {"|persp", "|top", "|front", "|side"}
+    tops = [n for n in cmds.ls(assemblies=True, long=True) or [] if n not in skip]
+    cmds.select(tops, replace=True) if tops else cmds.select(clear=True)
+    return "ok", u"%d groupe(s)" % len(tops)
+
+
+def _s_sel_pattern(p):
+    import maya.cmds as cmds
+    found = cmds.ls(p.get("pattern") or "*", type="transform", long=True) or []
+    cmds.select(found, replace=True) if found else cmds.select(clear=True)
+    return ("ok" if found else "warn"), u"%d objet(s)" % len(found)
+
+
+def _qa(name):
+    def run(_p):
+        skip = _need_sel()
+        if skip:
+            return skip
+        from jerem_toolbox.tools.scene import quick_actions as qa
+        getattr(qa, name)()
+        return "ok", u"%d objet(s)" % len(_sel())
+    return run
+
+
+_s_delete_history = _qa("delete_history")
+_s_freeze = _qa("freeze_transforms")
+_s_center_pivot = _qa("center_pivot")
+_s_bottom_pivot = _qa("bottom_pivot")
+
+
+def _s_clean_names(_p):
+    from jerem_toolbox.tools.scene import quick_actions as qa
+    qa.clean_import_names()
+    return "ok", u"sélection" if _sel() else u"toute la scène"
+
+
+def _s_group_smart(_p):
+    skip = _need_sel()
+    if skip:
+        return skip
+    from jerem_toolbox.tools.scene import quick_actions as qa
+    g = qa.group_smart()
+    return "ok", g.split("|")[-1] if g else u"-"
+
+
+def _s_sd_safe(_p):
+    from jerem_toolbox.tools.scene import scene_doctor as sd
+    done = sd.fix_all_safe(report=False)
+    return "ok", u"%d réparation(s)" % sum(v or 0 for v in done.values())
+
+
+def _s_sd_fix(p):
+    from jerem_toolbox.tools.scene import scene_doctor as sd
+    c = sd.get_check(p.get("check"))
+    if c is None or not c.fix:
+        return "error", u"contrôle inconnu : %s" % p.get("check")
+    nodes = c.find() or []
+    n = c.fix(nodes) if nodes else 0
+    return "ok", u"%s : %d" % (c.label, n or 0)
+
+
+def _s_fix_colorspaces(_p):
+    return _s_sd_fix({"check": "bad_colorspace"})
+
+
+def _s_sd_gate(p):
+    from jerem_toolbox.tools.scene import scene_doctor as sd
+    c = sd.get_check(p.get("check"))
+    if c is None:
+        return "error", u"contrôle inconnu : %s" % p.get("check")
+    n, _nodes = sd.run_check(c.id)
+    if n:
+        return "stop", u"%s : %d trouvé(s). Ouvre le Scene Doctor." % (c.label, n)
+    return "ok", u"%s : aucun" % c.label
+
+
+def _s_ngon_convert(p):
+    skip = _need_sel()
+    if skip:
+        return skip
+    from jerem_toolbox.tools.modeling import ngon_fixer
+    total, q, t = ngon_fixer.convert(1 if p.get("rotate") else 0)
+    return "ok", u"%d n-gon(s) converti(s), %d triangle(s)" % (total, t)
+
+
+def _s_uv_arrange(_p):
+    skip = _need_sel()
+    if skip:
+        return skip
+    from jerem_toolbox.tools.modeling import uv_tools
+    uv_tools.arrange_shells()
+    return "ok", u"îles rangées"
+
+
+def _s_model_check(p):
+    from jerem_toolbox.tools.modeling import model_check
+    errors, msg = model_check.gate(p.get("profile") or model_check.DEFAULT_PROFILE, _sel() or None)
+    if errors and p.get("stop", True):
+        return "stop", msg + u". Ouvre Model Check pour voir le détail."
+    return ("warn" if errors else "ok"), msg
+
+
+def _s_smart_assign(p):
+    import maya.cmds as cmds
+    from jerem_toolbox.tools.shading import assign_by_name
+    roots = cmds.ls(selection=True, long=True, type="transform") if p.get("only_selection", True) else None
+    plan = assign_by_name.build_plan(roots or None)
+    n = assign_by_name.apply(plan)
+    return "ok", u"%d mesh(es) assigné(s)" % n
+
+
+def _s_drop_ground(p):
+    skip = _need_sel()
+    if skip:
+        return skip
+    from jerem_toolbox.tools.setdress import transform_tools
+    transform_tools.drop_to_ground(float(p.get("height") or 0.0))
+    return "ok", u"%d objet(s)" % len(_sel())
+
+
+def _s_pause(p):
+    import maya.cmds as cmds
+    r = cmds.confirmDialog(title=TOOL, message=p.get("message") or u"Continuer ?",
+                           button=[u"Continuer", u"Arrêter"], defaultButton=u"Continuer",
+                           cancelButton=u"Arrêter", dismissString=u"Arrêter")
+    return ("ok", u"continué") if r == u"Continuer" else ("stop", u"arrêté à la pause")
+
+
+def _s_snapshot(_p):
+    from jerem_toolbox.tools.scene import quick_actions as qa
+    return "ok", os.path.basename(qa.snapshot(silent=True))
+
+
+def _s_save_plus(_p):
+    from jerem_toolbox.tools.pipeline import workflow
+    path = workflow.save_incremental()
+    return ("ok", os.path.basename(path)) if path else ("stop", u"scène jamais sauvée (Save As d'abord)")
+
+
+def _s_export_assets(p):
+    import maya.cmds as cmds
+    from jerem_toolbox.tools.pipeline import export_assets as ea
+    folder = p.get("folder") or ea.remembered_dir()
+    if not folder:
+        return "stop", u"aucun dossier d'export (renseigne-le dans l'étape)"
+    if not os.path.isdir(folder):
+        os.makedirs(folder)
+    stamp, dirty = ea.scene_reference_time()
+    used = set()
+    nodes = [n for n in ea.collect_assets() if cmds.objExists(n)]
+    assets = [ea.describe(n, folder, used, stamp, dirty) for n in nodes]
+    if not assets:
+        return "warn", u"aucun asset"
+    res = ea.export_batch(assets, folder, zero=bool(p.get("zero", True)),
+                          skip_existing=bool(p.get("skip_existing")))
+    return "ok", u"%d asset(s) -> %s (%s)" % (len(assets), folder, res)
+
+
+def _s_frame_all(_p):
+    from jerem_toolbox.tools.scene import viewport
+    viewport.frame_all_views()
+    return "ok", u""
+
+
+# =========================================================================== moteur
+def run(chain, on_step=None):
+    """Lance l'enchaînement. on_step(index, step, statut, message, secondes) à chaque étape.
+
+    Retourne [(libellé, statut, message, secondes)]. Statuts : ok, warn, stop, error, skip.
+    """
+    import maya.cmds as cmds
+    from jerem_toolbox.core.maya_utils import quiet
+    chain, _w = validate(dict(chain, format=FORMAT))
+    log = []
+    steps = [s for s in chain["steps"] if s["enabled"]]
+    if not steps:
+        return log
+    if needs_snapshot(chain):
+        t0 = time.time()
+        msg = _s_snapshot({})[1]
+        log.append((u"Snapshot de sécurité", "ok", msg, time.time() - t0))
+        if on_step:
+            on_step(-1, None, "ok", u"Snapshot de sécurité : " + msg, time.time() - t0)
+    work = _sel()
+    if chain["undo_single"]:
+        cmds.undoInfo(openChunk=True, chunkName="jtbChain")
+    try:
+        for i, s in enumerate(steps):
+            st = BY_ID[s["step"]]
+            alive = [n for n in work if cmds.objExists(n.split(".")[0])]
+            if alive:
+                cmds.select(alive, replace=True)
+            else:
+                cmds.select(clear=True)
+            t0 = time.time()
+            try:
+                with quiet():
+                    status, msg = globals()[st.func](s["params"])
+            except Exception as e:  # noqa - une étape ne doit jamais casser Maya
+                status, msg = "error", u"%s: %s" % (type(e).__name__, e)
+            dt = time.time() - t0
+            log.append((step_summary(s), status, msg, dt))
+            print(u"[%s] %d. %s -> %s %s" % (TOOL, i + 1, st.label, status, msg))
+            if on_step:
+                on_step(i, s, status, msg, dt)
+            if st.selects and status in ("ok", "warn"):
+                work = _sel()
+            if status == "stop" or (status == "error" and chain["stop_on_error"]):
+                break
+    finally:
+        if chain["undo_single"]:
+            cmds.undoInfo(closeChunk=True)
+    return log
+
+
+def run_by_name(name):
+    """jerem_toolbox.run_chain("Nettoyer un import") : sans fenêtre (étagère, script)."""
+    from jerem_toolbox.core.maya_utils import info, warn
+    chain = find(name)
+    if chain is None:
+        warn(u"Enchaînement introuvable : %s" % name, TOOL)
+        return None
+    log = run(chain)
+    bad = [l for l in log if l[1] in ("stop", "error")]
+    if bad:
+        warn(u"« %s » arrêté : %s" % (name, bad[-1][2]), TOOL)
+    else:
+        info(u"« %s » : %d étape(s) faites. Ctrl+Z pour tout annuler." % (name, len(log)), TOOL)
+    return log
+
+
+def add_to_shelf(chain):
+    from jerem_toolbox.core import shortcuts
+    cmd = "import jerem_toolbox\njerem_toolbox.run_chain(%r)" % chain["name"]
+    shortcuts.add_command_to_shelf(u"▶ " + chain["name"], chain.get("description") or chain["name"],
+                                   "chains", cmd)
+
+
+# =========================================================================== UI
+def show():
+    from jerem_toolbox.core.qt import QtCore, QtGui, QtWidgets, qexec
+    from jerem_toolbox.ui import style
+    from jerem_toolbox.ui.widgets import ToolDialog, big_button, button, label, row
+
+    ICON = {"ok": u"✔", "warn": u"!", "stop": u"■", "error": u"✖", "skip": u"·"}
+    COL = {"ok": style.C["safe"], "warn": style.C["edit"], "stop": style.C["danger"],
+           "error": style.C["danger"], "skip": style.C["text_faint"]}
+
+    class Chains(ToolDialog):
+        TOOL_ID = "chains"
+        DEFAULT_SIZE = (760, 640)
+
+        def build(self, layout):
+            self.chain = None
+            split = QtWidgets.QSplitter(QtCore.Qt.Horizontal)
+            layout.addWidget(split, 1)
+            # ---------------------------------------------------- gauche : la liste
+            left = QtWidgets.QWidget()
+            lv = QtWidgets.QVBoxLayout(left)
+            lv.setContentsMargins(0, 0, 0, 0)
+            lv.addWidget(label(u"ENCHAÎNEMENTS", "dim"))
+            self.list = QtWidgets.QListWidget()
+            self.list.currentRowChanged.connect(self._pick)
+            self.list.itemDoubleClicked.connect(lambda *_: self._run())
+            lv.addWidget(self.list, 1)
+            lv.addLayout(row(button(u"+ Nouveau", self._new, kind="flat"),
+                             button(u"Dupliquer", self._duplicate, kind="flat")))
+            lv.addLayout(row(button(u"Importer...", self._import, kind="flat"),
+                             button(u"Exporter...", self._export, kind="flat")))
+            lv.addWidget(button(u"Supprimer", self._delete, kind="flat"))
+            split.addWidget(left)
+            # ---------------------------------------------------- droite : l'éditeur
+            right = QtWidgets.QWidget()
+            rv = QtWidgets.QVBoxLayout(right)
+            rv.setContentsMargins(6, 0, 0, 0)
+            self.name = QtWidgets.QLineEdit()
+            self.name.setPlaceholderText(u"Nom de l'enchaînement")
+            self.name.textEdited.connect(lambda *_: self._dirty())
+            self.desc = QtWidgets.QLineEdit()
+            self.desc.setPlaceholderText(u"Quand l'utiliser (une phrase)")
+            self.desc.textEdited.connect(lambda *_: self._dirty())
+            rv.addWidget(self.name)
+            rv.addWidget(self.desc)
+            self.ro = label(u"", "faint")
+            rv.addWidget(self.ro)
+            self.steps = QtWidgets.QListWidget()
+            self.steps.setDragDropMode(QtWidgets.QAbstractItemView.InternalMove)
+            self.steps.setToolTip(u"Glisse pour réordonner. Case décochée = étape sautée. "
+                                  u"Double-clic = réglages de l'étape.")
+            self.steps.model().rowsMoved.connect(lambda *_: self._from_list())
+            self.steps.itemChanged.connect(lambda *_: self._from_list())
+            self.steps.itemDoubleClicked.connect(lambda *_: self._edit_step())
+            rv.addWidget(self.steps, 1)
+            add = button(u"+ Ajouter une étape", None, kind="primary")
+            add.clicked.connect(lambda *_: self._add_menu(add))
+            rv.addLayout(row(add, button(u"Réglages...", self._edit_step, kind="flat"),
+                             button(u"↑", lambda: self._move(-1), kind="flat"),
+                             button(u"↓", lambda: self._move(1), kind="flat"),
+                             button(u"Retirer", self._remove_step, kind="flat")))
+            opts = QtWidgets.QHBoxLayout()
+            self.o_undo = QtWidgets.QCheckBox(u"Un seul Ctrl+Z")
+            self.o_stop = QtWidgets.QCheckBox(u"Arrêt à la 1re erreur")
+            self.o_snap = QtWidgets.QComboBox()
+            for k, t in (("auto", u"Snapshot : si étape risquée"), ("always", u"Snapshot : toujours"),
+                         ("never", u"Snapshot : jamais")):
+                self.o_snap.addItem(t, k)
+            for w in (self.o_undo, self.o_stop):
+                w.toggled.connect(lambda *_: self._dirty())
+                opts.addWidget(w)
+            self.o_snap.activated.connect(lambda *_: self._dirty())
+            opts.addWidget(self.o_snap)
+            rv.addLayout(opts)
+            self.run_btn = big_button(u"▶  LANCER L'ENCHAÎNEMENT", self._run,
+                                      tip=u"Sur la sélection actuelle. Un seul Ctrl+Z si l'option est cochée.")
+            rv.addWidget(self.run_btn)
+            rv.addLayout(row(button(u"Enregistrer", self._save, kind="primary"),
+                             button(u"Ajouter à l'étagère", self._shelf, kind="flat",
+                                    tip=u"Un bouton qui lance l'enchaînement sans ouvrir de fenêtre."),
+                             None))
+            self.log = QtWidgets.QListWidget()
+            self.log.setMaximumHeight(150)
+            self.log.setToolTip(u"Journal du dernier lancement.")
+            rv.addWidget(self.log)
+            split.addWidget(right)
+            split.setSizes([220, 540])
+            self._reload()
+
+        # ------------------------------------------------------ liste
+        def _reload(self, select_name=None):
+            self.chains = load_all()
+            self.list.blockSignals(True)
+            self.list.clear()
+            for c in self.chains:
+                it = QtWidgets.QListWidgetItem((u"★ " if c["builtin"] else u"") + c["name"])
+                it.setToolTip(c["description"] or c["name"])
+                self.list.addItem(it)
+            self.list.blockSignals(False)
+            names = [c["name"] for c in self.chains]
+            idx = names.index(select_name) if select_name in names else (0 if names else -1)
+            self.list.setCurrentRow(idx)
+            self._pick(idx)
+
+        def _pick(self, idx):
+            if idx < 0 or idx >= len(self.chains):
+                self.chain = new_chain()
+            else:
+                self.chain = json.loads(json.dumps(self.chains[idx]))
+            self._show_chain()
+
+        def _show_chain(self):
+            c = self.chain
+            for w in (self.name, self.desc, self.o_undo, self.o_stop, self.o_snap):
+                w.blockSignals(True)
+            self.name.setText(c["name"])
+            self.desc.setText(c.get("description", u""))
+            self.o_undo.setChecked(c["undo_single"])
+            self.o_stop.setChecked(c["stop_on_error"])
+            self.o_snap.setCurrentIndex(max(0, self.o_snap.findData(c["snapshot"])))
+            for w in (self.name, self.desc, self.o_undo, self.o_stop, self.o_snap):
+                w.blockSignals(False)
+            self.ro.setText(u"★ Enchaînement fourni : tes modifications seront enregistrées comme "
+                            u"une copie à toi." if c.get("builtin") else u"")
+            self._fill_steps()
+
+        def _fill_steps(self):
+            self.steps.blockSignals(True)
+            self.steps.clear()
+            for i, s in enumerate(self.chain["steps"]):
+                st = BY_ID[s["step"]]
+                it = QtWidgets.QListWidgetItem(u"%d.  %s" % (i + 1, step_summary(s)))
+                it.setFlags(it.flags() | QtCore.Qt.ItemIsUserCheckable | QtCore.Qt.ItemIsDragEnabled)
+                it.setCheckState(QtCore.Qt.Checked if s["enabled"] else QtCore.Qt.Unchecked)
+                it.setData(QtCore.Qt.UserRole, json.dumps(s))
+                it.setToolTip(st.help or st.label)
+                if st.level == "danger":
+                    it.setForeground(QtGui.QBrush(QtGui.QColor(style.C["danger"])))
+                elif st.group == u"Contrôle":
+                    it.setForeground(QtGui.QBrush(QtGui.QColor(style.C["accent"])))
+                self.steps.addItem(it)
+            self.steps.blockSignals(False)
+
+        def _from_list(self):
+            steps = []
+            for i in range(self.steps.count()):
+                it = self.steps.item(i)
+                s = json.loads(it.data(QtCore.Qt.UserRole))
+                s["enabled"] = it.checkState() == QtCore.Qt.Checked
+                steps.append(s)
+            self.chain["steps"] = steps
+            self._fill_steps()
+            self._dirty()
+
+        def _dirty(self):
+            c = self.chain
+            c["name"] = self.name.text().strip() or c["name"]
+            c["description"] = self.desc.text().strip()
+            c["undo_single"] = self.o_undo.isChecked()
+            c["stop_on_error"] = self.o_stop.isChecked()
+            c["snapshot"] = self.o_snap.currentData()
+
+        # ------------------------------------------------------ étapes
+        def _add_menu(self, anchor):
+            m = QtWidgets.QMenu(self)
+            for grp in GROUP_ORDER:
+                sub = m.addMenu(grp)
+                for st in [s for s in STEPS if s.group == grp]:
+                    a = sub.addAction(st.label)
+                    a.setToolTip(st.help)
+                    a.triggered.connect(lambda *_, i=st.id: self._add(i))
+            qexec(m, anchor.mapToGlobal(QtCore.QPoint(0, anchor.height())))
+
+        def _add(self, sid):
+            row_ = self.steps.currentRow()
+            pos = row_ + 1 if row_ >= 0 else len(self.chain["steps"])
+            self.chain["steps"].insert(pos, {"step": sid, "enabled": True, "params": default_params(sid)})
+            self._fill_steps()
+            self.steps.setCurrentRow(pos)
+            if BY_ID[sid].params:
+                self._edit_step()
+
+        def _move(self, d):
+            r = self.steps.currentRow()
+            n = len(self.chain["steps"])
+            if r < 0 or not (0 <= r + d < n):
+                return
+            s = self.chain["steps"]
+            s[r], s[r + d] = s[r + d], s[r]
+            self._fill_steps()
+            self.steps.setCurrentRow(r + d)
+
+        def _remove_step(self):
+            r = self.steps.currentRow()
+            if r >= 0:
+                del self.chain["steps"][r]
+                self._fill_steps()
+                self.steps.setCurrentRow(min(r, self.steps.count() - 1))
+
+        def _edit_step(self):
+            r = self.steps.currentRow()
+            if r < 0:
+                return
+            s = self.chain["steps"][r]
+            st = BY_ID[s["step"]]
+            if not st.params:
+                self.status(u"« %s » n'a pas de réglage." % st.label, "info")
+                return
+            dlg = QtWidgets.QDialog(self)
+            dlg.setWindowTitle(st.label)
+            dlg.setStyleSheet(style.QSS)
+            form = QtWidgets.QFormLayout(dlg)
+            widgets = {}
+            for k, lab, kind, _d, choices in st.params:
+                v = s["params"].get(k)
+                if kind == "bool":
+                    w = QtWidgets.QCheckBox()
+                    w.setChecked(bool(v))
+                elif kind == "choice":
+                    w = QtWidgets.QComboBox()
+                    for key, txt in choices:
+                        w.addItem(txt, key)
+                    w.setCurrentIndex(max(0, w.findData(v)))
+                elif kind == "float":
+                    w = QtWidgets.QDoubleSpinBox()
+                    w.setRange(-100000, 100000)
+                    w.setDecimals(3)
+                    w.setValue(float(v or 0))
+                else:
+                    w = QtWidgets.QLineEdit(u"%s" % (v or u""))
+                    if kind == "path":
+                        h = QtWidgets.QHBoxLayout()
+                        h.addWidget(w)
+                        b = button(u"...", lambda w=w: w.setText(
+                            QtWidgets.QFileDialog.getExistingDirectory(dlg, lab, w.text()) or w.text()),
+                            kind="flat")
+                        h.addWidget(b)
+                        form.addRow(lab, h)
+                        widgets[k] = (kind, w)
+                        continue
+                form.addRow(lab, w)
+                widgets[k] = (kind, w)
+            form.addRow(row(None, button(u"OK", dlg.accept, kind="primary"), button(u"Annuler", dlg.reject)))
+            if not qexec(dlg):
+                return
+            for k, (kind, w) in widgets.items():
+                s["params"][k] = (w.isChecked() if kind == "bool" else w.currentData() if kind == "choice"
+                                  else w.value() if kind == "float" else w.text())
+            self._fill_steps()
+            self.steps.setCurrentRow(r)
+
+        # ------------------------------------------------------ fichiers
+        def _new(self):
+            self.chain = new_chain()
+            self.list.clearSelection()
+            self._show_chain()
+            self.name.setFocus()
+            self.name.selectAll()
+
+        def _duplicate(self):
+            self.chain = dict(json.loads(json.dumps(self.chain)), builtin=False, path=None)
+            self.chain["name"] += u" (copie)"
+            self._show_chain()
+            self.status(u"Copie prête : modifie puis Enregistrer.", "info")
+
+        def _save(self):
+            self._dirty()
+            if self.chain.get("builtin") or not self.chain.get("path"):
+                path = None
+                if self.chain.get("builtin") and any(c["name"] == self.chain["name"] and c["builtin"]
+                                                     for c in self.chains):
+                    self.chain["name"] += u" (perso)"
+            else:
+                path = self.chain["path"]
+                new_path = os.path.join(user_dir(), file_name(self.chain["name"]))
+                if os.path.normpath(new_path) != os.path.normpath(path):     # renommé
+                    try:
+                        os.remove(path)
+                    except OSError:
+                        pass
+                    path = None
+            saved = save(self.chain, path)
+            self._reload(self.chain["name"])
+            self.status(u"Enregistré : %s" % saved, "ok")
+
+        def _delete(self):
+            if self.chain.get("builtin"):
+                self.status(u"Les enchaînements fournis (★) ne se suppriment pas.", "info")
+                return
+            from jerem_toolbox.core.maya_utils import confirm
+            if self.chain.get("path") and confirm(TOOL, u"Supprimer « %s » ?" % self.chain["name"],
+                                                  ok=u"Supprimer"):
+                delete(self.chain)
+                self._reload()
+
+        def _import(self):
+            path, _f = QtWidgets.QFileDialog.getOpenFileName(self, u"Importer un enchaînement", "",
+                                                             "JSON (*.json)")
+            if not path:
+                return
+            try:
+                saved, warnings = import_file(path)
+            except (ValueError, IOError, OSError) as e:
+                self.status(u"%s" % e, "error")
+                return
+            self._reload(_read(saved).get("name"))
+            self.status(u"Importé." + (u" " + u" ; ".join(warnings) if warnings else u""),
+                        "warn" if warnings else "ok")
+
+        def _export(self):
+            self._dirty()
+            path, _f = QtWidgets.QFileDialog.getSaveFileName(self, u"Exporter l'enchaînement",
+                                                             file_name(self.chain["name"]), "JSON (*.json)")
+            if path:
+                from jerem_toolbox.core import settings_io
+                settings_io.write_json(path, validate(dict(self.chain, format=FORMAT))[0])
+                self.status(u"Exporté : %s" % path, "ok")
+
+        def _shelf(self):
+            self._dirty()
+            if not self.chain.get("path"):
+                self._save()
+            add_to_shelf(self.chain)
+            self.status(u"Bouton « ▶ %s » ajouté à l'étagère JeremToolbox." % self.chain["name"], "ok")
+
+        # ------------------------------------------------------ lancer
+        def _run(self):
+            self._dirty()
+            if not [s for s in self.chain["steps"] if s["enabled"]]:
+                self.status(u"Ajoute au moins une étape.", "warn")
+                return
+            self.log.clear()
+            self.run_btn.setEnabled(False)
+
+            def on_step(i, s, status, msg, dt):
+                txt = (u"%s  %s" % (ICON[status], msg)) if s is None else \
+                    u"%s  %d. %s  -  %s  (%.1f s)" % (ICON[status], i + 1, BY_ID[s["step"]].label, msg, dt)
+                it = QtWidgets.QListWidgetItem(txt)
+                it.setForeground(QtGui.QBrush(QtGui.QColor(COL[status])))
+                self.log.addItem(it)
+                self.log.scrollToBottom()
+                QtWidgets.QApplication.processEvents()
+
+            try:
+                log = run(self.chain, on_step)
+            finally:
+                self.run_btn.setEnabled(True)
+            bad = [l for l in log if l[1] in ("stop", "error")]
+            if bad:
+                self.status(u"Arrêté : %s" % bad[-1][2], "error")
+            else:
+                self.status(u"%d étape(s) faites. %s" % (
+                    len(log), u"Ctrl+Z annule tout." if self.chain["undo_single"] else u""), "ok")
+
+    return Chains.launch()

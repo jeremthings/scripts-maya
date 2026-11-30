@@ -35,6 +35,12 @@ def show(category=None):
     return launcher.show(category=category)
 
 
+def run_chain(name):
+    """Lance un Enchaînement par son nom, sans fenêtre (étagère, script)."""
+    from jerem_toolbox.tools.pipeline import chains
+    return chains.run_by_name(name)
+
+
 def run(tool_id):
     """Lance un outil par son identifiant (voir registry.py)."""
     from jerem_toolbox import launcher

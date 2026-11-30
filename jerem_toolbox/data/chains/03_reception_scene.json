@@ -1,0 +1,39 @@
+{
+  "format": "jerem_toolbox_chain",
+  "name": "Réception d'une scène",
+  "description": "À l'ouverture d'une scène reçue : nettoyage sûr, colorspaces, rapport des textures.",
+  "undo_single": true,
+  "snapshot": "always",
+  "stop_on_error": true,
+  "steps": [
+    {
+      "step": "sd_safe",
+      "enabled": true,
+      "params": {}
+    },
+    {
+      "step": "fix_colorspaces",
+      "enabled": true,
+      "params": {}
+    },
+    {
+      "step": "sd_fix",
+      "enabled": true,
+      "params": {
+        "check": "unused_shading"
+      }
+    },
+    {
+      "step": "sd_gate",
+      "enabled": true,
+      "params": {
+        "check": "missing_textures"
+      }
+    },
+    {
+      "step": "frame_all",
+      "enabled": true,
+      "params": {}
+    }
+  ]
+}

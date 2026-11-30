@@ -17,6 +17,7 @@ from __future__ import print_function
 import ast
 import importlib
 import io
+import json
 import os
 import sys
 
@@ -210,6 +211,52 @@ check(SIO.unpack(_doc) == {"favorites": ["renamer"]}, "settings pack/unpack")
 try:
     SIO.unpack({"prefs": {}})
     check(False, "settings : un JSON etranger doit etre refuse")
+except ValueError:
+    pass
+
+# 4g. Model Check + Enchainements (logique pure)
+from jerem_toolbox.tools.modeling import model_check as MC  # noqa: E402
+check(MC.ends_with_digit("|grp|pCube1") and not MC.ends_with_digit("ns:Rock_GEO"), "chiffre final")
+check(not MC.crosses_tile([0.1, 0.9, 0.9], [0.1, 0.1, 0.9]), "face dans une tuile")
+check(MC.crosses_tile([0.8, 1.2, 1.2], [0.1, 0.1, 0.5]), "face a cheval")
+check(not MC.crosses_tile([1.0, 2.0, 2.0], [0.0, 0.0, 1.0]), "face posee sur les bords de la tuile 1002")
+check(MC.out_of_range(-0.1, 0.5) and MC.out_of_range(10.5, 0.2) and not MC.out_of_range(9.5, 3.0), "plage UV")
+check(MC.on_border(1.0, 0.5) and not MC.on_border(0.5, 0.5), "UV sur bordure")
+check(MC.ranges([0, 1, 2, 5, 7, 8]) == ["0:2", "5", "7:8"] and MC.ranges([]) == [], "plages compactes")
+check(MC.resolve_profile({"ngons": "error", "nope": "warn", "lamina": "grave"}) == {"ngons": "error"},
+      "profil nettoye")
+check(MC.summarize({"ngons": {"a": [1, 2]}, "lamina": {}}, {"ngons": "error", "lamina": "error",
+                                                           "history": "warn"})
+      == {"error": 1, "warn": 0, "info": 0, "ok": 2}, "resume Model Check")
+for _name, _prof in MC.PROFILES.items():
+    check(MC.resolve_profile(_prof) == _prof, "profil fourni valide : %s" % _name)
+check(len({c.id for c in MC.CHECKS}) == len(MC.CHECKS), "ids Model Check uniques")
+for _c in MC.CHECKS:
+    check(_c.fix is None or callable(getattr(MC, _c.fix, None)), "reparation absente %s" % _c.id)
+    check(_c.link is None or registry.get_tool(_c.link) is not None, "lien d'outil casse %s" % _c.id)
+from jerem_toolbox.tools.pipeline import chains as CH  # noqa: E402
+for _s in CH.STEPS:
+    check(callable(getattr(CH, _s.func, None)), "etape sans fonction %s" % _s.id)
+_raw = {"format": CH.FORMAT, "name": " Test ", "steps": [{"step": "freeze"}, {"step": "rm_rf"},
+                                                         {"step": "model_check", "params": {"stop": False}}]}
+_clean, _warn = CH.validate(_raw)
+check([x["step"] for x in _clean["steps"]] == ["freeze", "model_check"] and len(_warn) == 1,
+      "enchainement : etape inconnue retiree")
+check(_clean["steps"][1]["params"]["stop"] is False and _clean["steps"][1]["params"]["profile"],
+      "enchainement : parametres completes")
+check(_clean["name"] == "Test" and _clean["snapshot"] == "auto", "enchainement : defauts")
+check(not CH.needs_snapshot(_clean) and CH.needs_snapshot(CH.validate(dict(_raw, steps=[{"step": "sd_safe"}]))[0]),
+      "snapshot auto si etape risquee")
+check(CH.file_name(u"Publier : asset/vf") == u"Publier_asset_vf.json", "nom de fichier d'enchainement")
+for _f in sorted(os.listdir(CH.BUILTIN_DIR)):
+    _c, _w = CH.validate(json.load(io.open(os.path.join(CH.BUILTIN_DIR, _f), encoding="utf-8")))
+    check(not _w and _c["steps"], "enchainement fourni invalide : %s %s" % (_f, _w))
+    for _st in _c["steps"]:
+        if _st["step"] == "model_check":
+            check(_st["params"]["profile"] in MC.PROFILES, "profil inconnu dans %s" % _f)
+try:
+    CH.validate({"steps": []})
+    check(False, "enchainement etranger accepte")
 except ValueError:
     pass
 
