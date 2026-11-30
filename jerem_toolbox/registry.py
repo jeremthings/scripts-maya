@@ -517,6 +517,38 @@ TOOLS = [
          notes=u"Le presse-papier est un .mb dans Documents/maya/jerem_toolbox/.",
          origin=u"Maya Clipboard (LeDamsss)",
          keywords="copier coller clipboard pasted"),
+    Tool("path_mapper", "Path Mapper", "pipeline",
+         T + "pipeline.path_mapper", "show", "path_mapper",
+         short=u"Remappe tous les chemins de la scène (textures, StandIns, caches, IES, références) "
+               u"avec une table De -> Vers.",
+         when=u"Scène ouverte sur un autre poste ou un autre OS (Windows <-> Linux), disque ou serveur "
+              u"renommé, projet archivé : tout est rouge dans le Texture Manager.",
+         how=u"1. [✨ Deviner depuis un dossier...] : montre où sont VRAIMENT les fichiers, les règles se "
+             u"remplissent toutes seules (ou tape-les : De D:/projets/  ->  Vers /mnt/projets/).\n"
+             u"2. Coche les familles (textures, StandIns...) et regarde l'aperçu : avant / après / trouvé.\n"
+             u"3. [REMAPPER].",
+         level="edit",
+         notes=u"Par défaut un chemin ne change que si le nouveau fichier existe. UDIM et séquences "
+               u"(<UDIM>, ####) reconnus. Table gardée dans tes préférences, import / export JSON. Un "
+               u"seul Ctrl+Z, sauf les références (rechargées, après confirmation).",
+         origin=u"Nectar de jj_convertFilePath (chemins studio en dur) rendu générique",
+         keywords="path chemin remap repath linux windows serveur disque mapping relink texture standin"),
+    Tool("standin_tools", "StandIn Tools", "pipeline",
+         T + "pipeline.standin_tools", "show", "standin_tools",
+         short=u"Exporte en .ass, remplace par des StandIns, met à jour les versions, boucle les séquences.",
+         when=u"Scènes lourdes (forêts, foules, villes) : alléger le viewport et le rendu ; livrer des "
+              u"assets en .ass ; mettre à jour des StandIns après une nouvelle version.",
+         how=u"Exporter : sélection, mode (par objet / par enfant / un fichier), dossier, [EXPORTER EN .ASS] ; "
+             u"coche « Remplacer par des StandIns » pour alléger la scène dans la foulée.\n"
+             u"StandIns de la scène : version et dernière version sur le disque, [↑ TOUT METTRE À LA "
+             u"DERNIÈRE VERSION], nouvelle version d'une source, mode d'affichage.\n"
+             u"Boucle : sélectionne les StandIns d'une séquence, longueur, [BOUCLER] (décalage aléatoire).",
+         level="edit",
+         notes=u"Par défaut le .ass contient la géométrie et les shaders (pas de lights ni de caméra). "
+               u"« Recentrer à l'origine » : le StandIn reprend la position de l'objet. Les .ass écrits "
+               u"restent sur le disque ; Ctrl+Z annule ce qui change dans la scène.",
+         origin=u"ASS_increment 1.0.2 + nb_assExporter + nb_ass_loop (entonnoir v0.6)",
+         keywords="standin ass arnold export version loop boucle proxy alleger dso"),
     Tool("chains", "Enchaînements", "pipeline",
          T + "pipeline.chains", "show", "chains",
          short=u"Enchaîne plusieurs outils en un clic (et un seul Ctrl+Z) : tes recettes, "

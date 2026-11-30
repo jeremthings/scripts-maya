@@ -185,6 +185,7 @@ def relink_missing(nodes, search_root):
 
 # --------------------------------------------------------------------------- UI
 def show():
+    from jerem_toolbox import launcher
     from jerem_toolbox.core.qt import QtCore, QtGui, QtWidgets
     from jerem_toolbox.ui import style
     from jerem_toolbox.ui.widgets import ToolDialog, button, label, row
@@ -258,6 +259,9 @@ def show():
             self.repl_edit = QtWidgets.QLineEdit()
             self.repl_edit.setPlaceholderText(u"nouveau  (ex : //serveur/projet/)")
             v.addLayout(row(self.find_edit, self.repl_edit, button(u"Repath", self._repath)))
+            v.addLayout(row(button(u"Path Mapper (table De -> Vers, toute la scène)...",
+                                   lambda: launcher.run_tool("path_mapper"), kind="flat",
+                                   tip=u"Remapper d'un coup textures, StandIns, caches, références.")))
             v.addLayout(row(button(u"Retrouver les fichiers manquants dans un dossier...",
                                    self._relink, tip=u"Cherche chaque fichier manquant par son "
                                                      u"nom dans le dossier choisi et ses sous-dossiers."),

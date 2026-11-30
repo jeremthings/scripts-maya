@@ -118,6 +118,10 @@ STEPS = [
          [_p("folder", u"Dossier (vide = dernier utilisé)", "path", u""),
           _p("zero", u"Recentrer à l'origine", "bool", True),
           _p("skip_existing", u"Ne pas réécrire les fichiers à jour", "bool", False)], level="safe"),
+    Step("path_map", u"Path Mapper : remapper avec ma table", u"Pipeline", "_s_path_map",
+         [_p("only_existing", u"Seulement si le nouveau fichier existe", "bool", True)],
+         help=u"Applique la table de règles du Path Mapper (textures, StandIns, caches, IES)."),
+    Step("standin_latest", u"StandIns : passer à la dernière version", u"Pipeline", "_s_standin_latest"),
     Step("frame_all", u"Cadrer dans tous les viewports", u"Vue", "_s_frame_all", level="safe"),
 ]
 BY_ID = {s.id: s for s in STEPS}
@@ -442,6 +446,22 @@ def _s_export_assets(p):
     res = ea.export_batch(assets, folder, zero=bool(p.get("zero", True)),
                           skip_existing=bool(p.get("skip_existing")))
     return "ok", u"%d asset(s) -> %s (%s)" % (len(assets), folder, res)
+
+
+def _s_path_map(p):
+    from jerem_toolbox.tools.pipeline import path_mapper as pm
+    rules = pm.load_rules()
+    if not rules:
+        return "warn", u"table vide (ouvre Path Mapper pour la remplir)"
+    rows = pm.plan(rules, [f for f, _l in pm.FAMILIES if f != "references"])
+    done, skipped, _r = pm.apply(rows, bool(p.get("only_existing", True)))
+    return ("ok" if not skipped else "warn"), u"%d remappé(s), %d ignoré(s)" % (done, skipped)
+
+
+def _s_standin_latest(_p):
+    from jerem_toolbox.tools.pipeline import standin_tools as st
+    n = st.update_to_latest(st.standins(_sel() or None))
+    return "ok", u"%d StandIn(s) mis à jour" % n
 
 
 def _s_frame_all(_p):

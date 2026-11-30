@@ -12,6 +12,11 @@ Format : une entrée par session, la plus récente en haut.
 
 > Mémoire de travail qui survit aux coupures de session. Mise à jour à chaque itération.
 
+**v0.7.0 en cours** (entonnoir validé par Jérémie) : fait = Path Mapper, StandIn Tools (+ étapes
+d'enchaînement, lien Texture Manager). Reste : micro-gains du backlog ; passe de COHÉRENCE DESIGN
+approfondie (docs/DESIGN.md, outils en fenêtres cmds) ; GIF ; docs ; version ; zip. Ensuite : Decal Painter,
+greffes P2 de l'entonnoir.
+
 **Idée en réflexion (Jérémie, ne rien coder avant validation)** : système de calques
 (layering) pour lighting / set dress dans une barre au-dessus du time slider, sur le modèle
 visuel d'un « Per-Object Undo History » (timeline de crans). Propositions faites en chat,

@@ -49,6 +49,8 @@ Chaque fiche répond à trois questions : **ce que ça fait**, **quand l'utilise
   - [Export par Asset](#export-assets) - Exporte chaque asset de la scène dans son propre .ma, avec ses shaders.
   - [Thumb Cam](#thumb-cam) - Génère des vignettes carrées d'assets (caméra + lights auto, batch).
   - [Maya Clipboard](#maya-clipboard) - Copier-coller propre entre scènes Maya (sans pasted__ ni namespaces).
+  - [Path Mapper](#path-mapper) - Remappe tous les chemins de la scène (textures, StandIns, caches, IES, références) avec une table De -> Vers.
+  - [StandIn Tools](#standin-tools) - Exporte en .ass, remplace par des StandIns, met à jour les versions, boucle les séquences.
   - [Enchaînements](#chains) - Enchaîne plusieurs outils en un clic (et un seul Ctrl+Z) : tes recettes, automatisées.
   - [Crash Test](#crash-test) - Crée une scène neuve pleine de problèmes volontaires pour éprouver la toolbox.
 - **Actions rapides** (barre du haut)
@@ -642,6 +644,42 @@ Copier-coller propre entre scènes Maya (sans pasted__ ni namespaces).
 > **À savoir** : Le presse-papier est un .mb dans Documents/maya/jerem_toolbox/.
 
 <sub>Module `jerem_toolbox.tools.pipeline.maya_clipboard.show_dialog` · origine : Maya Clipboard (LeDamsss)</sub>
+
+<a id="path-mapper"></a>
+
+### <img src="../jerem_toolbox/resources/icons/path_mapper.png" width="22"> Path Mapper
+
+Remappe tous les chemins de la scène (textures, StandIns, caches, IES, références) avec une table De -> Vers.
+
+- **Niveau** : 🟠 Modifie la scène - Ctrl+Z annule tout le clic
+- **Quand l'utiliser** : Scène ouverte sur un autre poste ou un autre OS (Windows <-> Linux), disque ou serveur renommé, projet archivé : tout est rouge dans le Texture Manager.
+- **Comment** :
+
+  1. [✨ Deviner depuis un dossier...] : montre où sont VRAIMENT les fichiers, les règles se remplissent toutes seules (ou tape-les : De D:/projets/  ->  Vers /mnt/projets/).  
+  2. Coche les familles (textures, StandIns...) et regarde l'aperçu : avant / après / trouvé.  
+  3. [REMAPPER].  
+
+> **À savoir** : Par défaut un chemin ne change que si le nouveau fichier existe. UDIM et séquences (<UDIM>, ####) reconnus. Table gardée dans tes préférences, import / export JSON. Un seul Ctrl+Z, sauf les références (rechargées, après confirmation).
+
+<sub>Module `jerem_toolbox.tools.pipeline.path_mapper.show` · origine : Nectar de jj_convertFilePath (chemins studio en dur) rendu générique</sub>
+
+<a id="standin-tools"></a>
+
+### <img src="../jerem_toolbox/resources/icons/standin_tools.png" width="22"> StandIn Tools
+
+Exporte en .ass, remplace par des StandIns, met à jour les versions, boucle les séquences.
+
+- **Niveau** : 🟠 Modifie la scène - Ctrl+Z annule tout le clic
+- **Quand l'utiliser** : Scènes lourdes (forêts, foules, villes) : alléger le viewport et le rendu ; livrer des assets en .ass ; mettre à jour des StandIns après une nouvelle version.
+- **Comment** :
+
+  Exporter : sélection, mode (par objet / par enfant / un fichier), dossier, [EXPORTER EN .ASS] ; coche « Remplacer par des StandIns » pour alléger la scène dans la foulée.  
+  StandIns de la scène : version et dernière version sur le disque, [↑ TOUT METTRE À LA DERNIÈRE VERSION], nouvelle version d'une source, mode d'affichage.  
+  Boucle : sélectionne les StandIns d'une séquence, longueur, [BOUCLER] (décalage aléatoire).  
+
+> **À savoir** : Par défaut le .ass contient la géométrie et les shaders (pas de lights ni de caméra). « Recentrer à l'origine » : le StandIn reprend la position de l'objet. Les .ass écrits restent sur le disque ; Ctrl+Z annule ce qui change dans la scène.
+
+<sub>Module `jerem_toolbox.tools.pipeline.standin_tools.show` · origine : ASS_increment 1.0.2 + nb_assExporter + nb_ass_loop (entonnoir v0.6)</sub>
 
 <a id="chains"></a>
 

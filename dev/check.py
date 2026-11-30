@@ -288,6 +288,33 @@ from jerem_toolbox.tools.setdress import transform_tools as TT  # noqa: E402
 check(TT.uv_hash([0.1, 0.5], [0.2, 0.7]) == TT.uv_hash([0.10001, 0.5], [0.2, 0.69999]), "uv hash arrondi")
 check(TT.uv_hash([0.1, 0.5], [0.2, 0.7]) != TT.uv_hash([0.5, 0.1], [0.7, 0.2]), "uv hash ordre")
 
+# 4i. Path Mapper + StandIn Tools (logique pure)
+from jerem_toolbox.tools.pipeline import path_mapper as PM, standin_tools as SI  # noqa: E402
+_rules = PM.clean_rules([{"from": "D:\\old\\", "to": "/mnt/new/"}, {"from": "//srv/bank", "to": "P:/bank"},
+                         {"from": ""}, {"from": "D:/old/", "to": "dup"}, {"from": "X:/", "to": "Y:/", "enabled": False}])
+check(len(_rules) == 3, "regles nettoyees %r" % _rules)
+check(PM.apply_rules("d:\\OLD\\tex\\a.png", _rules) == "/mnt/new/tex/a.png", "remap insensible a la casse")
+check(PM.apply_rules("//srv/bank/x/y.tx", _rules) == "P:/bank/x/y.tx", "remap UNC")
+check(PM.apply_rules("X:/a.png", _rules) == "X:/a.png", "regle desactivee ignoree")
+check(PM.apply_rules("E:/z.png", _rules) == "E:/z.png", "chemin hors regle intact")
+check(PM.apply_rules("D:/old/a.png", _rules, "\\") == "\\mnt\\new\\a.png", "separateur windows")
+check(PM.derive_rule("D:/old/proj/tex/wood.png", "/mnt/new/proj/tex/wood.png") == ("D:/old/", "/mnt/new/"),
+      "regle devinee")
+check(PM.derive_rule("a/b.png", "c/d.png") is None and PM.derive_rule("X:/t/a.png", "X:/t/a.png") is None,
+      "regle devinee impossible")
+check(PM.pattern_of("/a/b.<UDIM>.exr") == "/a/b.*.exr" and PM.pattern_of("/s/q.####.ass") == "/s/q.*.ass",
+      "jetons udim / sequence")
+_d = tempfile.mkdtemp(prefix="jtb_si_")
+for _f in ("tree_v001.ass", "tree_v002.ass", "tree_v010.ass", "tree_v003.ass.gz", "rock_v001.ass"):
+    io.open(os.path.join(_d, _f), "w").write(u"x")
+check(SI.version_of("/a/b_v012.ass") == (12, 3) and SI.version_of("/a/b.ass") == (None, 0), "version_of")
+check(SI.next_version("/a/b_v009.ass.gz") == "/a/b_v010.ass.gz", "version suivante")
+check(SI.with_version("x_v01_tree_v004.ass", 5) == "x_v01_tree_v005.ass", "derniere mention de version")
+_lv, _lp = SI.latest_version(os.path.join(_d, "tree_v001.ass"))
+check(_lv == 10 and _lp.endswith("tree_v010.ass"), "derniere version sur le disque %r" % _lp)
+check(SI.loop_expression("si1", 24, 5) == "si1.frameNumber = (frame + 5) % 24;", "expression de boucle")
+check(SI.export_name("|grp|ns:Tree 01", u"SET_{name}", 1) == "SET_Tree_01_v001", "nom d'export")
+
 # 5. depot public : aucun chemin studio / donnee perso
 import re  # noqa: E402
 FORBIDDEN = re.compile(r"(/s/prods|[A-Z]:[\\/]+VFXBOX|vfxbox/tmp|Dams_joe|sgtk|@gmail\.com)", re.I)

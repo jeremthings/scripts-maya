@@ -121,6 +121,8 @@ GLYPHS = {
     "crash_test": '<path d="M9 3h6M10 3v6l-5.5 9.5A1.7 1.7 0 0 0 6 21h12a1.7 1.7 0 0 0 1.5-2.5L14 9V3"/><path d="M7.5 15h9" opacity=".7"/><circle cx="11" cy="18" r=".8"/><circle cx="14" cy="17" r=".6"/>',
     "model_check": '<path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z" opacity=".55"/><path d="M8 12.2l2.7 2.7L16.5 9"/>',
     "chains": '<rect x="3" y="4" width="7" height="5" rx="1.5"/><rect x="14" y="10" width="7" height="5" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/><path d="M10 6.5h3a2 2 0 0 1 2 2V10M14 12.5h-1.5a2 2 0 0 0-2 2V16" opacity=".75"/>',
+    "path_mapper": '<path d="M4 6h6M4 6l2.5-2.5M4 6l2.5 2.5" opacity=".75"/><path d="M20 18h-6M20 18l-2.5-2.5M20 18l-2.5 2.5" opacity=".75"/><path d="M10 6h2a3 3 0 0 1 3 3v6a3 3 0 0 0 3 3"/><circle cx="4" cy="18" r="1.6"/><circle cx="20" cy="6" r="1.6"/>',
+    "standin_tools": '<path d="M12 3l7.5 4.2v8.6L12 20l-7.5-4.2V7.2z" stroke-dasharray="2.2 1.8"/><path d="M8.5 12.5h7M12 9v7" opacity=".85"/>',
     "settings_io": '<path d="M12 3v11M8 10l4 4 4-4"/><path d="M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/>',
 }
 
