@@ -87,6 +87,9 @@ SETTINGS = [
     Setting("standin_dir", u"Dossier des .ass", "folders", "path", "", used_by=("standin_tools",)),
     Setting("ingest_export_dir", u"Export des assets ingérés", "folders", "path", "", used_by=("ingest",)),
     Setting("osl_dir", u"Dossier des shaders OSL", "folders", "path", "", used_by=("anti_tiling",)),
+    Setting("labo_dir", u"Dossier Labo (tes scripts à l'essai)", "folders", "path", "",
+            u"Vide = Documents/maya/jerem_toolbox/labo. Peut être un dossier partagé avec l'équipe.",
+            used_by=("labo",)),
     # ------------------------------------------------------------ export
     Setting("export_file_type", u"Format des exports Maya", "export", "choice", "mayaAscii",
             u".ma (texte : lisible, nettoyable, comparable) ou .mb (binaire : plus compact).",

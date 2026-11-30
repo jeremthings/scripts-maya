@@ -2,7 +2,7 @@
 
 <h1 align="center">Jerem Toolbox</h1>
 <p align="center"><b>La boîte à outils Maya du set dress, du nettoyage de scène et des shaders Arnold.</b><br>
-Maya 2022 (Python 3.7 / PySide2), compatible 2023-2025 · Arnold (MtoA) · v0.8.3</p>
+Maya 2022 (Python 3.7 / PySide2), compatible 2023-2025 · Arnold (MtoA) · v0.9.0</p>
 
 ---
 
@@ -12,12 +12,13 @@ Maya 2022 (Python 3.7 / PySide2), compatible 2023-2025 · Arnold (MtoA) · v0.8.
 
 Des dizaines de scripts accumulés en production (nettoyage, builders de shaders,
 set dress...) étaient éparpillés dans des fichiers texte et une ancienne toolbox de
-80 boutons. Cette version les **réunit en 36 outils clairs**, pensés pour l'artiste et pour **gagner du temps** :
+80 boutons. Cette version les **réunit en 37 outils clairs**, pensés pour l'artiste et pour **gagner du temps** :
 
 - **une fenêtre** dockable, une recherche, des favoris, les outils récents ;
 - des **aperçus animés** (GIF) qui montrent ce que fait l'outil ;
 - des barres **MAYA** (Hypershade, Render Settings, Layers, Références, UV Editor...) et
   **VUE** (textures, x-ray, gris, polys...) en un clic ;
+- **Labo 🧪** : tes propres scripts .py / .mel à l'essai, lancés depuis la toolbox (dossier perso, jamais dans le dépôt) ;
 - **Paramètres** : TA nomenclature (_SH ou _MAT, _mesh ou _geo...), colorspaces, hiérarchie, sécurité, dossiers ; tous les outils la suivent, une passe de nettoyage remet l'existant d'aplomb ;
 - **Path Mapper** et **StandIn Tools** : chemins remappés d'un coup, StandIns exportés / versionnés / bouclés ;
 - **Enchaînements** : tes recettes (nettoyer un import, publier, avant rendu...) en UN clic et un seul Ctrl+Z ;

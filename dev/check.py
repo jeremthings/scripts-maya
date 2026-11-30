@@ -482,6 +482,21 @@ from jerem_toolbox import launcher as _LN  # noqa: E402
 check(_LN.other_installs([os.path.join(_d, "old"), os.path.join(_d, "new")], os.path.join(_d, "new"))
       == [os.path.abspath(os.path.join(_d, "old"))], "detection des autres installations")
 
+# 4n. Labo (v0.9)
+from jerem_toolbox.tools.labo import labo as LB  # noqa: E402
+check(LB.describe(u'# -*- coding: utf-8 -*-\n"""\nCam Overscan - duplique la camera.\n\nQuand : ...\n"""\nx=1', "nb_cam.py")
+      == (u"Cam Overscan", u"duplique la camera.\n\nQuand : ..."), "labo : docstring %r" % (LB.describe(
+          u'"""\nCam Overscan - duplique la camera.\n"""', "a.py"),))
+check(LB.describe(u"// Nettoie les layers\n// vides\nproc x(){}", "clean_layers.mel")
+      == (u"clean layers", u"Nettoie les layers\nvides"), "labo : commentaires MEL")
+check(LB.describe(u"import maya.cmds\n", "mon_outil.py") == (u"mon outil", u""), "labo : sans description")
+check(LB.safe_filename(u"Cam Overscan !") == u"Cam_Overscan.py", "labo : nom de fichier")
+check(LB.unwrap(u"Copie ce fichier dans\nton dossier.\nQuand : ici") == u"Copie ce fichier dans ton dossier.\nQuand : ici",
+      "labo : lignes recollees %r" % LB.unwrap(u"Copie ce fichier dans\nton dossier.\nQuand : ici"))
+check(os.path.isfile(os.path.join(ROOT, "labo", "exemple_labo.py")), "labo : exemple livre")
+_lab_py = [f for f in os.listdir(os.path.join(ROOT, "labo")) if f.endswith((".py", ".mel"))]
+check(_lab_py == ["exemple_labo.py"], "labo/ du depot : seul l'exemple est versionne (depot public) %r" % _lab_py)
+
 # 5. depot public : aucun chemin studio / donnee perso
 import re  # noqa: E402
 FORBIDDEN = re.compile(r"(/s/prods|[A-Z]:[\\/]+VFXBOX|vfxbox/tmp|Dams_joe|sgtk|@gmail\.com)", re.I)

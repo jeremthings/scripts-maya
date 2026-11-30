@@ -174,6 +174,17 @@ si possible, une capture. Un outil qui passe tous ses scénarios peut perdre son
 | 11.9 | Paramètres > Shaders & textures : colorspace couleur en ACEScg ; Interface : messages viewport off | Smart Assign UDIM pose ACEScg ; plus de bulles dans le viewport | Remets en sRGB |
 | 11.10 | Paramètres > Sauvegarde : Exporter, Tout remettre par défaut, Importer | Réglages revenus | - |
 
+## 12. Labo (3 min)
+
+| # | Fais | Tu dois voir | Piège à vérifier |
+|---|---|---|---|
+| 12.1 | Catégorie Labo 🧪 > Labo | « [exemple] Exemple Labo », sa description, [LANCER] | Le chemin du dossier Labo en haut |
+| 12.2 | Glisse `nb_camOverscan.py` (ou un de tes scripts) sur la fenêtre | Copié dans ton dossier Labo, apparaît dans la liste | Un script qui plante : message rouge, Maya intact |
+| 12.3 | [LANCER] un script qui crée des objets, puis Ctrl+Z | Tout ce qu'il a créé disparaît d'un coup | - |
+| 12.4 | [Ajouter à l'étagère], clic sur le bouton 🧪 | Le script tourne sans ouvrir la toolbox | - |
+| 12.5 | [+ Nouveau script] | Un modèle s'ouvre dans ton éditeur | - |
+| 12.6 | Paramètres > Dossiers > Dossier Labo : un dossier partagé | Le Labo liste ce dossier | - |
+
 ## Après les tests
 
 - Note les retours dans une issue GitHub ou envoie-les directement : ils deviennent la P1

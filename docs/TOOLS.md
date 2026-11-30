@@ -1,4 +1,4 @@
-# Jerem Toolbox - les outils (v0.8.3)
+# Jerem Toolbox - les outils (v0.9.0)
 
 > Fichier généré par `dev/gen_docs.py` depuis `jerem_toolbox/registry.py`. Ne pas éditer à la main.
 
@@ -54,6 +54,8 @@ Chaque fiche répond à trois questions : **ce que ça fait**, **quand l'utilise
   - [Enchaînements](#chains) - Enchaîne plusieurs outils en un clic (et un seul Ctrl+Z) : tes recettes, automatisées.
   - [Paramètres](#settings) - Adapte la toolbox à tes habitudes : nomenclature (_SH ou _MAT...), colorspaces, hiérarchie, sécurité, dossiers, export, interface. + passe de nettoyage des noms.
   - [Crash Test](#crash-test) - Crée une scène neuve pleine de problèmes volontaires pour éprouver la toolbox.
+- **Labo 🧪** - Tes scripts à l'essai : lancés depuis la toolbox, sans être intégrés.
+  - [Labo](#labo) - Tes propres scripts (.py / .mel) à l'essai : liste, description, lancer, étagère, éditer.
 - **Actions rapides** (barre du haut)
   - History - Supprime l'historique de construction de la sélection.
   - Freeze - Gèle translate / rotate / scale de la sélection.
@@ -740,6 +742,31 @@ Crée une scène neuve pleine de problèmes volontaires pour éprouver la toolbo
 > **À savoir** : Ferme la scène courante (après confirmation). Rien n'est écrit sur le disque.
 
 <sub>Module `jerem_toolbox.tools.pipeline.crash_test.show` · origine : Nouvel outil (scénarios de test de la v0.5)</sub>
+
+---
+
+## Labo 🧪
+
+_Tes scripts à l'essai : lancés depuis la toolbox, sans être intégrés._
+
+<a id="labo"></a>
+
+### <img src="../jerem_toolbox/resources/icons/labo.png" width="22"> Labo
+
+Tes propres scripts (.py / .mel) à l'essai : liste, description, lancer, étagère, éditer.
+
+- **Niveau** : 🟠 Modifie la scène - Ctrl+Z annule tout le clic
+- **Quand l'utiliser** : Un script à tester, un vieux script utile de temps en temps, un script d'un collègue : sans attendre qu'il devienne un vrai outil de la toolbox.
+- **Comment** :
+
+  1. Dépose tes scripts dans le dossier Labo ([Ouvrir le dossier], ou glisse-les sur la fenêtre).  
+  2. Choisis-en un : sa description (docstring ou commentaires de tête) s'affiche.  
+  3. [LANCER] (ou double-clic). [Ajouter à l'étagère] pour un bouton 🧪.  
+  [+ Nouveau script] crée un modèle prêt à remplir.  
+
+> **À savoir** : 🧪 Les scripts du Labo ne sont pas vérifiés par la toolbox. Un clic = un Ctrl+Z pour ce que le script fait dans la scène, si ses commandes sont annulables. Ils restent dans TON dossier (Paramètres > Dossiers), jamais dans le dépôt public. Un script devenu indispensable passe par l'entonnoir et devient un vrai outil.
+
+<sub>Module `jerem_toolbox.tools.labo.labo.show` · origine : Proposé pendant l'entonnoir (tension.osl, nb_camOverscan) ; demandé par Jérémie (v0.9)</sub>
 
 ---
 

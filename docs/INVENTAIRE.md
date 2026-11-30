@@ -122,8 +122,8 @@ un vrai nouveau besoin. Rien de ceci n'est codé tant que Jérémie n'a pas vali
 | P2 | `nb_colorspace` | Renommer les file nodes d'après leur fichier ; deviner donnée / couleur en lisant les pixels (image grise = donnée) | **Greffe** | Texture Manager (renommage) + Scene Doctor (indice pixels) |
 | P2 | `nb_cleanup` | Fusionner TOUS les namespaces ; supprimer les objets cachés | **Greffe** | Scene Doctor : réparations « Namespaces » et « Objets cachés » (avec confirmation) |
 | ✅ | `jj_convert_FBX_ABC` | Convertir un dossier de FBX | **Absorbé (v0.6)** | Ingest PAR LOT + Enchaînement « Exporter tout le set dress ». Reste : format .abc dans Export par Asset (P3) |
-| 🧪 | `tension.osl` | Carte d'étirement / compression (tissus, plis) | **Labo** (dépend d'OSL dans Arnold) | dossier `labo/` |
-| 🧪 | `nb_camOverscan` | Dupliquer une caméra avec overscan | **Labo** (besoin rare) | dossier `labo/` |
+| 🧪 | `tension.osl` | Carte d'étirement / compression (tissus, plis) | **Labo** (dépend d'OSL dans Arnold) | ton dossier OSL (onglet Bibliothèque OSL d'Anti-tiling) |
+| 🧪 | `nb_camOverscan` | Dupliquer une caméra avec overscan | **Labo** (besoin rare) | ton dossier Labo (v0.9 : catégorie Labo 🧪) |
 | ❌ | `vertex_move` | Déplacer des sommets | Écarté : natif Maya / Transform Tools | - |
 | ❌ | `jj_bottomPivot` | Pivot en bas | Écarté : action rapide « Pivot bas » | - |
 | ❌ | `jj_unparent` | Sortir de la hiérarchie | Écarté : Transform Tools > Pivots / hiérarchie | - |
@@ -136,7 +136,7 @@ couvert par l'action « Tout le caché » (v0.7).
 
 | | Avant | Après |
 |---|---|---|
-| Outils / boutons | 78 + 26 scripts en vrac | **36 outils + 17 actions rapides + 9 bascules de vue** (v0.8.0) |
+| Outils / boutons | 78 + 26 scripts en vrac | **37 outils + 17 actions rapides + 9 bascules de vue** (v0.9.0) |
 | Doublons de builder de shaders | 9 versions | 2 outils, aux rôles distincts (Texture Builder, Material Unifier) |
 | Chemins studio en dur | 5+ | 0 |
 | Doc par outil | description d'une ligne | fiche « quoi / quand / comment / à savoir » dans Maya et sur GitHub |

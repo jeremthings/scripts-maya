@@ -3,6 +3,16 @@
 Format : [version] - date. Sections : Ajouté / Modifié / Corrigé / Retiré.
 Versionnement : voir docs/CONVENTIONS.md.
 
+## [0.9.0] - 2026-11-30
+
+### Ajouté
+- **Catégorie Labo 🧪** et outil **Labo** : tes scripts `.py` / `.mel` à l'essai, listés avec leur
+  description (docstring ou commentaires de tête), [LANCER] dans un bloc d'undo (un Ctrl+Z),
+  erreurs affichées sans casser Maya, [Ajouter à l'étagère] (bouton 🧪), [Éditer], [+ Nouveau
+  script] (modèle), glisser-déposer de fichiers sur la fenêtre, filtre.
+- Paramètres > Dossiers : « Dossier Labo » (perso ou partagé). `jerem_toolbox.run_labo("script.py")`.
+- `labo/exemple_labo.py` : le seul script du Labo versionné (dépôt public) ; `check.py` le vérifie.
+
 ## [0.8.3] - 2026-11-30
 
 ### Corrigé

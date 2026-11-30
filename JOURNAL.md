@@ -26,8 +26,22 @@ Stockage dans un noeud network de la scène + export JSON. Recommandé pour comm
 **Liste FINALE écrite (v0.6)** dans `docs/INVENTAIRE.md` § 4.
 En attente de validation de Jérémie avant de coder. Ordre conseillé : Path Mapper -> StandIn Tools
 -> Decal Painter -> greffes P2 (Combiner, Brancher la sélection, renommage des file nodes,
-namespaces / objets cachés). Labo : tension.osl, nb_camOverscan. Écartés : vertex_move,
+namespaces / objets cachés). Labo (fait en v0.9, catégorie Labo 🧪) : Jérémie y dépose
+tension.osl (dossier OSL) et nb_camOverscan (dossier Labo). Écartés : vertex_move,
 jj_bottomPivot, jj_unparent. Absorbé : jj_convert_FBX_ABC (Ingest par lot).
+
+---
+
+## 2026-11-30 (suite 13) - v0.9.0 : zone Labo
+
+- Jérémie : « j'ai pas de zone lab dans la toolbox ? ». Proposée pendant l'entonnoir, jamais
+  faite (en attente de validation). Faite maintenant, en GÉNÉRIQUE : une catégorie qui liste les
+  scripts de SON dossier Labo plutôt qu'un dossier `labo/` du dépôt avec des scripts de prod
+  (dépôt public : scripts de collègues sans licence interdits). Le dépôt ne livre qu'un exemple.
+- Lancer = bloc d'undo + exceptions attrapées. Description lue dans la docstring ou les
+  commentaires de tête (« Titre - ce que ça fait »), lignes recollées pour la lecture.
+- Testé hors Maya : description (Python / MEL / sans), nom de fichier, recollage, seul l'exemple
+  versionné, construction de la fenêtre + captures. Dans Maya : TESTS § 12 (🧪).
 
 ---
 

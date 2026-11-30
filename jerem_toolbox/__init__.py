@@ -35,6 +35,12 @@ def show(category=None):
     return launcher.show(category=category)
 
 
+def run_labo(name):
+    """Lance un script du Labo par son nom de fichier (étagère, raccourci)."""
+    from jerem_toolbox.tools.labo import labo
+    return labo.run_by_name(name)
+
+
 def run_chain(name):
     """Lance un Enchaînement par son nom, sans fenêtre (étagère, script)."""
     from jerem_toolbox.tools.pipeline import chains

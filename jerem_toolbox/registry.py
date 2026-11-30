@@ -70,6 +70,8 @@ CATEGORIES = [
              u"Poser, disperser et régler les lights rapidement."),
     Category("pipeline", u"Pipeline", "#61AFEF", "cat_pipeline",
              u"Sauver, exporter, organiser, checklists de livraison."),
+    Category("labo", u"Labo 🧪", "#C3A6FF", "cat_labo",
+             u"Tes scripts à l'essai : lancés depuis la toolbox, sans être intégrés."),
 ]
 
 TOOLS = [
@@ -584,6 +586,22 @@ TOOLS = [
          origin=u"Demande Jérémie (v0.8) : « une section paramètres pour adapter les trucs génériques »",
          keywords="parametres settings preferences reglages nomenclature suffixe convention _sh _mat "
                   "colorspace hierarchie sanitize nettoyage noms"),
+    Tool("labo", "Labo", "labo",
+         T + "labo.labo", "show", "labo",
+         short=u"Tes propres scripts (.py / .mel) à l'essai : liste, description, lancer, étagère, éditer.",
+         when=u"Un script à tester, un vieux script utile de temps en temps, un script d'un collègue : "
+              u"sans attendre qu'il devienne un vrai outil de la toolbox.",
+         how=u"1. Dépose tes scripts dans le dossier Labo ([Ouvrir le dossier], ou glisse-les sur la fenêtre).\n"
+             u"2. Choisis-en un : sa description (docstring ou commentaires de tête) s'affiche.\n"
+             u"3. [LANCER] (ou double-clic). [Ajouter à l'étagère] pour un bouton 🧪.\n"
+             u"[+ Nouveau script] crée un modèle prêt à remplir.",
+         level="edit",
+         notes=u"🧪 Les scripts du Labo ne sont pas vérifiés par la toolbox. Un clic = un Ctrl+Z pour ce que "
+               u"le script fait dans la scène, si ses commandes sont annulables. Ils restent dans TON dossier "
+               u"(Paramètres > Dossiers), jamais dans le dépôt public. Un script devenu indispensable passe "
+               u"par l'entonnoir et devient un vrai outil.",
+         origin=u"Proposé pendant l'entonnoir (tension.osl, nb_camOverscan) ; demandé par Jérémie (v0.9)",
+         keywords="labo lab test experimental script perso python mel sandbox essai"),
     Tool("crash_test", "Crash Test", "pipeline",
          T + "pipeline.crash_test", "show", "crash_test",
          short=u"Crée une scène neuve pleine de problèmes volontaires pour éprouver la toolbox.",

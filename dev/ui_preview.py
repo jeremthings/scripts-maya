@@ -39,6 +39,8 @@ def main():
     grab(w, "main_window_shading", (600, 760))
     w.select_category("modeling")
     grab(w, "main_window_modeling", (600, 760))
+    w.select_category("labo")
+    grab(w, "main_window_labo", (600, 760))
     w.search.setText("colorspace")
     grab(w, "main_window_search", (600, 760))
     w.search.setText("")

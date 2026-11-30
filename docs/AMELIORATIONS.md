@@ -29,6 +29,33 @@ Il complète les autres fichiers sans les répéter :
 
 ---
 
+## Itération 0.9.0 - 2026-11-30 : zone Labo
+
+### Améliorations faites
+
+| Domaine | Amélioration | Statut |
+|---|---|---|
+| OUT | **Labo** : scripts perso listés / décrits / lancés (un Ctrl+Z), étagère, édition, modèle | ✅ 🧪 |
+| UI | Catégorie Labo 🧪 (couleur propre), badge « Expérimental », glisser-déposer de fichiers | ✅ |
+| CODE | `tools/labo/labo.py` : description pure et testée (docstring, commentaires # et //, lignes recollées) | ✅ |
+| INST | Dossier Labo réglable (Paramètres), peut être partagé avec l'équipe | ✅ 🧪 |
+| DOC | `labo/README.md`, TESTS § 12, entonnoir : tension.osl / nb_camOverscan pointés vers le Labo | ✅ |
+
+### Problèmes potentiels repérés
+
+| Domaine | Risque | Problème possible | Prévention / parade |
+|---|---|---|---|
+| OUT | 🔴 | Un script du Labo supprime ou casse quelque chose | Badge 🧪, bloc d'undo (si ses commandes sont annulables), exceptions attrapées ; conseil : Snapshot avant |
+| OUT | 🟠 | Script qui n'est pas annulable (fichiers, préférences) | Dit dans l'infobulle et la doc : Ctrl+Z ne couvre que la scène |
+| INST | 🟠 | Scripts de prod / de collègues publiés par erreur | Ils vivent hors du dépôt ; `check.py` refuse tout script dans `labo/` sauf l'exemple |
+| OUT | 🟢 | Deux scripts de même nom (perso + exemple) | Le perso gagne |
+
+### Idées de micro-gains (ajoutées au backlog)
+- Labo : un script lancé souvent -> proposé « à passer dans l'entonnoir » (compteur de lancements).
+- Labo : étape d'enchaînement « Script Labo » (scripts locaux seulement, jamais dans le JSON).
+
+---
+
 ## Itération 0.8.3 - 2026-11-30 : copie par-dessus dans le même dossier
 
 | Domaine | Amélioration / risque | Statut / prévention |
@@ -534,6 +561,8 @@ Repris et réordonné à chaque itération. Un point fait passe dans l'itératio
 | P3 | Nomenclature des AOV, des light groups et des render layers |
 | P2 | StandIn Tools : glisser-déposer de .ass sur la fenêtre = StandIns créés |
 | P3 | Glisser une carte d'outil dans la liste d'étapes (le clic droit existe déjà) |
+| P2 | Labo : compteur de lancements -> « candidat à l'entonnoir » |
+| P3 | Labo : étape d'enchaînement « Script Labo » (script local, référencé par nom) |
 | P3 | Dossiers récents aussi dans Shader Library et Path Mapper |
 
 ### Scripts / code
