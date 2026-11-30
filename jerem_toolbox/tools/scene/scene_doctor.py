@@ -633,6 +633,16 @@ def fix_tangled_shading(nodes):
     return shading.fix_tangled(nodes)
 
 
+def find_orphan_sgs():
+    from jerem_toolbox.core import shading
+    return shading.orphan_sgs()
+
+
+def fix_orphan_sgs(nodes):
+    from jerem_toolbox.core import shading
+    return sum(1 for sg in nodes if cmds.objExists(sg) and shading.repair_sg(sg))
+
+
 def find_no_uvs():
     """Meshes sans aucune UV : textures impossibles (sauf triplanaire)."""
     out = []
@@ -812,6 +822,11 @@ CHECKS = [
           help=u"Objets branchés à la fois en entier ET par face sur des shading groups (après un combine, "
                u"un duplicate, un import). Cause n°1 de « Connection not made » à l'assignation. La "
                u"réparation garde le par-face. Assign+ force une assignation quoi qu'il arrive."),
+    Check("orphan_sgs", u"Shading groups hors renderPartition", u"Géométrie", "warn",
+          find_orphan_sgs, fix_orphan_sgs, auto=True,
+          help=u"Shading groups qui ont perdu leur lien au renderPartition (souvent après un import ou "
+               u"un copier-coller) : Maya refuse d'y assigner quoi que ce soit (« cannot make assignment "
+               u"to 'X_SG' shader »). La réparation les rattache, sans rien changer d'autre."),
     Check("negative_scale", u"Scale négatif", u"Géométrie", "info",
           find_negative_scale, None,
           help=u"Objets miroirs (scale -1) : normales inversées possibles à l'export."),
@@ -838,7 +853,7 @@ CHECKS = [
 
 
 # outil qui regle chaque probleme (bouton « -> » dans la fenetre)
-TOOL_LINKS = {"tangled_shading": "assign_plus", "hierarchy": "scene_setup", "nomenclature": "settings", "ngons": "ngon_fixer", "missing_textures": "path_mapper", "non_tx": "tx_converter",
+TOOL_LINKS = {"orphan_sgs": "assign_plus", "tangled_shading": "assign_plus", "hierarchy": "scene_setup", "nomenclature": "settings", "ngons": "ngon_fixer", "missing_textures": "path_mapper", "non_tx": "tx_converter",
               "bad_colorspace": "texture_manager", "no_uvs": "uv_tools", "no_shader": "assign_plus",
               "duplicate_names": "renamer", "pasted": "renamer", "history": "model_check",
               "negative_scale": "model_check", "unloaded_refs": "path_mapper"}

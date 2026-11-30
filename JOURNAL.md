@@ -11,10 +11,10 @@ Format : une entrée par session, la plus récente en haut.
 ## EN ATTENTE (à relire en premier après une coupure)
 
 > Mémoire de travail qui survit aux coupures de session. Mise à jour à chaque itération.
-> Dernière mise à jour : v0.10.0 (Assign+), 2026-11-30.
+> Dernière mise à jour : v0.10.1 (Assign+ coûte que coûte), 2026-11-30.
 
 ### État
-- Version **0.10.0** sur `main` (Jérémie crée les tags / releases ; la session ne peut pas pousser de tags).
+- Version **0.10.1** sur `main` (Jérémie crée les tags / releases ; la session ne peut pas pousser de tags).
 - **38 outils + 18 actions rapides + 9 bascules de vue**, 9 catégories : Scène & Clean, Set Dress,
   Shading, Modeling & UV, Lighting, Pipeline, Labo 🧪 (+ Favoris, Récents).
 - **Rien n'a encore tourné dans Maya** : Jérémie commence ses tests (docs/TESTS.md, sections 1 à 13,
@@ -47,7 +47,8 @@ Format : une entrée par session, la plus récente en haut.
 - **Retours de test dans Maya** (priorité absolue -> versions 0.10.x de correction). Points fragiles
   annoncés : habillage des fenêtres cmds (boutons coupés ?), Grid Fill (flags selon version de Maya),
   sens de rotation UV Straighten, orientation de « Rendre la sélection », StandIn Tools (MtoA),
-  Assign+ sur son mesh `..._mesh2Shape` (HDRI2_SG : vérifier que ce n'est pas un SG de dôme).
+  Assign+ sur ses meshes `ChocolaterieBuilding_FakeInteriors_02_mesh2/4/5` -> HDRI2_SG : 0.10.0 a
+  ÉCHOUÉ (SG hors renderPartition, warning sans erreur) ; 0.10.1 = escalade vérifiée, à reconfirmer.
 - **Préfixes de nomenclature** (GEO_Rock, SH_Rock) : question posée, pas de réponse.
 - **Calques au-dessus du time slider** (ne rien coder avant son choix). Barre = `workspaceControl`
   docké au TimeSlider. Pistes : 1. États (snapshots lights / visibilité) en crans, clic = rappel,
@@ -69,6 +70,19 @@ Format : une entrée par session, la plus récente en haut.
 - P2 : paramètres par projet (JSON à côté de la scène) ; préfixes de nomenclature.
 - P2 : Assign+ glisser des textures de l'explorateur, pipette de shader ; Labo : compteur de lancements.
 - P2 : tests automatiques dans mayapy sur la scène Crash Test.
+
+---
+
+## 2026-11-30 (suite 15) - v0.10.1 : Assign+ avait échoué en vrai
+
+- Retour de Jérémie (premier test réel d'Assign+) : 3 meshes -> HDRI2_SG, « cannot make assignment
+  to 'HDRI2_SG' shader », 0 assigné. « Je t'ai dit que ça devait marcher coûte que coûte. »
+- Mes erreurs : j'ai supposé la cause côté MESH (instObjGroups) ; le message sur 3 meshes différents
+  désignait le SG (renderPartition perdu). Et je me fiais à l'absence d'exception alors que Maya ne
+  fait qu'un warning.
+- Correctif : escalade vérifiée (isMember) mesh -> SG -> nouveau SG -> reconstruction du mesh.
+  Simulation de Maya ajoutée à check.py ; l'ancien moteur échoue ces tests, le nouveau passe.
+- Testé : simulation hors Maya uniquement. À reconfirmer sur ses meshes (TESTS § 13.2b).
 
 ---
 

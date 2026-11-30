@@ -3,6 +3,24 @@
 Format : [version] - date. Sections : Ajouté / Modifié / Corrigé / Retiré.
 Versionnement : voir docs/CONVENTIONS.md.
 
+## [0.10.1] - 2026-11-30
+
+### Corrigé
+- **Assign+ échouait sur « cannot make assignment to 'HDRI2_SG' shader »** (retour de test de
+  Jérémie, 3 meshes, 0 assigné). Deux erreurs : la réparation ne visait que le MESH alors que le
+  fautif était le SHADING GROUP (plus rattaché au renderPartition) ; et Maya n'émet qu'un warning,
+  sans erreur, donc l'échec n'était pas détecté.
+  `force_assign` monte maintenant en escalade, en VÉRIFIANT l'appartenance au SG après chaque essai :
+  1. assignation normale ; 2. réparation du mesh ; 3. réparation du SG (verrou, renderPartition) ;
+  4. contournement : nouveau SG propre sur le même shader (surface, displacement, volume, AOV) ;
+  5. dernier recours (option, activée) : reconstruction du mesh (copie propre, même nom / position).
+
+### Ajouté
+- Scene Doctor : **Shading groups hors renderPartition** (réparation sûre, incluse dans « Tout réparer »).
+- Crash Test : `HDRI_Orphan_SHSG` + `Orphan_Target` pour reproduire ce cas.
+- `dev/check.py` : simulation de Maya (warning sans erreur) pour 4 cas : normal, SG hors
+  renderPartition, SG référencé cassé, mesh emmêlé. Vérifié : l'ancien moteur échoue ces tests.
+
 ## [0.10.0] - 2026-11-30
 
 ### Ajouté

@@ -29,6 +29,20 @@ Il complète les autres fichiers sans les répéter :
 
 ---
 
+## Itération 0.10.1 - 2026-11-30 : Assign+ coûte que coûte
+
+| Domaine | Amélioration / risque | Statut / prévention |
+|---|---|---|
+| OUT | Escalade vérifiée en 5 niveaux (mesh, SG, nouveau SG, reconstruction du mesh) | ✅ (simulé) 🧪 |
+| OUT | Scene Doctor : SG hors renderPartition (réparation sûre) | ✅ 🧪 |
+| CODE | Faux Maya dans `check.py` qui reproduit le warning sans erreur ; prouvé : l'ancien moteur échoue | ✅ |
+| OUT 🔴 -> ✅ | Faux succès : Maya avertit sans lever d'erreur | Plus jamais de succès sans `sets -isMember` |
+| OUT 🟠 | Reconstruction du mesh : change le noeud (connexions extérieures, contraintes, sets perso perdus) | Seulement si tout le reste a échoué ; pas sur les instances ni les objets avec enfants ; option décochable ; un Ctrl+Z |
+| OUT 🟠 | Nouveau SG : les AOV / attributs custom de l'ancien SG ne suivent pas tous | Surface / displacement / volume / aiSurface / aiVolume rebranchés ; dit dans le rapport |
+| DOC 🟠 | Leçon : « marche coûte que coûte » = tester les causes côté MESH ET côté SG | Les 4 cas sont dans `check.py` |
+
+---
+
 ## Itération 0.10.0 - 2026-11-30 : Assign+ (assignation forcée)
 
 ### Corrélation

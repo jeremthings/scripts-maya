@@ -196,6 +196,7 @@ si possible, une capture. Un outil qui passe tous ses scénarios peut perdre son
 | 13.5 | Sélectionne le SG d'un aiSkyDomeLight (ou la light) + un mesh | Refusé avec l'explication, rien de cassé | - |
 | 13.6 | Faces seulement (mode face) + un shader | Seulement ces faces changent | - |
 | 13.7 | Plus > Assign+ (sans fenêtre) | Même résultat, message dans le viewport | Clic droit sur la carte > raccourci clavier |
+| 13.2b | Scene Doctor : « Shading groups hors renderPartition » trouve `HDRI_Orphan_SHSG` ; NE répare PAS, assigne-le d'abord à `Orphan_Target` avec Assign+ | Assigné ; le rapport dit « shading group réparé » (rattaché au renderPartition) | C'est TON cas « cannot make assignment to 'HDRI2_SG' shader » |
 | 13.8 | Mesh référencé + shader | Message « référencé : corrige dans le fichier source » | - |
 
 ## Après les tests

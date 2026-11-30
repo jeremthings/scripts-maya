@@ -12,7 +12,8 @@ Groupes crees (un par famille de tests) :
     TEST_UV            bande aux UV courbes (arc), a redresser
     TEST_Modeling      cylindre a capuchons n-gons, forme en L, sphere trouee (Grid Fill)
     TEST_Shading       shaders + textures introuvables + colorspace suspect, batiment pour la pluie,
-                       Tangled_Box (assignation emmelee : « Connection not made »)
+                       Tangled_Box (assignation emmelee), HDRI_Orphan_SG + Orphan_Target (SG hors
+                       renderPartition : « cannot make assignment to 'X_SG' shader »)
     TEST_Lighting      deux area lights
 """
 from __future__ import print_function
@@ -209,6 +210,13 @@ def build(new_scene=True):
         cmds.connectAttr(tshape + ".instObjGroups[0]", wood_sg + ".dagSetMembers", nextAvailable=True)
     except RuntimeError:
         pass
+    # SG « orphelin » : hors renderPartition (reproduit « cannot make assignment to 'X_SG' shader »)
+    orphan, orphan_sg = _shader("HDRI_Orphan_SH", (0.2, 0.5, 0.9))
+    for plug in cmds.listConnections(orphan_sg + ".partition", plugs=True, source=False) or []:
+        cmds.disconnectAttr(orphan_sg + ".partition", plug)
+    victim = cmds.polySphere(name="Orphan_Target")[0]
+    cmds.move(-18, 1, 0, victim)
+    cmds.parent(victim, shg)
 
     # ------------------------------------------------------------- Lighting
     lg = _grp("TEST_Lighting", (1.0, 0.85, 0.0))

@@ -54,9 +54,14 @@ def show():
                                         tip=u"Assigne ; si Maya refuse, répare puis réassigne. Un seul Ctrl+Z."))
             self.repair = QtWidgets.QCheckBox(u"Réparer si Maya refuse (connexions fantômes, verrous, lambert1)")
             self.repair.setChecked(True)
+            self.rebuild = QtWidgets.QCheckBox(u"Dernier recours : reconstruire le mesh (copie propre, même nom)")
+            self.rebuild.setChecked(True)
+            self.rebuild.setToolTip(u"Seulement si tout le reste a échoué : le mesh est remplacé par une copie "
+                                    u"propre (même nom, parent, position, UV). Pas sur les instances.")
             self.from_tex = QtWidgets.QCheckBox(u"Textures seules : créer un aiStandardSurface")
             self.from_tex.setChecked(True)
             layout.addWidget(self.repair)
+            layout.addWidget(self.rebuild)
             layout.addWidget(self.from_tex)
             self.report = QtWidgets.QListWidget()
             self.report.addItem(u"Le détail de la dernière assignation s'affichera ici.")
@@ -103,7 +108,8 @@ def show():
 
         def _assign(self):
             msg, level, report = shading.assign(repair=self.repair.isChecked(),
-                                                create_from_textures=self.from_tex.isChecked())
+                                                create_from_textures=self.from_tex.isChecked(),
+                                                rebuild=self.rebuild.isChecked())
             self._show_report(report)
             self.status(msg, level)
 

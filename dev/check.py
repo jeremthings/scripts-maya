@@ -512,6 +512,113 @@ for _paths, _want in ((["/t/Rock_BaseColor.1001.png", "/t/Rock_Roughness.1001.pn
 check(SH.texture_kind("/t/Wall_Normal.png") == "normal" and SH.texture_kind("/t/Wall_BaseColor.png") == "basecolor",
       "type de texture")
 
+# 4p. NON-REGRESSION v0.10.1 : Assign+ doit assigner COÛTE QUE COÛTE (cas réel de Jérémie :
+#     « cannot make assignment to 'HDRI2_SG' shader » = warning SANS erreur, SG hors renderPartition)
+class _FakeCmds(object):
+    def __init__(self, sg_in_partition=True, sg_referenced=False, shape_broken=False):
+        self.members = {}
+        self.partition = {"HDRI2_SG": sg_in_partition}
+        self.referenced = {"HDRI2_SG": sg_referenced}
+        self.shape_broken = shape_broken
+        self.warnings = []
+        self.created = []
+
+    def nodeType(self, n):
+        return {"HDRI2_SG": "shadingEngine", "HDRI2": "aiStandardSurface"}.get(n.split(".")[0], "mesh")
+
+    def listRelatives(self, *a, **k):
+        return []
+
+    def listConnections(self, plug, **k):
+        if k.get("connections") and self.shape_broken and "Shape" in plug:
+            return [plug + ".instObjGroups[0]", "HDRI2_SG.dagSetMembers[0]"]   # connexion emmêlée
+        if plug.endswith(".surfaceShader"):
+            return ["HDRI2.outColor"] if k.get("plugs") else ["HDRI2"]
+        if plug.endswith(".partition"):
+            return ["renderPartition"] if self.partition.get(plug.split(".")[0]) else []
+        return []
+
+    def getClassification(self, t):
+        return ["shader/surface"]
+
+    def sets(self, *a, **k):
+        if k.get("isMember"):
+            return all(i in self.members.get(k["isMember"], set()) for i in a[0])
+        if k.get("empty"):
+            name = k.get("name", "newSG")
+            self.created.append(name)
+            self.partition[name] = True
+            return name
+        sg = k["forceElement"]
+        items = a[0] if isinstance(a[0], list) else [a[0]]
+        if not self.partition.get(sg, True) or (self.shape_broken and sg != "initialShadingGroup"
+                                                and not getattr(self, "repaired", False)):
+            self.warnings.append("cannot make assignment to '%s' shader" % sg)
+            return None                                   # warning, AUCUNE erreur (comme Maya)
+        for m in self.members.values():
+            m.difference_update(items)
+        self.members.setdefault(sg, set()).update(items)
+
+    def referenceQuery(self, n, **k):
+        return self.referenced.get(n, False)
+
+    def lockNode(self, *a, **k):
+        return [False]
+
+    def setAttr(self, *a, **k):
+        pass
+
+    def disconnectAttr(self, *a):
+        self.repaired = True
+
+    def partition_(self, sg, add=None):
+        self.partition[sg] = True
+
+    def attributeQuery(self, attr, node=None, exists=False):
+        return attr == "surfaceShader"
+
+    def connectAttr(self, *a, **k):
+        pass
+
+    def duplicate(self, *a, **k):
+        return None
+
+
+def _run_escalade(**kw):
+    import types
+    fake = _FakeCmds(**kw)
+    mod = types.ModuleType("maya.cmds")
+    for _a in dir(fake):
+        if not _a.startswith("__"):
+            setattr(mod, _a, getattr(fake, _a))
+    mod.partition = fake.partition_
+    _maya = sys.modules.get("maya")
+    _old = sys.modules.get("maya.cmds")
+    sys.modules["maya.cmds"] = mod
+    if _maya is not None:
+        _old_attr = getattr(_maya, "cmds", None)
+        _maya.cmds = mod
+    try:
+        _rep = []
+        _res = SH.force_assign(["|Choco_mesh2Shape", "|Choco_mesh5Shape"], "HDRI2_SG", True, _rep, rebuild=False)
+    finally:
+        sys.modules["maya.cmds"] = _old
+        if _maya is not None:
+            _maya.cmds = _old_attr
+    return _res, _rep, fake
+
+
+(_ok, _fx, _fail), _rep, _fk = _run_escalade(sg_in_partition=False)
+check(not _fail and _ok + _fx == 2 and _fk.partition["HDRI2_SG"],
+      "ASSIGN+ SG hors renderPartition : doit réparer le SG et assigner (%r %r)" % ((_ok, _fx, _fail), _rep))
+(_ok, _fx, _fail), _rep, _fk = _run_escalade(sg_in_partition=False, sg_referenced=True)
+check(not _fail and _ok + _fx == 2 and _fk.created,
+      "ASSIGN+ SG référencé et cassé : doit contourner par un nouveau SG (%r %r)" % ((_ok, _fx, _fail), _rep))
+(_ok, _fx, _fail), _rep, _fk = _run_escalade(shape_broken=True)
+check(not _fail and _ok + _fx == 2, "ASSIGN+ mesh emmêlé : doit réparer le mesh et assigner (%r)" % (_rep,))
+(_ok, _fx, _fail), _rep, _fk = _run_escalade()
+check(_ok == 2 and not _fx and not _fail, "ASSIGN+ cas normal : assigné du premier coup")
+
 # 5. depot public : aucun chemin studio / donnee perso
 import re  # noqa: E402
 FORBIDDEN = re.compile(r"(/s/prods|[A-Z]:[\\/]+VFXBOX|vfxbox/tmp|Dams_joe|sgtk|@gmail\.com)", re.I)

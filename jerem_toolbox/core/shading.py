@@ -249,13 +249,124 @@ def repair_shape(shape, report=None):
     return cut
 
 
-def force_assign(targets, sg, repair=True, report=None):
-    """Assigne `sg` aux cibles (objets, shapes ou faces), quoi qu'il arrive.
-
-    Retourne (ok, réparés, échecs) ; report reçoit le détail lisible.
-    À appeler dans un undo_chunk (assign() le fait pour l'interface).
-    """
+def is_assigned(items, sg):
+    """VÉRIFIE que les éléments sont vraiment dans le SG (Maya n'émet parfois qu'un warning
+    « cannot make assignment » sans lever d'erreur : on ne se fie jamais au silence)."""
     import maya.cmds as cmds
+    try:
+        return bool(cmds.sets(items, isMember=sg))
+    except (RuntimeError, ValueError):
+        return False
+
+
+def _try(items, sg):
+    import maya.cmds as cmds
+    try:
+        cmds.sets(items, edit=True, forceElement=sg)
+    except (RuntimeError, ValueError) as e:
+        return False, u"%s" % e
+    return is_assigned(items, sg), u"refusé sans erreur (warning « cannot make assignment »)"
+
+
+def repair_sg(sg, report=None):
+    """Remet un shading group en état de recevoir des objets : déverrouillé, renderable,
+    rattaché au renderPartition (un SG importé / copié le perd souvent -> « cannot make assignment »)."""
+    import maya.cmds as cmds
+    report = report if report is not None else []
+    if cmds.referenceQuery(sg, isNodeReferenced=True):
+        report.append(u"%s est référencé : on ne peut pas le réparer, contournement" % sg)
+        return False
+    try:
+        if cmds.lockNode(sg, query=True, lock=True)[0]:
+            cmds.lockNode(sg, lock=False)
+            report.append(u"%s : déverrouillé" % sg)
+    except RuntimeError:
+        pass
+    parts = cmds.listConnections(sg + ".partition", source=False, destination=True) or []
+    if "renderPartition" not in parts:
+        try:
+            cmds.partition(sg, add="renderPartition")
+            report.append(u"%s : rattaché au renderPartition (il ne l'était plus)" % sg)
+        except RuntimeError as e:
+            report.append(u"%s : renderPartition impossible (%s)" % (sg, e))
+            return False
+    return True
+
+
+def clone_sg(sg, report=None):
+    """Nouveau shading group PROPRE branché sur les mêmes shaders (surface, displacement, volume,
+    AOV Arnold) : contourne un SG cassé / référencé sans changer le rendu."""
+    import maya.cmds as cmds
+    from jerem_toolbox.core import nomenclature
+    report = report if report is not None else []
+    shaders = cmds.listConnections(sg + ".surfaceShader", source=True, destination=False, plugs=True) or []
+    name = nomenclature.sg_name(shaders[0].split(".")[0]) if shaders else sg + "_fixed"
+    new = cmds.sets(renderable=True, noSurfaceShader=True, empty=True, name=name)
+    for attr in ("surfaceShader", "displacementShader", "volumeShader", "aiSurfaceShader", "aiVolumeShader"):
+        if not cmds.attributeQuery(attr, node=sg, exists=True) or \
+                not cmds.attributeQuery(attr, node=new, exists=True):
+            continue
+        src = cmds.listConnections("%s.%s" % (sg, attr), source=True, destination=False, plugs=True) or []
+        if src:
+            cmds.connectAttr(src[0], "%s.%s" % (new, attr), force=True)
+    report.append(u"%s refusait les objets : nouveau shading group propre %s, même shader" % (sg, new))
+    return new
+
+
+def rebuild_mesh(shape, report=None):
+    """DERNIER RECOURS : remplace le mesh par une copie propre (même nom, parent, position,
+    géométrie, UV). Retourne la nouvelle shape, ou None si impossible (instances, enfants...)."""
+    import maya.cmds as cmds
+    report = report if report is not None else []
+    tr = (cmds.listRelatives(shape, parent=True, fullPath=True) or [None])[0]
+    if not tr or len(cmds.listRelatives(shape, allParents=True) or []) > 1:
+        return None                                    # instance : on ne touche pas
+    if cmds.listRelatives(tr, children=True, type="transform"):
+        return None                                    # a des enfants : trop risqué
+    name = tr.split("|")[-1]
+    parent = (cmds.listRelatives(tr, parent=True, fullPath=True) or [None])[0]
+    dup = cmds.duplicate(tr, returnRootsOnly=True, name=name + "_jtbRebuild")[0]
+    dup = cmds.ls(dup, long=True)[0]
+    dshape = (cmds.listRelatives(dup, shapes=True, fullPath=True, noIntermediate=True) or [None])[0]
+    if not dshape:
+        cmds.delete(dup)
+        return None
+    for src, dst in zip(*[iter(cmds.listConnections(dshape, plugs=True, connections=True, source=False,
+                                                    destination=True, type="shadingEngine") or [])] * 2):
+        try:
+            cmds.disconnectAttr(src, dst)
+        except RuntimeError:
+            pass
+    cmds.delete(tr)
+    dup = cmds.rename(dup, name)
+    if parent and cmds.objExists(parent):
+        cur = cmds.listRelatives(dup, parent=True, fullPath=True)
+        if not cur or cur[0] != parent:
+            dup = cmds.parent(dup, parent)[0]
+    dup = cmds.ls(dup, long=True)[0]
+    new_shape = cmds.listRelatives(dup, shapes=True, fullPath=True, noIntermediate=True)[0]
+    try:
+        cmds.rename(new_shape, name + "Shape")
+        new_shape = cmds.listRelatives(dup, shapes=True, fullPath=True, noIntermediate=True)[0]
+    except RuntimeError:
+        pass
+    report.append(u"%s : mesh reconstruit (copie propre, même nom / position)" % name)
+    return new_shape
+
+
+def force_assign(targets, sg, repair=True, report=None, rebuild=True):
+    """Assigne `sg` aux cibles (objets, shapes ou faces), COÛTE QUE COÛTE, en escalade, avec
+    VÉRIFICATION réelle après chaque essai :
+
+        1. assignation normale
+        2. réparation du MESH   (verrous, connexions de shading fantômes / emmêlées, lambert1)
+        3. réparation du SG     (verrou, renderPartition perdu)
+        4. contournement du SG  (nouveau SG propre sur le même shader)
+        5. reconstruction du MESH (copie propre, même nom) - si rebuild=True
+
+    Retourne (ok, réparés, échecs). Le rapport dit quel niveau a marché.
+    À appeler dans un undo_chunk.
+    """
     report = report if report is not None else []
     problem = surface_problem(sg)
     if problem:
@@ -265,29 +376,55 @@ def force_assign(targets, sg, repair=True, report=None):
     for t in targets:
         shape = _shape_and_comps(t)
         by_shape.setdefault(shape, []).append(t if ".f[" in t else shape)
+    state = {"sg_repaired": False, "clone": None}
     for shape, items in by_shape.items():
-        try:
-            cmds.sets(items, edit=True, forceElement=sg)
+        label = shape.split("|")[-1]
+        done, why = _try(items, sg)
+        if done:
             ok += 1
             continue
-        except (RuntimeError, ValueError) as e:
-            first = u"%s" % e
+        first = why.strip().splitlines()[-1][:140] if why else u""
         if not repair:
             failed.append((shape, first))
             continue
+        steps = []
+        # 2. le mesh
         try:
             repair_shape(shape, report)
-            cmds.sets(items, edit=True, forceElement=sg)
+            done, why = _try(items, sg)
+            steps.append(u"mesh réparé")
+        except RuntimeError as e:
+            why = u"%s" % e
+        # 3. le shading group
+        if not done and not state["sg_repaired"]:
+            state["sg_repaired"] = True
+            if repair_sg(sg, report):
+                done, why = _try(items, sg)
+                steps.append(u"shading group réparé")
+        # 4. contourner le shading group
+        target_sg = sg
+        if not done:
+            if state["clone"] is None:
+                state["clone"] = clone_sg(sg, report)
+            target_sg = state["clone"]
+            done, why = _try(items, target_sg)
+            steps.append(u"nouveau shading group %s" % target_sg)
+        # 5. reconstruire le mesh
+        if not done and rebuild and ".f[" not in " ".join(items):
+            new_shape = rebuild_mesh(shape, report)
+            if new_shape:
+                done, why = _try([new_shape], target_sg)
+                steps.append(u"mesh reconstruit")
+        if done:
             fixed += 1
-            report.append(u"%s : réparé puis assigné (Maya refusait : %s)" % (
-                shape.split("|")[-1], first.strip().splitlines()[-1][:120]))
-        except (RuntimeError, ValueError) as e:
-            failed.append((shape, u"%s" % e))
-            report.append(u"%s : ÉCHEC - %s" % (shape.split("|")[-1], e))
+            report.append(u"%s : ASSIGNÉ après %s (Maya refusait : %s)" % (label, u" + ".join(steps), first))
+        else:
+            failed.append((shape, why))
+            report.append(u"%s : ÉCHEC après %s - %s" % (label, u" + ".join(steps) or u"essai", why))
     return ok, fixed, failed
 
 
-def assign(sel=None, repair=True, create_from_textures=True):
+def assign(sel=None, repair=True, create_from_textures=True, rebuild=True):
     """Assign+ : la sélection (textures / shader / SG + meshes / faces) -> assignation forcée.
 
     Retourne (message, niveau, rapport). Un seul Ctrl+Z.
@@ -318,7 +455,7 @@ def assign(sel=None, repair=True, create_from_textures=True):
             return (u"Sélectionne aussi un shader, un shading group ou des textures (Hypershade).", "warn",
                     report)
         try:
-            ok, fixed, failed = force_assign(targets, sg, repair, report)
+            ok, fixed, failed = force_assign(targets, sg, repair, report, rebuild)
         except ValueError as e:
             return (u"Refusé : %s." % e, "error", report)
     n = ok + fixed
@@ -329,6 +466,20 @@ def assign(sel=None, repair=True, create_from_textures=True):
 
 
 # =========================================================================== diagnostic
+def orphan_sgs():
+    """Shading groups (non référencés) qui ne sont plus dans le renderPartition : Maya refuse
+    d'y assigner quoi que ce soit (« cannot make assignment to 'X_SG' shader »)."""
+    import maya.cmds as cmds
+    out = []
+    for sg in cmds.ls(type="shadingEngine") or []:
+        if sg in DEFAULT_SGS or cmds.referenceQuery(sg, isNodeReferenced=True):
+            continue
+        if "renderPartition" not in (cmds.listConnections(sg + ".partition", source=False,
+                                                          destination=True) or []):
+            out.append(sg)
+    return out
+
+
 def tangled_shapes(shapes=None):
     """Shapes dont l'assignation est emmêlée : branchées à la fois en entier ET par face, ou
     branchées vers un shading group par une connexion qui ne correspond à aucune face."""
