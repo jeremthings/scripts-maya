@@ -1,0 +1,38 @@
+{
+  "name": "Avant rendu",
+  "description": "Avant de lancer un rendu local ou ferme.",
+  "items": [
+    {
+      "text": "Toutes les textures sont trouvées",
+      "check": "missing_textures"
+    },
+    {
+      "text": "Colorspaces cohérents (données en Raw, couleurs en sRGB/ACEScg)",
+      "check": "bad_colorspace"
+    },
+    {
+      "text": "Aucun objet sans shader (lambert1)",
+      "check": "no_shader"
+    },
+    {
+      "text": ".tx générés (TX Converter)",
+      "check": ""
+    },
+    {
+      "text": "Caméra de rendu, résolution et frame range vérifiés",
+      "check": ""
+    },
+    {
+      "text": "Light groups AOV réglés (Light Tools)",
+      "check": ""
+    },
+    {
+      "text": "Objets cachés assumés",
+      "check": "hidden"
+    },
+    {
+      "text": "Scène sauvée",
+      "check": "scene_saved"
+    }
+  ]
+}

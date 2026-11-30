@@ -1,0 +1,42 @@
+{
+  "name": "Réception d'une scène",
+  "description": "À faire dès qu'on ouvre une scène venue d'ailleurs (client, autre studio, autre département).",
+  "items": [
+    {
+      "text": "Lire le Script Editor : aucune erreur bloquante à l'ouverture",
+      "check": ""
+    },
+    {
+      "text": "Aucun script node suspect (virus Maya)",
+      "check": "suspect_scripts"
+    },
+    {
+      "text": "Aucun noeud inconnu (plugin absent)",
+      "check": "unknown_nodes"
+    },
+    {
+      "text": "Plugins requis inconnus retirés",
+      "check": "unknown_plugins"
+    },
+    {
+      "text": "Pas de restes Turtle",
+      "check": "turtle"
+    },
+    {
+      "text": "Toutes les textures sont trouvées",
+      "check": "missing_textures"
+    },
+    {
+      "text": "Unités (cm) et axe vertical (Y) vérifiés",
+      "check": ""
+    },
+    {
+      "text": "Références toutes chargées",
+      "check": "unloaded_refs"
+    },
+    {
+      "text": "Save +1 avant de commencer à travailler",
+      "check": "scene_saved"
+    }
+  ]
+}

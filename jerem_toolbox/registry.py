@@ -1,0 +1,424 @@
+# -*- coding: utf-8 -*-
+"""
+REGISTRE DES OUTILS - la seule liste a modifier pour ajouter / retirer un outil.
+
+Aucun import Maya ici : ce fichier est aussi lu par dev/gen_docs.py pour
+generer docs/TOOLS.md, donc la doc et l'UI disent toujours la meme chose.
+
+Ajouter un outil
+----------------
+1. Ecrire le module dans jerem_toolbox/tools/<categorie>/<mon_outil>.py
+   avec une fonction d'entree (show / run ...).
+2. Ajouter un Tool(...) dans TOOLS ci-dessous.
+3. (Optionnel) une icone resources/icons/<icon>.png  (dev/gen_icons.py).
+4. python dev/gen_docs.py  pour regenerer la doc.
+5. Noter le changement dans CHANGELOG.md.
+
+Niveaux (pastille de couleur dans l'UI)
+---------------------------------------
+    safe   : ne detruit rien (lecture, selection, creation)
+    edit   : modifie la scene, annulable (Ctrl+Z)
+    danger : supprime / fusionne des noeuds -> sauvegarder avant
+"""
+
+
+class Category(object):
+    def __init__(self, id, name, color, icon, tagline):
+        self.id = id
+        self.name = name
+        self.color = color
+        self.icon = icon
+        self.tagline = tagline
+
+
+class Tool(object):
+    def __init__(self, id, name, category, module, entry, icon,
+                 short, when, how, level="edit", notes="", origin="",
+                 quick=False, keywords=""):
+        self.id = id
+        self.name = name
+        self.category = category
+        self.module = module          # chemin python complet
+        self.entry = entry            # fonction appelee au clic
+        self.icon = icon
+        self.short = short            # 1 ligne : ce que ca fait
+        self.when = when              # quand l'utiliser (langage artiste)
+        self.how = how                # comment, etape par etape
+        self.level = level            # safe | edit | danger
+        self.notes = notes            # pieges / limites
+        self.origin = origin          # scripts d'origine (tracabilite)
+        self.quick = quick            # bouton dans la barre d'actions rapides
+        self.keywords = keywords      # mots en plus pour la recherche
+
+    @property
+    def dotted(self):
+        return "{}.{}".format(self.module, self.entry)
+
+
+T = "jerem_toolbox.tools."
+
+CATEGORIES = [
+    Category("scene", u"Scène & Clean", "#4FC1A6", "cat_scene",
+             u"Diagnostiquer et nettoyer une scène, renommer proprement."),
+    Category("setdress", u"Set Dress", "#E5A54B", "cat_setdress",
+             u"Ranger, grouper, poser, disperser et aligner les assets."),
+    Category("shading", u"Shading", "#C678DD", "cat_shading",
+             u"Reconstruire les shaders Arnold, contrôler textures et colorspaces."),
+    Category("lighting", u"Lighting", "#E5C07B", "cat_lighting",
+             u"Poser, disperser et régler les lights rapidement."),
+    Category("pipeline", u"Pipeline", "#61AFEF", "cat_pipeline",
+             u"Sauver, exporter, organiser, checklists de livraison."),
+]
+
+TOOLS = [
+    # ===================================================================== SCENE
+    Tool("scene_doctor", "Scene Doctor", "scene",
+         T + "scene.scene_doctor", "show", "scene_doctor",
+         short=u"Scanne la scène, liste les problèmes et les répare en un clic.",
+         when=u"À l'ouverture d'une scène reçue, après un import FBX/ABC, et "
+              u"TOUJOURS avant une livraison ou un envoi en rendu.",
+         how=u"1. La fenêtre analyse la scène à l'ouverture ([Analyser] pour relancer) : "
+             u"chaque contrôle affiche OK ou son nombre de problèmes (orange = à voir, "
+             u"rouge = à corriger).\n"
+             u"2. Clique une ligne pour lire l'explication et la liste des objets, "
+             u"[Sélectionner] pour les retrouver dans Maya.\n"
+             u"3. Coche ce que tu veux réparer puis [Réparer les cochés], "
+             u"ou [Tout réparer (sûr)] pour les corrections sans risque.",
+         level="edit",
+         notes=u"Les contrôles 'rapport' (objets sans shader, scale négatif, objets cachés, "
+               u"textures manquantes...) ne modifient rien : ils te montrent où regarder. "
+               u"Option : limiter l'analyse à la sélection.",
+         origin=u"scene_cleanup.py, bandeau 'Bye Bye les NODES / pasted__ / OPTI', "
+                u"remove_doubles.py, fix_shape_names.py, nettoyage du KB3D builder",
+         quick=True, keywords="clean nettoyer unknown pasted namespace vide history"),
+    Tool("renamer", "Renamer", "scene",
+         T + "scene.renamer", "show", "renamer",
+         short=u"Renommer en lot avec aperçu : préfixe, suffixe, chercher/remplacer, "
+               u"numérotation, nettoyage des noms FBX.",
+         when=u"Après un import (pasted__, FBXASC, Barrel1, Barrel2...), ou pour "
+              u"mettre un set aux conventions avant livraison.",
+         how=u"1. Sélectionne les objets (rien = toute la scène pour le nettoyage).\n"
+             u"2. Remplis les champs : l'aperçu montre AVANT -> APRÈS en direct.\n"
+             u"3. [Appliquer]. Un seul Ctrl+Z annule tout.",
+         level="edit",
+         notes=u"Les noeuds référencés et les noeuds par défaut de Maya ne sont jamais touchés.",
+         origin=u"prefix_suffix.py, remove_doubles.py, fix_shape_names.py, nettoyage FBXASC du BMS builder",
+         keywords="rename prefix suffix numero shape fbxasc pasted"),
+    Tool("scene_setup", "Scene Setup", "scene",
+         T + "scene.scene_setup", "show", "scene_setup",
+         short=u"Crée la hiérarchie de groupes standard (presets JSON éditables).",
+         when=u"Au tout début d'une scène, ou pour ranger une scène reçue en vrac.",
+         how=u"Choisis un preset (Shot VFX, ToDelete, Set Dress...) puis [Créer]. "
+             u"Les groupes déjà présents sont gardés. [Éditer les presets] ouvre "
+             u"le dossier des JSON pour créer les tiens.",
+         level="safe",
+         origin=u"workflow/scene_setup.py + scene_setup.json, ToDeleteGrp (hello3)",
+         keywords="hierarchie groupes outliner todelete"),
+
+    # ===================================================================== SET DRESS
+    Tool("setdress_organizer", "SetDress Organizer", "setdress",
+         T + "setdress.setdress_organizer", "show", "setdress_organizer",
+         short=u"Range un set automatiquement : groupes vides, historique, noms, "
+               u"hiérarchie, meshes isolés, tri. Onglet Lighting pour les lights.",
+         when=u"Quand un set dress est fini mais en vrac dans l'outliner, avant "
+              u"de le livrer au lighting ou de le publier.",
+         how=u"1. Sélectionne le groupe du set (la 'cible', jamais renommée).\n"
+             u"2. Onglet SetDress > [AUTO : Analyser, Renommer & Organiser].\n"
+             u"3. Les actions manuelles permettent de regrouper par famille, "
+             u"renuméroter 01, 02... sans trous.\n"
+             u"4. Onglet Lighting > [AUTO LIGHTING] renomme et trie les lights.",
+         level="danger",
+         notes=u"Supprime les groupes vides et l'historique : sauvegarde avant. "
+               u"Coche 'Verrouiller la cible' pour travailler dans un groupe précis.",
+         origin=u"SetDress & Lighting Toolbox v2.3 (hello3)",
+         keywords="ranger organiser outliner hierarchie tri renommer lights"),
+    Tool("group_per_asset", "Group per Asset", "setdress",
+         T + "setdress.group_per_asset", "show", "group_per_asset",
+         short=u"Met chaque mesh dans son propre groupe <nom>_grp, le tout sous une racine.",
+         when=u"Après l'import d'un kit FBX où tous les meshes arrivent à plat.",
+         how=u"Lance l'outil, donne le nom du groupe racine (mémorisé), valide. "
+             u"Relançable sans risque : ce qui est déjà rangé n'est pas touché.",
+         level="edit",
+         notes=u"Ne touche jamais aux shaders ni aux assignations par face : DAG seulement.",
+         origin=u"maya_group_assets 1.0 (hello2)",
+         keywords="grouper grp racine kit import"),
+    Tool("transform_tools", "Transform Tools", "setdress",
+         T + "setdress.transform_tools", "show", "transform_tools",
+         short=u"Pivots, freeze, lock, random T/R/S, offset, poser au sol / sur une "
+               u"surface, instances, sélection par nom ou par shader.",
+         when=u"En permanence pendant le set dress : c'est la boîte à gestes rapides.",
+         how=u"Chaque onglet = une famille de gestes. Sélectionne, clique. "
+             u"Les randoms ont une graine (seed) : même seed = même résultat.",
+         level="edit",
+         origin=u"pivots/*, lock/unlock, ungroup, scatter_randomize, batch_offset, "
+                u"match_transform, to_instances, select_by_meshname, select_by_shader, "
+                u"Snap to Surface (hello3)",
+         quick=False,
+         keywords="pivot freeze lock random scale rotate snap sol surface instance offset select"),
+    Tool("asset_layout", "Asset Layout", "setdress",
+         T + "setdress.asset_layout", "show", "asset_layout",
+         short=u"Aligne les assets en ligne pour les reviewer un par un, puis restaure.",
+         when=u"Pour vérifier un kit (shaders, noms, échelle) asset par asset, "
+              u"ou préparer une planche de présentation.",
+         how=u"Sélectionne plusieurs groupes (ou UN groupe = ses enfants). "
+             u"[Aligner] les pose bord à bord. [<] [>] cadre l'asset précédent / suivant. "
+             u"[Restaurer] remet tout à sa place d'origine.",
+         level="edit",
+         origin=u"Maya Prep -> Asset Layout v1.0 (hello3)",
+         keywords="review aligner planche layout kit"),
+    Tool("color_tags", "Color Tags", "setdress",
+         T + "setdress.color_tags", "show", "color_tags",
+         short=u"Colore objets et groupes (viewport + outliner) pour s'y retrouver.",
+         when=u"Pour repérer visuellement des familles d'assets, ce qui est à "
+              u"refaire, ce qui est validé.",
+         how=u"Sélectionne, clique une couleur de la palette. [Random] = une couleur "
+             u"par objet. [Reset] enlève les couleurs.",
+         level="safe",
+         origin=u"Group Color (hello3)",
+         keywords="couleur outliner wireframe palette"),
+
+    # ===================================================================== SHADING
+    Tool("texture_builder", "Arnold Texture Builder", "shading",
+         T + "shading.texture_builder", "launch", "texture_builder",
+         short=u"Construit un aiStandardSurface par jeu de textures d'un dossier, "
+               u"avec colorspaces justes et correcteurs exposés.",
+         when=u"Quand tu as un dossier de textures (Substance, kit acheté, "
+              u"Megascans...) et une scène avec des matériaux FBX à remplacer.",
+         how=u"1. Choisis le dossier de textures.\n"
+             u"2. La fenêtre liste chaque matériau trouvé, avec ses maps et son état "
+             u"(couleur = verre, émissif, coulures...).\n"
+             u"3. Choisis le colorspace des maps couleur (sRGB / ACEScg) et le mode "
+             u"(mettre à jour / recréer / ignorer).\n"
+             u"4. [Construire] : basecolor -> aiColorCorrect, roughness/metal -> aiRange, "
+             u"normal -> aiNormalMap, verre et émissifs gérés.",
+         level="edit",
+         notes=u"Les maps couleur sont en sRGB (ou ACEScg), tout le reste en Raw. "
+               u"Peut aussi générer les .tx (maketx de MtoA).",
+         origin=u"KB3D -> Arnold Shader Builder v1.4 (hello2) ; remplace les "
+                u"'Substance Painter -> Arnold' v1 à FINAL (hello1), mega2mat, connect_textures",
+         keywords="shader arnold aistandardsurface textures substance megascans colorspace udim"),
+    Tool("material_unifier", "Material Unifier", "shading",
+         T + "shading.material_unifier", "main", "material_unifier",
+         short=u"Nettoie les matériaux après un import FBX : noms canoniques, fusion "
+               u"des doublons (Wood1, Wood2... -> Wood), puis construction Arnold.",
+         when=u"Après un import FBX qui a dupliqué les matériaux "
+              u"(lambert12, Metal_panel3, FBXASC045...).",
+         how=u"1. Onglet NETTOYAGE : chaque ligne propose un nom propre (modifiable, "
+             u"[alt] fait défiler les autres candidats). Deux lignes au même nom "
+             u"seront fusionnées.\n"
+             u"2. [Appliquer] : un matériau + un SG par nom, faces réassignées.\n"
+             u"3. Onglet CONSTRUCTION (optionnel) : shaders Arnold depuis un dossier "
+             u"parent de textures (sous-dossiers UVmapping / Triplanar / Baked / Mask).",
+         level="danger",
+         notes=u"Fusionne et supprime des matériaux : sauvegarde avant. Un seul Ctrl+Z pour tout le nettoyage.",
+         origin=u"BMS -> Maya Shader Builder v1.4 (hello2)",
+         keywords="fbx doublons materiaux fusion merge unify nettoyage"),
+    Tool("texture_manager", "Texture & Colorspace Manager", "shading",
+         T + "shading.texture_manager", "show", "texture_manager",
+         short=u"Tableau de tous les file nodes : chemin, fichier manquant, colorspace, "
+               u"UDIM, filtre. Correction en lot + repath.",
+         when=u"Avant un rendu, après un déplacement de textures, ou quand le "
+              u"rendu a des couleurs délavées / trop contrastées (mauvais colorspace).",
+         how=u"1. [Rafraîchir] : une ligne par texture (rouge = fichier introuvable, "
+             u"orange = colorspace suspect).\n"
+             u"2. [Colorspace AUTO] : couleur -> sRGB/ACEScg, données -> Raw "
+             u"(d'après le nom du fichier).\n"
+             u"3. Repath : remplace une partie du chemin sur la sélection.\n"
+             u"4. Boutons UDIM / filtre / Alpha is Luminance sur les lignes cochées.",
+         level="edit",
+         origin=u"colorspace_batch.py, colorspace_wish.py, setup_filenodes.py, "
+                u"set_udim.py, convert_paths.py",
+         quick=False,
+         keywords="colorspace srgb raw acescg repath chemin manquant udim file node"),
+    Tool("roughness_gamma", "Roughness Gamma", "shading",
+         T + "shading.roughness_gamma", "launch", "roughness_gamma",
+         short=u"Monte / baisse la roughness des shaders sélectionnés en un clic "
+               u"(gamma de l'aiColorCorrect).",
+         when=u"En lookdev, quand tout est trop brillant ou trop mat.",
+         how=u"Sélectionne des meshes ou des groupes. Slider = gamma absolu, "
+             u"[x1.25] [/1.25] = relatif (garde les écarts entre shaders), [Reset 1.0].",
+         level="edit",
+         notes=u"Gamma > 1 = plus rough. Ne crée ni ne supprime rien.",
+         origin=u"Maya Prep -> Roughness Gamma v1.0 (hello3)",
+         keywords="roughness gamma lookdev brillant mat"),
+    Tool("shader_preview", "Shader Split Preview", "shading",
+         T + "shading.shader_preview", "launch", "shader_preview",
+         short=u"Couleur aléatoire par shading group pour voir le découpage des "
+               u"matériaux, puis restauration exacte.",
+         when=u"Pour vérifier qu'un asset a le bon découpage de matériaux avant "
+              u"de construire les shaders.",
+         how=u"Sélectionne l'asset (ou rien = toute la scène), lance. "
+             u"[Restaurer] remet les shaders d'origine.",
+         level="safe",
+         notes=u"Ne touche ni aux noms ni aux assignations : branche juste un lambert temporaire.",
+         origin=u"bms_random_sg_colors v1.0 (hello2)",
+         keywords="random couleur sg shading group preview decoupage"),
+    Tool("wetness", "Wetness (pluie)", "shading",
+         T + "shading.wetness", "show", "wetness",
+         short=u"Ajoute de la pluie sur les shaders d'un asset : couleur assombrie, "
+               u"roughness d'eau, couche d'eau, flaques au sol. Réversible.",
+         when=u"Plan de pluie, sol mouillé après l'averse, look 'nuit humide' sur un set.",
+         how=u"1. Sélectionne l'asset (ou le set entier).\n"
+             u"2. [Mouiller la sélection] : chaque aiStandardSurface reçoit la couche "
+             u"mouillée, pilotée par un masque commun.\n"
+             u"3. Règle en direct : intensité, humidité des murs, couverture et taille "
+             u"des flaques, couleur mouillée, roughness de l'eau.\n"
+             u"4. [Sécher] remet les shaders exactement comme avant.",
+         level="edit",
+         notes=u"Les flaques sont en espace monde (continues d'un asset à l'autre) et "
+               u"ne touchent que les surfaces tournées vers le ciel. Un shader qui utilise "
+               u"déjà le coat garde son coat (seules couleur et roughness sont mouillées).",
+         origin=u"Nouvel outil (demande Jérémie)",
+         keywords="pluie rain wet mouille flaque puddle humide eau"),
+    Tool("tx_converter", "TX Converter", "shading",
+         T + "shading.tx_converter", "launch", "tx_converter",
+         short=u"Convertit les textures d'un dossier en .tx Arnold (maketx), "
+               u"avec le bon colorspace et le nom attendu par Arnold.",
+         when=u"Avant de lancer des rendus lourds : les .tx chargent plus vite et "
+              u"prennent moins de RAM.",
+         how=u"Choisis le dossier, vérifie la liste (colorspace lu depuis la scène), "
+             u"[Convertir]. Coche 'Use Existing .tx' pour qu'Arnold les prenne.",
+         level="safe",
+         notes=u"Ne modifie pas les file nodes : Arnold charge le .tx tout seul.",
+         origin=u"BMS TX Converter v1.0 (hello2)",
+         keywords="tx maketx arnold optimisation rendu"),
+
+    # ===================================================================== LIGHTING
+    Tool("light_scatter", "Light Scatter", "lighting",
+         T + "lighting.light_scatter", "show_ui", "light_scatter",
+         short=u"Disperse des lights Arnold sur des meshes (centre, surface, vertices) "
+               u"avec couleurs en température, dégradé ou palette.",
+         when=u"Fenêtres de buildings, guirlandes, lampadaires, villes de nuit.",
+         how=u"Sélectionne les meshes, choisis le mode et la couleur, [Scatter]. "
+             u"La seed rend le résultat reproductible. [Supprimer le dernier scatter].",
+         level="edit",
+         origin=u"LightScatterTool (hello1)",
+         keywords="lights scatter fenetres ville nuit temperature"),
+    Tool("light_tools", "Light Tools", "lighting",
+         T + "lighting.light_tools", "show", "light_tools",
+         short=u"Exposure +/- en stops, sélection de toutes les lights, area light "
+               u"-> plane, light groups AOV.",
+         when=u"Pour équilibrer un lighting rapidement sans ouvrir chaque light.",
+         how=u"Sélectionne des lights (ou rien = toutes), clique +1 / -1 stop, etc.",
+         level="edit",
+         origin=u"exposure_batch.py, aov_lightgroups.py, AreaLightToPlane (hello1)",
+         keywords="exposure stop light aov area plane"),
+
+    # ===================================================================== PIPELINE
+    Tool("save_incremental", "Save +1", "pipeline",
+         T + "pipeline.workflow", "save_incremental", "save_incremental",
+         short=u"Sauve la scène en version suivante : scene_v003.ma -> scene_v004.ma.",
+         when=u"Avant toute opération lourde (nettoyage, fusion de matériaux) et "
+              u"régulièrement.",
+         how=u"Un clic. Si la scène n'a pas de _vNNN, _v001 est ajouté.",
+         level="safe", quick=True,
+         origin=u"workflow/save_incremental.py",
+         keywords="save sauver version incrementer"),
+    Tool("open_scene_folder", "Dossier de la scène", "pipeline",
+         T + "pipeline.workflow", "open_scene_folder", "open_scene_folder",
+         short=u"Ouvre le dossier de la scène courante dans l'explorateur.",
+         when=u"Pour retrouver vite les fichiers à côté de la scène.",
+         how=u"Un clic depuis la barre du haut (bouton Dossier).", level="safe", quick=True,
+         origin=u"workflow/open_scene_folder.py",
+         keywords="explorer dossier folder"),
+    Tool("checklist", "Checklists", "pipeline",
+         T + "pipeline.checklist", "show", "checklist",
+         short=u"Listes de choses à vérifier, cochables dans Maya, sauvées avec la scène.",
+         when=u"Avant une livraison, un rendu, un publish : pour ne rien oublier. "
+              u"Aussi comme to-do list de la journée.",
+         how=u"1. Choisis un modèle (Livraison set dress, Avant rendu...) ou une liste vide.\n"
+             u"2. Coche au fur et à mesure ; certains points ont un bouton [Vérifier] "
+             u"qui lance le contrôle automatique.\n"
+             u"3. La liste est enregistrée dans la scène (et exportable en JSON).",
+         level="safe", quick=True,
+         origin=u"Nouvel outil",
+         keywords="todo liste check verification livraison"),
+    Tool("export_assets", "Export par Asset", "pipeline",
+         T + "pipeline.export_assets", "main", "export_assets",
+         short=u"Exporte chaque asset de la scène dans son propre .ma, avec ses shaders.",
+         when=u"Pour transformer un kit importé en bibliothèque d'assets réutilisables.",
+         how=u"1. Sélectionne UN groupe (= ses enfants sont les assets) ou plusieurs "
+             u"assets, ou rien (= groupes de premier niveau).\n"
+             u"2. Choisis le dossier de destination.\n"
+             u"3. Coche les assets : vert = nouveau, jaune = à réexporter, bleu = à jour.\n"
+             u"4. [Exporter]. Rapport CSV disponible.",
+         level="safe",
+         notes=u"Les textures ne sont pas copiées : les .ma pointent vers les fichiers existants.",
+         origin=u"Export par asset v1.1 (hello2)",
+         keywords="export ma asset bibliotheque library"),
+    Tool("thumb_cam", "Thumb Cam", "pipeline",
+         T + "pipeline.thumb_cam", "launch", "thumb_cam",
+         short=u"Génère des vignettes carrées d'assets (caméra + lights auto, batch).",
+         when=u"Pour illustrer une bibliothèque d'assets ou une planche de review.",
+         how=u"Sélectionne l'asset (ou un groupe pour le batch), règle résolution "
+             u"et marge, [Render] ou [Capture viewport].",
+         level="edit",
+         notes=u"Crée une caméra et un rig de lights dédiés (groupes séparés).",
+         origin=u"THUMB CAM v1.4 + patchs v1.5 (hello3)",
+         keywords="thumbnail vignette render camera batch"),
+    Tool("maya_clipboard", "Maya Clipboard", "pipeline",
+         T + "pipeline.maya_clipboard", "show_dialog", "maya_clipboard",
+         short=u"Copier-coller propre entre scènes Maya (sans pasted__ ni namespaces).",
+         when=u"Pour passer des objets d'une scène à une autre, même entre deux Maya ouverts.",
+         how=u"Scène A : sélectionne, [Export]. Scène B : [Import].",
+         level="safe",
+         notes=u"Le presse-papier est un .mb dans Documents/maya/jerem_toolbox/.",
+         origin=u"Maya Clipboard (LeDamsss)",
+         keywords="copier coller clipboard pasted"),
+]
+
+# Actions rapides sans fenetre (barre du haut). Meme format que TOOLS.
+QUICK_ACTIONS = [
+    Tool("qa_delete_history", "History", "scene",
+         T + "scene.quick_actions", "delete_history", "qa_history",
+         short=u"Supprime l'historique de construction de la sélection.",
+         when=u"Après modélisation / déformation, avant livraison.",
+         how=u"Sélectionne, clique.", level="edit", quick=True),
+    Tool("qa_freeze", "Freeze", "scene",
+         T + "scene.quick_actions", "freeze_transforms", "qa_freeze",
+         short=u"Gèle translate / rotate / scale de la sélection.",
+         when=u"Assets à remettre à zéro avant export.",
+         how=u"Sélectionne, clique.", level="edit", quick=True),
+    Tool("qa_center_pivot", "Pivot centre", "scene",
+         T + "scene.quick_actions", "center_pivot", "qa_pivot_center",
+         short=u"Pivot au centre de la bounding box.",
+         when=u"Avant de tourner / scaler un objet sur lui-même.",
+         how=u"Sélectionne, clique.", level="edit", quick=True),
+    Tool("qa_bottom_pivot", "Pivot bas", "scene",
+         T + "scene.quick_actions", "bottom_pivot", "qa_pivot_bottom",
+         short=u"Pivot en bas au centre de la bounding box (props posés au sol).",
+         when=u"Props et modules d'archi avant de les disperser au sol.",
+         how=u"Sélectionne, clique.", level="edit", quick=True),
+    Tool("qa_clean_names", "Noms propres", "scene",
+         T + "scene.quick_actions", "clean_import_names", "qa_names",
+         short=u"Retire pasted__, décode FBXASC, renomme les shapes comme leur transform.",
+         when=u"Juste après un import ou un copier-coller.",
+         how=u"Sélection (rien = toute la scène), clique.", level="edit", quick=True),
+    Tool("qa_isolate", "Isoler", "scene",
+         T + "scene.quick_actions", "toggle_isolate", "qa_isolate",
+         short=u"Isole / désisole la sélection dans le viewport actif.",
+         when=u"Pour travailler sur un asset au milieu d'un gros set.",
+         how=u"Clique (bascule).", level="safe", quick=True),
+]
+
+
+def get_category(cat_id):
+    for c in CATEGORIES:
+        if c.id == cat_id:
+            return c
+    return None
+
+
+def all_tools():
+    return list(TOOLS) + list(QUICK_ACTIONS)
+
+
+def get_tool(tool_id):
+    for t in all_tools():
+        if t.id == tool_id:
+            return t
+    return None
+
+
+def tools_in(cat_id):
+    return [t for t in TOOLS if t.category == cat_id]

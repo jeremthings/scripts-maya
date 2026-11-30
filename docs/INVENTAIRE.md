@@ -1,0 +1,109 @@
+# Inventaire : d'où vient chaque outil
+
+Tri fait le 30/11/2026 à partir de quatre sources :
+
+- `hello.txt` (5 251 lignes), `hello2.txt` (10 364), `hello3.txt` (5 734) : des scripts
+  collés les uns à la suite des autres, **26 scripts** une fois découpés ;
+- `MyToolbox` v0.8.5 (zip / 7z) : l'ancienne toolbox, **78 boutons** et environ 15 500 lignes.
+
+Règle du tri : **on garde ce qui est générique et sert le set dress, le nettoyage de
+scène ou les shaders**. On fusionne les doublons et on prend toujours la version la
+plus récente. Le reste est écarté, avec la raison.
+
+Légende : ✅ intégré tel quel (auto-lancement retiré, chemins studio neutralisés) ·
+🔀 fusionné dans un nouvel outil · ⏫ remplacé par une version plus récente · ❌ écarté
+
+## 1. Scripts des fichiers texte
+
+| # | Script (version) | Lignes | Décision | Devient |
+|---|---|---|---|---|
+| hello·1 | KB3D Material Builder (simple, PNG) | 260 | ⏫ | Arnold Texture Builder |
+| hello·2 | Fusion par shader + shader `_SH` + `IMPORT_grp` | 211 | ❌ | Combine destructif (polyUnite) propre à un import. À ressortir si besoin. |
+| hello·3 | Substance Painter -> Arnold v1 (assignation par nom de mesh) | 582 | ⏫ | Arnold Texture Builder |
+| hello·4 | **Maya Clipboard** (LeDamsss) | 148 | ✅ | Maya Clipboard (chemin studio -> `Documents/maya/jerem_toolbox/clipboard`) |
+| hello·5 | Substance -> Arnold (suppression ancien réseau, choix EXR/PNG) | 786 | ⏫ | Arnold Texture Builder |
+| hello·6 | Substance -> Arnold « Production Rewrite » | 1 098 | ⏫ | Arnold Texture Builder |
+| hello·7a | **AreaLightToPlane** | 68 | ✅ | Light Tools > « Area lights -> planes » |
+| hello·7b | **LightScatterTool** | 646 | ✅ | Light Scatter |
+| hello·8 | Substance -> Arnold « FINAL STABLE » | 651 | ⏫ | Arnold Texture Builder |
+| hello·9 | Substance -> Arnold « FINAL STABLE token split » | 779 | ⏫ | Arnold Texture Builder (voir la limite plus bas) |
+| hello2·1 | **KB3D -> Arnold Shader Builder v1.4** | 2 022 | ✅ | **Arnold Texture Builder** (titres neutres, préfixe KB3D désactivé) |
+| hello2·2a | **Export par asset v1.1** | 943 | ✅ | Export par Asset (sélection prise en compte, racine KB3D retirée) |
+| hello2·2b | **BMS -> Maya Shader Builder v1.4** | 3 225 | ✅ | **Material Unifier** |
+| hello2·2c | **bms_random_sg_colors v1.0** | 508 | ✅ | Shader Split Preview |
+| hello2·3 | **maya_group_assets 1.0** | 709 | ✅ | Group per Asset |
+| hello2·4a | **BMS TX Converter v1.0** | 1 081 | ✅ | TX Converter |
+| hello2·4b | THUMB CAM v1.4 (copie sans patch) | 1 391 | ⏫ | Thumb Cam (version de hello3) |
+| hello2·4c | ImagePlane Alpha Gain HUD | 475 | ❌ | Caméra / matchmove : hors du périmètre set dress |
+| hello3·1 | **Group Color** | 235 | ✅ | Color Tags |
+| hello3·2 | Lanceur `fogcard` (EasyFogMaya) | 7 | ❌ | Dépend d'un module externe absent et d'un chemin studio |
+| hello3·3 | Maya Prep -> Arnold Shader Builder v1.2 | 1 046 | ❌ | Propre au pipeline Blender « Maya Prep » (manifest.json). Le cas général est couvert par Arnold Texture Builder. |
+| hello3·4 | **Maya Prep -> Asset Layout v1.0** | 237 | ✅ | Asset Layout |
+| hello3·5 | **Maya Prep -> Roughness Gamma v1.0** | 331 | ✅ | Roughness Gamma |
+| hello3·6a | **THUMB CAM v1.4 + patchs v1.5** | 1 972 | ✅ | Thumb Cam (la question `__LIGHTING__` est posée à l'ouverture, plus à l'import) |
+| hello3·6b | AUTO ARNOLD SHADERS | 342 | ⏫ | Arnold Texture Builder |
+| hello3·7 | Snap to Surface (installeur de shelf) | 143 | 🔀 | Transform Tools > Poser > « Poser sur la surface » (réécrit en fonction) |
+| hello3·8 | ToDeleteGrp | 32 | 🔀 | Scene Setup, preset « ToDelete » |
+| hello3·9 | **SetDress & Lighting Toolbox v2.3** | 1 370 | ✅ | SetDress Organizer |
+
+**Limite connue** : les builders Substance de `hello.txt` assignaient le shader au mesh
+`<Matériau>_MESH`. Arnold Texture Builder, lui, remplace les matériaux FBX dont le nom
+correspond. Si tu travailles encore « un mesh = un jeu de textures Substance », c'est le
+premier ajout prévu pour la v1.1 (voir JOURNAL.md).
+
+## 2. Ancienne toolbox MyToolbox v0.8.5 (78 boutons)
+
+| Ancien onglet | Ancien outil | Décision | Devient / raison |
+|---|---|---|---|
+| Workflow | Scene Setup + `scene_setup.json` | ✅ | Scene Setup (plusieurs presets, presets perso) |
+| | Save Incremental, Open Scene Folder, Isolate | 🔀 | Actions rapides (Save +1, Dossier, Isoler) |
+| | Convert to Instances, Match Transform | 🔀 | Transform Tools |
+| Cleanup | Scene Cleanup, bandeau « Bye Bye NODES / pasted__ / OPTI » | 🔀 | **Scene Doctor** |
+| | Fix nom des Shapes, Supprimer suffixes `_1 .001` | 🔀 | Scene Doctor + Renamer |
+| | Prefix/Suffix | 🔀 | Renamer |
+| | LOCK/UNLOCK Transform, Ungroup | 🔀 | Transform Tools |
+| | Lock/Unlock Attributs (UI) | ❌ | Le Channel Box natif le fait |
+| | Maya Clipboard | ⏫ | Version de hello.txt |
+| Pivots | Centre, Bas, Center World, Align Pivots | 🔀 | Actions rapides + Transform Tools |
+| Scatter | Scatter Randomize, Random Scale, Random Move | 🔀 | Transform Tools > Random (avec seed) |
+| | Batch Offset, Batch Copy Transform | 🔀 | Transform Tools |
+| | Select by Mesh Name | 🔀 | Transform Tools > Sélection |
+| | Random Windows, Cable Generator, Place Decals, Atlas Duplication, Village, Ruins, Gizmo to Sphere | ❌ | Générateurs spécifiques, pas des gestes génériques. Place Decals et Cables peuvent revenir à la demande. |
+| Shaders | MEGASCANS -> Arnold, Connect Textures | ⏫ | Arnold Texture Builder |
+| | Shader Assigner (règles regex, 1 100 lignes) | ❌ | Remplacé par Material Unifier + Texture Builder |
+| | Select by Shader | 🔀 | Transform Tools > Sélection |
+| | Setup File Nodes, Set UDIM | 🔀 | Texture & Colorspace Manager |
+| | Nouveau AiStandardSurface, AiStandard -> SurfaceShader, Hypershade double-clic, Reconnect NS, Create Shader Library | ❌ | Natif Maya, cas trop rares, ou couvert par Export par Asset |
+| | Material Manager 5 (Dennis Porter) | ❌ | Outil tiers : pas redistribuable dans un dépôt public |
+| Textures | Batch ColorSpace, ColorSpace manuel, Convert File Paths | 🔀 | **Texture & Colorspace Manager** |
+| | Bake Textures, Card Photoshop, Disp Comfy, Interior Comfy | ❌ | Spécifiques (ComfyUI, Photoshop, ferme) |
+| UVs | UV Switcher, UV Set Cleaner, Transfer UV, UV Random, UV Toolkit | ❌ | Hors périmètre v1.0. Anti-tiling : voir docs/OSL.md (randomUVW). |
+| Modeling | Extract Faces, Merge Shapes, Combine, Boolean, Split ABC | ❌ | Outils de modélisation natifs de Maya |
+| | Transfer Transform | 🔀 | Transform Tools > Match transform |
+| Lighting | Change Exposure, AOV Light Groups | 🔀 | Light Tools |
+| | Light on Mesh, Point Light Anime, Température aléatoire | 🔀 | Light Scatter (mode centre, couleurs en température) |
+| | Light Toolbox | ❌ | Recouvre Light Tools + l'onglet Lighting du SetDress Organizer |
+| Camera | Export/Import/Transfer Camera, Rename Cam v1/v2, Shot LUT | ❌ | Hors périmètre (layout / matchmove) |
+| References | Edit Reference, Reload refs | ❌ | Reference Editor natif ; le Scene Doctor signale les refs déchargées |
+| Import/Export | Sketchfab, Extract Megascans, Export .ass, StandIn, Previz .ass, FBX<->ABC | ❌ | Spécifiques ou natifs |
+| (dossiers) | Blender/, Houdini/, Substance/, Docs/ | ❌ | Dépôt centré sur Maya. Les originaux restent dans ton archive locale. |
+
+## 3. Nouveaux outils (n'existaient pas)
+
+| Outil | Pourquoi |
+|---|---|
+| **Scene Doctor** | Un seul endroit pour diagnostiquer et réparer : 20 contrôles, dont les virus Maya (script nodes) et les colorspaces suspects. |
+| **Renamer** | Fusion de 3 anciens scripts, avec un aperçu AVANT -> APRÈS. |
+| **Texture & Colorspace Manager** | Fusion de 5 anciens scripts : toutes les textures dans un tableau, colorspace AUTO, repath, retrouver les manquants. |
+| **Transform Tools** | Une quinzaine de petits scripts réunis par onglets. |
+| **Checklists** | Demande : « des listes de trucs à checker dans Maya ». |
+| **Wetness (pluie)** | Demande : « rajouter une pluie / wetness automatiquement sur les shaders ». |
+
+## Bilan
+
+| | Avant | Après |
+|---|---|---|
+| Outils / boutons | 78 + 26 scripts en vrac | **23 outils + 6 actions rapides** |
+| Doublons de builder de shaders | 9 versions | 2 outils, aux rôles distincts (Texture Builder, Material Unifier) |
+| Chemins studio en dur | 5+ | 0 |
+| Doc par outil | description d'une ligne | fiche « quoi / quand / comment / à savoir » dans Maya et sur GitHub |

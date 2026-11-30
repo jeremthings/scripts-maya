@@ -1,0 +1,97 @@
+# Journal de bord - Jerem Toolbox
+
+Ce journal garde le **pourquoi** : décisions, état réel, ce qui reste à faire.
+Le **quoi** par version est dans `CHANGELOG.md`, et l'origine de chaque outil dans
+`docs/INVENTAIRE.md`.
+
+Format : une entrée par session, la plus récente en haut.
+
+---
+
+## 2026-11-30 - v1.0.0 : la grande refonte
+
+### Point de départ
+- Ancienne toolbox `MyToolbox` v0.8.5 : 78 boutons dans 13 onglets, plus des dossiers
+  Blender / Houdini / Substance.
+- Trois fichiers `hello*.txt` (environ 21 000 lignes) : les scripts récents, collés à la
+  suite. Découpés automatiquement puis à la main en **26 scripts**. Certains blocs en
+  contenaient plusieurs (ex : Thumb Cam + Auto Arnold Shaders).
+- Demande : *« la ultimate toolbox, que l'essentiel, générique, focus Maya, set dress,
+  ranger / clean les scènes, reconstruire les shaders avec contrôle des colorspaces,
+  documenté, versionnable, UI/UX nickel, artist oriented »*, plus un outil de checklists
+  et un outil de pluie / wetness.
+
+### Décisions
+1. **Un registre unique** (`jerem_toolbox/registry.py`) décrit chaque outil : nom, quand,
+   comment, risque, icône, module. L'UI, la doc GitHub et la doc HTML en sont générées,
+   donc elles ne peuvent pas diverger.
+2. **Garder la logique des scripts récents qui marchent** (Texture Builder, Material
+   Unifier, SetDress Organizer, TX Converter...). Ils sont intégrés presque tels quels :
+   auto-lancement retiré, chemins studio neutralisés, en-tête de traçabilité ajouté.
+   Les réécrire aurait fait perdre des mois de cas particuliers réglés en production.
+3. **Réécrire les petits scripts** (pivots, lock, random, renommage, colorspace...) en
+   quelques outils cohérents : Transform Tools, Renamer, Texture Manager, Scene Doctor.
+   Avant, une même action existait en 2 ou 3 variantes.
+4. **9 versions de builder de shaders, 2 outils gardés** :
+   - *Arnold Texture Builder* (ex KB3D 1.4) : dossier de textures -> shaders, matériaux
+     FBX remplacés par correspondance de nom. C'est le plus complet (verre, émissif,
+     coulures, .tx, colorspaces de la config OCIO).
+   - *Material Unifier* (ex BMS 1.4) : **nettoyage et fusion** des matériaux dupliqués à
+     l'import FBX. Cette fonction n'existait nulle part ailleurs.
+5. **Artist oriented** : chaque fenêtre affiche « Quand : ... » en tête, une pastille de
+   risque (SÛR / MODIFIE / SAUVEGARDE AVANT), un bouton **?** avec la fiche complète,
+   des messages en français, et un seul Ctrl+Z par clic.
+6. **Dépôt public**, donc on n'y met **pas** :
+   - les originaux bruts (chemins `/s/prods/...`, code venu du studio) ;
+   - le Material Manager (outil tiers) ;
+   - les shaders OSL reçus (pas de licence).
+   Ils restent dans l'archive locale. Si le dépôt passe en privé, on pourra ajouter un
+   dossier `_archive/`.
+7. **Nommage** : le package reste `jerem_toolbox`, pour la continuité avec les boutons
+   de shelf existants. Version 1.0.0 parce que tout change.
+
+### Ce qui a été vérifié (et comment)
+- `python dev/check.py` : les 29 entrées du registre pointent vers un module et une
+  fonction qui existent, ont une icône et une doc. Tous les modules s'importent. Les
+  fonctions pures sont testées : noms FBXASC, `pasted__`, numérotation, rôle couleur /
+  donnée d'après le nom de fichier, colorspaces Maya et ACES, Save +1 sans écrasement.
+- `vermin -t=3.7-` : tout le code est compatible **Python 3.7 (Maya 2022)**.
+- `dev/ui_preview.py` : toutes les fenêtres ont été affichées hors Maya (PySide6 + faux
+  module maya), et les captures relues pour la mise en page.
+
+### Ce qui n'est PAS encore vérifié
+- **Rien n'a encore tourné dans un vrai Maya 2022.** La logique Maya des nouveaux outils
+  (Scene Doctor, Renamer, Texture Manager, Transform Tools, Checklists, Wetness) est écrite
+  avec soin, mais elle doit être testée sur de vraies scènes. Ordre conseillé :
+  1. Glisser-déposer l'installeur, ouvrir la toolbox, parcourir les catégories.
+  2. Scene Doctor sur une scène importée (FBX), puis Ctrl+Z après « Tout réparer ».
+  3. Texture Manager : colorspace AUTO sur un asset Substance.
+  4. Wetness : sur un asset simple, IPR Arnold, puis Mouiller / Sécher.
+  5. Les outils intégrés : comportement identique aux scripts d'origine.
+- **Wetness** : les noms d'attributs `aiStateVector.outValueY` et `aiNoise.coordSpace`
+  sont ceux de MtoA 5 (Maya 2022), à confirmer au premier test. Si `outValueY`
+  n'existe pas, l'outil le signale et met des flaques partout.
+
+### Pistes (par priorité)
+1. **Builder « un mesh = un jeu de textures Substance »** (`<Mat>_MESH`), comme les
+   scripts de `hello.txt`, en mode supplémentaire de l'Arnold Texture Builder.
+2. **OSL** (voir `docs/OSL.md`) : outil « Anti-tiling » avec randomUVW si le test est concluant.
+3. **Wetness v2** : coulures verticales sur les murs, normale aplatie dans les flaques,
+   masque peint par vertex color.
+4. **Thumb Cam** : intégrer pour de bon les patchs v1.5 dans le code (aujourd'hui ils
+   s'appliquent par-dessus la v1.4).
+5. Scene Doctor : contrôles UV sets vides, lamina / non-manifold (optionnel, coûteux),
+   textures non `.tx`.
+6. Place Decals / Cables (ancienne toolbox) si le besoin revient en set dress.
+
+---
+
+## Modèle pour les prochaines entrées
+
+```
+## AAAA-MM-JJ - vX.Y.Z : titre court
+### Fait
+### Décidé (et pourquoi)
+### Testé dans Maya
+### À faire
+```

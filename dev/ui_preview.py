@@ -1,0 +1,57 @@
+# -*- coding: utf-8 -*-
+"""Captures d'ecran des fenetres Qt de la toolbox, hors Maya (QT_QPA_PLATFORM=offscreen)."""
+import os
+import sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.dirname(HERE))
+sys.path.insert(0, HERE)
+os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+
+import fake_maya  # noqa: E402
+fake_maya.install()
+
+from jerem_toolbox.core.qt import QtWidgets  # noqa: E402
+
+OUT = os.path.join(HERE, "screenshots")
+
+
+def grab(w, name, size=None):
+    if size:
+        w.resize(*size)
+    w.show()
+    for _ in range(5):
+        QtWidgets.QApplication.processEvents()
+    path = os.path.join(OUT, name + ".png")
+    w.grab().save(path)
+    print("->", path)
+
+
+def main():
+    if not os.path.isdir(OUT):
+        os.makedirs(OUT)
+    app = QtWidgets.QApplication.instance() or QtWidgets.QApplication(sys.argv)
+    app.setStyle("Fusion")
+    from jerem_toolbox.ui import main_window
+    w = main_window.MainWindow()
+    grab(w, "main_window", (560, 760))
+    w.sidebar.setCurrentRow(3)
+    grab(w, "main_window_shading", (560, 760))
+    w.search.setText("colorspace")
+    grab(w, "main_window_search", (560, 760))
+    names = sys.argv[1:] or ["scene_doctor", "renamer", "texture_manager", "transform_tools",
+                             "checklist", "scene_setup", "light_tools", "wetness"]
+    import importlib
+    from jerem_toolbox import registry
+    for tid in names:
+        t = registry.get_tool(tid)
+        if t is None:
+            continue
+        mod = importlib.import_module(t.module)
+        dlg = getattr(mod, t.entry)()
+        if dlg is not None:
+            grab(dlg, "tool_" + tid)
+
+
+if __name__ == "__main__":
+    main()

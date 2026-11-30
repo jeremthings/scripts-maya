@@ -1,0 +1,11 @@
+{
+  "name": "ToDelete (scene de travail)",
+  "description": "Groupe rouge pour ranger ce qui ne doit pas partir en livraison : lights, cameras et env de travail.",
+  "groups": [
+    {"name": "ToDeleteGrp", "color": [1.0, 0.0, 0.0], "children": [
+      {"name": "__LIGHTING__", "color": [1.0, 1.0, 0.0]},
+      {"name": "__CAMERA__", "color": [0.2, 0.5, 1.0]},
+      {"name": "__ENV__", "color": [1.0, 0.4, 0.8]}
+    ]}
+  ]
+}

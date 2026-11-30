@@ -1,0 +1,41 @@
+"""
+Jerem Toolbox - boite a outils Maya pour le set dress, le nettoyage de scene
+et la reconstruction de shaders Arnold.
+
+Point d'entree :
+    import jerem_toolbox
+    jerem_toolbox.show()
+
+Cible : Maya 2022 (Python 3.7, PySide2). Compatible Maya 2023-2025.
+Documentation : docs/TOOLS.md a la racine du depot.
+"""
+import os
+
+_HERE = os.path.dirname(os.path.abspath(__file__))
+
+
+def _read_version():
+    try:
+        with open(os.path.join(_HERE, "VERSION"), "r") as f:
+            return f.read().strip()
+    except (IOError, OSError):
+        return "0.0.0"
+
+
+__version__ = _read_version()
+__author__ = "Jeremie"
+
+PACKAGE_DIR = _HERE
+ROOT_DIR = os.path.dirname(_HERE)
+
+
+def show():
+    """Ouvre (ou ramene au premier plan) la fenetre principale."""
+    from jerem_toolbox import launcher
+    return launcher.show()
+
+
+def run(tool_id):
+    """Lance un outil par son identifiant (voir registry.py)."""
+    from jerem_toolbox import launcher
+    return launcher.run_tool(tool_id)

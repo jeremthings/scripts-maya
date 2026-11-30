@@ -1,0 +1,54 @@
+# Changelog
+
+Format : [version] - date. Sections : Ajouté / Modifié / Corrigé / Retiré.
+Versionnement : voir docs/CONVENTIONS.md.
+
+## [1.0.0] - 2026-11-30
+
+Refonte complète : l'ancienne MyToolbox v0.8.5 et les scripts de `hello*.txt` sont réunis
+dans une seule toolbox Maya. Le détail des décisions est dans `docs/INVENTAIRE.md`.
+
+### Ajouté
+- **Fenêtre principale** dockable (PySide2/6) : catégories, recherche, favoris, barre
+  d'actions rapides, panneau « Quand l'utiliser », pastilles de risque.
+- **Registre unique** des outils (`registry.py`) qui alimente l'UI, la doc HTML et `docs/TOOLS.md`.
+- **Scene Doctor** : 20 contrôles (virus script nodes, noeuds inconnus, Turtle, shaders
+  inutilisés, namespaces / layers vides, pasted__, shapes, doublons, historique, objets
+  sans shader, scale négatif, cachés, textures manquantes, colorspaces suspects,
+  références déchargées), réparation ciblée ou « Tout réparer (sûr) ».
+- **Renamer** avec aperçu : nettoyage FBX / pasted / namespace, numérotation, remplacer
+  (texte ou regex), affixes, suffixe selon le type.
+- **Texture & Colorspace Manager** : tableau des file nodes, colorspace AUTO (sRGB /
+  ACEScg / Rec709 / linéaire pour la couleur, Raw pour les données), forcer, UDIM, filtre,
+  repath, retrouver les fichiers manquants.
+- **Transform Tools** : pivots, freeze / reset / lock, poser au sol, poser sur une surface
+  (raycast), match transform, random T/R/S avec seed, offset cumulatif, copies ->
+  instances, sélection par nom / shader / meshes identiques.
+- **Checklists** : modèles (Réception de scène, Livraison set dress, Avant rendu, Publish
+  asset), points auto-vérifiés via le Scene Doctor, sauvegarde dans la scène ou en perso.
+- **Wetness (pluie)** : couche mouillée automatique et réversible sur les aiStandardSurface
+  (couleur, roughness, coat, flaques au sol en espace monde), réglages en direct.
+- **Light Tools** : exposure en stops, intensité, light groups AOV, area lights -> planes.
+- **Scene Setup** : presets JSON (Shot VFX, Set Dress, ToDelete) et presets perso.
+- Actions rapides : History, Freeze, Pivot centre, Pivot bas, Noms propres, Isoler, Save +1, Dossier.
+- Installeur glisser-déposer (`INSTALL_DRAG_DROP.py`) avec étagère et icône.
+- 41 icônes (SVG + PNG) générées par `dev/gen_icons.py`.
+- Documentation : README, TOOLS (généré), INSTALL, CONVENTIONS, INVENTAIRE, OSL, JOURNAL.
+- `dev/check.py` : contrôles hors Maya (registre, imports, fonctions pures).
+
+### Intégré (scripts existants, logique conservée)
+- Arnold Texture Builder (ex KB3D Shader Builder 1.4), Material Unifier (ex BMS Shader
+  Builder 1.4), TX Converter, Shader Split Preview, Roughness Gamma, SetDress Organizer
+  (v2.3), Group per Asset, Asset Layout, Color Tags, Light Scatter, Export par Asset,
+  Thumb Cam (1.4 + patchs 1.5), Maya Clipboard.
+
+### Modifié
+- Chemins studio supprimés (clipboard, fogcard, convert_paths...).
+- Préfixes et racines KB3D désactivés par défaut (configurables en tête de module).
+- Export par Asset : prend en compte la sélection (1 groupe = ses enfants).
+- Thumb Cam : la proposition de groupe `__LIGHTING__` est faite au lancement, plus à l'import du module.
+
+### Retiré
+- Environ 55 anciens boutons : doublons, outils spécifiques, fonctions natives de Maya,
+  outil tiers (Material Manager). Voir docs/INVENTAIRE.md.
+- Dossiers Blender / Houdini / Substance : le dépôt se concentre sur Maya.

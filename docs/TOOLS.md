@@ -1,0 +1,465 @@
+# Jerem Toolbox - les outils (v1.0.0)
+
+> Fichier généré par `dev/gen_docs.py` depuis `jerem_toolbox/registry.py`. Ne pas éditer à la main.
+
+Chaque fiche répond à trois questions : **ce que ça fait**, **quand l'utiliser**, **comment**. Dans Maya, la même fiche s'affiche avec le bouton **?** de chaque outil.
+
+| Pastille | Sens |
+|---|---|
+| 🟢 Sûr | ne détruit rien |
+| 🟠 Modifie la scène | Ctrl+Z annule tout le clic |
+| 🔴 Supprime / fusionne | fais un Save +1 avant |
+
+## Sommaire
+
+- **Scène & Clean** - Diagnostiquer et nettoyer une scène, renommer proprement.
+  - [Scene Doctor](#scene-doctor) - Scanne la scène, liste les problèmes et les répare en un clic.
+  - [Renamer](#renamer) - Renommer en lot avec aperçu : préfixe, suffixe, chercher/remplacer, numérotation, nettoyage des noms FBX.
+  - [Scene Setup](#scene-setup) - Crée la hiérarchie de groupes standard (presets JSON éditables).
+- **Set Dress** - Ranger, grouper, poser, disperser et aligner les assets.
+  - [SetDress Organizer](#setdress-organizer) - Range un set automatiquement : groupes vides, historique, noms, hiérarchie, meshes isolés, tri. Onglet Lighting pour les lights.
+  - [Group per Asset](#group-per-asset) - Met chaque mesh dans son propre groupe <nom>_grp, le tout sous une racine.
+  - [Transform Tools](#transform-tools) - Pivots, freeze, lock, random T/R/S, offset, poser au sol / sur une surface, instances, sélection par nom ou par shader.
+  - [Asset Layout](#asset-layout) - Aligne les assets en ligne pour les reviewer un par un, puis restaure.
+  - [Color Tags](#color-tags) - Colore objets et groupes (viewport + outliner) pour s'y retrouver.
+- **Shading** - Reconstruire les shaders Arnold, contrôler textures et colorspaces.
+  - [Arnold Texture Builder](#texture-builder) - Construit un aiStandardSurface par jeu de textures d'un dossier, avec colorspaces justes et correcteurs exposés.
+  - [Material Unifier](#material-unifier) - Nettoie les matériaux après un import FBX : noms canoniques, fusion des doublons (Wood1, Wood2... -> Wood), puis construction Arnold.
+  - [Texture & Colorspace Manager](#texture-manager) - Tableau de tous les file nodes : chemin, fichier manquant, colorspace, UDIM, filtre. Correction en lot + repath.
+  - [Roughness Gamma](#roughness-gamma) - Monte / baisse la roughness des shaders sélectionnés en un clic (gamma de l'aiColorCorrect).
+  - [Shader Split Preview](#shader-preview) - Couleur aléatoire par shading group pour voir le découpage des matériaux, puis restauration exacte.
+  - [Wetness (pluie)](#wetness) - Ajoute de la pluie sur les shaders d'un asset : couleur assombrie, roughness d'eau, couche d'eau, flaques au sol. Réversible.
+  - [TX Converter](#tx-converter) - Convertit les textures d'un dossier en .tx Arnold (maketx), avec le bon colorspace et le nom attendu par Arnold.
+- **Lighting** - Poser, disperser et régler les lights rapidement.
+  - [Light Scatter](#light-scatter) - Disperse des lights Arnold sur des meshes (centre, surface, vertices) avec couleurs en température, dégradé ou palette.
+  - [Light Tools](#light-tools) - Exposure +/- en stops, sélection de toutes les lights, area light -> plane, light groups AOV.
+- **Pipeline** - Sauver, exporter, organiser, checklists de livraison.
+  - [Save +1](#save-incremental) - Sauve la scène en version suivante : scene_v003.ma -> scene_v004.ma.
+  - [Dossier de la scène](#open-scene-folder) - Ouvre le dossier de la scène courante dans l'explorateur.
+  - [Checklists](#checklist) - Listes de choses à vérifier, cochables dans Maya, sauvées avec la scène.
+  - [Export par Asset](#export-assets) - Exporte chaque asset de la scène dans son propre .ma, avec ses shaders.
+  - [Thumb Cam](#thumb-cam) - Génère des vignettes carrées d'assets (caméra + lights auto, batch).
+  - [Maya Clipboard](#maya-clipboard) - Copier-coller propre entre scènes Maya (sans pasted__ ni namespaces).
+- **Actions rapides** (barre du haut)
+  - History - Supprime l'historique de construction de la sélection.
+  - Freeze - Gèle translate / rotate / scale de la sélection.
+  - Pivot centre - Pivot au centre de la bounding box.
+  - Pivot bas - Pivot en bas au centre de la bounding box (props posés au sol).
+  - Noms propres - Retire pasted__, décode FBXASC, renomme les shapes comme leur transform.
+  - Isoler - Isole / désisole la sélection dans le viewport actif.
+
+---
+
+## Scène & Clean
+
+_Diagnostiquer et nettoyer une scène, renommer proprement._
+
+<a id="scene-doctor"></a>
+
+### <img src="../jerem_toolbox/resources/icons/scene_doctor.png" width="22"> Scene Doctor
+
+Scanne la scène, liste les problèmes et les répare en un clic.
+
+- **Niveau** : 🟠 Modifie la scène - Ctrl+Z annule tout le clic
+- **Quand l'utiliser** : À l'ouverture d'une scène reçue, après un import FBX/ABC, et TOUJOURS avant une livraison ou un envoi en rendu.
+- **Comment** :
+
+  1. La fenêtre analyse la scène à l'ouverture ([Analyser] pour relancer) : chaque contrôle affiche OK ou son nombre de problèmes (orange = à voir, rouge = à corriger).  
+  2. Clique une ligne pour lire l'explication et la liste des objets, [Sélectionner] pour les retrouver dans Maya.  
+  3. Coche ce que tu veux réparer puis [Réparer les cochés], ou [Tout réparer (sûr)] pour les corrections sans risque.  
+
+> **À savoir** : Les contrôles 'rapport' (objets sans shader, scale négatif, objets cachés, textures manquantes...) ne modifient rien : ils te montrent où regarder. Option : limiter l'analyse à la sélection.
+
+<sub>Module `jerem_toolbox.tools.scene.scene_doctor.show` · origine : scene_cleanup.py, bandeau 'Bye Bye les NODES / pasted__ / OPTI', remove_doubles.py, fix_shape_names.py, nettoyage du KB3D builder</sub>
+
+<a id="renamer"></a>
+
+### <img src="../jerem_toolbox/resources/icons/renamer.png" width="22"> Renamer
+
+Renommer en lot avec aperçu : préfixe, suffixe, chercher/remplacer, numérotation, nettoyage des noms FBX.
+
+- **Niveau** : 🟠 Modifie la scène - Ctrl+Z annule tout le clic
+- **Quand l'utiliser** : Après un import (pasted__, FBXASC, Barrel1, Barrel2...), ou pour mettre un set aux conventions avant livraison.
+- **Comment** :
+
+  1. Sélectionne les objets (rien = toute la scène pour le nettoyage).  
+  2. Remplis les champs : l'aperçu montre AVANT -> APRÈS en direct.  
+  3. [Appliquer]. Un seul Ctrl+Z annule tout.  
+
+> **À savoir** : Les noeuds référencés et les noeuds par défaut de Maya ne sont jamais touchés.
+
+<sub>Module `jerem_toolbox.tools.scene.renamer.show` · origine : prefix_suffix.py, remove_doubles.py, fix_shape_names.py, nettoyage FBXASC du BMS builder</sub>
+
+<a id="scene-setup"></a>
+
+### <img src="../jerem_toolbox/resources/icons/scene_setup.png" width="22"> Scene Setup
+
+Crée la hiérarchie de groupes standard (presets JSON éditables).
+
+- **Niveau** : 🟢 Sûr - ne détruit rien
+- **Quand l'utiliser** : Au tout début d'une scène, ou pour ranger une scène reçue en vrac.
+- **Comment** :
+
+  Choisis un preset (Shot VFX, ToDelete, Set Dress...) puis [Créer]. Les groupes déjà présents sont gardés. [Éditer les presets] ouvre le dossier des JSON pour créer les tiens.  
+
+<sub>Module `jerem_toolbox.tools.scene.scene_setup.show` · origine : workflow/scene_setup.py + scene_setup.json, ToDeleteGrp (hello3)</sub>
+
+---
+
+## Set Dress
+
+_Ranger, grouper, poser, disperser et aligner les assets._
+
+<a id="setdress-organizer"></a>
+
+### <img src="../jerem_toolbox/resources/icons/setdress_organizer.png" width="22"> SetDress Organizer
+
+Range un set automatiquement : groupes vides, historique, noms, hiérarchie, meshes isolés, tri. Onglet Lighting pour les lights.
+
+- **Niveau** : 🔴 Supprime / fusionne - fais un Save +1 avant
+- **Quand l'utiliser** : Quand un set dress est fini mais en vrac dans l'outliner, avant de le livrer au lighting ou de le publier.
+- **Comment** :
+
+  1. Sélectionne le groupe du set (la 'cible', jamais renommée).  
+  2. Onglet SetDress > [AUTO : Analyser, Renommer & Organiser].  
+  3. Les actions manuelles permettent de regrouper par famille, renuméroter 01, 02... sans trous.  
+  4. Onglet Lighting > [AUTO LIGHTING] renomme et trie les lights.  
+
+> **À savoir** : Supprime les groupes vides et l'historique : sauvegarde avant. Coche 'Verrouiller la cible' pour travailler dans un groupe précis.
+
+<sub>Module `jerem_toolbox.tools.setdress.setdress_organizer.show` · origine : SetDress & Lighting Toolbox v2.3 (hello3)</sub>
+
+<a id="group-per-asset"></a>
+
+### <img src="../jerem_toolbox/resources/icons/group_per_asset.png" width="22"> Group per Asset
+
+Met chaque mesh dans son propre groupe <nom>_grp, le tout sous une racine.
+
+- **Niveau** : 🟠 Modifie la scène - Ctrl+Z annule tout le clic
+- **Quand l'utiliser** : Après l'import d'un kit FBX où tous les meshes arrivent à plat.
+- **Comment** :
+
+  Lance l'outil, donne le nom du groupe racine (mémorisé), valide. Relançable sans risque : ce qui est déjà rangé n'est pas touché.  
+
+> **À savoir** : Ne touche jamais aux shaders ni aux assignations par face : DAG seulement.
+
+<sub>Module `jerem_toolbox.tools.setdress.group_per_asset.show` · origine : maya_group_assets 1.0 (hello2)</sub>
+
+<a id="transform-tools"></a>
+
+### <img src="../jerem_toolbox/resources/icons/transform_tools.png" width="22"> Transform Tools
+
+Pivots, freeze, lock, random T/R/S, offset, poser au sol / sur une surface, instances, sélection par nom ou par shader.
+
+- **Niveau** : 🟠 Modifie la scène - Ctrl+Z annule tout le clic
+- **Quand l'utiliser** : En permanence pendant le set dress : c'est la boîte à gestes rapides.
+- **Comment** :
+
+  Chaque onglet = une famille de gestes. Sélectionne, clique. Les randoms ont une graine (seed) : même seed = même résultat.  
+
+<sub>Module `jerem_toolbox.tools.setdress.transform_tools.show` · origine : pivots/*, lock/unlock, ungroup, scatter_randomize, batch_offset, match_transform, to_instances, select_by_meshname, select_by_shader, Snap to Surface (hello3)</sub>
+
+<a id="asset-layout"></a>
+
+### <img src="../jerem_toolbox/resources/icons/asset_layout.png" width="22"> Asset Layout
+
+Aligne les assets en ligne pour les reviewer un par un, puis restaure.
+
+- **Niveau** : 🟠 Modifie la scène - Ctrl+Z annule tout le clic
+- **Quand l'utiliser** : Pour vérifier un kit (shaders, noms, échelle) asset par asset, ou préparer une planche de présentation.
+- **Comment** :
+
+  Sélectionne plusieurs groupes (ou UN groupe = ses enfants). [Aligner] les pose bord à bord. [<] [>] cadre l'asset précédent / suivant. [Restaurer] remet tout à sa place d'origine.  
+
+<sub>Module `jerem_toolbox.tools.setdress.asset_layout.show` · origine : Maya Prep -> Asset Layout v1.0 (hello3)</sub>
+
+<a id="color-tags"></a>
+
+### <img src="../jerem_toolbox/resources/icons/color_tags.png" width="22"> Color Tags
+
+Colore objets et groupes (viewport + outliner) pour s'y retrouver.
+
+- **Niveau** : 🟢 Sûr - ne détruit rien
+- **Quand l'utiliser** : Pour repérer visuellement des familles d'assets, ce qui est à refaire, ce qui est validé.
+- **Comment** :
+
+  Sélectionne, clique une couleur de la palette. [Random] = une couleur par objet. [Reset] enlève les couleurs.  
+
+<sub>Module `jerem_toolbox.tools.setdress.color_tags.show` · origine : Group Color (hello3)</sub>
+
+---
+
+## Shading
+
+_Reconstruire les shaders Arnold, contrôler textures et colorspaces._
+
+<a id="texture-builder"></a>
+
+### <img src="../jerem_toolbox/resources/icons/texture_builder.png" width="22"> Arnold Texture Builder
+
+Construit un aiStandardSurface par jeu de textures d'un dossier, avec colorspaces justes et correcteurs exposés.
+
+- **Niveau** : 🟠 Modifie la scène - Ctrl+Z annule tout le clic
+- **Quand l'utiliser** : Quand tu as un dossier de textures (Substance, kit acheté, Megascans...) et une scène avec des matériaux FBX à remplacer.
+- **Comment** :
+
+  1. Choisis le dossier de textures.  
+  2. La fenêtre liste chaque matériau trouvé, avec ses maps et son état (couleur = verre, émissif, coulures...).  
+  3. Choisis le colorspace des maps couleur (sRGB / ACEScg) et le mode (mettre à jour / recréer / ignorer).  
+  4. [Construire] : basecolor -> aiColorCorrect, roughness/metal -> aiRange, normal -> aiNormalMap, verre et émissifs gérés.  
+
+> **À savoir** : Les maps couleur sont en sRGB (ou ACEScg), tout le reste en Raw. Peut aussi générer les .tx (maketx de MtoA).
+
+<sub>Module `jerem_toolbox.tools.shading.texture_builder.launch` · origine : KB3D -> Arnold Shader Builder v1.4 (hello2) ; remplace les 'Substance Painter -> Arnold' v1 à FINAL (hello1), mega2mat, connect_textures</sub>
+
+<a id="material-unifier"></a>
+
+### <img src="../jerem_toolbox/resources/icons/material_unifier.png" width="22"> Material Unifier
+
+Nettoie les matériaux après un import FBX : noms canoniques, fusion des doublons (Wood1, Wood2... -> Wood), puis construction Arnold.
+
+- **Niveau** : 🔴 Supprime / fusionne - fais un Save +1 avant
+- **Quand l'utiliser** : Après un import FBX qui a dupliqué les matériaux (lambert12, Metal_panel3, FBXASC045...).
+- **Comment** :
+
+  1. Onglet NETTOYAGE : chaque ligne propose un nom propre (modifiable, [alt] fait défiler les autres candidats). Deux lignes au même nom seront fusionnées.  
+  2. [Appliquer] : un matériau + un SG par nom, faces réassignées.  
+  3. Onglet CONSTRUCTION (optionnel) : shaders Arnold depuis un dossier parent de textures (sous-dossiers UVmapping / Triplanar / Baked / Mask).  
+
+> **À savoir** : Fusionne et supprime des matériaux : sauvegarde avant. Un seul Ctrl+Z pour tout le nettoyage.
+
+<sub>Module `jerem_toolbox.tools.shading.material_unifier.main` · origine : BMS -> Maya Shader Builder v1.4 (hello2)</sub>
+
+<a id="texture-manager"></a>
+
+### <img src="../jerem_toolbox/resources/icons/texture_manager.png" width="22"> Texture & Colorspace Manager
+
+Tableau de tous les file nodes : chemin, fichier manquant, colorspace, UDIM, filtre. Correction en lot + repath.
+
+- **Niveau** : 🟠 Modifie la scène - Ctrl+Z annule tout le clic
+- **Quand l'utiliser** : Avant un rendu, après un déplacement de textures, ou quand le rendu a des couleurs délavées / trop contrastées (mauvais colorspace).
+- **Comment** :
+
+  1. [Rafraîchir] : une ligne par texture (rouge = fichier introuvable, orange = colorspace suspect).  
+  2. [Colorspace AUTO] : couleur -> sRGB/ACEScg, données -> Raw (d'après le nom du fichier).  
+  3. Repath : remplace une partie du chemin sur la sélection.  
+  4. Boutons UDIM / filtre / Alpha is Luminance sur les lignes cochées.  
+
+<sub>Module `jerem_toolbox.tools.shading.texture_manager.show` · origine : colorspace_batch.py, colorspace_wish.py, setup_filenodes.py, set_udim.py, convert_paths.py</sub>
+
+<a id="roughness-gamma"></a>
+
+### <img src="../jerem_toolbox/resources/icons/roughness_gamma.png" width="22"> Roughness Gamma
+
+Monte / baisse la roughness des shaders sélectionnés en un clic (gamma de l'aiColorCorrect).
+
+- **Niveau** : 🟠 Modifie la scène - Ctrl+Z annule tout le clic
+- **Quand l'utiliser** : En lookdev, quand tout est trop brillant ou trop mat.
+- **Comment** :
+
+  Sélectionne des meshes ou des groupes. Slider = gamma absolu, [x1.25] [/1.25] = relatif (garde les écarts entre shaders), [Reset 1.0].  
+
+> **À savoir** : Gamma > 1 = plus rough. Ne crée ni ne supprime rien.
+
+<sub>Module `jerem_toolbox.tools.shading.roughness_gamma.launch` · origine : Maya Prep -> Roughness Gamma v1.0 (hello3)</sub>
+
+<a id="shader-preview"></a>
+
+### <img src="../jerem_toolbox/resources/icons/shader_preview.png" width="22"> Shader Split Preview
+
+Couleur aléatoire par shading group pour voir le découpage des matériaux, puis restauration exacte.
+
+- **Niveau** : 🟢 Sûr - ne détruit rien
+- **Quand l'utiliser** : Pour vérifier qu'un asset a le bon découpage de matériaux avant de construire les shaders.
+- **Comment** :
+
+  Sélectionne l'asset (ou rien = toute la scène), lance. [Restaurer] remet les shaders d'origine.  
+
+> **À savoir** : Ne touche ni aux noms ni aux assignations : branche juste un lambert temporaire.
+
+<sub>Module `jerem_toolbox.tools.shading.shader_preview.launch` · origine : bms_random_sg_colors v1.0 (hello2)</sub>
+
+<a id="wetness"></a>
+
+### <img src="../jerem_toolbox/resources/icons/wetness.png" width="22"> Wetness (pluie)
+
+Ajoute de la pluie sur les shaders d'un asset : couleur assombrie, roughness d'eau, couche d'eau, flaques au sol. Réversible.
+
+- **Niveau** : 🟠 Modifie la scène - Ctrl+Z annule tout le clic
+- **Quand l'utiliser** : Plan de pluie, sol mouillé après l'averse, look 'nuit humide' sur un set.
+- **Comment** :
+
+  1. Sélectionne l'asset (ou le set entier).  
+  2. [Mouiller la sélection] : chaque aiStandardSurface reçoit la couche mouillée, pilotée par un masque commun.  
+  3. Règle en direct : intensité, humidité des murs, couverture et taille des flaques, couleur mouillée, roughness de l'eau.  
+  4. [Sécher] remet les shaders exactement comme avant.  
+
+> **À savoir** : Les flaques sont en espace monde (continues d'un asset à l'autre) et ne touchent que les surfaces tournées vers le ciel. Un shader qui utilise déjà le coat garde son coat (seules couleur et roughness sont mouillées).
+
+<sub>Module `jerem_toolbox.tools.shading.wetness.show` · origine : Nouvel outil (demande Jérémie)</sub>
+
+<a id="tx-converter"></a>
+
+### <img src="../jerem_toolbox/resources/icons/tx_converter.png" width="22"> TX Converter
+
+Convertit les textures d'un dossier en .tx Arnold (maketx), avec le bon colorspace et le nom attendu par Arnold.
+
+- **Niveau** : 🟢 Sûr - ne détruit rien
+- **Quand l'utiliser** : Avant de lancer des rendus lourds : les .tx chargent plus vite et prennent moins de RAM.
+- **Comment** :
+
+  Choisis le dossier, vérifie la liste (colorspace lu depuis la scène), [Convertir]. Coche 'Use Existing .tx' pour qu'Arnold les prenne.  
+
+> **À savoir** : Ne modifie pas les file nodes : Arnold charge le .tx tout seul.
+
+<sub>Module `jerem_toolbox.tools.shading.tx_converter.launch` · origine : BMS TX Converter v1.0 (hello2)</sub>
+
+---
+
+## Lighting
+
+_Poser, disperser et régler les lights rapidement._
+
+<a id="light-scatter"></a>
+
+### <img src="../jerem_toolbox/resources/icons/light_scatter.png" width="22"> Light Scatter
+
+Disperse des lights Arnold sur des meshes (centre, surface, vertices) avec couleurs en température, dégradé ou palette.
+
+- **Niveau** : 🟠 Modifie la scène - Ctrl+Z annule tout le clic
+- **Quand l'utiliser** : Fenêtres de buildings, guirlandes, lampadaires, villes de nuit.
+- **Comment** :
+
+  Sélectionne les meshes, choisis le mode et la couleur, [Scatter]. La seed rend le résultat reproductible. [Supprimer le dernier scatter].  
+
+<sub>Module `jerem_toolbox.tools.lighting.light_scatter.show_ui` · origine : LightScatterTool (hello1)</sub>
+
+<a id="light-tools"></a>
+
+### <img src="../jerem_toolbox/resources/icons/light_tools.png" width="22"> Light Tools
+
+Exposure +/- en stops, sélection de toutes les lights, area light -> plane, light groups AOV.
+
+- **Niveau** : 🟠 Modifie la scène - Ctrl+Z annule tout le clic
+- **Quand l'utiliser** : Pour équilibrer un lighting rapidement sans ouvrir chaque light.
+- **Comment** :
+
+  Sélectionne des lights (ou rien = toutes), clique +1 / -1 stop, etc.  
+
+<sub>Module `jerem_toolbox.tools.lighting.light_tools.show` · origine : exposure_batch.py, aov_lightgroups.py, AreaLightToPlane (hello1)</sub>
+
+---
+
+## Pipeline
+
+_Sauver, exporter, organiser, checklists de livraison._
+
+<a id="save-incremental"></a>
+
+### <img src="../jerem_toolbox/resources/icons/save_incremental.png" width="22"> Save +1
+
+Sauve la scène en version suivante : scene_v003.ma -> scene_v004.ma.
+
+- **Niveau** : 🟢 Sûr - ne détruit rien
+- **Quand l'utiliser** : Avant toute opération lourde (nettoyage, fusion de matériaux) et régulièrement.
+- **Comment** :
+
+  Un clic. Si la scène n'a pas de _vNNN, _v001 est ajouté.  
+
+<sub>Module `jerem_toolbox.tools.pipeline.workflow.save_incremental` · origine : workflow/save_incremental.py</sub>
+
+<a id="open-scene-folder"></a>
+
+### <img src="../jerem_toolbox/resources/icons/open_scene_folder.png" width="22"> Dossier de la scène
+
+Ouvre le dossier de la scène courante dans l'explorateur.
+
+- **Niveau** : 🟢 Sûr - ne détruit rien
+- **Quand l'utiliser** : Pour retrouver vite les fichiers à côté de la scène.
+- **Comment** :
+
+  Un clic depuis la barre du haut (bouton Dossier).  
+
+<sub>Module `jerem_toolbox.tools.pipeline.workflow.open_scene_folder` · origine : workflow/open_scene_folder.py</sub>
+
+<a id="checklist"></a>
+
+### <img src="../jerem_toolbox/resources/icons/checklist.png" width="22"> Checklists
+
+Listes de choses à vérifier, cochables dans Maya, sauvées avec la scène.
+
+- **Niveau** : 🟢 Sûr - ne détruit rien
+- **Quand l'utiliser** : Avant une livraison, un rendu, un publish : pour ne rien oublier. Aussi comme to-do list de la journée.
+- **Comment** :
+
+  1. Choisis un modèle (Livraison set dress, Avant rendu...) ou une liste vide.  
+  2. Coche au fur et à mesure ; certains points ont un bouton [Vérifier] qui lance le contrôle automatique.  
+  3. La liste est enregistrée dans la scène (et exportable en JSON).  
+
+<sub>Module `jerem_toolbox.tools.pipeline.checklist.show` · origine : Nouvel outil</sub>
+
+<a id="export-assets"></a>
+
+### <img src="../jerem_toolbox/resources/icons/export_assets.png" width="22"> Export par Asset
+
+Exporte chaque asset de la scène dans son propre .ma, avec ses shaders.
+
+- **Niveau** : 🟢 Sûr - ne détruit rien
+- **Quand l'utiliser** : Pour transformer un kit importé en bibliothèque d'assets réutilisables.
+- **Comment** :
+
+  1. Sélectionne UN groupe (= ses enfants sont les assets) ou plusieurs assets, ou rien (= groupes de premier niveau).  
+  2. Choisis le dossier de destination.  
+  3. Coche les assets : vert = nouveau, jaune = à réexporter, bleu = à jour.  
+  4. [Exporter]. Rapport CSV disponible.  
+
+> **À savoir** : Les textures ne sont pas copiées : les .ma pointent vers les fichiers existants.
+
+<sub>Module `jerem_toolbox.tools.pipeline.export_assets.main` · origine : Export par asset v1.1 (hello2)</sub>
+
+<a id="thumb-cam"></a>
+
+### <img src="../jerem_toolbox/resources/icons/thumb_cam.png" width="22"> Thumb Cam
+
+Génère des vignettes carrées d'assets (caméra + lights auto, batch).
+
+- **Niveau** : 🟠 Modifie la scène - Ctrl+Z annule tout le clic
+- **Quand l'utiliser** : Pour illustrer une bibliothèque d'assets ou une planche de review.
+- **Comment** :
+
+  Sélectionne l'asset (ou un groupe pour le batch), règle résolution et marge, [Render] ou [Capture viewport].  
+
+> **À savoir** : Crée une caméra et un rig de lights dédiés (groupes séparés).
+
+<sub>Module `jerem_toolbox.tools.pipeline.thumb_cam.launch` · origine : THUMB CAM v1.4 + patchs v1.5 (hello3)</sub>
+
+<a id="maya-clipboard"></a>
+
+### <img src="../jerem_toolbox/resources/icons/maya_clipboard.png" width="22"> Maya Clipboard
+
+Copier-coller propre entre scènes Maya (sans pasted__ ni namespaces).
+
+- **Niveau** : 🟢 Sûr - ne détruit rien
+- **Quand l'utiliser** : Pour passer des objets d'une scène à une autre, même entre deux Maya ouverts.
+- **Comment** :
+
+  Scène A : sélectionne, [Export]. Scène B : [Import].  
+
+> **À savoir** : Le presse-papier est un .mb dans Documents/maya/jerem_toolbox/.
+
+<sub>Module `jerem_toolbox.tools.pipeline.maya_clipboard.show_dialog` · origine : Maya Clipboard (LeDamsss)</sub>
+
+---
+
+## Actions rapides
+
+Boutons de la barre du haut : un clic, sur la sélection, un seul Ctrl+Z.
+
+| Action | Ce que ça fait | Quand |
+|---|---|---|
+| **History** | Supprime l'historique de construction de la sélection. | Après modélisation / déformation, avant livraison. |
+| **Freeze** | Gèle translate / rotate / scale de la sélection. | Assets à remettre à zéro avant export. |
+| **Pivot centre** | Pivot au centre de la bounding box. | Avant de tourner / scaler un objet sur lui-même. |
+| **Pivot bas** | Pivot en bas au centre de la bounding box (props posés au sol). | Props et modules d'archi avant de les disperser au sol. |
+| **Noms propres** | Retire pasted__, décode FBXASC, renomme les shapes comme leur transform. | Juste après un import ou un copier-coller. |
+| **Isoler** | Isole / désisole la sélection dans le viewport actif. | Pour travailler sur un asset au milieu d'un gros set. |

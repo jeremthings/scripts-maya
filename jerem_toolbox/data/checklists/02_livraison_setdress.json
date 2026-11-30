@@ -1,0 +1,58 @@
+{
+  "name": "Livraison set dress",
+  "description": "Avant d'envoyer un set au lighting, au rendu ou au client.",
+  "items": [
+    {
+      "text": "Poids mort nettoyé (Scene Doctor > Tout réparer)",
+      "check": "unknown_nodes"
+    },
+    {
+      "text": "Shaders / SG inutilisés supprimés",
+      "check": "unused_shading"
+    },
+    {
+      "text": "Aucun nom 'pasted__'",
+      "check": "pasted"
+    },
+    {
+      "text": "Aucun nom en double",
+      "check": "duplicate_names"
+    },
+    {
+      "text": "Shapes nommées comme leur transform",
+      "check": "shape_names"
+    },
+    {
+      "text": "Aucun groupe vide oublié",
+      "check": "empty_groups"
+    },
+    {
+      "text": "Aucun objet sans shader (lambert1)",
+      "check": "no_shader"
+    },
+    {
+      "text": "Objets cachés supprimés ou assumés",
+      "check": "hidden"
+    },
+    {
+      "text": "Historique supprimé sur la géométrie",
+      "check": "history"
+    },
+    {
+      "text": "Hiérarchie rangée (SetDress Organizer / Scene Setup)",
+      "check": ""
+    },
+    {
+      "text": "Pivots des props en bas, rien ne flotte ni ne traverse le sol",
+      "check": ""
+    },
+    {
+      "text": "Copies remplacées par des instances quand c'est possible",
+      "check": ""
+    },
+    {
+      "text": "Version finale sauvée",
+      "check": "scene_saved"
+    }
+  ]
+}

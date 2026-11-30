@@ -1,0 +1,103 @@
+<p align="center"><img src="jerem_toolbox/resources/icons/logo.png" width="72"></p>
+
+<h1 align="center">Jerem Toolbox</h1>
+<p align="center"><b>La boîte à outils Maya du set dress, du nettoyage de scène et des shaders Arnold.</b><br>
+Maya 2022 (Python 3.7 / PySide2), compatible 2023-2025 · Arnold (MtoA) · v1.0.0</p>
+
+---
+
+<img src="docs/img/main_window.png" align="right" width="380">
+
+### Pourquoi
+
+Des dizaines de scripts accumulés en production (nettoyage, builders de shaders,
+set dress...) étaient éparpillés dans des fichiers texte et une ancienne toolbox de
+80 boutons. Cette version les **réunit en 23 outils clairs**, pensés pour l'artiste :
+
+- **une fenêtre** dockable, une recherche, des favoris ;
+- chaque outil dit **quand l'utiliser** (survol) et **comment** (bouton **?**) ;
+- une **pastille** prévient du risque : 🟢 sûr · 🟠 modifie (Ctrl+Z) · 🔴 sauvegarde avant ;
+- **un clic = un seul Ctrl+Z**, partout ;
+- **aperçu avant d'appliquer** quand l'action est lourde (Renamer, Scene Doctor, builders).
+
+### Installation (10 secondes)
+
+1. Télécharge ou clone ce dépôt où tu veux (ex : `D:/tools/scripts-maya`).
+2. **Glisse-dépose `INSTALL_DRAG_DROP.py` dans le viewport de Maya.**
+3. Une étagère **JeremToolbox** apparaît avec le bouton logo, et la toolbox s'ouvre.
+
+Mise à jour : `git pull` (ou recopie le dossier), puis le bouton **⟳ Recharger** en
+haut de la toolbox. Détails et installation studio : [docs/INSTALL.md](docs/INSTALL.md).
+
+<br clear="right">
+
+## Les outils
+
+| | Scène & Clean | | Set Dress |
+|---|---|---|---|
+| <img src="jerem_toolbox/resources/icons/scene_doctor.png" width="24"> | **Scene Doctor** : 20 contrôles, réparation en un clic | <img src="jerem_toolbox/resources/icons/setdress_organizer.png" width="24"> | **SetDress Organizer** : range un set (noms, hiérarchie, tri, lights) |
+| <img src="jerem_toolbox/resources/icons/renamer.png" width="24"> | **Renamer** : renommage en lot avec aperçu | <img src="jerem_toolbox/resources/icons/group_per_asset.png" width="24"> | **Group per Asset** : un groupe par mesh sous une racine |
+| <img src="jerem_toolbox/resources/icons/scene_setup.png" width="24"> | **Scene Setup** : hiérarchies de groupes (presets JSON) | <img src="jerem_toolbox/resources/icons/transform_tools.png" width="24"> | **Transform Tools** : pivots, poser au sol / sur surface, random, instances, sélection |
+| | | <img src="jerem_toolbox/resources/icons/asset_layout.png" width="24"> | **Asset Layout** : aligner les assets pour la review |
+| | | <img src="jerem_toolbox/resources/icons/color_tags.png" width="24"> | **Color Tags** : couleurs outliner / viewport |
+
+| | Shading | | Lighting & Pipeline |
+|---|---|---|---|
+| <img src="jerem_toolbox/resources/icons/texture_builder.png" width="24"> | **Arnold Texture Builder** : dossier de textures -> aiStandardSurface | <img src="jerem_toolbox/resources/icons/light_scatter.png" width="24"> | **Light Scatter** : lights dispersées sur des meshes |
+| <img src="jerem_toolbox/resources/icons/material_unifier.png" width="24"> | **Material Unifier** : fusion des doublons FBX | <img src="jerem_toolbox/resources/icons/light_tools.png" width="24"> | **Light Tools** : exposure en stops, AOV, area -> plane |
+| <img src="jerem_toolbox/resources/icons/texture_manager.png" width="24"> | **Texture & Colorspace Manager** : colorspaces, manquants, repath, UDIM | <img src="jerem_toolbox/resources/icons/checklist.png" width="24"> | **Checklists** : listes cochables, sauvées dans la scène |
+| <img src="jerem_toolbox/resources/icons/wetness.png" width="24"> | **Wetness** : pluie / flaques sur les shaders, réversible | <img src="jerem_toolbox/resources/icons/save_incremental.png" width="24"> | **Save +1** · **Export par Asset** · **Thumb Cam** · **Clipboard** |
+| <img src="jerem_toolbox/resources/icons/roughness_gamma.png" width="24"> | **Roughness Gamma** · **Shader Split Preview** · **TX Converter** | | |
+
+➡️ **Fiche complète de chaque outil : [docs/TOOLS.md](docs/TOOLS.md)** (même texte que le bouton **?** dans Maya).
+
+## Documentation
+
+| Fichier | Contenu |
+|---|---|
+| [docs/TOOLS.md](docs/TOOLS.md) | Chaque outil : ce qu'il fait, quand l'utiliser, comment (généré) |
+| [docs/INSTALL.md](docs/INSTALL.md) | Installation perso, studio, dépannage |
+| [docs/CONVENTIONS.md](docs/CONVENTIONS.md) | Conventions de noms, versionnement, ajouter un outil |
+| [docs/INVENTAIRE.md](docs/INVENTAIRE.md) | D'où vient chaque outil : script d'origine -> outil actuel, ou pourquoi il a été écarté |
+| [docs/OSL.md](docs/OSL.md) | Analyse des shaders OSL : lesquels valent le coup |
+| [JOURNAL.md](JOURNAL.md) | Journal de bord : décisions, état, pistes |
+| [CHANGELOG.md](CHANGELOG.md) | Historique des versions |
+
+## Arborescence
+
+```
+scripts-maya/
+├── INSTALL_DRAG_DROP.py        <- glisser dans Maya
+├── jerem_toolbox/
+│   ├── registry.py             <- LA liste des outils (nom, doc, icône, module)
+│   ├── launcher.py             <- lancement + gestion d'erreur
+│   ├── core/                   <- Qt, undo, colorspaces, noms, préférences
+│   ├── ui/                     <- fenêtre principale, style, widgets communs
+│   ├── tools/
+│   │   ├── scene/              <- Scene Doctor, Renamer, Scene Setup, actions rapides
+│   │   ├── setdress/           <- Organizer, Group per Asset, Transform Tools, Layout, Color Tags
+│   │   ├── shading/            <- Texture Builder, Unifier, Texture Manager, Wetness...
+│   │   ├── lighting/           <- Light Scatter, Light Tools
+│   │   └── pipeline/           <- Save +1, Checklists, Export, Thumb Cam, Clipboard
+│   ├── data/                   <- presets Scene Setup, modèles de checklists
+│   └── resources/icons/        <- icônes PNG + sources SVG
+├── docs/                       <- documentation
+└── dev/                        <- outils de développement (icônes, doc, tests hors Maya)
+```
+
+## Pour les développeurs
+
+```bash
+python dev/check.py        # registry cohérent, imports OK, tests des fonctions pures
+```
+```bash
+python dev/gen_docs.py     # régénère docs/TOOLS.md + docs/index.html depuis registry.py
+```
+```bash
+python dev/gen_icons.py    # régénère les icônes (pip install cairosvg)
+```
+```bash
+python dev/ui_preview.py   # captures des fenêtres hors Maya (pip install PySide6)
+```
+
+Ajouter un outil : voir [docs/CONVENTIONS.md](docs/CONVENTIONS.md#ajouter-un-outil).

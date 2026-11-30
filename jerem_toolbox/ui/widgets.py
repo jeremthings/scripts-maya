@@ -1,0 +1,202 @@
+# -*- coding: utf-8 -*-
+"""
+Widgets partages par les outils Qt de la toolbox.
+
+ToolDialog donne a chaque outil la meme tete :
+    [icone] Nom de l'outil              [pastille niveau] [?]
+    | Quand l'utiliser : ...
+    ... contenu de l'outil ...
+    barre de statut (resultat du dernier clic)
+
+Usage dans un outil :
+
+    class MonOutil(ToolDialog):
+        TOOL_ID = "mon_outil"            # id du registry
+        def build(self, layout): ...     # remplir l'interface
+
+    def show():
+        return MonOutil.launch()
+"""
+from jerem_toolbox import registry
+from jerem_toolbox.core.qt import QtCore, QtGui, QtWidgets, maya_main_window
+from jerem_toolbox.ui import style
+
+
+def button(text, slot=None, kind=None, tip=None, icon=None, min_width=None):
+    b = QtWidgets.QPushButton(text)
+    if kind:
+        b.setProperty("kind", kind)
+    if tip:
+        b.setToolTip(tip)
+    if icon:
+        p = style.icon_path(icon)
+        if p:
+            b.setIcon(QtGui.QIcon(p))
+            b.setIconSize(QtCore.QSize(16, 16))
+    if min_width:
+        b.setMinimumWidth(min_width)
+    if slot:
+        b.clicked.connect(lambda *_: slot())
+    b.setCursor(QtCore.Qt.PointingHandCursor)
+    return b
+
+
+def hline():
+    f = QtWidgets.QFrame()
+    f.setFrameShape(QtWidgets.QFrame.HLine)
+    f.setStyleSheet("color: #4A4A4A;")
+    return f
+
+
+def label(text, obj=None, wrap=True):
+    lb = QtWidgets.QLabel(text)
+    if obj:
+        lb.setObjectName(obj)
+    lb.setWordWrap(wrap)
+    return lb
+
+
+def row(*widgets, **kw):
+    """Ligne horizontale de widgets (stretch=True ajoute un ressort a la fin)."""
+    h = QtWidgets.QHBoxLayout()
+    h.setSpacing(kw.get("spacing", 6))
+    for w in widgets:
+        if w is None:
+            h.addStretch(1)
+        elif isinstance(w, QtWidgets.QLayout):
+            h.addLayout(w)
+        else:
+            h.addWidget(w)
+    if kw.get("stretch"):
+        h.addStretch(1)
+    return h
+
+
+def level_badge(level):
+    color = style.C.get(level, style.C["text_dim"])
+    lb = QtWidgets.QLabel(style.LEVEL_LABEL.get(level, level.upper()))
+    lb.setToolTip(style.LEVEL_TIP.get(level, ""))
+    lb.setStyleSheet(
+        "QLabel { color: %s; border: 1px solid %s; border-radius: 8px;"
+        " padding: 1px 7px; font-size: 10px; font-weight: 700; }" % (color, color))
+    return lb
+
+
+def help_html(tool):
+    """Fiche d'aide d'un outil en HTML (meme texte que docs/TOOLS.md)."""
+    cat = registry.get_category(tool.category)
+    color = cat.color if cat else style.C["accent"]
+    how = tool.how.replace("\n", "<br>")
+    parts = [
+        "<h2 style='color:%s;margin:0'>%s</h2>" % (color, tool.name),
+        "<p style='color:#cfcfcf'>%s</p>" % tool.short,
+        "<h3>Quand l'utiliser</h3><p>%s</p>" % tool.when,
+        "<h3>Comment</h3><p>%s</p>" % how,
+    ]
+    if tool.notes:
+        parts.append("<h3>A savoir</h3><p>%s</p>" % tool.notes)
+    parts.append("<p style='color:#8a8a8a'>Niveau : <b>%s</b> - %s</p>" % (
+        style.LEVEL_LABEL.get(tool.level, tool.level), style.LEVEL_TIP.get(tool.level, "")))
+    if tool.origin:
+        parts.append("<p style='color:#6f6f6f;font-size:10px'>Origine : %s<br>Module : %s</p>"
+                     % (tool.origin, tool.dotted))
+    return "".join(parts)
+
+
+def show_help(tool, parent=None):
+    dlg = QtWidgets.QDialog(parent or maya_main_window())
+    dlg.setObjectName("jtbDialog")
+    dlg.setStyleSheet(style.QSS)
+    dlg.setWindowTitle(u"Aide - %s" % tool.name)
+    dlg.resize(460, 420)
+    v = QtWidgets.QVBoxLayout(dlg)
+    txt = QtWidgets.QTextBrowser()
+    txt.setOpenExternalLinks(True)
+    txt.setHtml(help_html(tool))
+    txt.setStyleSheet("QTextBrowser { background:#262626; border:none; padding:8px; }")
+    v.addWidget(txt)
+    v.addLayout(row(None, button("Fermer", dlg.accept)))
+    dlg.show()
+    return dlg
+
+
+class ToolDialog(QtWidgets.QDialog):
+    """Fenetre standard d'un outil de la toolbox (une seule instance a la fois)."""
+
+    TOOL_ID = None
+    DEFAULT_SIZE = (520, 600)
+    _instances = {}
+
+    def __init__(self, parent=None):
+        super(ToolDialog, self).__init__(parent or maya_main_window())
+        self.tool = registry.get_tool(self.TOOL_ID) if self.TOOL_ID else None
+        self.setObjectName("jtbDialog")
+        self.setWindowFlags(self.windowFlags() | QtCore.Qt.Window)
+        self.setAttribute(QtCore.Qt.WA_DeleteOnClose, True)
+        self.setStyleSheet(style.QSS)
+        self.setWindowTitle(self.tool.name if self.tool else "Jerem Toolbox")
+        self.resize(*self.DEFAULT_SIZE)
+
+        outer = QtWidgets.QVBoxLayout(self)
+        outer.setContentsMargins(10, 10, 10, 8)
+        outer.setSpacing(8)
+
+        if self.tool:
+            outer.addLayout(self._header())
+            when = label(u"<b>Quand :</b> " + self.tool.when, "when")
+            outer.addWidget(when)
+
+        self.body = QtWidgets.QVBoxLayout()
+        self.body.setSpacing(8)
+        outer.addLayout(self.body, 1)
+
+        self.status_label = label("", "faint")
+        outer.addWidget(self.status_label)
+
+        self.build(self.body)
+
+    # -- a surcharger -------------------------------------------------------
+    def build(self, layout):
+        pass
+
+    # -- utilitaires --------------------------------------------------------
+    def _header(self):
+        h = QtWidgets.QHBoxLayout()
+        p = style.icon_path(self.tool.icon)
+        if p:
+            ic = QtWidgets.QLabel()
+            ic.setPixmap(QtGui.QPixmap(p).scaled(
+                30, 30, QtCore.Qt.KeepAspectRatio, QtCore.Qt.SmoothTransformation))
+            h.addWidget(ic)
+        col = QtWidgets.QVBoxLayout()
+        col.setSpacing(0)
+        col.addWidget(label(self.tool.name, "h1", wrap=False))
+        col.addWidget(label(self.tool.short, "faint"))
+        h.addLayout(col, 1)
+        h.addWidget(level_badge(self.tool.level), 0, QtCore.Qt.AlignTop)
+        hb = button("?", lambda: show_help(self.tool, self), kind="flat",
+                    tip=u"Aide complète de l'outil")
+        hb.setFixedWidth(28)
+        h.addWidget(hb, 0, QtCore.Qt.AlignTop)
+        return h
+
+    def status(self, text, level="info"):
+        color = {"ok": style.C["safe"], "warn": style.C["edit"],
+                 "error": style.C["danger"]}.get(level, style.C["text_dim"])
+        self.status_label.setStyleSheet("color: %s;" % color)
+        self.status_label.setText(text)
+        print("[%s] %s" % (self.tool.name if self.tool else "Toolbox", text))
+
+    @classmethod
+    def launch(cls):
+        old = cls._instances.get(cls.__name__)
+        try:
+            if old is not None:
+                old.close()
+        except RuntimeError:
+            pass
+        dlg = cls()
+        cls._instances[cls.__name__] = dlg
+        dlg.show()
+        dlg.raise_()
+        return dlg

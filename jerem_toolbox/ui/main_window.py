@@ -1,0 +1,405 @@
+# -*- coding: utf-8 -*-
+"""
+Fenetre principale de la Jerem Toolbox (dockable dans Maya).
+
+    [logo] JEREM TOOLBOX v1.0      [recherche.............] [Checklists] [Doc] [Recharger]
+    [Scene Doctor] [Save +1] [History] [Freeze] [Pivot centre] [Pivot bas] [Noms] [Isoler] ...
+    +-------------+-----------------------------------------------------------+
+    | * Favoris   |  Scene & Clean - diagnostiquer et nettoyer...              |
+    | > Scene     |  [icone] Scene Doctor                  SUR   [*] [?]      |
+    | > Set Dress |          Scanne la scene, liste les problemes...           |
+    | > Shading   |  [icone] Renamer ...                                       |
+    | > Lighting  |                                                            |
+    | > Pipeline  |                                                            |
+    +-------------+-----------------------------------------------------------+
+    | Quand l'utiliser : (texte de l'outil survole)                            |
+
+Clic sur une carte = lance l'outil. Etoile = favori. ? = aide complete.
+"""
+from __future__ import print_function
+
+import os
+import webbrowser
+
+import maya.cmds as cmds
+
+import jerem_toolbox
+from jerem_toolbox import launcher, registry
+from jerem_toolbox.core import prefs
+from jerem_toolbox.core.qt import QtCore, QtGui, QtWidgets
+from jerem_toolbox.ui import style
+from jerem_toolbox.ui.widgets import level_badge, show_help
+
+try:
+    from maya.app.general.mayaMixin import MayaQWidgetDockableMixin
+    _DOCKABLE = not getattr(MayaQWidgetDockableMixin, "_FAKE", False)
+except ImportError:  # hors Maya
+    class MayaQWidgetDockableMixin(object):
+        pass
+    _DOCKABLE = False
+
+WINDOW_NAME = "JeremToolboxMain"
+CONTROL_NAME = WINDOW_NAME + "WorkspaceControl"
+FAV_KEY = "favorites"
+
+MAIN_QSS = style.QSS + """
+QWidget#jtbHeader { background: #232323; border-bottom: 1px solid #1A1A1A; }
+QLabel#appTitle { font-size: 14px; font-weight: 700; letter-spacing: 1px; }
+QLabel#appVersion { color: #7A7A7A; font-size: 11px; }
+QLineEdit#search { background: #1E1E1E; border-radius: 12px; padding: 5px 12px; }
+QWidget#quickBar { background: #262626; border-bottom: 1px solid #1A1A1A; }
+QToolButton#quick {
+    background: transparent; border: 1px solid transparent; border-radius: 6px;
+    padding: 3px 2px; color: #CFCFCF; font-size: 10px;
+}
+QToolButton#quick:hover { background: #3A3A3A; border-color: #505050; color: white; }
+QToolButton#quick:pressed { background: #2F6F60; }
+QListWidget#sidebar { background: #262626; border: none; border-right: 1px solid #1A1A1A; padding-top: 6px; }
+QListWidget#sidebar::item { padding: 8px 6px; margin: 1px 6px; border-radius: 6px; color: #BDBDBD; }
+QListWidget#sidebar::item:hover { background: #333333; color: white; }
+QListWidget#sidebar::item:selected { background: #3A3A3A; color: white; font-weight: 600; }
+QScrollArea#cards { background: #2B2B2B; border: none; }
+QWidget#cardsHost { background: #2B2B2B; }
+QFrame#card { background: #363636; border: 1px solid #424242; border-radius: 8px; }
+QFrame#card:hover { background: #3F3F3F; border-color: #5A5A5A; }
+QLabel#cardName { font-size: 13px; font-weight: 600; color: #F0F0F0; }
+QLabel#cardShort { color: #A8A8A8; }
+QToolButton#cardBtn { background: transparent; border: none; border-radius: 4px; padding: 2px; }
+QToolButton#cardBtn:hover { background: #4A4A4A; }
+QTextBrowser#helpPanel { background: #232323; border: none; border-top: 1px solid #1A1A1A; padding: 6px 10px; }
+"""
+
+
+def _icon(name):
+    p = style.icon_path(name)
+    return QtGui.QIcon(p) if p else QtGui.QIcon()
+
+
+# =========================================================================== carte
+class ToolCard(QtWidgets.QFrame):
+    hovered = QtCore.Signal(object)
+    fav_toggled = QtCore.Signal(object)
+
+    def __init__(self, tool, is_fav, parent=None):
+        super(ToolCard, self).__init__(parent)
+        self.tool = tool
+        self.setObjectName("card")
+        self.setCursor(QtCore.Qt.PointingHandCursor)
+        self.setToolTip(u"Clic : ouvrir  |  %s" % tool.when)
+        cat = registry.get_category(tool.category)
+        accent = cat.color if cat else style.C["accent"]
+        self.setStyleSheet("QFrame#card { border-left: 3px solid %s; }" % accent)
+
+        h = QtWidgets.QHBoxLayout(self)
+        h.setContentsMargins(10, 8, 8, 8)
+        h.setSpacing(10)
+
+        ic = QtWidgets.QLabel()
+        p = style.icon_path(tool.icon)
+        if p:
+            ic.setPixmap(QtGui.QPixmap(p).scaled(40, 40, QtCore.Qt.KeepAspectRatio,
+                                                 QtCore.Qt.SmoothTransformation))
+        ic.setFixedSize(40, 40)
+        h.addWidget(ic, 0, QtCore.Qt.AlignTop)
+
+        col = QtWidgets.QVBoxLayout()
+        col.setSpacing(2)
+        top = QtWidgets.QHBoxLayout()
+        name = QtWidgets.QLabel(tool.name)
+        name.setObjectName("cardName")
+        top.addWidget(name)
+        top.addStretch(1)
+        top.addWidget(level_badge(tool.level))
+        col.addLayout(top)
+        short = QtWidgets.QLabel(tool.short)
+        short.setObjectName("cardShort")
+        short.setWordWrap(True)
+        col.addWidget(short)
+        h.addLayout(col, 1)
+
+        side = QtWidgets.QVBoxLayout()
+        side.setSpacing(2)
+        self.fav_btn = self._small_btn("favorites", u"Ajouter / retirer des favoris")
+        self.fav_btn.setCheckable(True)
+        self.fav_btn.setChecked(is_fav)
+        self._paint_fav()
+        self.fav_btn.toggled.connect(self._on_fav)
+        help_btn = self._small_btn("help", u"Aide : quand et comment l'utiliser")
+        help_btn.clicked.connect(lambda: show_help(self.tool, self.window()))
+        side.addWidget(self.fav_btn)
+        side.addWidget(help_btn)
+        side.addStretch(1)
+        h.addLayout(side)
+
+    def _small_btn(self, icon, tip):
+        b = QtWidgets.QToolButton()
+        b.setObjectName("cardBtn")
+        b.setIcon(_icon(icon))
+        b.setIconSize(QtCore.QSize(16, 16))
+        b.setToolTip(tip)
+        b.setCursor(QtCore.Qt.PointingHandCursor)
+        return b
+
+    def _paint_fav(self):
+        eff = QtWidgets.QGraphicsOpacityEffect(self.fav_btn)
+        eff.setOpacity(1.0 if self.fav_btn.isChecked() else 0.28)
+        self.fav_btn.setGraphicsEffect(eff)
+
+    def _on_fav(self, _):
+        self._paint_fav()
+        self.fav_toggled.emit(self.tool)
+
+    def enterEvent(self, event):
+        self.hovered.emit(self.tool)
+        super(ToolCard, self).enterEvent(event)
+
+    def mouseReleaseEvent(self, event):
+        if event.button() == QtCore.Qt.LeftButton and self.rect().contains(event.pos()):
+            launcher.run_tool(self.tool.id)
+        super(ToolCard, self).mouseReleaseEvent(event)
+
+
+# =========================================================================== fenetre
+class MainWindow(MayaQWidgetDockableMixin, QtWidgets.QWidget):
+
+    def __init__(self, parent=None):
+        super(MainWindow, self).__init__(parent=parent)
+        self.setObjectName(WINDOW_NAME)
+        self.setWindowTitle("Jerem Toolbox %s" % jerem_toolbox.__version__)
+        self.setStyleSheet(MAIN_QSS)
+        self.setMinimumSize(420, 420)
+        self.favorites = list(prefs.get(FAV_KEY, []) or [])
+
+        root = QtWidgets.QVBoxLayout(self)
+        root.setContentsMargins(0, 0, 0, 0)
+        root.setSpacing(0)
+        root.addWidget(self._header())
+        root.addWidget(self._quick_bar())
+
+        body = QtWidgets.QHBoxLayout()
+        body.setContentsMargins(0, 0, 0, 0)
+        body.setSpacing(0)
+        self.sidebar = QtWidgets.QListWidget()
+        self.sidebar.setObjectName("sidebar")
+        self.sidebar.setFixedWidth(150)
+        self.sidebar.setIconSize(QtCore.QSize(18, 18))
+        self._fill_sidebar()
+        self.sidebar.currentRowChanged.connect(self._on_category)
+        body.addWidget(self.sidebar)
+
+        self.scroll = QtWidgets.QScrollArea()
+        self.scroll.setObjectName("cards")
+        self.scroll.setWidgetResizable(True)
+        self.scroll.setHorizontalScrollBarPolicy(QtCore.Qt.ScrollBarAlwaysOff)
+        body.addWidget(self.scroll, 1)
+        root.addLayout(body, 1)
+
+        self.help_panel = QtWidgets.QTextBrowser()
+        self.help_panel.setObjectName("helpPanel")
+        self.help_panel.setFixedHeight(92)
+        root.addWidget(self.help_panel)
+        self._idle_help()
+
+        last = prefs.get("last_category", "scene")
+        ids = [self.sidebar.item(i).data(QtCore.Qt.UserRole) for i in range(self.sidebar.count())]
+        self.sidebar.setCurrentRow(ids.index(last) if last in ids else 1)
+
+    # ------------------------------------------------------------------ header
+    def _header(self):
+        w = QtWidgets.QWidget()
+        w.setObjectName("jtbHeader")
+        h = QtWidgets.QHBoxLayout(w)
+        h.setContentsMargins(10, 8, 10, 8)
+        logo = QtWidgets.QLabel()
+        p = style.icon_path("logo")
+        if p:
+            logo.setPixmap(QtGui.QPixmap(p).scaled(26, 26, QtCore.Qt.KeepAspectRatio,
+                                                   QtCore.Qt.SmoothTransformation))
+        h.addWidget(logo)
+        title = QtWidgets.QLabel("JEREM TOOLBOX")
+        title.setObjectName("appTitle")
+        h.addWidget(title)
+        ver = QtWidgets.QLabel("v" + jerem_toolbox.__version__)
+        ver.setObjectName("appVersion")
+        h.addWidget(ver)
+        h.addSpacing(10)
+        self.search = QtWidgets.QLineEdit()
+        self.search.setObjectName("search")
+        self.search.setPlaceholderText(u"Rechercher un outil  (ex : pivot, colorspace, fbx...)")
+        self.search.setClearButtonEnabled(True)
+        self.search.textChanged.connect(self._on_search)
+        h.addWidget(self.search, 1)
+        for icon, tip, slot in (("checklist", u"Checklists", lambda: launcher.run_tool("checklist")),
+                                ("docs", u"Documentation complète (navigateur)", self._open_docs),
+                                ("reload", u"Recharger la toolbox (après une mise à jour)",
+                                 launcher.reload_toolbox)):
+            b = QtWidgets.QToolButton()
+            b.setObjectName("quick")
+            b.setIcon(_icon(icon))
+            b.setIconSize(QtCore.QSize(20, 20))
+            b.setToolTip(tip)
+            b.clicked.connect(lambda *_, s=slot: s())
+            h.addWidget(b)
+        return w
+
+    def _quick_bar(self):
+        w = QtWidgets.QWidget()
+        w.setObjectName("quickBar")
+        h = QtWidgets.QHBoxLayout(w)
+        h.setContentsMargins(6, 4, 6, 4)
+        h.setSpacing(2)
+        order = ["scene_doctor", "save_incremental", "qa_delete_history", "qa_freeze",
+                 "qa_center_pivot", "qa_bottom_pivot", "qa_clean_names", "qa_isolate",
+                 "open_scene_folder"]
+        labels = {"scene_doctor": "Doctor", "save_incremental": "Save +1",
+                  "open_scene_folder": "Dossier"}
+        for tid in order:
+            t = registry.get_tool(tid)
+            if t is None:
+                continue
+            b = QtWidgets.QToolButton()
+            b.setObjectName("quick")
+            b.setToolButtonStyle(QtCore.Qt.ToolButtonTextUnderIcon)
+            b.setIcon(_icon(t.icon))
+            b.setIconSize(QtCore.QSize(22, 22))
+            b.setText(labels.get(tid, t.name))
+            b.setToolTip(u"<b>%s</b><br>%s<br><i>%s</i>" % (t.name, t.short, t.when))
+            b.setMinimumWidth(52)
+            b.clicked.connect(lambda *_, i=tid: launcher.run_tool(i))
+            h.addWidget(b)
+        h.addStretch(1)
+        return w
+
+    # ------------------------------------------------------------------ sidebar / cartes
+    def _fill_sidebar(self):
+        it = QtWidgets.QListWidgetItem(_icon("favorites"), u"Favoris")
+        it.setData(QtCore.Qt.UserRole, "favorites")
+        self.sidebar.addItem(it)
+        for c in registry.CATEGORIES:
+            it = QtWidgets.QListWidgetItem(_icon(c.icon), c.name)
+            it.setData(QtCore.Qt.UserRole, c.id)
+            it.setToolTip(c.tagline)
+            self.sidebar.addItem(it)
+
+    def _on_category(self, row):
+        if row < 0:
+            return
+        cid = self.sidebar.item(row).data(QtCore.Qt.UserRole)
+        prefs.set("last_category", cid)
+        if self.search.text():
+            self.search.blockSignals(True)
+            self.search.clear()
+            self.search.blockSignals(False)
+        if cid == "favorites":
+            tools = [registry.get_tool(t) for t in self.favorites]
+            tools = [t for t in tools if t is not None]
+            self._show_cards(u"Favoris", u"Clique l'étoile d'une carte pour l'épingler ici.",
+                             style.C["edit"], tools,
+                             empty=u"Aucun favori pour l'instant.\nClique l'étoile d'un outil "
+                                   u"pour le retrouver ici.")
+        else:
+            c = registry.get_category(cid)
+            self._show_cards(c.name, c.tagline, c.color, registry.tools_in(cid))
+
+    def _on_search(self, text):
+        text = text.strip().lower()
+        if not text:
+            self._on_category(self.sidebar.currentRow())
+            return
+        words = text.split()
+        found = []
+        for t in registry.all_tools():
+            hay = " ".join([t.name, t.short, t.when, t.keywords, t.category]).lower()
+            if all(w in hay for w in words):
+                found.append(t)
+        self._show_cards(u"Recherche : %s" % text, u"%d outil(s)" % len(found),
+                         style.C["accent"], found, empty=u"Aucun outil ne correspond.")
+
+    def _show_cards(self, title, subtitle, color, tools, empty=""):
+        host = QtWidgets.QWidget()
+        host.setObjectName("cardsHost")
+        v = QtWidgets.QVBoxLayout(host)
+        v.setContentsMargins(12, 10, 12, 12)
+        v.setSpacing(8)
+        t = QtWidgets.QLabel(title)
+        t.setStyleSheet("font-size: 15px; font-weight: 700; color: %s;" % color)
+        v.addWidget(t)
+        s = QtWidgets.QLabel(subtitle)
+        s.setObjectName("dim")
+        s.setWordWrap(True)
+        v.addWidget(s)
+        v.addSpacing(4)
+        if not tools and empty:
+            e = QtWidgets.QLabel(empty)
+            e.setObjectName("faint")
+            e.setAlignment(QtCore.Qt.AlignCenter)
+            v.addWidget(e)
+        for tool in tools:
+            card = ToolCard(tool, tool.id in self.favorites)
+            card.hovered.connect(self._show_help)
+            card.fav_toggled.connect(self._toggle_fav)
+            v.addWidget(card)
+        v.addStretch(1)
+        self.scroll.setWidget(host)
+
+    def _toggle_fav(self, tool):
+        if tool.id in self.favorites:
+            self.favorites.remove(tool.id)
+        else:
+            self.favorites.append(tool.id)
+        prefs.set(FAV_KEY, self.favorites)
+
+    # ------------------------------------------------------------------ aide
+    def _idle_help(self):
+        self.help_panel.setHtml(
+            u"<span style='color:#8a8a8a'>Survole un outil pour savoir <b>quand</b> l'utiliser. "
+            u"Clique pour l'ouvrir. <b>?</b> = aide complète. Pastilles : "
+            u"<span style='color:%s'>SÛR</span> ne détruit rien, "
+            u"<span style='color:%s'>MODIFIE</span> annulable par Ctrl+Z, "
+            u"<span style='color:%s'>SAUVEGARDE AVANT</span> supprime ou fusionne.</span>"
+            % (style.C["safe"], style.C["edit"], style.C["danger"]))
+
+    def _show_help(self, tool):
+        cat = registry.get_category(tool.category)
+        self.help_panel.setHtml(
+            u"<b style='color:%s'>%s</b> &nbsp; <span style='color:#bdbdbd'>%s</span><br>"
+            u"<span style='color:#8a8a8a'>Quand :</span> %s"
+            % (cat.color if cat else "#fff", tool.name, tool.short, tool.when))
+
+    def _open_docs(self):
+        path = os.path.join(jerem_toolbox.ROOT_DIR, "docs", "TOOLS.md")
+        html = os.path.join(jerem_toolbox.ROOT_DIR, "docs", "index.html")
+        target = html if os.path.isfile(html) else path
+        if os.path.isfile(target):
+            webbrowser.open("file:///" + target.replace("\\", "/"))
+        else:
+            cmds.warning("[Toolbox] Documentation introuvable : %s" % target)
+
+
+# =========================================================================== API
+_WINDOW = {"w": None}
+
+
+def close():
+    if cmds.workspaceControl(CONTROL_NAME, exists=True):
+        cmds.deleteUI(CONTROL_NAME)
+    w = _WINDOW.get("w")
+    if w is not None:
+        try:
+            w.close()
+            w.deleteLater()
+        except RuntimeError:
+            pass
+    _WINDOW["w"] = None
+
+
+def show(dockable=True):
+    """Ouvre la toolbox. dockable=True : se range dans un panneau Maya au besoin."""
+    close()
+    w = MainWindow()
+    _WINDOW["w"] = w
+    if not _DOCKABLE:
+        w.show()
+    else:
+        w.show(dockable=dockable, floating=True, width=520, height=720)
+    return w

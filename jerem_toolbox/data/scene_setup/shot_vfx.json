@@ -1,0 +1,12 @@
+{
+  "name": "Shot VFX",
+  "description": "Hierarchie de base d'un plan : track, geo, lighting, elements pour Nuke.",
+  "groups": [
+    {"name": "____Track____", "color": [1.0, 0.2, 0.2], "children": [
+      {"name": "Blocking", "color": null}
+    ]},
+    {"name": "____GEO____", "color": [0.2, 1.0, 0.2]},
+    {"name": "____LIGHTING____", "color": [1.0, 1.0, 0.2]},
+    {"name": "____ForNuke____", "color": [1.0, 0.2, 1.0]}
+  ]
+}

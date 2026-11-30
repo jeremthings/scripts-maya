@@ -1,0 +1,46 @@
+{
+  "name": "Publish d'un asset",
+  "description": "Avant d'ajouter un asset à la bibliothèque.",
+  "items": [
+    {
+      "text": "Freeze transforms + pivot en bas au centre",
+      "check": ""
+    },
+    {
+      "text": "Historique supprimé",
+      "check": "history"
+    },
+    {
+      "text": "Noms aux conventions (Renamer > suffixe selon le type)",
+      "check": ""
+    },
+    {
+      "text": "Shapes nommées comme leur transform",
+      "check": "shape_names"
+    },
+    {
+      "text": "Shaders Arnold construits, aucun lambert1",
+      "check": "no_shader"
+    },
+    {
+      "text": "Shaders inutilisés supprimés",
+      "check": "unused_shading"
+    },
+    {
+      "text": "Textures trouvées, chemins valides",
+      "check": "missing_textures"
+    },
+    {
+      "text": "Scale négatif vérifié",
+      "check": "negative_scale"
+    },
+    {
+      "text": "Vignette faite (Thumb Cam)",
+      "check": ""
+    },
+    {
+      "text": "Exporté (Export par Asset)",
+      "check": ""
+    }
+  ]
+}

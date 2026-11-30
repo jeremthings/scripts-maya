@@ -1,0 +1,124 @@
+"""
+Charte graphique de la toolbox : couleurs, tailles, feuille de style Qt.
+
+Base sombre alignee sur Maya 2022 (#444 / #373737 / #2b2b2b) pour ne pas
+"sortir" de l'interface Maya, avec une couleur d'accent par categorie.
+"""
+import os
+
+from jerem_toolbox import PACKAGE_DIR
+
+ICON_DIR = os.path.join(PACKAGE_DIR, "resources", "icons").replace("\\", "/")
+
+C = {
+    "bg": "#2B2B2B",        # fond fenetre
+    "panel": "#333333",     # panneaux
+    "card": "#3C3C3C",      # cartes outils
+    "card_hover": "#464646",
+    "line": "#4A4A4A",
+    "text": "#E6E6E6",
+    "text_dim": "#A8A8A8",
+    "text_faint": "#7A7A7A",
+    "accent": "#4FC1A6",
+    "safe": "#6CC17A",
+    "edit": "#E5A54B",
+    "danger": "#E06C75",
+    "info": "#61AFEF",
+}
+
+LEVEL_LABEL = {
+    "safe": u"SÛR",
+    "edit": u"MODIFIE",
+    "danger": u"SAUVEGARDE AVANT",
+}
+LEVEL_TIP = {
+    "safe": u"Ne détruit rien.",
+    "edit": u"Modifie la scène. Ctrl+Z annule tout le clic.",
+    "danger": u"Supprime ou fusionne des noeuds : fais un Save +1 avant.",
+}
+
+
+def icon_path(name):
+    """Chemin d'une icone PNG de la toolbox ('' si absente)."""
+    p = os.path.join(ICON_DIR, name + ".png").replace("\\", "/")
+    return p if os.path.isfile(p) else ""
+
+
+QSS = """
+QWidget { color: %(text)s; font-size: 12px; }
+QWidget#jtbRoot, QDialog#jtbDialog { background: %(bg)s; }
+QToolTip { background: #1F1F1F; color: %(text)s; border: 1px solid %(line)s; padding: 6px; }
+
+QLabel#h1 { font-size: 15px; font-weight: 600; }
+QLabel#h2 { font-size: 13px; font-weight: 600; }
+QLabel#dim { color: %(text_dim)s; }
+QLabel#faint { color: %(text_faint)s; font-size: 11px; }
+QLabel#when {
+    color: %(text_dim)s; background: %(panel)s; border-left: 3px solid %(accent)s;
+    padding: 6px 8px; border-radius: 3px;
+}
+
+QLineEdit, QSpinBox, QDoubleSpinBox, QComboBox, QPlainTextEdit, QTextEdit {
+    background: #232323; border: 1px solid %(line)s; border-radius: 4px; padding: 4px 6px;
+    selection-background-color: #3d6e63;
+}
+QLineEdit:focus, QComboBox:focus, QSpinBox:focus, QDoubleSpinBox:focus,
+QPlainTextEdit:focus { border-color: %(accent)s; }
+QComboBox QAbstractItemView { background: #232323; selection-background-color: #3d6e63; }
+
+QPushButton {
+    background: #4A4A4A; border: 1px solid #555555; border-radius: 4px;
+    padding: 5px 10px; min-height: 18px;
+}
+QPushButton:hover { background: #575757; border-color: #6A6A6A; }
+QPushButton:pressed { background: #3A3A3A; }
+QPushButton:disabled { color: #6F6F6F; background: #3A3A3A; }
+QPushButton[kind="primary"] { background: #2F6F60; border-color: #3E8C7A; font-weight: 600; }
+QPushButton[kind="primary"]:hover { background: #378270; }
+QPushButton[kind="danger"] { background: #7A3A40; border-color: #96474F; font-weight: 600; }
+QPushButton[kind="danger"]:hover { background: #8C434A; }
+QPushButton[kind="flat"] { background: transparent; border: 1px solid #4A4A4A; color: #CFCFCF; }
+QPushButton[kind="flat"]:hover { background: #3F3F3F; border-color: #555555; }
+
+QTabWidget::pane { border: 1px solid %(line)s; border-radius: 4px; top: -1px; background: %(panel)s; }
+QTabBar::tab {
+    background: #303030; color: %(text_dim)s; padding: 6px 12px; border: 1px solid %(line)s;
+    border-bottom: none; border-top-left-radius: 4px; border-top-right-radius: 4px; margin-right: 2px;
+}
+QTabBar::tab:selected { background: %(panel)s; color: %(text)s; }
+QTabBar::tab:hover { color: %(text)s; }
+
+QGroupBox {
+    border: 1px solid %(line)s; border-radius: 5px; margin-top: 14px; padding: 8px 6px 6px 6px;
+    background: %(panel)s;
+}
+QGroupBox::title { subcontrol-origin: margin; left: 8px; padding: 0 4px; color: %(text_dim)s; font-weight: 600; }
+
+QTreeWidget, QTableWidget, QListWidget {
+    background: #262626; alternate-background-color: #2C2C2C; border: 1px solid %(line)s;
+    border-radius: 4px; gridline-color: #333333; outline: 0;
+}
+QTreeWidget::item, QTableWidget::item, QListWidget::item { padding: 3px; }
+QTreeWidget::item:selected, QTableWidget::item:selected, QListWidget::item:selected {
+    background: #3d6e63; color: white;
+}
+QHeaderView::section {
+    background: #303030; color: %(text_dim)s; border: none; border-right: 1px solid #262626;
+    padding: 4px 6px; font-weight: 600;
+}
+QScrollBar:vertical { background: transparent; width: 10px; margin: 0; }
+QScrollBar::handle:vertical { background: #555555; border-radius: 4px; min-height: 24px; }
+QScrollBar::handle:vertical:hover { background: #6A6A6A; }
+QScrollBar::add-line, QScrollBar::sub-line { height: 0; width: 0; }
+QScrollBar:horizontal { background: transparent; height: 10px; }
+QScrollBar::handle:horizontal { background: #555555; border-radius: 4px; min-width: 24px; }
+QCheckBox::indicator, QTreeWidget::indicator { width: 13px; height: 13px; border-radius: 3px; }
+QCheckBox::indicator:unchecked, QTreeWidget::indicator:unchecked { border: 1px solid #707070; background: #232323; }
+QCheckBox::indicator:unchecked:hover, QTreeWidget::indicator:unchecked:hover { border-color: %(accent)s; }
+QCheckBox::indicator:checked, QTreeWidget::indicator:checked { border: 1px solid %(accent)s; background: %(accent)s; }
+QProgressBar {
+    background: #232323; border: 1px solid %(line)s; border-radius: 4px; text-align: center; height: 14px;
+}
+QProgressBar::chunk { background: %(accent)s; border-radius: 3px; }
+QSplitter::handle { background: %(bg)s; }
+""" % C
