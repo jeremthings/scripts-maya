@@ -6,7 +6,10 @@ JEREM TOOLBOX - installation en 10 secondes
 GLISSE-DEPOSE ce fichier dans le viewport de Maya.
 
 Ce qui se passe :
-    1. Une etagere (shelf) "JeremToolbox" est creee avec un bouton logo.
+    1. Une etagere (shelf) "JeremToolbox" est creee avec deux boutons :
+       - le logo : la toolbox complete ;
+       - le cube vert "JTB Modeling" : la toolbox ouverte directement sur
+         Modeling & UV (UV Straighten, NGon Fixer, Grid Fill).
     2. Le bouton sait ou se trouve la toolbox (ce dossier) : rien a copier.
     3. La toolbox s'ouvre.
 
@@ -51,24 +54,32 @@ def install(repo=None):
         sys.path.insert(0, repo)
 
     # repr() : chemin correctement echappe meme avec apostrophes / accents / espaces
-    command = (
-        "import sys\n"
-        "p = %r\n"
-        "if p not in sys.path:\n"
-        "    sys.path.insert(0, p)\n"
-        "import jerem_toolbox\n"
-        "jerem_toolbox.show()\n" % repo)
-    icon = os.path.join(repo, "jerem_toolbox", "resources", "icons", "logo.png").replace("\\", "/")
+    def command(arg=""):
+        return ("import sys\n"
+                "p = %r\n"
+                "if p not in sys.path:\n"
+                "    sys.path.insert(0, p)\n"
+                "import jerem_toolbox\n"
+                "jerem_toolbox.show(%s)\n" % (repo, arg))
 
+    def icon(name):
+        path = os.path.join(repo, "jerem_toolbox", "resources", "icons", name).replace("\\", "/")
+        return path if os.path.isfile(path) else "pythonFamily.png"
+
+    buttons = (("JeremToolbox", u"Ouvrir la Jerem Toolbox", "logo.png", ""),
+               ("JTB Modeling", u"Jerem Toolbox : Modeling & UV (UV, n-gons, trous)",
+                "shelf_modeling_128.png", 'category="modeling"'))
     top = mel.eval("$tmp = $gShelfTopLevel")
     if not cmds.shelfLayout(SHELF, exists=True):
         mel.eval('addNewShelfTab "%s";' % SHELF)
+    labels = [b[0] for b in buttons]
     for child in cmds.shelfLayout(SHELF, query=True, childArray=True) or []:
-        if cmds.shelfButton(child, query=True, label=True) == "JeremToolbox":
+        if cmds.shelfButton(child, query=True, exists=True) and \
+                cmds.shelfButton(child, query=True, label=True) in labels:
             cmds.deleteUI(child)
-    cmds.shelfButton(parent=SHELF, label="JeremToolbox", annotation="Ouvrir la Jerem Toolbox",
-                     image=icon if os.path.isfile(icon) else "pythonFamily.png",
-                     sourceType="python", command=command)
+    for label, tip, image, arg in buttons:
+        cmds.shelfButton(parent=SHELF, label=label, annotation=tip, image=icon(image),
+                         sourceType="python", command=command(arg))
     cmds.tabLayout(top, edit=True, selectTab=SHELF)
     try:
         mel.eval("saveAllShelves $gShelfTopLevel;")

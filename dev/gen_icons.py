@@ -106,11 +106,20 @@ GLYPHS = {
     "shader_library": '<path d="M4 4h4v16H4zM9.5 4h4v16h-4z"/><circle cx="18" cy="15" r="3.5"/><path d="M15.2 14c1.6.9 4 .9 5.6 0" opacity=".7"/>',
     "ingest": '<path d="M12 3v10M8 9l4 4 4-4"/><path d="M4 14v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/><path d="M8 17h8" opacity=".6"/>',
     "anti_tiling": '<rect x="3" y="3" width="8" height="8" rx="1"/><rect x="13" y="13" width="8" height="8" rx="1"/><rect x="13" y="3" width="8" height="8" rx="1" transform="rotate(12 17 7)"/><rect x="3" y="13" width="8" height="8" rx="1" transform="rotate(-10 7 17)"/>',
+    "uv_tools": '<rect x="3" y="3" width="18" height="18" rx="1.5" opacity=".45"/><path d="M5 16c3-6 11-6 14 0"/><path d="M5 9h14" /><path d="M12 6l0 6" opacity=".6"/>',
+    "qa_clip_copy": '<rect x="3" y="4" width="11" height="13" rx="2"/><path d="M14 11h7M18 8l3 3-3 3"/>',
+    "qa_clip_paste": '<rect x="10" y="4" width="11" height="13" rx="2"/><path d="M3 11h7M7 8l3 3-3 3"/>',
+    "view_presentation": '<rect x="2.5" y="4" width="19" height="13" rx="1.5"/><path d="M8 21h8M12 17v4"/><path d="M7 13l3-3 2 2 4-4" opacity=".7"/>',
     "win_more": '<circle cx="5.5" cy="12" r="1.4"/><circle cx="12" cy="12" r="1.4"/><circle cx="18.5" cy="12" r="1.4"/>',
     "recent": '<circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3.5 2"/>',
     "reload": '<path d="M20 12a8 8 0 1 1-2.3-5.7"/><path d="M20 4v5h-5"/>',
     "docs": '<path d="M4 4.5A1.5 1.5 0 0 1 5.5 3H19v16H5.5A1.5 1.5 0 0 0 4 20.5z"/><path d="M4 20.5A1.5 1.5 0 0 0 5.5 22H19v-3"/><path d="M8 7.5h7M8 11h5"/>',
     "launch": '<path d="M8 5l11 7-11 7z"/>',
+    "cat_modeling": '<path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M4 7.5l8 4.5 8-4.5M12 12v9" opacity=".6"/><circle cx="12" cy="12" r="1.3"/>',
+    "ngon_fixer": '<path d="M12 3.5l8 5.8-3 9.2H7l-3-9.2z"/><path d="M12 12V3.5M12 12l8-2.7M12 12l-5 6.5" opacity=".75"/><circle cx="12" cy="12" r="1.2"/>',
+    "grid_fill": '<circle cx="12" cy="12" r="8.5" stroke-dasharray="2.4 1.6"/><path d="M8 6.5v11M12 3.5v17M16 6.5v11M6.5 8h11M3.5 12h17M6.5 16h11" opacity=".75"/>',
+    "crash_test": '<path d="M9 3h6M10 3v6l-5.5 9.5A1.7 1.7 0 0 0 6 21h12a1.7 1.7 0 0 0 1.5-2.5L14 9V3"/><path d="M7.5 15h9" opacity=".7"/><circle cx="11" cy="18" r=".8"/><circle cx="14" cy="17" r=".6"/>',
+    "settings_io": '<path d="M12 3v11M8 10l4 4 4-4"/><path d="M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/>',
 }
 
 TOOL_SVG = """<svg xmlns="http://www.w3.org/2000/svg" width="{s}" height="{s}" viewBox="0 0 64 64">
@@ -135,6 +144,13 @@ LOGO_SVG = """<svg xmlns="http://www.w3.org/2000/svg" width="{s}" height="{s}" v
     <path d="M14 18h18M23 18v18a8 8 0 0 1-8 8"/>
     <path d="M36 18h16M44 18v28"/>
   </g>
+</svg>"""
+
+SHELF_CAT_SVG = """<svg xmlns="http://www.w3.org/2000/svg" width="{s}" height="{s}" viewBox="0 0 64 64">
+  <rect x="2" y="2" width="60" height="60" rx="14" fill="#2B2B2B"/>
+  <rect x="2" y="2" width="60" height="60" rx="14" fill="none" stroke="{c}" stroke-width="3"/>
+  <g transform="translate(10 10) scale(1.8333)" fill="none" stroke="{c}" stroke-width="2"
+     stroke-linecap="round" stroke-linejoin="round">{glyph}</g>
 </svg>"""
 
 
@@ -181,7 +197,7 @@ def main():
     for name in [k for k in GLYPHS if k.startswith("win_")]:
         write(name, FLAT_SVG.format(s=64, c="#C8C8C8", glyph=GLYPHS[name]), 64)
     for name, color in (("favorites", "#F0C060"), ("recent", "#61AFEF"), ("help", "#BBBBBB"),
-                        ("reload", "#BBBBBB"),
+                        ("reload", "#BBBBBB"), ("settings_io", "#BBBBBB"),
                         ("docs", "#BBBBBB"), ("launch", "#FFFFFF")):
         write(name, FLAT_SVG.format(s=64, c=color, glyph=GLYPHS[name]), 64)
         done.add(name)
@@ -191,6 +207,11 @@ def main():
                                          glyph=GLYPHS["wetness"]), 128)
     write("logo", LOGO_SVG.format(s=128), 128)
     write("shelf_icon", LOGO_SVG.format(s=32), 32)
+    # 2e icone d'etagere : la toolbox ouverte directement sur Modeling & UV
+    write("shelf_modeling", SHELF_CAT_SVG.format(s=32, c=cat_color["modeling"],
+                                                  glyph=GLYPHS["cat_modeling"]), 32)
+    write("shelf_modeling_128", SHELF_CAT_SVG.format(s=128, c=cat_color["modeling"],
+                                                      glyph=GLYPHS["cat_modeling"]), 128)
     print("%d icones generees dans %s" % (len(os.listdir(SVG_OUT)), OUT))
 
 

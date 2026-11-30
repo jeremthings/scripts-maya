@@ -29,10 +29,10 @@ PACKAGE_DIR = _HERE
 ROOT_DIR = os.path.dirname(_HERE)
 
 
-def show():
-    """Ouvre (ou ramene au premier plan) la fenetre principale."""
+def show(category=None):
+    """Ouvre la fenetre principale (category="modeling" : directement sur Modeling & UV)."""
     from jerem_toolbox import launcher
-    return launcher.show()
+    return launcher.show(category=category)
 
 
 def run(tool_id):

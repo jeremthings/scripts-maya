@@ -573,6 +573,21 @@ def _uv_counts(mesh):
     return out
 
 
+def find_ngons():
+    """Meshes qui ont des faces de 5 cotes ou plus (NGon Fixer les convertit)."""
+    from jerem_toolbox.tools.modeling import topo
+    out = []
+    for mesh in _dag("mesh", noIntermediate=True):
+        try:
+            has = bool(topo.ngons(mesh))
+        except RuntimeError:
+            has = False
+        t = cmds.listRelatives(mesh, parent=True, fullPath=True)
+        if has and t and t[0] not in out:
+            out.append(t[0])
+    return _not_ref(out)
+
+
 def find_no_uvs():
     """Meshes sans aucune UV : textures impossibles (sauf triplanaire)."""
     out = []
@@ -724,6 +739,10 @@ CHECKS = [
           find_no_uvs, None,
           help=u"Aucune UV : les textures ne pourront pas s'afficher (sauf en triplanaire). "
                u"À déplier dans le UV Editor."),
+    Check("ngons", u"N-gons (faces de 5 côtés et plus)", u"Géométrie", "info",
+          find_ngons, None,
+          help=u"Faces à 5 côtés ou plus : smooth, subdivision Arnold et exports jeu les "
+               u"supportent mal. Sélectionne les objets, ouvre NGon Fixer (catégorie Modeling)."),
     Check("empty_uv_sets", u"UV sets vides", u"Géométrie", "info",
           find_empty_uv_sets, fix_empty_uv_sets, auto=True,
           help=u"UV sets supplémentaires sans aucune UV (souvent après un import FBX). "

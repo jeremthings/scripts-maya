@@ -80,7 +80,8 @@ check(naming.legalize("my rock-02") == "my_rock_02", "legalize")
 check(naming.numbered("Rock", 3) == "Rock_03", "numbered")
 for name, role in (("Wood_BaseColor.1001.exr", "color"), ("Wood_Roughness_raw.1001.exr", "data"),
                    ("MetalBridge_Metalness_1001.png", "data"), ("Bridge_Normal_OpenGL.png", "data"),
-                   ("ind_wood_01_mt_albedo.jpg", "color"), ("T_Rock_D.png", "")):
+                   ("ind_wood_01_mt_albedo.jpg", "color"), ("T_Rock_D.png", "color"),
+                   ("T_Rock_N.tga", "data"), ("Rock_tex_04.png", "")):
     got = colorspace.guess_role(name)
     check(got == role, "guess_role(%s) = %r, attendu %r" % (name, got, role))
 spaces = ["ACES - ACEScg", "Utility - Raw", "Utility - sRGB - Texture", "Utility - Linear - sRGB"]
@@ -143,6 +144,35 @@ for bad in ("dnAssets", "/s/prods", "defaultColorMgtGlobals", "defaultResolution
 for good in ('requires maya "2022"', '"mtoa"', 'createNode aiStandardSurface -n "Glass_SH"',
              '"a.jpg"', 'connectAttr "file1.oc" "Glass_SH.base_color"'):
     check(good in _clean, "sanitize_ma a perdu '%s'" % good)
+
+# 4d. UV : detection du grand cote d'une bande de quads (logique pure)
+def _strip(nx, ny, sx=1.0, sy=1.0):
+    """Grille nx x ny quads ; uv(i,j) = j*(nx+1)+i ; retourne (border, usage)."""
+    uid = lambda i, j: j * (nx + 1) + i
+    count, info, usage = {}, {}, {}
+    e = 0
+    for j in range(ny):
+        for i in range(nx):
+            quad = [uid(i, j), uid(i + 1, j), uid(i + 1, j + 1), uid(i, j + 1)]
+            for k in range(4):
+                a, b2 = quad[k], quad[(k + 1) % 4]
+                key = (min(a, b2), max(a, b2))
+                count[key] = count.get(key, 0) + 1
+                horiz = (k % 2 == 0)
+                info.setdefault(key, (e, sx if horiz else sy))
+                e += 1
+                usage[a] = usage.get(a, 0) + 1
+    border = [(k[0], k[1], info[k][0], info[k][1]) for k, c in count.items() if c == 1]
+    return border, usage
+from jerem_toolbox.tools.modeling import uv_tools as UVT  # noqa: E402
+_b, _u = _strip(10, 2, 1.0, 1.0)            # bande 10 x 2 : le grand cote fait 10 aretes
+_side = UVT.pick_longest_side(_b, _u)
+check(_side is not None and len(_side) == 10, "uv longest side = %r" % (len(_side) if _side else None))
+_b, _u = _strip(2, 12, 1.0, 1.0)            # bande verticale
+_side = UVT.pick_longest_side(_b, _u)
+check(_side is not None and len(_side) == 12, "uv longest side vertical")
+check(UVT.pick_longest_side([], {}) is None, "uv bord vide")
+check(abs(UVT._norm180(270.0) - 90.0) < 1e-6 or abs(UVT._norm180(270.0) + 90.0) < 1e-6, "norm180")
 
 # 5. depot public : aucun chemin studio / donnee perso
 import re  # noqa: E402

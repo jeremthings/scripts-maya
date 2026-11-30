@@ -86,6 +86,17 @@ DEFAULTS = {
     "coat": 1.0,          # poids max du coat
 }
 
+# Presets fournis (l'artiste peut en sauver d'autres : Documents/maya/jerem_toolbox/presets/wetness.json)
+PRESETS = {
+    u"Bruine": dict(DEFAULTS, amount=0.6, base=0.2, coverage=0.35, softness=0.8, leak_amount=0.4,
+                    leak_length=0.3, darken=0.75, coat=0.5),
+    u"Averse": dict(DEFAULTS, amount=1.0, base=0.55, coverage=0.75, softness=0.5, leak_amount=1.0,
+                    leak_length=0.85, leak_density=0.7, darken=0.45, wet_rough=0.03, coat=1.0),
+    u"Après la pluie": dict(DEFAULTS, amount=0.8, base=0.25, coverage=0.45, softness=0.7,
+                            ground_min=0.3, leak_amount=0.7, leak_length=0.5, darken=0.6,
+                            wet_rough=0.12, coat=0.7),
+}
+
 
 # =========================================================================== utils
 def _set(plug, *values, **kw):
@@ -739,6 +750,15 @@ def show():
                                   u"à une autre échelle (Blender, Houdini, Unreal : mètres).")
             self.scale.currentIndexChanged.connect(lambda *_: self._live())
             layout.addLayout(row(label(u"Échelle de la scène", "dim", False), self.scale))
+            self.preset = QtWidgets.QComboBox()
+            self.preset.setToolTip(u"Ambiances prêtes. Les tiennes sont dans un JSON, à partager.")
+            self._fill_presets()
+            self.preset.activated.connect(lambda *_: self._load_preset())
+            layout.addLayout(row(label(u"Preset", "dim", False), self.preset,
+                                 button(u"Sauver...", self._save_preset, kind="flat",
+                                        tip=u"Garde les curseurs actuels sous un nom."),
+                                 button(u"Suppr.", self._delete_preset, kind="flat",
+                                        tip=u"Supprime un preset à toi (pas ceux fournis).")))
             self.per = QtWidgets.QComboBox()
             self.per.addItem(u"Coulures depuis le haut de chaque élément sélectionné", "group")
             self.per.addItem(u"Coulures depuis le haut de chaque mesh", "object")
@@ -816,6 +836,8 @@ def show():
             return s
 
         def _live(self):
+            if getattr(self, "_loading", False):
+                return
             apply_settings(self.settings())
 
         def _pick_tex(self):
@@ -854,6 +876,55 @@ def show():
         def _clear_leaks(self):
             n = clear_leak_source()
             self.status(u"Coulures retirées (%d attribut(s))." % n, "ok")
+
+        def _fill_presets(self, current=None):
+            from jerem_toolbox.core import settings_io
+            self.preset.blockSignals(True)
+            self.preset.clear()
+            self.preset.addItem(u"- choisir -", None)
+            for name in sorted(settings_io.load_presets("wetness", PRESETS)):
+                self.preset.addItem(name, name)
+            if current:
+                self.preset.setCurrentIndex(max(0, self.preset.findData(current)))
+            self.preset.blockSignals(False)
+
+        def _load_preset(self):
+            from jerem_toolbox.core import settings_io
+            name = self.preset.currentData()
+            if not name:
+                return
+            values = settings_io.load_presets("wetness", PRESETS).get(name, {})
+            self._loading = True                     # un seul recalcul a la fin
+            try:
+                for k, sp in self.controls.items():
+                    if k in values:
+                        sp.setValue(float(values[k]))
+                if "world_scale" in values:
+                    self.scale.setCurrentIndex(min(range(len(SCALE_PRESETS)), key=lambda i: abs(
+                        SCALE_PRESETS[i][1] - values["world_scale"])))
+            finally:
+                self._loading = False
+            self._live()
+            self.status(u"Preset « %s » chargé." % name, "ok")
+
+        def _save_preset(self):
+            from jerem_toolbox.core import settings_io
+            name, ok = QtWidgets.QInputDialog.getText(self, u"Sauver le preset", u"Nom du preset :")
+            name = (name or u"").strip()
+            if not ok or not name:
+                return
+            path = settings_io.save_preset("wetness", name, self.settings())
+            self._fill_presets(name)
+            self.status(u"Preset « %s » sauvé (%s)." % (name, path), "ok")
+
+        def _delete_preset(self):
+            from jerem_toolbox.core import settings_io
+            name = self.preset.currentData()
+            if name and settings_io.delete_preset("wetness", name):
+                self._fill_presets()
+                self.status(u"Preset « %s » supprimé." % name, "ok")
+            else:
+                self.status(u"Seuls tes presets peuvent être supprimés.", "info")
 
         def _defaults(self):
             for k, sp in self.controls.items():

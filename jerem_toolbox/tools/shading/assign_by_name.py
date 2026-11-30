@@ -94,19 +94,32 @@ def apply(plan):
 
 
 def show():
+    from jerem_toolbox.core import prefs
     from jerem_toolbox.core.qt import QtGui, QtWidgets
+    from jerem_toolbox.tools.shading import udim_assign
     from jerem_toolbox.ui import style
-    from jerem_toolbox.ui.widgets import ToolDialog, button, row
+    from jerem_toolbox.ui.widgets import ToolDialog, big_button, button, label, row, stat_box
 
     class AssignByName(ToolDialog):
         TOOL_ID = "assign_by_name"
-        DEFAULT_SIZE = (640, 520)
+        DEFAULT_SIZE = (640, 540)
 
         def build(self, layout):
+            tabs = QtWidgets.QTabWidget()
+            layout.addWidget(tabs, 1)
+            tabs.addTab(self._tab_name(), u"Par nom de mesh")
+            tabs.addTab(self._tab_udim(), u"Par tuile UDIM")
+            tabs.setCurrentIndex(int(prefs.get("smart_assign_tab", 0) or 0))
+            tabs.currentChanged.connect(lambda i: prefs.set("smart_assign_tab", i))
+            self.refresh()
+
+        # ------------------------------------------------------ par nom
+        def _tab_name(self):
+            w = QtWidgets.QWidget()
+            v = QtWidgets.QVBoxLayout(w)
             self.plan = []
             self.only_sel = QtWidgets.QCheckBox(u"Chercher seulement dans la sélection")
-            layout.addLayout(row(self.only_sel, None,
-                                 button(u"Analyser", self.refresh, kind="primary")))
+            v.addLayout(row(self.only_sel, None, button(u"Analyser", self.refresh)))
             self.table = QtWidgets.QTableWidget(0, 3)
             self.table.setHorizontalHeaderLabels([u"Shader", u"Meshes trouvés", u"État"])
             hh = self.table.horizontalHeader()
@@ -115,10 +128,9 @@ def show():
             self.table.verticalHeader().setVisible(False)
             self.table.setEditTriggers(QtWidgets.QAbstractItemView.NoEditTriggers)
             self.table.setAlternatingRowColors(True)
-            layout.addWidget(self.table, 1)
-            layout.addLayout(row(None, button(u"Assigner", self.apply, kind="primary",
-                                              tip=u"Un seul Ctrl+Z annule tout.")))
-            self.refresh()
+            v.addWidget(self.table, 1)
+            v.addWidget(big_button(u"ASSIGNER", self.apply, tip=u"Un seul Ctrl+Z annule tout."))
+            return w
 
         def refresh(self):
             roots = cmds.ls(selection=True, long=True, type="transform") if \
@@ -144,5 +156,76 @@ def show():
             n = apply(self.plan)
             self.refresh()
             self.status(u"%d mesh(es) assigné(s). Ctrl+Z pour annuler." % n, "ok")
+
+        # ------------------------------------------------------ par tuile UDIM
+        def _tab_udim(self):
+            w = QtWidgets.QWidget()
+            v = QtWidgets.QVBoxLayout(w)
+            v.addWidget(label(u"Un shader PAR TUILE : les faces dont les UV sont dans la tuile 1002 "
+                              u"reçoivent Nom_1002_MAT, avec ses textures et les bons colorspaces.",
+                              "faint"))
+            self.folder = QtWidgets.QLineEdit(prefs.get("smart_assign_udim_dir", "") or "")
+            self.folder.setPlaceholderText(u"Dossier des textures UDIM (Nom_BaseColor.1001.png...)")
+            self.folder.editingFinished.connect(self._scan)
+            v.addLayout(row(self.folder, button(u"...", self._browse, tip=u"Choisir le dossier")))
+            self.base = QtWidgets.QLineEdit()
+            self.base.setPlaceholderText(u"Nom des shaders (deviné depuis les textures)")
+            v.addLayout(row(label(u"Nom :", wrap=False), self.base))
+            self.s_tiles = stat_box(u"TUILES TROUVÉES")
+            self.s_made = stat_box(u"SHADERS CRÉÉS")
+            self.s_faces = stat_box(u"FACES ASSIGNÉES")
+            v.addLayout(row(self.s_tiles, self.s_made, self.s_faces))
+            self.tiles_label = label(u"", "faint")
+            v.addWidget(self.tiles_label)
+            v.addStretch(1)
+            v.addWidget(big_button(u"ASSIGNER PAR TUILE", self._udim_assign,
+                                   tip=u"Sélectionne le(s) mesh(es) d'abord. Un seul Ctrl+Z."))
+            v.addLayout(row(None, button(u"Reset (shaders d'avant)", self._udim_reset, kind="flat",
+                                         tip=u"Remet les shaders d'origine et supprime les "
+                                             u"shaders de tuile devenus inutiles.")))
+            self._scan()
+            return w
+
+        def _browse(self):
+            d = QtWidgets.QFileDialog.getExistingDirectory(self, u"Dossier des textures UDIM",
+                                                           self.folder.text())
+            if d:
+                self.folder.setText(d)
+                self._scan()
+
+        def _scan(self):
+            d = self.folder.text().strip()
+            if not d:
+                return
+            prefs.set("smart_assign_udim_dir", d)
+            tiles, base = udim_assign.scan_folder(d)
+            self.s_tiles.set_value(len(tiles))
+            if not self.base.text().strip() or self.base.property("auto"):
+                self.base.setText(base)
+                self.base.setProperty("auto", True)
+            self.tiles_label.setText(u"  ".join(
+                u"%d : %s" % (t, ", ".join(sorted(m))) for t, m in sorted(tiles.items())[:8])
+                + (u" ..." if len(tiles) > 8 else u""))
+
+        def _udim_assign(self):
+            sel = cmds.ls(selection=True, long=True, type="transform") or []
+            meshes = [s for s in sel if mesh_shapes(s)]
+            if not meshes:
+                self.status(u"Sélectionne le ou les meshes à texturer.", "warn")
+                return
+            made, faces, missing = udim_assign.assign(meshes, self.folder.text().strip(),
+                                                      self.base.text().strip() or None)
+            self.s_made.set_value(made)
+            self.s_faces.set_value(faces)
+            msg = u"%d shader(s) de tuile, %d face(s). Ctrl+Z pour annuler." % (made, faces)
+            if missing:
+                msg += u" Tuiles sans texture : %s." % ", ".join(str(t) for t in missing)
+            self.status(msg, "warn" if missing else "ok")
+
+        def _udim_reset(self):
+            sel = cmds.ls(selection=True, long=True, type="transform") or []
+            n = udim_assign.reset(sel)
+            self.status(u"%d mesh(es) remis comme avant." % n if n else
+                        u"Rien à remettre : sélectionne un mesh traité par tuile.", "ok" if n else "info")
 
     return AssignByName.launch()

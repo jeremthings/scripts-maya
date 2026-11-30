@@ -400,11 +400,20 @@ def set_cs(fnode, data):
         pass
 
 
-def convert_material(mat, sg, sets, report, keep_old=False):
-    """Construit <mat>_MAT (aiStandardSurface) a la place de mat sur sg."""
+def convert_material(mat, sg, sets, report, keep_old=False, forced_key=False):
+    """Construit <mat>_MAT (aiStandardSurface) a la place de mat sur sg.
+
+    forced_key : False = correspondance automatique ; une cle de 'sets' = jeu choisi par
+    l'artiste dans le tableau de verification ; None = aucune texture (couleur importee).
+    """
     base = naming.legalize(naming.strip_namespace(mat))
     base = re.sub(r"(_(mat|mtl|material))+$", "", base, flags=re.I) or "material"
-    texset, how = match_set(mat, sets)
+    if forced_key is False:
+        texset, how = match_set(mat, sets)
+    elif forced_key is None:
+        texset, how = None, u"aucune (choix manuel)"
+    else:
+        texset, how = sets.get(forced_key), u"choix manuel : %s" % forced_key
     texset = dict(texset or {})
     ai = cmds.shadingNode("aiStandardSurface", asShader=True, name=base + "_MAT")
     used = []
@@ -616,38 +625,101 @@ def ingest(path, options=None):
             report.append(u"Textures : %d image(s) dans le dossier source, %d chemin(s) "
                           u"réparé(s), %d introuvable(s)." % (len(idx), fixed, missing))
         # shaders
-        if o["shaders"] and meshes:
-            if not ensure_plugin("mtoa"):
-                report.append(u"Arnold non chargé : shaders non convertis.")
-            else:
-                sets = texture_sets(idx)
-                report.append(u"Shaders (jeux de textures détectés : %d) :" % len(sets))
-                done = set()
-                for sg in sorted(set(cmds.listConnections(meshes, type="shadingEngine") or [])):
-                    if sg == "initialShadingGroup":
-                        continue
-                    mats = cmds.listConnections(sg + ".surfaceShader", source=True, destination=False) or []
-                    if not mats or mats[0] in done:
-                        continue
-                    mat = mats[0]
-                    done.add(mat)
-                    if cmds.nodeType(mat) == "aiStandardSurface":
-                        report.append(u"  %s : déjà aiStandardSurface, gardé" % mat)
-                        continue
-                    try:
-                        convert_material(mat, sg, sets, report, o["keep_old"])
-                    except Exception as e:
-                        report.append(u"  %s : conversion impossible (%s)" % (mat, e))
-                # meshes sur lambert1 : un shader par defaut pour tout l'asset
-                orphans = [m for m in meshes if "initialShadingGroup" in
-                           (cmds.listConnections(m, type="shadingEngine") or [])]
-                if orphans:
-                    report.append(u"  %d mesh(es) sans materiau : laissé(s) sur lambert1." % len(orphans))
+        LAST.clear()
+        LAST.update({"grp": grp, "meshes": meshes, "keep_old": o["keep_old"],
+                     "sets": texture_sets(idx) if (o["textures"] or o["shaders"]) else {},
+                     "name": name})
+        if o["shaders"] and meshes and not o.get("review"):
+            convert_shaders(grp, meshes, LAST["sets"], report, o["keep_old"])
+        elif o["shaders"] and o.get("review"):
+            report.append(u"Shaders : en attente de ta vérification (tableau des correspondances).")
         cmds.select(grp, replace=True)
 
     report.insert(0, u"Asset : %s" % short_name(grp))
+    if o.get("export_dir") and not o.get("review"):
+        report += export_asset(grp, o["export_dir"], o.get("thumbnail", True))
     info(u"Ingest terminé : %s" % short_name(grp), TOOL)
     return grp, report
+
+
+LAST = {}   # contexte du dernier ingest (pour le tableau de verification)
+
+
+def material_plan(meshes, sets):
+    """[(sg, materiau, cle_auto, qualite, types_de_maps)] des materiaux a convertir."""
+    plan, done = [], set()
+    for sg in sorted(set(cmds.listConnections(meshes, type="shadingEngine") or [])):
+        if sg == "initialShadingGroup":
+            continue
+        mats = cmds.listConnections(sg + ".surfaceShader", source=True, destination=False) or []
+        if not mats or mats[0] in done or cmds.nodeType(mats[0]) == "aiStandardSurface":
+            continue
+        done.add(mats[0])
+        texset, how = match_set(mats[0], sets)
+        key = None
+        if texset:
+            key = next((k for k, v in sets.items() if v is texset), None)
+        plan.append((sg, mats[0], key, how, sorted((texset or {}).keys())))
+    return plan
+
+
+def convert_shaders(grp, meshes, sets, report, keep_old=False, overrides=None):
+    """Convertit les materiaux de l'asset. overrides = {materiau: cle | None}."""
+    overrides = overrides or {}
+    if not ensure_plugin("mtoa"):
+        report.append(u"Arnold non chargé : shaders non convertis.")
+        return
+    report.append(u"Shaders (jeux de textures détectés : %d) :" % len(sets))
+    done = set()
+    for sg in sorted(set(cmds.listConnections(meshes, type="shadingEngine") or [])):
+        if sg == "initialShadingGroup":
+            continue
+        mats = cmds.listConnections(sg + ".surfaceShader", source=True, destination=False) or []
+        if not mats or mats[0] in done:
+            continue
+        mat = mats[0]
+        done.add(mat)
+        if cmds.nodeType(mat) == "aiStandardSurface":
+            report.append(u"  %s : déjà aiStandardSurface, gardé" % mat)
+            continue
+        try:
+            convert_material(mat, sg, sets, report, keep_old, overrides.get(mat, False))
+        except Exception as e:
+            report.append(u"  %s : conversion impossible (%s)" % (mat, e))
+    orphans = [m for m in meshes if cmds.objExists(m) and "initialShadingGroup" in
+               (cmds.listConnections(m, type="shadingEngine") or [])]
+    if orphans:
+        report.append(u"  %d mesh(es) sans materiau : laissé(s) sur lambert1." % len(orphans))
+
+
+def export_asset(grp, folder, thumbnail=True):
+    """<folder>/<Asset>/<Asset>.ma (+ .png) : l'asset propre, pret pour la bibliotheque."""
+    rep = []
+    name = short_name(grp)
+    for suf in ("_grp", "_GRP"):
+        if name.endswith(suf):
+            name = name[:-len(suf)]
+    out_dir = os.path.join(folder, name)
+    if not os.path.isdir(out_dir):
+        os.makedirs(out_dir)
+    path = os.path.join(out_dir, name + ".ma").replace("\\", "/")
+    keep = cmds.ls(selection=True, long=True) or []
+    try:
+        cmds.select(grp, replace=True)
+        cmds.file(path, exportSelected=True, type="mayaAscii", shader=True,
+                  constructionHistory=False, channels=True, constraints=False,
+                  expressions=False, preserveReferences=False, force=True)
+        rep.append(u"Exporté : %s" % path)
+        if thumbnail:
+            from jerem_toolbox.core import thumbnail as th
+            if th.capture_node(grp, path[:-3] + ".png", 512):
+                rep.append(u"Vignette : %s.png" % path[:-3])
+    except RuntimeError as e:
+        rep.append(u"Export impossible : %s" % e)
+    finally:
+        if keep:
+            cmds.select([k for k in keep if cmds.objExists(k)], replace=True)
+    return rep
 
 
 # =========================================================================== UI
@@ -676,7 +748,9 @@ def show():
                      ("to_origin", u"Poser à l'origine (pivot en bas)", True),
                      ("textures", u"Retrouver les textures", True),
                      ("shaders", u"Convertir en aiStandardSurface", True),
-                     ("keep_old", u"Garder les anciens matériaux", False)]
+                     ("keep_old", u"Garder les anciens matériaux", False),
+                     ("review", u"Vérifier les correspondances avant de convertir", False),
+                     ("export", u"Exporter l'asset en .ma + vignette", False)]
             for i, (k, text, val) in enumerate(items):
                 cb = QtWidgets.QCheckBox(text)
                 cb.setChecked(val)
@@ -687,8 +761,13 @@ def show():
                 self.scale.addItem(t, v)
             self.scale.setToolTip(u"Auto : un asset de moins de 5 unités venant d'un FBX/OBJ "
                                   u"est considéré en mètres (x100).")
-            g.addWidget(label(u"Échelle", wrap=False), 4, 0)
-            g.addWidget(self.scale, 4, 1)
+            g.addWidget(label(u"Échelle", wrap=False), 5, 0)
+            g.addWidget(self.scale, 5, 1)
+            from jerem_toolbox.core import prefs as _prefs
+            self.export_dir = QtWidgets.QLineEdit(_prefs.get("ingest_export_dir", "") or "")
+            self.export_dir.setPlaceholderText(u"Dossier d'export des assets (.ma + vignette)")
+            g.addWidget(self.export_dir, 6, 0)
+            g.addWidget(button(u"...", self._pick_export, kind="flat"), 6, 1)
             layout.addWidget(box)
             layout.addWidget(button(u"Ingest", self._run, kind="primary"))
             self.report = QtWidgets.QTextBrowser()
@@ -718,14 +797,31 @@ def show():
             if p:
                 self.path.setText(p[0])
 
+        def _pick_export(self):
+            p = cmds.fileDialog2(fileMode=3, caption=u"Dossier d'export des assets")
+            if p:
+                self.export_dir.setText(p[0])
+
         def _run(self):
             o = {k: cb.isChecked() for k, cb in self.opts.items()}
             o["scale"] = self.scale.currentData()
+            if o.pop("export"):
+                d = self.export_dir.text().strip()
+                if not d:
+                    self.status(u"Choisis le dossier d'export (ou décoche l'export).", "warn")
+                    return
+                from jerem_toolbox.core import prefs as _prefs
+                _prefs.set("ingest_export_dir", d)
+                o["export_dir"] = d
             QtWidgets.QApplication.setOverrideCursor(QtCore.Qt.WaitCursor)
             try:
                 grp, rep = ingest(self.path.text(), o)
                 self.report.setPlainText("\n".join(rep))
                 self.status(u"Ingest terminé : %s. Ctrl+Z annule tout." % short_name(grp), "ok")
+                if o.get("review"):
+                    QtWidgets.QApplication.restoreOverrideCursor()
+                    self._review(o.get("export_dir"))
+                    QtWidgets.QApplication.setOverrideCursor(QtCore.Qt.WaitCursor)
             except Exception as e:
                 self.report.setPlainText(u"ERREUR : %s" % e)
                 self.status(u"Ingest arrêté : %s" % e, "error")
@@ -733,6 +829,59 @@ def show():
                 traceback.print_exc()
             finally:
                 QtWidgets.QApplication.restoreOverrideCursor()
+
+        def _review(self, export_dir=None):
+            """Tableau materiau -> jeu de textures, modifiable avant conversion."""
+            from jerem_toolbox.ui import style as _style
+            sets = LAST.get("sets", {})
+            plan = material_plan(LAST.get("meshes", []), sets)
+            if not plan:
+                self.status(u"Aucun matériau à convertir.", "info")
+                return
+            dlg = QtWidgets.QDialog(self)
+            dlg.setWindowTitle(u"Vérifier les correspondances")
+            dlg.setStyleSheet(_style.QSS)
+            dlg.setObjectName("jtbDialog")
+            dlg.resize(720, 420)
+            v = QtWidgets.QVBoxLayout(dlg)
+            v.addWidget(label(u"Pour chaque matériau importé, choisis le jeu de textures à utiliser. "
+                              u"« auto » = proposition de l'outil.", "dim"))
+            table = QtWidgets.QTableWidget(len(plan), 3)
+            table.setHorizontalHeaderLabels([u"Matériau", u"Jeu de textures", u"Maps du jeu"])
+            table.horizontalHeader().setSectionResizeMode(QtWidgets.QHeaderView.Stretch)
+            table.verticalHeader().setVisible(False)
+            keys = sorted(sets.keys())
+            combos = []
+            for r, (sg, mat, key, how, kinds) in enumerate(plan):
+                table.setItem(r, 0, QtWidgets.QTableWidgetItem(mat))
+                cb = QtWidgets.QComboBox()
+                cb.addItem(u"(aucune texture : couleur importée)", None)
+                for k in keys:
+                    cb.addItem((u"%s   ← auto (%s)" % (k, how)) if k == key else k, k)
+                cb.setCurrentIndex(keys.index(key) + 1 if key in keys else 0)
+                maps = QtWidgets.QTableWidgetItem(", ".join(kinds) or u"-")
+
+                def upd(_i, cb=cb, it=maps):
+                    k = cb.currentData()
+                    it.setText(", ".join(sorted(sets.get(k, {}).keys())) if k else u"-")
+                cb.currentIndexChanged.connect(upd)
+                table.setCellWidget(r, 1, cb)
+                table.setItem(r, 2, maps)
+                combos.append((mat, cb))
+            v.addWidget(table, 1)
+            v.addLayout(row(None, button(u"Annuler (garder les matériaux importés)", dlg.reject, kind="flat"),
+                            button(u"Convertir", dlg.accept, kind="primary")))
+            from jerem_toolbox.core.qt import qexec
+            if not qexec(dlg):
+                return
+            overrides = {mat: cb.currentData() for mat, cb in combos}
+            rep = []
+            with undo_chunk("ingestShaders"):
+                convert_shaders(LAST["grp"], LAST["meshes"], sets, rep, LAST.get("keep_old"), overrides)
+            if export_dir:
+                rep += export_asset(LAST["grp"], export_dir, True)
+            self.report.append("\n".join(rep))
+            self.status(u"Shaders convertis selon ton choix. Ctrl+Z annule la conversion.", "ok")
 
         def _doctor(self):
             from jerem_toolbox import launcher

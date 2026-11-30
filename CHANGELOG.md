@@ -3,6 +3,18 @@
 Format : [version] - date. Sections : Ajouté / Modifié / Corrigé / Retiré.
 Versionnement : voir docs/CONVENTIONS.md.
 
+## [0.5.0] - en cours (commit intermédiaire, pas encore une release)
+
+### Ajouté
+- Catégorie **Modeling & UV** et 2e bouton d'étagère « JTB Modeling ».
+- **UV Straighten** (déplacé dans Modeling), **NGon Fixer**, **Grid Fill** (🧪, non testés dans Maya).
+- **Smart Assign** : Assign by Mesh Name + onglet « Par tuile UDIM » (un shader par tuile).
+- **Crash Test** : scène de test pleine de problèmes volontaires.
+- Scene Doctor : contrôle « N-gons ».
+- Réglages en JSON (Plus > Exporter / Importer mes réglages), presets Wetness (fournis + perso).
+- P2 : table de suffixes éditable, vignette Arnold sphère, revue matériau <-> textures et export
+  .ma + vignette dans Ingest, Copier / Coller ⇄ dans la barre, mode Présentation.
+
 ## [0.4.0] - 2026-11-30
 
 ### Ajouté

@@ -149,3 +149,14 @@ def show_dialog():
     # Dialog closed via X -> do nothing.
 
 
+
+
+# (Toolbox) actions en un clic depuis la barre : sans dialogue
+def copy_to_clipboard():
+    """Copie la selection vers le presse-papier inter-scenes (aucune fenetre)."""
+    export_clipboard()
+
+
+def paste_from_clipboard():
+    """Colle le presse-papier inter-scenes dans la scene courante (aucune fenetre)."""
+    import_clipboard()

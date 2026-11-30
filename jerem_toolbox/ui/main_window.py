@@ -251,8 +251,7 @@ class MainWindow(MayaQWidgetDockableMixin, QtWidgets.QWidget):
         self._idle_help()
 
         last = prefs.get("last_category", "scene")
-        ids = [self.sidebar.item(i).data(QtCore.Qt.UserRole) for i in range(self.sidebar.count())]
-        self.sidebar.setCurrentRow(ids.index(last) if last in ids else 2)
+        self.select_category(last, fallback_row=2)
 
     # ------------------------------------------------------------------ header
     def _header(self):
@@ -300,7 +299,7 @@ class MainWindow(MayaQWidgetDockableMixin, QtWidgets.QWidget):
         h.setSpacing(2)
         order = ["scene_doctor", "save_incremental", "qa_snapshot", "qa_delete_history",
                  "qa_freeze", "qa_center_pivot", "qa_bottom_pivot", "qa_group_smart",
-                 "qa_clean_names", "qa_isolate"]
+                 "qa_clean_names", "qa_clip_copy", "qa_clip_paste"]
         labels = {"scene_doctor": "Doctor", "save_incremental": "Save +1",
                   "qa_center_pivot": "Piv. centre", "qa_bottom_pivot": "Piv. bas",
                   "qa_clean_names": "Noms"}
@@ -357,6 +356,17 @@ class MainWindow(MayaQWidgetDockableMixin, QtWidgets.QWidget):
             act.setChecked(cur == key)
             group.addAction(act)
             act.triggered.connect(lambda *_, k=key: prefs.set(launcher.SNAPSHOT_PREF, k))
+        menu.addSeparator()
+        menu.addAction(_icon("settings_io"), u"Exporter mes réglages (JSON)...",
+                       lambda: self._settings_io("export"))
+        menu.addAction(u"Importer des réglages (JSON)...", lambda: self._settings_io("import"))
+
+    def _settings_io(self, mode):
+        from jerem_toolbox.core import settings_io
+        msg = (settings_io.export_dialog if mode == "export" else settings_io.import_dialog)(self)
+        if msg:
+            cmds.inViewMessage(amg=msg, pos="topCenter", fade=True)
+            print("[Jerem Toolbox] " + msg)
 
     def _view_bar(self):
         """Bascules du viewport : textures, wire, x-ray, gris, geo seule, lights, polys, cadrer."""
@@ -369,7 +379,7 @@ class MainWindow(MayaQWidgetDockableMixin, QtWidgets.QWidget):
         lb.setObjectName("winBarLabel")
         lb.setToolTip(u"Bascules du viewport actif (ou de toutes les vues)")
         h.addWidget(lb)
-        for t in registry.VIEW_ACTIONS:
+        for t in [registry.get_tool("qa_isolate")] + list(registry.VIEW_ACTIONS):
             b = QtWidgets.QToolButton()
             b.setObjectName("winBtn")
             b.setToolButtonStyle(QtCore.Qt.ToolButtonTextUnderIcon)
@@ -438,6 +448,13 @@ class MainWindow(MayaQWidgetDockableMixin, QtWidgets.QWidget):
             it.setData(QtCore.Qt.UserRole, c.id)
             it.setToolTip(c.tagline)
             self.sidebar.addItem(it)
+
+    def select_category(self, category_id, fallback_row=None):
+        ids = [self.sidebar.item(i).data(QtCore.Qt.UserRole) for i in range(self.sidebar.count())]
+        if category_id in ids:
+            self.sidebar.setCurrentRow(ids.index(category_id))
+        elif fallback_row is not None:
+            self.sidebar.setCurrentRow(fallback_row)
 
     def _on_category(self, row):
         if row < 0:
@@ -572,11 +589,14 @@ def close():
     _WINDOW["w"] = None
 
 
-def show(dockable=True):
-    """Ouvre la toolbox. dockable=True : se range dans un panneau Maya au besoin."""
+def show(dockable=True, category=None):
+    """Ouvre la toolbox. dockable=True : se range dans un panneau Maya au besoin.
+    category="modeling" : ouvre directement sur cette categorie (2e icone d'etagere)."""
     close()
     w = MainWindow()
     _WINDOW["w"] = w
+    if category:
+        w.select_category(category)
     if not _DOCKABLE:
         w.show()
     else:

@@ -110,7 +110,7 @@ def safe_name(name):
     return re.sub(r"[^A-Za-z0-9_]+", "_", name).strip("_") or "Shader"
 
 
-def save(name, category="Misc", description="", tags=None, anonymize=None, thumbnail=True,
+def save(name, category="Misc", description="", tags=None, anonymize=None, thumbnail="render",
          materials=None, overwrite=False):
     """Enregistre les shaders selectionnes. Retourne le chemin du .ma."""
     materials = materials or selected_materials()
@@ -165,19 +165,27 @@ def save(name, category="Misc", description="", tags=None, anonymize=None, thumb
     dirs[name] = sorted(tex_dirs)
     prefs.set(TEXDIR_PREF, dirs)
     if thumbnail:
-        _thumbnail(target[:-3] + ".png")
+        make_thumbnail(materials[0], target[:-3] + ".png", thumbnail)
     info(u"Shader '%s' enregistré dans %s (%s)." % (name, category, summarize(rep)), TOOL)
     return target
 
 
-def _thumbnail(path, size=256):
-    """Capture du viewport actuel (le rendu reste a faire soi-meme pour une vraie vignette)."""
+def make_thumbnail(material, path, mode="render", size=256):
+    """mode 'render' : sphere rendue par Arnold (kick, en arriere-plan) ;
+    'viewport' : capture de l'objet selectionne (ou de la vue). Repli automatique."""
+    from jerem_toolbox.core import thumbnail as th
+    if mode == "render":
+        if th.render_material_sphere(material, path, size):
+            return path
+        print("[%s] rendu Arnold indisponible (kick introuvable ?) : capture viewport." % TOOL)
+    objs = [o for o in (cmds.ls(selection=True, long=True, type="transform") or []) if mesh_shapes(o)]
+    if objs and th.capture_node(objs[0], path, size):
+        return path
     try:
-        frame = cmds.currentTime(query=True)
-        tmp = cmds.playblast(frame=[frame], format="image", compression="png", viewer=False,
-                             showOrnaments=False, percent=100, widthHeight=(size, size),
-                             completeFilename=path, forceOverwrite=True, offScreen=True)
-        return tmp
+        cmds.playblast(frame=[cmds.currentTime(query=True)], format="image", compression="png",
+                       viewer=False, showOrnaments=False, percent=100, widthHeight=(size, size),
+                       completeFilename=path, forceOverwrite=True, offScreen=True)
+        return path
     except RuntimeError as e:
         print("[%s] vignette impossible : %s" % (TOOL, e))
         return None
@@ -334,8 +342,10 @@ def show():
             self.anon.setToolTip(u"Coché par défaut quand la bibliothèque est dans le dépôt GitHub "
                                  u"(public) : aucun chemin studio publié. Les dossiers d'origine "
                                  u"restent mémorisés sur ta machine pour retrouver les textures.")
-            self.thumb = QtWidgets.QCheckBox(u"Vignette = capture du viewport actuel")
-            self.thumb.setChecked(True)
+            self.thumb = QtWidgets.QComboBox()
+            self.thumb.addItem(u"Vignette : rendu Arnold d'une sphère (recommandé)", "render")
+            self.thumb.addItem(u"Vignette : capture de l'objet sélectionné", "viewport")
+            self.thumb.addItem(u"Pas de vignette", None)
             f.addRow(label(u"Shaders : %s" % ", ".join(short_name(m) for m in mats[:4]) if mats
                            else u"Sélectionne d'abord un shader ou un objet.", "dim"))
             f.addRow(u"Nom", self.name)
@@ -467,14 +477,14 @@ def show():
                 try:
                     tags = [t.strip() for t in d.tags.text().split(",") if t.strip()]
                     path = save(d.name.text(), d.cat.currentText(), d.desc.toPlainText().strip(),
-                                tags, d.anon.isChecked(), d.thumb.isChecked())
+                                tags, d.anon.isChecked(), d.thumb.currentData())
                 except ValueError as ex:
                     if u"existe déjà" in u"%s" % ex:
                         from jerem_toolbox.core.maya_utils import confirm
                         if not confirm(TOOL, u"%s\nLe remplacer ?" % ex):
                             return
                         path = save(d.name.text(), d.cat.currentText(), d.desc.toPlainText().strip(),
-                                    tags, d.anon.isChecked(), d.thumb.isChecked(), overwrite=True)
+                                    tags, d.anon.isChecked(), d.thumb.currentData(), overwrite=True)
                     else:
                         self.status(u"%s" % ex, "error")
                         return

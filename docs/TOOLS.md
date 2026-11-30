@@ -24,7 +24,7 @@ Chaque fiche répond à trois questions : **ce que ça fait**, **quand l'utilise
   - [Color Tags](#color-tags) - Colore objets et groupes (viewport + outliner) pour s'y retrouver.
 - **Shading** - Reconstruire les shaders Arnold, contrôler textures et colorspaces.
   - [Arnold Texture Builder](#texture-builder) - Construit un aiStandardSurface par jeu de textures d'un dossier, avec colorspaces justes et correcteurs exposés.
-  - [Assign by Mesh Name](#assign-by-name) - Assigne chaque shader au mesh qui porte son nom (Facade_MAT -> Facade_MESH), avec aperçu avant d'appliquer.
+  - [Smart Assign](#assign-by-name) - Assigne les shaders tout seul : par nom de mesh (Facade_MAT -> Facade_MESH) ou un shader par tuile UDIM, avec les bons colorspaces.
   - [Material Unifier](#material-unifier) - Nettoie les matériaux après un import FBX : noms canoniques, fusion des doublons (Wood1, Wood2... -> Wood), puis construction Arnold.
   - [Texture & Colorspace Manager](#texture-manager) - Tableau de tous les file nodes : chemin, fichier manquant, colorspace, UDIM, filtre. Correction en lot + repath.
   - [Roughness Gamma](#roughness-gamma) - Monte / baisse la roughness des shaders sélectionnés en un clic (gamma de l'aiColorCorrect).
@@ -33,6 +33,10 @@ Chaque fiche répond à trois questions : **ce que ça fait**, **quand l'utilise
   - [Shader Library](#shader-library) - Ta bibliothèque de shaders préférés : enregistrer, ranger par catégorie, importer (et assigner) en un clic, avec vignette et description.
   - [Anti-tiling & OSL](#anti-tiling) - Casse la répétition des textures : rotation / décalage d'UV aléatoires par objet, en noeuds natifs. + bibliothèque de shaders OSL.
   - [TX Converter](#tx-converter) - Convertit les textures d'un dossier en .tx Arnold (maketx), avec le bon colorspace et le nom attendu par Arnold.
+- **Modeling & UV** - Redresser les UV, boucher les trous, chasser les n-gons.
+  - [UV Straighten](#uv-tools) - Redresse les îles UV en un clic (bandes droites, courbes, en arc), range, trie, tourne, vérifie au damier et transfère les UV.
+  - [NGon Fixer](#ngon-fixer) - Trouve les faces de 5 côtés et plus et les convertit en quads, en un clic.
+  - [Grid Fill](#grid-fill) - Bouche un trou avec une grille de quads propre, aperçu en direct.
 - **Lighting** - Poser, disperser et régler les lights rapidement.
   - [Light Scatter](#light-scatter) - Disperse des lights Arnold sur des meshes (centre, surface, vertices) avec couleurs en température, dégradé ou palette.
   - [Light Tools](#light-tools) - Exposure +/- en stops, sélection de toutes les lights, area light -> plane, light groups AOV.
@@ -44,6 +48,7 @@ Chaque fiche répond à trois questions : **ce que ça fait**, **quand l'utilise
   - [Export par Asset](#export-assets) - Exporte chaque asset de la scène dans son propre .ma, avec ses shaders.
   - [Thumb Cam](#thumb-cam) - Génère des vignettes carrées d'assets (caméra + lights auto, batch).
   - [Maya Clipboard](#maya-clipboard) - Copier-coller propre entre scènes Maya (sans pasted__ ni namespaces).
+  - [Crash Test](#crash-test) - Crée une scène neuve pleine de problèmes volontaires pour éprouver la toolbox.
 - **Actions rapides** (barre du haut)
   - History - Supprime l'historique de construction de la sélection.
   - Freeze - Gèle translate / rotate / scale de la sélection.
@@ -55,6 +60,8 @@ Chaque fiche répond à trois questions : **ce que ça fait**, **quand l'utilise
   - Grouper - Ctrl+G en mieux : groupe nommé d'après la sélection (_grp), pivot en bas au centre.
   - Copier les noms - Copie les noms de la sélection dans le presse-papier (un par ligne).
   - Copier le chemin de la scène - Copie le chemin complet de la scène dans le presse-papier.
+  - Copier ⇄ - Copie la sélection vers le presse-papier INTER-SCÈNES (aucune fenêtre).
+  - Coller ⇄ - Colle le presse-papier inter-scènes : sans pasted__, sans namespace.
   - Dossier des snapshots - Ouvre le dossier _snapshots de la scène courante.
 - **Barre VUE** (bascules du viewport)
   - Textures - Affiche / cache les textures dans le viewport (touche 6).
@@ -64,6 +71,7 @@ Chaque fiche répond à trois questions : **ce que ça fait**, **quand l'utilise
   - Géo seule - N'affiche que la géométrie (cache locators, curves, lights, caméras...).
   - Lumières - Éclairage du viewport par les lights de la scène (touche 7).
   - Polys - Affiche / cache le compteur de polygones (HUD).
+  - Présentation - Vue propre en un clic : grille, HUD, manipulateurs, locators, lights, caméras, curves et ViewCube cachés. Re-clic = tout revient.
   - Cadrer - Cadre la sélection (ou toute la scène) dans TOUTES les vues.
 - **Barre MAYA** : raccourcis vers les fenêtres de Maya
 
@@ -233,21 +241,25 @@ Construit un aiStandardSurface par jeu de textures d'un dossier, avec colorspace
 
 <a id="assign-by-name"></a>
 
-### <img src="../jerem_toolbox/resources/icons/assign_by_name.png" width="22"> Assign by Mesh Name
+### <img src="../jerem_toolbox/resources/icons/assign_by_name.png" width="22"> Smart Assign
 
-Assigne chaque shader au mesh qui porte son nom (Facade_MAT -> Facade_MESH), avec aperçu avant d'appliquer.
+Assigne les shaders tout seul : par nom de mesh (Facade_MAT -> Facade_MESH) ou un shader par tuile UDIM, avec les bons colorspaces.
 
 - **Niveau** : 🟠 Modifie la scène - Ctrl+Z annule tout le clic
-- **Quand l'utiliser** : Workflow Substance 'un mesh = un jeu de textures' : juste après l'Arnold Texture Builder, ou quand les assignations ont sauté après un import.
+- **Quand l'utiliser** : Juste après l'Arnold Texture Builder, quand les assignations ont sauté après un import, ou quand chaque tuile UDIM d'un modèle doit avoir SON shader.
 - **Comment** :
 
+  Onglet « Par nom de mesh » :  
   1. [Analyser] : le tableau liste chaque shader et les meshes du même nom (<nom>, <nom>_MESH, _mesh, _GEO, _geo, _msh).  
-  2. Vérifie la colonne État ('à assigner' / 'déjà assigné').  
-  3. [Assigner]. Un seul Ctrl+Z annule tout.  
+  2. Vérifie la colonne État, puis [ASSIGNER].  
+  Onglet « Par tuile UDIM » :  
+  1. Choisis le dossier des textures (Nom_BaseColor.1001.png...) : les tuiles s'affichent.  
+  2. Sélectionne le mesh, [ASSIGNER PAR TUILE] : un aiStandardSurface par tuile, assigné aux faces dont les UV tombent dans la tuile.  
+  3. [Reset] remet les shaders d'avant. Un seul Ctrl+Z dans tous les cas.  
 
-> **À savoir** : Le nom de base du shader ignore namespace et suffixes _MAT, _SH, _SG, _mtl, _shader. Option : chercher seulement dans la sélection.
+> **À savoir** : Par nom : le nom de base du shader ignore namespace et suffixes _MAT, _SH, _SG, _mtl, _shader. UDIM : BaseColor / Emissive en sRGB, Roughness / Metal / Normal / Opacity en Raw (noms lus dans la config OCIO), normal via aiNormalMap. Une tuile utilisée par des faces mais sans texture est signalée et laissée telle quelle.
 
-<sub>Module `jerem_toolbox.tools.shading.assign_by_name.show` · origine : Assignation par nom de mesh des builders 'Substance Painter -> Arnold' (hello.txt)</sub>
+<sub>Module `jerem_toolbox.tools.shading.assign_by_name.show` · origine : Assignation par nom des builders 'Substance Painter -> Arnold' (hello.txt) ; mode UDIM = demande 'UDIM Texture Assigner' (upgrade, pas un outil de plus)</sub>
 
 <a id="material-unifier"></a>
 
@@ -388,6 +400,71 @@ Convertit les textures d'un dossier en .tx Arnold (maketx), avec le bon colorspa
 > **À savoir** : Ne modifie pas les file nodes : Arnold charge le .tx tout seul.
 
 <sub>Module `jerem_toolbox.tools.shading.tx_converter.launch` · origine : BMS TX Converter v1.0 (hello2)</sub>
+
+---
+
+## Modeling & UV
+
+_Redresser les UV, boucher les trous, chasser les n-gons._
+
+<a id="uv-tools"></a>
+
+### <img src="../jerem_toolbox/resources/icons/uv_tools.png" width="22"> UV Straighten
+
+Redresse les îles UV en un clic (bandes droites, courbes, en arc), range, trie, tourne, vérifie au damier et transfère les UV.
+
+- **Niveau** : 🟠 Modifie la scène - Ctrl+Z annule tout le clic
+- **Quand l'utiliser** : Bandes de corniches, trottoirs, câbles, ourlets, tuyaux qui arrivent tordus dans l'UV Editor ; avant de texturer ; pour vérifier l'étirement.
+- **Comment** :
+
+  1. Sélectionne un mesh (ou des faces / UV), choisis Horizontal ou Vertical.  
+  2. [STRAIGHT UVs] : l'outil trouve le grand côté de chaque île et la redresse.  
+  3. Une île particulière : sélectionne UNE rangée d'arêtes > [Rectify Selected].  
+  4. [Arrange] range dans 0-1, [Sort] aligne sur une ligne, [Rotate 90/180].  
+  5. Damier : 8 motifs, [Suivant] pour en changer, [Retirer] remet les shaders.  
+  6. Transfert : objet pilote en premier, puis les cibles.  
+
+> **À savoir** : Le redressement utilise Straighten Shell de Maya ; une île sans coins (disque, anneau fermé) est ignorée et comptée dans le message. Le damier mémorise les shaders d'origine (par face comprise) pour les remettre à l'identique.
+
+<sub>Module `jerem_toolbox.tools.modeling.uv_tools.show` · origine : Nouvel outil (fonctions inspirées de 'Straight UVs Maya', code original)</sub>
+
+<a id="ngon-fixer"></a>
+
+### <img src="../jerem_toolbox/resources/icons/ngon_fixer.png" width="22"> NGon Fixer
+
+Trouve les faces de 5 côtés et plus et les convertit en quads, en un clic.
+
+- **Niveau** : 🟠 Modifie la scène - Ctrl+Z annule tout le clic
+- **Quand l'utiliser** : Modèle importé (CAD, Sketchfab, booléens), avant un smooth, un export pour le jeu ou un rendu en subdivision ; quand Scene Doctor signale des n-gons.
+- **Comment** :
+
+  1. Sélectionne un ou plusieurs objets (ou un groupe).  
+  2. [1. TROUVER LES N-GONS] les sélectionne : regarde-les.  
+  3. [2. CONVERTIR EN QUADS]. Les compteurs disent ce qui a été fait.  
+  Les quads du centre ne suivent pas le flux ? Ctrl+Z, coche « Tourner le motif », relance.  
+
+> **À savoir** : Formes rondes (capuchons, couvercles) : sommet central posé sur la courbure + quads autour (nombre de côtés impair = 1 triangle). Formes creuses (L, T, U, étoile) : triangulées puis regroupées en quads. UV, shaders par face et arêtes dures sont gardés. Un seul Ctrl+Z.
+
+<sub>Module `jerem_toolbox.tools.modeling.ngon_fixer.show` · origine : Nouvel outil (demande 'NGon Fixer'), code original</sub>
+
+<a id="grid-fill"></a>
+
+### <img src="../jerem_toolbox/resources/icons/grid_fill.png" width="22"> Grid Fill
+
+Bouche un trou avec une grille de quads propre, aperçu en direct.
+
+- **Niveau** : 🟠 Modifie la scène - Ctrl+Z annule tout le clic
+- **Quand l'utiliser** : Trou laissé par une suppression de faces, bout de tuyau ou de cylindre à fermer, capuchon propre à la place d'un Fill Hole en n-gon.
+- **Comment** :
+
+  1. Mode Edge : sélectionne UNE arête du bord du trou.  
+  2. [AUTO FILL] (ou Quad / Triangle) : le trou se remplit.  
+  3. Règle Segments, Rotation, Offset, Relax : l'aperçu se met à jour.  
+  4. [VALIDER (MERGE VERTEX)].  
+
+> **À savoir** : Chaque réglage refait le remplissage en annulant SEULEMENT le précédent remplissage de l'outil : si tu as touché à la scène entre-temps, l'aperçu s'arrête au lieu d'annuler ton geste. Segments = anneaux de quads autour du centre.
+
+<sub>Module `jerem_toolbox.tools.modeling.grid_fill.show` · origine : Nouvel outil (demande 'Grid Fill'), code original</sub>
 
 ---
 
@@ -544,6 +621,23 @@ Copier-coller propre entre scènes Maya (sans pasted__ ni namespaces).
 
 <sub>Module `jerem_toolbox.tools.pipeline.maya_clipboard.show_dialog` · origine : Maya Clipboard (LeDamsss)</sub>
 
+<a id="crash-test"></a>
+
+### <img src="../jerem_toolbox/resources/icons/crash_test.png" width="22"> Crash Test
+
+Crée une scène neuve pleine de problèmes volontaires pour éprouver la toolbox.
+
+- **Niveau** : 🟢 Sûr - ne détruit rien
+- **Quand l'utiliser** : Après une mise à jour de la toolbox, ou pour apprendre les outils sans risque.
+- **Comment** :
+
+  1. [Crash Test] : confirme (tu peux sauver la scène en cours).  
+  2. Suis docs/TESTS.md ou la checklist « Test de la toolbox ».  
+
+> **À savoir** : Ferme la scène courante (après confirmation). Rien n'est écrit sur le disque.
+
+<sub>Module `jerem_toolbox.tools.pipeline.crash_test.show` · origine : Nouvel outil (scénarios de test de la v0.5)</sub>
+
 ---
 
 ## Actions rapides
@@ -562,6 +656,8 @@ Boutons de la barre du haut : un clic, sur la sélection, un seul Ctrl+Z.
 | **Grouper** | Ctrl+G en mieux : groupe nommé d'après la sélection (_grp), pivot en bas au centre. | À chaque fois que tu groupes des objets en set dress. |
 | **Copier les noms** | Copie les noms de la sélection dans le presse-papier (un par ligne). | Pour un mail, un ticket, une note de review, un script. |
 | **Copier le chemin de la scène** | Copie le chemin complet de la scène dans le presse-papier. | Pour envoyer la scène à quelqu'un ou la noter dans un ticket. |
+| **Copier ⇄** | Copie la sélection vers le presse-papier INTER-SCÈNES (aucune fenêtre). | Pour envoyer des objets vers une autre scène, ou un autre Maya ouvert. |
+| **Coller ⇄** | Colle le presse-papier inter-scènes : sans pasted__, sans namespace. | Dans la scène qui reçoit, après un Copier ⇄. |
 | **Dossier des snapshots** | Ouvre le dossier _snapshots de la scène courante. | Pour récupérer une version d'avant un nettoyage. |
 
 ## Barre VUE
@@ -577,6 +673,7 @@ Bascules du viewport actif (ou de toutes les vues si aucune n'a le focus).
 | **Géo seule** | N'affiche que la géométrie (cache locators, curves, lights, caméras...). | Pour une vue propre en review ou en capture. |
 | **Lumières** | Éclairage du viewport par les lights de la scène (touche 7). | Pour un aperçu rapide du lighting dans le viewport. |
 | **Polys** | Affiche / cache le compteur de polygones (HUD). | Pour surveiller le poids d'un asset ou d'un set. |
+| **Présentation** | Vue propre en un clic : grille, HUD, manipulateurs, locators, lights, caméras, curves et ViewCube cachés. Re-clic = tout revient. | Review avec le sup, capture d'écran, partage d'écran, playblast propre. |
 | **Cadrer** | Cadre la sélection (ou toute la scène) dans TOUTES les vues. | Quand tu as perdu un objet, ou après un import. |
 
 ## Barre MAYA

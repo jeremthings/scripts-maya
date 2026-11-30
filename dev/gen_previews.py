@@ -252,11 +252,37 @@ def assign_by_name():
     save("assign_by_name", frames)
 
 
+# ------------------------------------------------------------------ UV Straighten
+def uv_tools():
+    nx, ny = 16, 2
+    cx, cy, r0, r1 = W / 2, 20, 70, 110
+    frames = []
+    for f in range(32):
+        t = ease((f - 6) / 16.0)
+        im, d = frame()
+        title(d, u"UV Straighten : STRAIGHT UVs")
+        def pos(i, j):
+            a = math.pi * (0.15 + 0.7 * i / float(nx))
+            rad = r0 + (r1 - r0) * j / float(ny)
+            px, py = cx - math.cos(a) * rad, cy + math.sin(a) * rad + 20
+            sx = 40 + (W - 80) * i / float(nx)
+            sy = 95 + 40 * j / float(ny)
+            return (px + (sx - px) * t, py + (sy - py) * t)
+        for j in range(ny):
+            for i in range(nx):
+                quad = [pos(i, j), pos(i + 1, j), pos(i + 1, j + 1), pos(i, j + 1)]
+                d.polygon(quad, fill=(40, 70, 150), outline=(140, 170, 255))
+        for i in range(nx):
+            d.line([pos(i, 0), pos(i + 1, 0)], fill=(110, 255, 120), width=3)
+        frames.append(im)
+    save("uv_tools", frames)
+
+
 def main():
     if not os.path.isdir(OUT):
         os.makedirs(OUT)
     for fn in (scene_doctor, renamer, transform_tools, wetness, texture_manager,
-               light_scatter, assign_by_name):
+               light_scatter, assign_by_name, uv_tools):
         fn()
 
 

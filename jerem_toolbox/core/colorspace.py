@@ -82,18 +82,50 @@ def find(role, spaces=None):
     return ""
 
 
-def guess_role(filename):
+# Table de suffixes EDITABLE (Texture Manager > Suffixes...) : token -> role.
+# Les tokens d'une lettre ne comptent qu'en DERNIERE position (T_Rock_D, Wall_N).
+DEFAULT_SUFFIXES = [
+    ("d", "color"), ("bc", "color"), ("c", "color"), ("e", "color"), ("emi", "color"),
+    ("n", "data"), ("nrm", "data"), ("r", "data"), ("rgh", "data"), ("m", "data"),
+    ("mtl", "data"), ("ao", "data"), ("h", "data"), ("o", "data"), ("orm", "data"),
+    ("arm", "data"), ("mra", "data"), ("rma", "data"), ("s", "data"), ("g", "data"),
+]
+SUFFIX_PREF = "texture_suffixes"
+
+
+def user_suffixes():
+    """Table active : celle de l'artiste (preferences) sinon la table par defaut."""
+    try:
+        from jerem_toolbox.core import prefs
+        table = prefs.get(SUFFIX_PREF, None)
+        if table:
+            return [(str(t).lower(), r) for t, r in table if t and r in ("color", "data")]
+    except Exception:
+        pass
+    return list(DEFAULT_SUFFIXES)
+
+
+def guess_role(filename, suffixes=None):
     """'color' ou 'data' d'apres les mots du nom de fichier ('' si inconnu).
 
     On lit les tokens de DROITE a gauche : 'MetalBridge_BaseColor' -> color,
-    'Wood_Roughness_raw.1001' -> data.
+    'Wood_Roughness_raw.1001' -> data. La table de suffixes de l'artiste passe
+    en premier (T_Rock_D -> color, T_Rock_N -> data).
     """
     base = re.sub(r"\.[^.]+$", "", filename.split("/")[-1].split("\\")[-1])
     tokens = [t for t in re.split(r"[._\-\s]+", base.lower()) if t]
     joined = "_".join(tokens)
+    table = dict(suffixes if suffixes is not None else user_suffixes())
+    clean = [t for t in tokens if not (t.isdigit() or re.match(r"^\d+k$", t))]
+    if clean and len(clean) > 1:
+        last = clean[-1]
+        if last in table and (len(last) > 1 or len(clean) > 1):
+            return table[last]
     for tok in reversed(tokens):
         if tok.isdigit() or re.match(r"^\d+k$", tok):
             continue
+        if len(tok) > 1 and tok in table:
+            return table[tok]
         if tok in DATA_WORDS:
             return "data"
         if tok in COLOR_WORDS:

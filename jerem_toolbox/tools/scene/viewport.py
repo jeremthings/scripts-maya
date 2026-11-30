@@ -120,3 +120,53 @@ def frame_all_views():
                 cmds.viewFit(cam, allObjects=True, fitFactor=0.9)
         except RuntimeError:
             pass
+
+
+# ------------------------------------------------------------------ mode presentation
+PRESENTATION_FLAGS = ("grid", "hud", "manipulators", "selectionHiliteDisplay", "locators",
+                      "cameras", "lights", "joints", "ikHandles", "deformers", "dynamics",
+                      "nurbsCurves", "dimensions", "handles", "pivots", "follicles",
+                      "motionTrails", "pluginShapes")
+_PRES = {"on": False, "saved": {}, "viewcube": None}
+
+
+def toggle_presentation():
+    """Vue propre pour une review / une capture : grille, HUD, manipulateurs, locators,
+    lights, cameras, curves, ViewCube caches. Un 2e clic remet tout comme avant."""
+    ps = [v for v in (cmds.getPanel(visiblePanels=True) or [])
+          if cmds.getPanel(typeOf=v) == "modelPanel"]
+    if not _PRES["on"]:
+        _PRES["saved"] = {}
+        for p in ps:
+            state = {}
+            for f in PRESENTATION_FLAGS:
+                try:
+                    state[f] = cmds.modelEditor(p, query=True, **{f: True})
+                    cmds.modelEditor(p, edit=True, **{f: False})
+                except (RuntimeError, TypeError):
+                    pass
+            _PRES["saved"][p] = state
+        try:
+            _PRES["viewcube"] = cmds.viewManip(query=True, visible=True)
+            cmds.viewManip(visible=False)
+        except (RuntimeError, TypeError):
+            _PRES["viewcube"] = None
+        _PRES["on"] = True
+        info(u"Mode présentation : ON (re-clic pour revenir)", TOOL, popup=False)
+    else:
+        for p, state in _PRES["saved"].items():
+            if not cmds.modelPanel(p, exists=True):
+                continue
+            for f, val in state.items():
+                try:
+                    cmds.modelEditor(p, edit=True, **{f: val})
+                except (RuntimeError, TypeError):
+                    pass
+        if _PRES["viewcube"] is not None:
+            try:
+                cmds.viewManip(visible=_PRES["viewcube"])
+            except (RuntimeError, TypeError):
+                pass
+        _PRES["on"] = False
+        info(u"Mode présentation : OFF", TOOL, popup=False)
+    return _PRES["on"]

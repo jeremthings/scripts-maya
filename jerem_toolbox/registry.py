@@ -64,6 +64,8 @@ CATEGORIES = [
              u"Ranger, grouper, poser, disperser et aligner les assets."),
     Category("shading", u"Shading", "#C678DD", "cat_shading",
              u"Reconstruire les shaders Arnold, contrôler textures et colorspaces."),
+    Category("modeling", u"Modeling & UV", "#98C379", "cat_modeling",
+             u"Redresser les UV, boucher les trous, chasser les n-gons."),
     Category("lighting", u"Lighting", "#E5C07B", "cat_lighting",
              u"Poser, disperser et régler les lights rapidement."),
     Category("pipeline", u"Pipeline", "#61AFEF", "cat_pipeline",
@@ -197,21 +199,29 @@ TOOLS = [
          origin=u"KB3D -> Arnold Shader Builder v1.4 (hello2) ; remplace les "
                 u"'Substance Painter -> Arnold' v1 à FINAL (hello1), mega2mat, connect_textures",
          keywords="shader arnold aistandardsurface textures substance megascans colorspace udim"),
-    Tool("assign_by_name", "Assign by Mesh Name", "shading",
+    Tool("assign_by_name", "Smart Assign", "shading",
          T + "shading.assign_by_name", "show", "assign_by_name",
-         short=u"Assigne chaque shader au mesh qui porte son nom (Facade_MAT -> Facade_MESH), "
-               u"avec aperçu avant d'appliquer.",
-         when=u"Workflow Substance 'un mesh = un jeu de textures' : juste après l'Arnold "
-              u"Texture Builder, ou quand les assignations ont sauté après un import.",
-         how=u"1. [Analyser] : le tableau liste chaque shader et les meshes du même nom "
+         short=u"Assigne les shaders tout seul : par nom de mesh (Facade_MAT -> Facade_MESH) "
+               u"ou un shader par tuile UDIM, avec les bons colorspaces.",
+         when=u"Juste après l'Arnold Texture Builder, quand les assignations ont sauté après un "
+              u"import, ou quand chaque tuile UDIM d'un modèle doit avoir SON shader.",
+         how=u"Onglet « Par nom de mesh » :\n"
+             u"1. [Analyser] : le tableau liste chaque shader et les meshes du même nom "
              u"(<nom>, <nom>_MESH, _mesh, _GEO, _geo, _msh).\n"
-             u"2. Vérifie la colonne État ('à assigner' / 'déjà assigné').\n"
-             u"3. [Assigner]. Un seul Ctrl+Z annule tout.",
+             u"2. Vérifie la colonne État, puis [ASSIGNER].\n"
+             u"Onglet « Par tuile UDIM » :\n"
+             u"1. Choisis le dossier des textures (Nom_BaseColor.1001.png...) : les tuiles s'affichent.\n"
+             u"2. Sélectionne le mesh, [ASSIGNER PAR TUILE] : un aiStandardSurface par tuile, "
+             u"assigné aux faces dont les UV tombent dans la tuile.\n"
+             u"3. [Reset] remet les shaders d'avant. Un seul Ctrl+Z dans tous les cas.",
          level="edit",
-         notes=u"Le nom de base du shader ignore namespace et suffixes _MAT, _SH, _SG, _mtl, "
-               u"_shader. Option : chercher seulement dans la sélection.",
-         origin=u"Assignation par nom de mesh des builders 'Substance Painter -> Arnold' (hello.txt)",
-         keywords="assigner assign shader mesh nom substance"),
+         notes=u"Par nom : le nom de base du shader ignore namespace et suffixes _MAT, _SH, _SG, "
+               u"_mtl, _shader. UDIM : BaseColor / Emissive en sRGB, Roughness / Metal / Normal / "
+               u"Opacity en Raw (noms lus dans la config OCIO), normal via aiNormalMap. Une tuile "
+               u"utilisée par des faces mais sans texture est signalée et laissée telle quelle.",
+         origin=u"Assignation par nom des builders 'Substance Painter -> Arnold' (hello.txt) ; "
+                u"mode UDIM = demande 'UDIM Texture Assigner' (upgrade, pas un outil de plus)",
+         keywords="assigner assign shader mesh nom substance udim tuile tile smart"),
     Tool("material_unifier", "Material Unifier", "shading",
          T + "shading.material_unifier", "main", "material_unifier",
          short=u"Nettoie les matériaux après un import FBX : noms canoniques, fusion "
@@ -309,6 +319,55 @@ TOOLS = [
                u"Dossier par défaut : shader_library/ du dépôt (modifiable).",
          origin=u"Nouvel outil (demande Jérémie) ; 5 shaders fournis (verres, métal packé, roche)",
          keywords="shader library bibliotheque save load enregistrer importer preset verre metal roche"),
+    Tool("uv_tools", "UV Straighten", "modeling",
+         T + "modeling.uv_tools", "show", "uv_tools",
+         short=u"Redresse les îles UV en un clic (bandes droites, courbes, en arc), range, trie, "
+               u"tourne, vérifie au damier et transfère les UV.",
+         when=u"Bandes de corniches, trottoirs, câbles, ourlets, tuyaux qui arrivent tordus dans "
+              u"l'UV Editor ; avant de texturer ; pour vérifier l'étirement.",
+         how=u"1. Sélectionne un mesh (ou des faces / UV), choisis Horizontal ou Vertical.\n"
+             u"2. [STRAIGHT UVs] : l'outil trouve le grand côté de chaque île et la redresse.\n"
+             u"3. Une île particulière : sélectionne UNE rangée d'arêtes > [Rectify Selected].\n"
+             u"4. [Arrange] range dans 0-1, [Sort] aligne sur une ligne, [Rotate 90/180].\n"
+             u"5. Damier : 8 motifs, [Suivant] pour en changer, [Retirer] remet les shaders.\n"
+             u"6. Transfert : objet pilote en premier, puis les cibles.",
+         level="edit",
+         notes=u"Le redressement utilise Straighten Shell de Maya ; une île sans coins (disque, "
+               u"anneau fermé) est ignorée et comptée dans le message. Le damier mémorise les "
+               u"shaders d'origine (par face comprise) pour les remettre à l'identique.",
+         origin=u"Nouvel outil (fonctions inspirées de 'Straight UVs Maya', code original)",
+         keywords="uv straighten redresser shell ile layout arrange sort damier checker transfer"),
+    Tool("ngon_fixer", "NGon Fixer", "modeling",
+         T + "modeling.ngon_fixer", "show", "ngon_fixer",
+         short=u"Trouve les faces de 5 côtés et plus et les convertit en quads, en un clic.",
+         when=u"Modèle importé (CAD, Sketchfab, booléens), avant un smooth, un export pour "
+              u"le jeu ou un rendu en subdivision ; quand Scene Doctor signale des n-gons.",
+         how=u"1. Sélectionne un ou plusieurs objets (ou un groupe).\n"
+             u"2. [1. TROUVER LES N-GONS] les sélectionne : regarde-les.\n"
+             u"3. [2. CONVERTIR EN QUADS]. Les compteurs disent ce qui a été fait.\n"
+             u"Les quads du centre ne suivent pas le flux ? Ctrl+Z, coche « Tourner le motif », relance.",
+         level="edit",
+         notes=u"Formes rondes (capuchons, couvercles) : sommet central posé sur la courbure + "
+               u"quads autour (nombre de côtés impair = 1 triangle). Formes creuses (L, T, U, "
+               u"étoile) : triangulées puis regroupées en quads. UV, shaders par face et arêtes "
+               u"dures sont gardés. Un seul Ctrl+Z.",
+         origin=u"Nouvel outil (demande 'NGon Fixer'), code original",
+         keywords="ngon n-gon quad topologie retopo faces cotes convertir"),
+    Tool("grid_fill", "Grid Fill", "modeling",
+         T + "modeling.grid_fill", "show", "grid_fill",
+         short=u"Bouche un trou avec une grille de quads propre, aperçu en direct.",
+         when=u"Trou laissé par une suppression de faces, bout de tuyau ou de cylindre à fermer, "
+              u"capuchon propre à la place d'un Fill Hole en n-gon.",
+         how=u"1. Mode Edge : sélectionne UNE arête du bord du trou.\n"
+             u"2. [AUTO FILL] (ou Quad / Triangle) : le trou se remplit.\n"
+             u"3. Règle Segments, Rotation, Offset, Relax : l'aperçu se met à jour.\n"
+             u"4. [VALIDER (MERGE VERTEX)].",
+         level="edit",
+         notes=u"Chaque réglage refait le remplissage en annulant SEULEMENT le précédent "
+               u"remplissage de l'outil : si tu as touché à la scène entre-temps, l'aperçu "
+               u"s'arrête au lieu d'annuler ton geste. Segments = anneaux de quads autour du centre.",
+         origin=u"Nouvel outil (demande 'Grid Fill'), code original",
+         keywords="grid fill trou hole boucher fermer capuchon cap quad"),
     Tool("anti_tiling", "Anti-tiling & OSL", "shading",
          T + "shading.anti_tiling", "show", "anti_tiling",
          short=u"Casse la répétition des textures : rotation / décalage d'UV aléatoires par "
@@ -438,6 +497,16 @@ TOOLS = [
          notes=u"Le presse-papier est un .mb dans Documents/maya/jerem_toolbox/.",
          origin=u"Maya Clipboard (LeDamsss)",
          keywords="copier coller clipboard pasted"),
+    Tool("crash_test", "Crash Test", "pipeline",
+         T + "pipeline.crash_test", "show", "crash_test",
+         short=u"Crée une scène neuve pleine de problèmes volontaires pour éprouver la toolbox.",
+         when=u"Après une mise à jour de la toolbox, ou pour apprendre les outils sans risque.",
+         how=u"1. [Crash Test] : confirme (tu peux sauver la scène en cours).\n"
+             u"2. Suis docs/TESTS.md ou la checklist « Test de la toolbox ».",
+         level="safe",
+         notes=u"Ferme la scène courante (après confirmation). Rien n'est écrit sur le disque.",
+         origin=u"Nouvel outil (scénarios de test de la v0.5)",
+         keywords="test crash scene demo apprendre essai"),
 ]
 
 # Actions rapides sans fenetre (barre du haut). Meme format que TOOLS.
@@ -501,6 +570,18 @@ QUICK_ACTIONS += [
          when=u"Pour envoyer la scène à quelqu'un ou la noter dans un ticket.",
          how=u"Un clic depuis le menu ... de la barre d'actions.", level="safe", quick=True,
          keywords="chemin path scene copier"),
+    Tool("qa_clip_copy", "Copier ⇄", "scene",
+         T + "pipeline.maya_clipboard", "copy_to_clipboard", "qa_clip_copy",
+         short=u"Copie la sélection vers le presse-papier INTER-SCÈNES (aucune fenêtre).",
+         when=u"Pour envoyer des objets vers une autre scène, ou un autre Maya ouvert.",
+         how=u"Sélectionne, clique. Dans l'autre scène : Coller ⇄.", level="safe", quick=True,
+         keywords="copier clipboard inter scene envoyer"),
+    Tool("qa_clip_paste", "Coller ⇄", "scene",
+         T + "pipeline.maya_clipboard", "paste_from_clipboard", "qa_clip_paste",
+         short=u"Colle le presse-papier inter-scènes : sans pasted__, sans namespace.",
+         when=u"Dans la scène qui reçoit, après un Copier ⇄.",
+         how=u"Un clic : les objets arrivent sélectionnés, prêts à placer.", level="edit", quick=True,
+         keywords="coller paste clipboard inter scene recevoir"),
     Tool("qa_open_snapshots", "Dossier des snapshots", "scene",
          T + "scene.quick_actions", "open_snapshots_folder", "open_scene_folder",
          short=u"Ouvre le dossier _snapshots de la scène courante.",
@@ -541,6 +622,13 @@ VIEW_ACTIONS = [
          "view_polycount", short=u"Affiche / cache le compteur de polygones (HUD).",
          when=u"Pour surveiller le poids d'un asset ou d'un set.", how=u"Un clic (bascule).",
          level="safe", quick=True, keywords="polycount polygones hud triangles"),
+    Tool("view_presentation", "Présentation", "scene", T + "scene.viewport",
+         "toggle_presentation", "view_presentation",
+         short=u"Vue propre en un clic : grille, HUD, manipulateurs, locators, lights, caméras, "
+               u"curves et ViewCube cachés. Re-clic = tout revient.",
+         when=u"Review avec le sup, capture d'écran, partage d'écran, playblast propre.",
+         how=u"Un clic pour cacher, un clic pour revenir exactement comme avant.",
+         level="safe", quick=True, keywords="presentation review capture propre grille hud"),
     Tool("view_frame_all", "Cadrer", "scene", T + "scene.viewport", "frame_all_views",
          "view_frame", short=u"Cadre la sélection (ou toute la scène) dans TOUTES les vues.",
          when=u"Quand tu as perdu un objet, ou après un import.",

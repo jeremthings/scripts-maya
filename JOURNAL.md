@@ -8,6 +8,42 @@ Format : une entrée par session, la plus récente en haut.
 
 ---
 
+## EN COURS - v0.5.0 (note de reprise, à relire après une coupure)
+
+> Cette section sert de sauvegarde de mémoire : si la session est coupée ou compactée,
+> repartir d'ici. Elle sera remplacée par l'entrée définitive de la 0.5.0.
+
+**Fait (dans le dépôt)** : P2 (suffixes éditables Texture Manager, vignette Arnold sphère
+`core/thumbnail.py`, revue matériau <-> textures et export .ma + vignette dans Ingest,
+Copier/Coller ⇄ dans la barre, mode Présentation) ; UV Straighten (`tools/modeling/uv_tools.py`,
+damiers `resources/uv_checkers/`) ; `tools/modeling/topo.py` + NGon Fixer + Grid Fill ;
+Smart Assign = Assign by Mesh Name + onglet UDIM (`tools/shading/udim_assign.py`) ;
+scène Crash Test (`tools/pipeline/crash_test.py`) ; `big_button` / `stat_box` dans widgets.
+
+**Reste à faire** : catégorie `modeling` dans le registre (uv_tools, ngon_fixer, grid_fill)
++ crash_test + renommage Smart Assign ; check N-gons dans Scene Doctor ; 2e icône d'étagère
+(`show(category="modeling")`) ; JSON : export/import des préférences + presets Wetness ;
+icônes + GIF ; passe UI/UX critiquée ; tests check.py (topo, udim) ; docs/TESTS.md +
+checklist 05 ; CHANGELOG / AMÉLIORATIONS / VERSION 0.5.0 ; gen_docs, check OK, push, zip.
+
+**Idée en réflexion (Jérémie, ne rien coder avant validation)** : système de calques
+(layering) pour lighting / set dress dans une barre au-dessus du time slider, sur le modèle
+visuel d'un « Per-Object Undo History » (timeline de crans). Propositions faites en chat ;
+attendre son choix.
+
+**Entonnoir des anciens scripts (en attente de la fin de l'envoi de Jérémie, ne rien coder
+avant)** :
+- ⭐ à intégrer : Decal Painter (jj_place_decals) ; StandIn Tools (ASS_increment +
+  nb_assExporter + nb_ass_loop) ; Path Mapper (jj_convertFilePath) ; Ingest par lot
+  (jj_convert_FBX_ABC) ; Combine (combine_shapes_into_one).
+- ✅ idées à greffer sur l'existant : brancher les textures sélectionnées (Connect_textures) ;
+  renommer les file nodes + analyse des pixels pour le colorspace (nb_colorspace) ;
+  fusion de tous les namespaces + suppression des objets cachés (nb_cleanup).
+- 🧪 Labo (dossier `labo/` proposé) : tension.osl, nb_camOverscan (Maya Clipboard déjà intégré).
+- ❌ écartés (déjà couverts) : vertex_move, jj_bottomPivot, jj_unparent.
+
+---
+
 ## 2026-11-30 (suite 5) - v0.4.0 : bibliothèque de shaders
 
 ### Demande

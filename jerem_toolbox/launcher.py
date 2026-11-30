@@ -132,11 +132,11 @@ def environment_warnings():
     return out
 
 
-def show():
+def show(category=None):
     from jerem_toolbox.ui import main_window
     for w in environment_warnings():
         cmds.warning(u"[Toolbox] " + w)
-    return main_window.show()
+    return main_window.show(category=category)
 
 
 def reload_toolbox():

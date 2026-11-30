@@ -41,6 +41,53 @@ def button(text, slot=None, kind=None, tip=None, icon=None, min_width=None):
     return b
 
 
+BIG_QSS = ("QPushButton{border:none;border-radius:8px;color:white;font-size:14px;font-weight:700;"
+           "letter-spacing:1px;padding:12px;background:qlineargradient(x1:0,y1:0,x2:1,y2:0,"
+           "stop:0 #39B6F0, stop:1 #4FC1A6);} QPushButton:hover{background:qlineargradient("
+           "x1:0,y1:0,x2:1,y2:0,stop:0 #4CC4FA, stop:1 #62D3B8);} QPushButton:pressed{"
+           "background:#2F8FB8;} QPushButton:disabled{background:#3A3A3A;color:#777;}")
+
+
+def big_button(text, slot=None, tip=None):
+    """Le bouton principal d'un outil (degrade), un seul par fenetre."""
+    b = QtWidgets.QPushButton(text)
+    b.setStyleSheet(BIG_QSS)
+    b.setCursor(QtCore.Qt.PointingHandCursor)
+    b.setMinimumHeight(44)
+    if tip:
+        b.setToolTip(tip)
+    if slot:
+        b.clicked.connect(lambda *_: slot())
+    return b
+
+
+class StatBox(QtWidgets.QFrame):
+    """Compteur : grand chiffre + legende (ex : N-GONS TROUVES)."""
+
+    def __init__(self, caption, parent=None):
+        super(StatBox, self).__init__(parent)
+        self.setStyleSheet("QFrame{background:#232323;border:1px solid #4A4A4A;border-radius:6px;}"
+                           "QLabel{border:none;}")
+        v = QtWidgets.QVBoxLayout(self)
+        v.setContentsMargins(6, 6, 6, 6)
+        v.setSpacing(0)
+        self.value = QtWidgets.QLabel(u"-")
+        self.value.setAlignment(QtCore.Qt.AlignCenter)
+        self.value.setStyleSheet("font-size:18px;font-weight:700;color:#E6E6E6;")
+        cap = QtWidgets.QLabel(caption)
+        cap.setAlignment(QtCore.Qt.AlignCenter)
+        cap.setStyleSheet("font-size:9px;color:#8A8A8A;letter-spacing:1px;")
+        v.addWidget(self.value)
+        v.addWidget(cap)
+
+    def set_value(self, v):
+        self.value.setText(u"%s" % v)
+
+
+def stat_box(caption):
+    return StatBox(caption)
+
+
 def hline():
     f = QtWidgets.QFrame()
     f.setFrameShape(QtWidgets.QFrame.HLine)
