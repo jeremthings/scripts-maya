@@ -11,24 +11,64 @@ Format : une entrée par session, la plus récente en haut.
 ## EN ATTENTE (à relire en premier après une coupure)
 
 > Mémoire de travail qui survit aux coupures de session. Mise à jour à chaque itération.
+> Dernière mise à jour : v0.10.0 (Assign+), 2026-11-30.
 
-**Idée en réflexion (Jérémie, ne rien coder avant validation)** : système de calques
-(layering) pour lighting / set dress dans une barre au-dessus du time slider, sur le modèle
-visuel d'un « Per-Object Undo History » (timeline de crans). Propositions faites en chat,
-attendre son choix. Barre = `workspaceControl` docké au TimeSlider. Pistes :
-1. **États** (snapshots lights / visibilité) en crans, clic = rappel, maintien = A/B ;
-2. **Puces de groupes** (Key / Fill / Rim, Props / Végétation) : afficher, solo, molette = intensité ;
-3. **Variantes de set dress** A / B / C ; 4. **Contextes de travail** (visibilité + caméra + sélection) ;
-5. **Historique par objet** (nos propres snapshots, pas l'undo Maya) ; 6. **Render layers** en puces.
-Stockage dans un noeud network de la scène + export JSON. Recommandé pour commencer : 1 + 2.
+### État
+- Version **0.10.0** sur `main` (Jérémie crée les tags / releases ; la session ne peut pas pousser de tags).
+- **38 outils + 18 actions rapides + 9 bascules de vue**, 9 catégories : Scène & Clean, Set Dress,
+  Shading, Modeling & UV, Lighting, Pipeline, Labo 🧪 (+ Favoris, Récents).
+- **Rien n'a encore tourné dans Maya** : Jérémie commence ses tests (docs/TESTS.md, sections 1 à 13,
+  scène Pipeline > Crash Test, checklist « Test de la toolbox »). Tout reste 🧪 jusqu'à ses retours.
 
-**Entonnoir VALIDÉ (v0.7) : faits Path Mapper et StandIn Tools ; suivant Decal Painter, puis greffes P2.**
-**Liste FINALE écrite (v0.6)** dans `docs/INVENTAIRE.md` § 4.
-En attente de validation de Jérémie avant de coder. Ordre conseillé : Path Mapper -> StandIn Tools
--> Decal Painter -> greffes P2 (Combiner, Brancher la sélection [FAIT v0.10 dans Assign+], renommage des file nodes,
-namespaces / objets cachés). Labo (fait en v0.9, catégorie Labo 🧪) : Jérémie y dépose
-tension.osl (dossier OSL) et nb_camOverscan (dossier Labo). Écartés : vertex_move,
-jj_bottomPivot, jj_unparent. Absorbé : jj_convert_FBX_ABC (Ingest par lot).
+### Comment Jérémie installe (IMPORTANT, cause de 3 correctifs 0.8.1 -> 0.8.3)
+- Il copie le CONTENU du zip PAR-DESSUS son dossier existant (lecteur réseau), puis glisse
+  l'installeur dans le même Maya, sans le relancer.
+- Règles qui en découlent (vérifiées par `dev/check.py`, ne jamais casser) :
+  1. l'installeur s'appelle `INSTALL_JeremToolbox_X_Y_Z.py` et est RENOMMÉ à chaque version
+     (`git mv`) : Maya réutilise un installeur glissé sous le même nom ;
+  2. l'installeur oublie TOUJOURS la toolbox en mémoire, retire les autres dossiers de toolbox du
+     sys.path et supprime les anciens installeurs de son dossier ;
+  3. les boutons d'étagère (BOOTSTRAP, dans l'installeur et `core/shortcuts.py`) rechargent si la
+     VERSION sur le disque diffère de celle en mémoire.
+- Ne jamais écrire son chemin réseau ni de chemin studio dans le dépôt (public ; check.py bloque).
+
+### Fondations à respecter (pour tout nouvel outil)
+- `registry.py` (une entrée par outil, doc artiste) ; `ToolDialog` ; charte `docs/DESIGN.md`
+  (un gros bouton par vue, français, kinds primary / flat / danger) vérifiée par check.py.
+- Réglages génériques : `core/settings.py` (registre) + page Paramètres ; lire avec `settings.get`.
+- Noms : `core/nomenclature.py` (défauts de Jérémie : `_grp _mesh _lgt _cam _loc _crv _jnt _SI _SH _SG`,
+  `_MAT` etc. en variantes) : tout outil qui CRÉE / RENOMME / CONTRÔLE doit la suivre.
+- Assignation de shader : toujours `core/shading.force_assign` (jamais `cmds.sets(..., forceElement)` nu).
+- Un clic = un Ctrl+Z ; Python 3.7 (vermin) ; commit intermédiaire poussé dès que check.py est OK.
+- À chaque version : AMELIORATIONS (itération + micro-gains + backlog), CHANGELOG, JOURNAL, VERSION,
+  renommer l'installeur, gen_docs, check OK, push, zip (git archive) envoyé à Jérémie.
+
+### En attente de Jérémie
+- **Retours de test dans Maya** (priorité absolue -> versions 0.10.x de correction). Points fragiles
+  annoncés : habillage des fenêtres cmds (boutons coupés ?), Grid Fill (flags selon version de Maya),
+  sens de rotation UV Straighten, orientation de « Rendre la sélection », StandIn Tools (MtoA),
+  Assign+ sur son mesh `..._mesh2Shape` (HDRI2_SG : vérifier que ce n'est pas un SG de dôme).
+- **Préfixes de nomenclature** (GEO_Rock, SH_Rock) : question posée, pas de réponse.
+- **Calques au-dessus du time slider** (ne rien coder avant son choix). Barre = `workspaceControl`
+  docké au TimeSlider. Pistes : 1. États (snapshots lights / visibilité) en crans, clic = rappel,
+  maintien = A/B ; 2. Puces de groupes (afficher, solo, molette = intensité) ; 3. Variantes de set
+  dress A / B / C ; 4. Contextes de travail ; 5. Historique par objet ; 6. Render layers en puces.
+  Stockage : noeud network + JSON. Recommandé : 1 + 2.
+
+### Entonnoir des anciens scripts (VALIDÉ, docs/INVENTAIRE.md § 4)
+- Faits : Path Mapper (0.7), StandIn Tools (0.7), Brancher la sélection / Connect_textures (0.10,
+  dans Assign+), Ingest par lot (absorbe jj_convert_FBX_ABC), « Tout le caché » (part de nb_cleanup).
+- **Suivant : Decal Painter** (jj_place_decals, 795 l. : poser des decals en cliquant sur la surface).
+- Puis greffes P2 : Combiner (combine_shapes_into_one, action rapide + étape), renommer les file
+  nodes d'après le fichier + indice pixels (nb_colorspace), fusion de tous les namespaces (nb_cleanup).
+- Labo (fait 0.9) : Jérémie y dépose nb_camOverscan ; tension.osl va dans son dossier OSL.
+- Écartés : vertex_move, jj_bottomPivot, jj_unparent.
+
+### Backlog notable (détail : docs/AMELIORATIONS.md)
+- P2 : passer en Qt les 13 outils en fenêtres cmds (habillés en 0.7), les petits d'abord.
+- P2 : paramètres par projet (JSON à côté de la scène) ; préfixes de nomenclature.
+- P2 : Assign+ glisser des textures de l'explorateur, pipette de shader ; Labo : compteur de lancements.
+- P2 : tests automatiques dans mayapy sur la scène Crash Test.
 
 ---
 
