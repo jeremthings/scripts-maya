@@ -1,4 +1,4 @@
-# Jerem Toolbox - les outils (v0.1.0)
+# Jerem Toolbox - les outils (v0.2.0)
 
 > Fichier généré par `dev/gen_docs.py` depuis `jerem_toolbox/registry.py`. Ne pas éditer à la main.
 
@@ -24,6 +24,7 @@ Chaque fiche répond à trois questions : **ce que ça fait**, **quand l'utilise
   - [Color Tags](#color-tags) - Colore objets et groupes (viewport + outliner) pour s'y retrouver.
 - **Shading** - Reconstruire les shaders Arnold, contrôler textures et colorspaces.
   - [Arnold Texture Builder](#texture-builder) - Construit un aiStandardSurface par jeu de textures d'un dossier, avec colorspaces justes et correcteurs exposés.
+  - [Assign by Mesh Name](#assign-by-name) - Assigne chaque shader au mesh qui porte son nom (Facade_MAT -> Facade_MESH), avec aperçu avant d'appliquer.
   - [Material Unifier](#material-unifier) - Nettoie les matériaux après un import FBX : noms canoniques, fusion des doublons (Wood1, Wood2... -> Wood), puis construction Arnold.
   - [Texture & Colorspace Manager](#texture-manager) - Tableau de tous les file nodes : chemin, fichier manquant, colorspace, UDIM, filtre. Correction en lot + repath.
   - [Roughness Gamma](#roughness-gamma) - Monte / baisse la roughness des shaders sélectionnés en un clic (gamma de l'aiColorCorrect).
@@ -211,6 +212,24 @@ Construit un aiStandardSurface par jeu de textures d'un dossier, avec colorspace
 > **À savoir** : Les maps couleur sont en sRGB (ou ACEScg), tout le reste en Raw. Peut aussi générer les .tx (maketx de MtoA).
 
 <sub>Module `jerem_toolbox.tools.shading.texture_builder.launch` · origine : KB3D -> Arnold Shader Builder v1.4 (hello2) ; remplace les 'Substance Painter -> Arnold' v1 à FINAL (hello1), mega2mat, connect_textures</sub>
+
+<a id="assign-by-name"></a>
+
+### <img src="../jerem_toolbox/resources/icons/assign_by_name.png" width="22"> Assign by Mesh Name
+
+Assigne chaque shader au mesh qui porte son nom (Facade_MAT -> Facade_MESH), avec aperçu avant d'appliquer.
+
+- **Niveau** : 🟠 Modifie la scène - Ctrl+Z annule tout le clic
+- **Quand l'utiliser** : Workflow Substance 'un mesh = un jeu de textures' : juste après l'Arnold Texture Builder, ou quand les assignations ont sauté après un import.
+- **Comment** :
+
+  1. [Analyser] : le tableau liste chaque shader et les meshes du même nom (<nom>, <nom>_MESH, _mesh, _GEO, _geo, _msh).  
+  2. Vérifie la colonne État ('à assigner' / 'déjà assigné').  
+  3. [Assigner]. Un seul Ctrl+Z annule tout.  
+
+> **À savoir** : Le nom de base du shader ignore namespace et suffixes _MAT, _SH, _SG, _mtl, _shader. Option : chercher seulement dans la sélection.
+
+<sub>Module `jerem_toolbox.tools.shading.assign_by_name.show` · origine : Assignation par nom de mesh des builders 'Substance Painter -> Arnold' (hello.txt)</sub>
 
 <a id="material-unifier"></a>
 

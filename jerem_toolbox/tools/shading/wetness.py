@@ -44,9 +44,23 @@ TOP_ATTR = "mtoa_constant_jtbTop"
 HEIGHT_ATTR = "mtoa_constant_jtbHeight"
 NO_LEAK_TOP = 1.0e9       # valeur par defaut : objet sans coulures
 
+# Echelle du monde : les bruits sont regles pour 1 unite = 1 cm (standard Maya).
+# Geometrie importee a 1 unite = 1 m (Blender, Houdini, Unreal...) : 0.01.
+SCALE_PRESETS = [
+    (u"Standard : 1 unité = 1 cm", 1.0),
+    (u"Importée en mètres : 1 unité = 1 m", 0.01),
+    (u"Importée en décimètres : 1 unité = 10 cm", 0.1),
+    (u"Importée en millimètres : 1 unité = 1 mm", 10.0),
+]
+SCALE_ATTR = "jtbWorldScale"
+# Conversion unite de travail Maya -> cm (unite interne, celle que voit Arnold)
+UNIT_TO_CM = {"mm": 0.1, "cm": 1.0, "m": 100.0, "km": 100000.0,
+              "in": 2.54, "ft": 30.48, "yd": 91.44, "mi": 160934.4}
+
 DEFAULTS = {
     # general
     "amount": 1.0,        # intensite globale (le "bouton pluie")
+    "world_scale": 1.0,   # voir SCALE_PRESETS
     # taches
     "base": 0.35,         # humidite des murs (dans les taches)
     "coverage": 0.5,      # part de surface couverte par les taches
@@ -274,8 +288,9 @@ def update_mask(s):
     """Reglages globaux -> noeuds partages (en direct depuis l'UI)."""
     s = dict(DEFAULTS, **s)
     P = PREFIX
+    w = max(s["world_scale"], 1e-6)                    # frequences / echelle du monde
     size = max(s["size"], 0.01)
-    k = 0.012 / size                                   # taches ~ 1 m pour size 1 (cm)
+    k = 0.012 / size / w                               # taches ~ 1 m pour size 1
     _set(P + "blotchNoise.scale", k, k, k)
     _set(P + "blotchNoise.distortion", s["turbulence"])
     lo = 1.0 - s["coverage"]
@@ -287,9 +302,9 @@ def update_mask(s):
     _set(P + "wallWet.input2X", s["base"])
     # coulures
     _set(P + "leakLength.input2X", max(s["leak_length"], 0.01))
-    c = 0.05                                           # colonnes ~ 20 unites
+    c = 0.05 / w                                       # colonnes ~ 20 cm
     _set(P + "leakColumns.scale", c, 0.0, c)
-    fw = 0.08 * (0.6 + s["leak_width"]) ** -1
+    fw = 0.08 * (0.6 + s["leak_width"]) ** -1 / w
     _set(P + "leakStreakWide.scale", fw, fw * 0.04, fw)
     _set(P + "leakStreakThin.scale", fw * 3.5, fw * 0.12, fw * 3.5)
     d = s["leak_density"]
@@ -298,12 +313,17 @@ def update_mask(s):
     _set(P + "leakStreakThinRange.inputMin", 0.62 - d * 0.3)
     _set(P + "leakStreakThinRange.inputMax", 0.80 - d * 0.2)
     _set(P + "leakBand.inputMax", max(s["leak_band"], 0.001))
-    _set(P + "leakGrain.scale", 0.6, 0.35, 0.6)
+    _set(P + "leakGrain.scale", 0.6 / w, 0.35 / w, 0.6 / w)
     _set(P + "leakGrainRange.outputMin", 1.0 - s["leak_grain"])
-    ts = 0.01 / max(s["leak_tex_scale"], 0.01)
+    ts = 0.01 / max(s["leak_tex_scale"], 0.01) / w
     _set(P + "leakTriplanar.scale", ts, ts, ts)
     _set(P + "leakAmount.input2X", s["leak_amount"])
     _set(P + "amount.input2X", s["amount"])
+    amount = P + "amount"
+    if cmds.objExists(amount):
+        if not cmds.attributeQuery(SCALE_ATTR, node=amount, exists=True):
+            cmds.addAttr(amount, longName=SCALE_ATTR, attributeType="double", defaultValue=1.0)
+        cmds.setAttr(amount + "." + SCALE_ATTR, w)
 
 
 def read_settings():
@@ -317,9 +337,11 @@ def read_settings():
         except (RuntimeError, ValueError, TypeError):
             pass
     g(P + "amount.input2X", "amount")
+    g(P + "amount." + SCALE_ATTR, "world_scale")
     g(P + "wallWet.input2X", "base")
     g(P + "blotchNoise.distortion", "turbulence")
-    g(P + "blotchNoise.scaleX", "size", lambda v: 0.012 / max(v, 1e-6))
+    g(P + "blotchNoise.scaleX", "size",
+      lambda v: 0.012 / max(v, 1e-6) / max(s.get("world_scale", 1.0), 1e-6))
     g(P + "groundRange.inputMin", "ground_min")
     g(P + "leakLength.input2X", "leak_length")
     g(P + "leakBand.inputMax", "leak_band")
@@ -348,6 +370,8 @@ def set_leak_source(nodes=None, per="group"):
     per = "object" : le sommet de chaque mesh (chaque piece a ses coulures)
     """
     roots = nodes or cmds.ls(selection=True, long=True, type="transform") or []
+    # exactWorldBoundingBox repond dans l'unite de travail ; Arnold voit des cm.
+    to_cm = UNIT_TO_CM.get(cmds.currentUnit(query=True, linear=True), 1.0)
     n = 0
     with undo_chunk("wetLeakSource"):
         for root in roots:
@@ -356,7 +380,7 @@ def set_leak_source(nodes=None, per="group"):
                 (cmds.listRelatives(sh, parent=True, fullPath=True)[0], [sh]) for sh in shapes]
             for node, shs in groups:
                 bb = cmds.exactWorldBoundingBox(node)
-                top, height = bb[4], max(bb[4] - bb[1], 1e-3)
+                top, height = bb[4] * to_cm, max((bb[4] - bb[1]) * to_cm, 1e-3)
                 for sh in shs:
                     for attr, val in ((TOP_ATTR, top), (HEIGHT_ATTR, height)):
                         if not cmds.attributeQuery(attr, node=sh, exists=True):
@@ -639,6 +663,17 @@ def show():
             self.controls = {}
             s = read_settings() if cmds.objExists(PREFIX + "amount") else dict(DEFAULTS)
 
+            self.scale = QtWidgets.QComboBox()
+            for txt, val in SCALE_PRESETS:
+                self.scale.addItem(txt, val)
+            cur = s.get("world_scale", 1.0)
+            idx = min(range(len(SCALE_PRESETS)), key=lambda i: abs(SCALE_PRESETS[i][1] - cur))
+            self.scale.setCurrentIndex(idx)
+            self.scale.setToolTip(u"Échelle de la géométrie. Si les taches et coulures sont "
+                                  u"énormes ou minuscules, la scène est sans doute importée "
+                                  u"à une autre échelle (Blender, Houdini, Unreal : mètres).")
+            self.scale.currentIndexChanged.connect(lambda *_: self._live())
+            layout.addLayout(row(label(u"Échelle de la scène", "dim", False), self.scale))
             self.per = QtWidgets.QComboBox()
             self.per.addItem(u"Coulures depuis le haut de chaque élément sélectionné", "group")
             self.per.addItem(u"Coulures depuis le haut de chaque mesh", "object")
@@ -709,7 +744,9 @@ def show():
             self.controls[key] = sp
 
         def settings(self):
-            return {k: sp.value() for k, sp in self.controls.items()}
+            s = {k: sp.value() for k, sp in self.controls.items()}
+            s["world_scale"] = self.scale.currentData()
+            return s
 
         def _live(self):
             apply_settings(self.settings())
@@ -751,6 +788,7 @@ def show():
         def _defaults(self):
             for k, sp in self.controls.items():
                 sp.setValue(DEFAULTS[k])
+            self.scale.setCurrentIndex(0)
 
         def _refresh_status(self):
             n = len(wet_shaders())

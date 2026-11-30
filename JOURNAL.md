@@ -8,6 +8,34 @@ Format : une entrée par session, la plus récente en haut.
 
 ---
 
+## 2026-11-30 (suite 3) - v0.2.0 : risques prioritaires, P1, aperçus animés
+
+### Fait
+- Les 3 risques prioritaires du journal d'améliorations sont corrigés :
+  1. Scene Doctor : purge des shaders inutilisés limitée à leur réseau **exclusif**
+     (`exclusive_network`). Un noeud partagé, référencé, système ou verrouillé n'est jamais
+     supprimé.
+  2. Copies -> instances : « empreinte » de chaque objet (topologie de chaque mesh,
+     shading groups y compris par face, nombre de sous-objets). Une copie différente est
+     ignorée et la raison est écrite dans le Script Editor.
+  3. Wetness : échelle de la scène (cm / m / dm / mm) appliquée à toutes les fréquences de
+     bruit. Les sommets des coulures sont convertis en cm (unité interne Maya, celle
+     qu'exporte MtoA) depuis l'unité de travail.
+- P1 « mode un mesh = un jeu de textures » : fait en **outil séparé** (Assign by Mesh Name)
+  plutôt qu'en modifiant les 2 000 lignes de l'Arnold Texture Builder. C'est moins
+  risqué, ça marche avec n'importe quel builder, et ça montre un aperçu avant d'assigner.
+- Demande de Jérémie : « un preview de ce que font les outils, un GIF ». Aperçus animés
+  intégrés (aide + panneau du bas), 7 GIF générés, captures perso prioritaires.
+- Ajouts : section Récents, Recharger ferme les fenêtres d'outils.
+
+### À vérifier dans Maya
+- Hypothèse : Arnold voit les positions en cm (unité interne). Si les coulures partent
+  d'une mauvaise hauteur dans une scène dont l'unité de travail n'est pas le cm, le noter.
+- Purge exclusive : vérifier sur une scène réelle que rien d'utile n'est supprimé (Ctrl+Z possible).
+- QMovie (GIF) dans le Qt de Maya 2022 : plugin d'image GIF présent en standard, à confirmer.
+
+---
+
 ## 2026-11-30 (suite 2) - v0.1.0 : journal d'améliorations
 
 ### Fait

@@ -31,6 +31,7 @@ def run_tool(tool_id):
             mod = importlib.reload(mod)
         func = getattr(mod, tool.entry)
         print("[Toolbox] > %s  (%s)" % (tool.name, tool.dotted))
+        _remember_recent(tool.id)
         return func()
     except Exception:
         tb = traceback.format_exc()
@@ -45,6 +46,34 @@ def run_tool(tool_id):
         return None
 
 
+RECENT_KEY = "recent"
+RECENT_MAX = 6
+
+
+def _remember_recent(tool_id):
+    """Garde les derniers outils lances (section 'Recents' de la fenetre)."""
+    try:
+        from jerem_toolbox.core import prefs
+        recent = [t for t in (prefs.get(RECENT_KEY, []) or []) if t != tool_id]
+        prefs.set(RECENT_KEY, [tool_id] + recent[:RECENT_MAX - 1])
+    except Exception:
+        pass
+
+
+def close_tool_windows():
+    """Ferme les fenetres d'outils Qt ouvertes (avant un rechargement)."""
+    try:
+        from jerem_toolbox.ui.widgets import ToolDialog
+    except Exception:
+        return
+    for dlg in list(ToolDialog._instances.values()):
+        try:
+            dlg.close()
+        except RuntimeError:
+            pass
+    ToolDialog._instances.clear()
+
+
 def show():
     from jerem_toolbox.ui import main_window
     return main_window.show()
@@ -52,6 +81,7 @@ def show():
 
 def reload_toolbox():
     """Oublie tous les modules jerem_toolbox puis rouvre la fenetre."""
+    close_tool_windows()   # sinon leurs boutons pointeraient vers l'ancien code
     try:
         from jerem_toolbox.ui import main_window
         main_window.close()

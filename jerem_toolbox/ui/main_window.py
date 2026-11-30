@@ -68,6 +68,7 @@ QLabel#cardShort { color: #A8A8A8; }
 QToolButton#cardBtn { background: transparent; border: none; border-radius: 4px; padding: 2px; }
 QToolButton#cardBtn:hover { background: #4A4A4A; }
 QTextBrowser#helpPanel { background: #232323; border: none; border-top: 1px solid #1A1A1A; padding: 6px 10px; }
+QLabel#gifPanel { background: #232323; border-top: 1px solid #1A1A1A; border-left: 1px solid #1A1A1A; }
 """
 
 
@@ -131,7 +132,8 @@ class ToolCard(QtWidgets.QFrame):
         self.fav_btn.setChecked(is_fav)
         self._paint_fav()
         self.fav_btn.toggled.connect(self._on_fav)
-        help_btn = self._small_btn("help", u"Aide : quand et comment l'utiliser")
+        help_btn = self._small_btn("help", u"Aide : quand et comment l'utiliser" + (
+            u" + aperçu animé" if style.preview_path(tool.id) else u""))
         help_btn.clicked.connect(lambda: show_help(self.tool, self.window()))
         side.addWidget(self.fav_btn)
         side.addWidget(help_btn)
@@ -201,15 +203,27 @@ class MainWindow(MayaQWidgetDockableMixin, QtWidgets.QWidget):
         body.addWidget(self.scroll, 1)
         root.addLayout(body, 1)
 
+        help_row = QtWidgets.QHBoxLayout()
+        help_row.setContentsMargins(0, 0, 0, 0)
+        help_row.setSpacing(0)
         self.help_panel = QtWidgets.QTextBrowser()
         self.help_panel.setObjectName("helpPanel")
-        self.help_panel.setFixedHeight(92)
-        root.addWidget(self.help_panel)
+        self.help_panel.setFixedHeight(100)
+        help_row.addWidget(self.help_panel, 1)
+        self.gif_label = QtWidgets.QLabel()
+        self.gif_label.setObjectName("gifPanel")
+        self.gif_label.setFixedSize(178, 100)
+        self.gif_label.setAlignment(QtCore.Qt.AlignCenter)
+        self.gif_label.setToolTip(u"Aperçu animé de l'outil")
+        self.gif_label.hide()
+        help_row.addWidget(self.gif_label)
+        self._movie = None
+        root.addLayout(help_row)
         self._idle_help()
 
         last = prefs.get("last_category", "scene")
         ids = [self.sidebar.item(i).data(QtCore.Qt.UserRole) for i in range(self.sidebar.count())]
-        self.sidebar.setCurrentRow(ids.index(last) if last in ids else 1)
+        self.sidebar.setCurrentRow(ids.index(last) if last in ids else 2)
 
     # ------------------------------------------------------------------ header
     def _header(self):
@@ -282,6 +296,10 @@ class MainWindow(MayaQWidgetDockableMixin, QtWidgets.QWidget):
         it = QtWidgets.QListWidgetItem(_icon("favorites"), u"Favoris")
         it.setData(QtCore.Qt.UserRole, "favorites")
         self.sidebar.addItem(it)
+        it = QtWidgets.QListWidgetItem(_icon("recent"), u"Récents")
+        it.setData(QtCore.Qt.UserRole, "recent")
+        it.setToolTip(u"Les derniers outils que tu as ouverts.")
+        self.sidebar.addItem(it)
         for c in registry.CATEGORIES:
             it = QtWidgets.QListWidgetItem(_icon(c.icon), c.name)
             it.setData(QtCore.Qt.UserRole, c.id)
@@ -304,6 +322,12 @@ class MainWindow(MayaQWidgetDockableMixin, QtWidgets.QWidget):
                              style.C["edit"], tools,
                              empty=u"Aucun favori pour l'instant.\nClique l'étoile d'un outil "
                                    u"pour le retrouver ici.")
+        elif cid == "recent":
+            ids = prefs.get(launcher.RECENT_KEY, []) or []
+            tools = [t for t in (registry.get_tool(i) for i in ids) if t is not None]
+            self._show_cards(u"Récents", u"Les derniers outils ouverts, du plus récent au plus ancien.",
+                             style.C["info"], tools,
+                             empty=u"Aucun outil ouvert pour l'instant.")
         else:
             c = registry.get_category(cid)
             self._show_cards(c.name, c.tagline, c.color, registry.tools_in(cid))
@@ -366,7 +390,22 @@ class MainWindow(MayaQWidgetDockableMixin, QtWidgets.QWidget):
             u"<span style='color:%s'>SAUVEGARDE AVANT</span> supprime ou fusionne.</span>"
             % (style.C["safe"], style.C["edit"], style.C["danger"]))
 
+    def _show_gif(self, tool):
+        path = style.preview_path(tool.id)
+        if self._movie is not None:
+            self._movie.stop()
+            self._movie = None
+        if not path:
+            self.gif_label.hide()
+            return
+        self._movie = QtGui.QMovie(path)
+        self._movie.setScaledSize(QtCore.QSize(170, 96))
+        self.gif_label.setMovie(self._movie)
+        self._movie.start()
+        self.gif_label.show()
+
     def _show_help(self, tool):
+        self._show_gif(tool)
         cat = registry.get_category(tool.category)
         self.help_panel.setHtml(
             u"<b style='color:%s'>%s</b> &nbsp; <span style='color:#bdbdbd'>%s</span><br>"

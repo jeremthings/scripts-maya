@@ -2,7 +2,7 @@
 
 <h1 align="center">Jerem Toolbox</h1>
 <p align="center"><b>La boîte à outils Maya du set dress, du nettoyage de scène et des shaders Arnold.</b><br>
-Maya 2022 (Python 3.7 / PySide2), compatible 2023-2025 · Arnold (MtoA) · v0.1.0</p>
+Maya 2022 (Python 3.7 / PySide2), compatible 2023-2025 · Arnold (MtoA) · v0.2.0</p>
 
 ---
 
@@ -12,9 +12,10 @@ Maya 2022 (Python 3.7 / PySide2), compatible 2023-2025 · Arnold (MtoA) · v0.1.
 
 Des dizaines de scripts accumulés en production (nettoyage, builders de shaders,
 set dress...) étaient éparpillés dans des fichiers texte et une ancienne toolbox de
-80 boutons. Cette version les **réunit en 23 outils clairs**, pensés pour l'artiste :
+80 boutons. Cette version les **réunit en 24 outils clairs**, pensés pour l'artiste :
 
-- **une fenêtre** dockable, une recherche, des favoris ;
+- **une fenêtre** dockable, une recherche, des favoris, les outils récents ;
+- des **aperçus animés** (GIF) qui montrent ce que fait l'outil ;
 - chaque outil dit **quand l'utiliser** (survol) et **comment** (bouton **?**) ;
 - une **pastille** prévient du risque : 🟢 sûr · 🟠 modifie (Ctrl+Z) · 🔴 sauvegarde avant ;
 - **un clic = un seul Ctrl+Z**, partout ;
@@ -48,6 +49,7 @@ haut de la toolbox. Détails et installation studio : [docs/INSTALL.md](docs/INS
 | <img src="jerem_toolbox/resources/icons/material_unifier.png" width="24"> | **Material Unifier** : fusion des doublons FBX | <img src="jerem_toolbox/resources/icons/light_tools.png" width="24"> | **Light Tools** : exposure en stops, AOV, area -> plane |
 | <img src="jerem_toolbox/resources/icons/texture_manager.png" width="24"> | **Texture & Colorspace Manager** : colorspaces, manquants, repath, UDIM | <img src="jerem_toolbox/resources/icons/checklist.png" width="24"> | **Checklists** : listes cochables, sauvées dans la scène |
 | <img src="jerem_toolbox/resources/icons/wetness.png" width="24"> | **Wetness** : taches, flaques et coulures sur les shaders, réversible | <img src="jerem_toolbox/resources/icons/save_incremental.png" width="24"> | **Save +1** · **Export par Asset** · **Thumb Cam** · **Clipboard** |
+| <img src="jerem_toolbox/resources/icons/assign_by_name.png" width="24"> | **Assign by Mesh Name** : shader -> mesh du même nom | | |
 | <img src="jerem_toolbox/resources/icons/roughness_gamma.png" width="24"> | **Roughness Gamma** · **Shader Split Preview** · **TX Converter** | | |
 
 ➡️ **Fiche complète de chaque outil : [docs/TOOLS.md](docs/TOOLS.md)** (même texte que le bouton **?** dans Maya).
@@ -97,6 +99,9 @@ python dev/gen_docs.py     # régénère docs/TOOLS.md + docs/index.html depuis 
 ```
 ```bash
 python dev/gen_icons.py    # régénère les icônes (pip install cairosvg)
+```
+```bash
+python dev/gen_previews.py # régénère les GIF d'aperçu (Pillow, numpy)
 ```
 ```bash
 python dev/ui_preview.py   # captures des fenêtres hors Maya (pip install PySide6)

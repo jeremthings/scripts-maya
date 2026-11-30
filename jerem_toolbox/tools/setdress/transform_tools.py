@@ -260,16 +260,47 @@ def cumulative_offset(axis="X", step=1.0, rotate_step=0.0):
 
 
 # =========================================================================== instances
+def instance_signature(node):
+    """Empreinte d'un asset : topologie de chaque mesh, shaders, nombre de sous-objets.
+
+    Deux objets de meme empreinte peuvent etre remplaces l'un par l'autre sans rien
+    perdre. Les shaders comptent aussi les assignations par face.
+    """
+    shapes = sorted(mesh_shapes(node))
+    topo = tuple(sorted((cmds.polyEvaluate(s, vertex=True), cmds.polyEvaluate(s, face=True))
+                        for s in shapes))
+    sgs = tuple(sorted(set(cmds.listConnections(shapes, type="shadingEngine") or []))) if shapes else ()
+    kids = len(cmds.listRelatives(node, allDescendents=True, type="transform") or [])
+    return topo, sgs, kids
+
+
+def _why_different(a, b):
+    if a[0] != b[0]:
+        return u"géométrie différente"
+    if a[1] != b[1]:
+        return u"shader différent (%s)" % (", ".join(b[1]) or u"aucun shader")
+    return u"hiérarchie différente"
+
+
 @undoable
-def duplicates_to_instances():
-    """Le 1er selectionne est le master ; les autres deviennent ses instances."""
+def duplicates_to_instances(force=False):
+    """Le 1er selectionne est le master ; les autres deviennent ses instances.
+
+    Securite (v0.2) : une copie dont la geometrie, les shaders ou la hierarchie
+    different du master est IGNOREE (sinon son shader serait perdu), sauf force=True.
+    """
     sel = selected_transforms()
     if len(sel) < 2:
         warn(u"Sélectionne le MASTER en premier, puis les copies.", TOOL)
-        return
+        return 0, []
     master = sel[0]
-    n = 0
+    ref = instance_signature(master)
+    n, skipped = 0, []
     for tgt in sel[1:]:
+        sig = instance_signature(tgt)
+        if sig != ref and not force:
+            skipped.append((short_name(tgt), _why_different(ref, sig)))
+            continue
         matrix = cmds.xform(tgt, query=True, worldSpace=True, matrix=True)
         name = short_name(tgt)
         parent = cmds.listRelatives(tgt, parent=True, fullPath=True)
@@ -281,7 +312,14 @@ def duplicates_to_instances():
             inst = cmds.parent(inst, want)[0] if want else cmds.parent(inst, world=True)[0]
         cmds.xform(inst, worldSpace=True, matrix=matrix)
         n += 1
-    info(u"%d copie(s) remplacées par des instances de %s." % (n, short_name(master)), TOOL)
+    if skipped:
+        for name, why in skipped:
+            print("[%s] ignore %s : %s" % (TOOL, name, why))
+        warn(u"%d instance(s) créée(s), %d copie(s) ignorée(s) (différentes du master, "
+             u"détail dans le Script Editor)." % (n, len(skipped)), TOOL)
+    else:
+        info(u"%d copie(s) remplacées par des instances de %s." % (n, short_name(master)), TOOL)
+    return n, skipped
 
 
 # =========================================================================== selection
@@ -433,7 +471,8 @@ def show():
             v.addWidget(label(u"Instances", "h2"))
             v.addWidget(button(u"Copies -> instances du 1er sélectionné", duplicates_to_instances,
                                tip=u"Allège la scène : chaque copie devient une instance "
-                                   u"du master, à la même place."))
+                                   u"du master, à la même place. Les copies qui diffèrent "
+                                   u"(géométrie, shader, hiérarchie) sont ignorées."))
             v.addStretch(1)
             return w
 

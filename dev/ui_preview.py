@@ -39,6 +39,13 @@ def main():
     grab(w, "main_window_shading", (560, 760))
     w.search.setText("colorspace")
     grab(w, "main_window_search", (560, 760))
+    w.search.setText("")
+    w.sidebar.setCurrentRow(2)
+    from jerem_toolbox import registry as _reg
+    w._show_help(_reg.get_tool("wetness"))
+    grab(w, "main_window_gif", (560, 760))
+    from jerem_toolbox.ui.widgets import show_help
+    grab(show_help(_reg.get_tool("transform_tools")), "help_transform_tools")
     names = sys.argv[1:] or ["scene_doctor", "renamer", "texture_manager", "transform_tools",
                              "checklist", "scene_setup", "light_tools", "wetness"]
     import importlib

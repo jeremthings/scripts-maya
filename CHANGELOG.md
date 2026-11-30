@@ -3,6 +3,32 @@
 Format : [version] - date. Sections : Ajouté / Modifié / Corrigé / Retiré.
 Versionnement : voir docs/CONVENTIONS.md.
 
+## [0.2.0] - 2026-11-30
+
+Itération « risques prioritaires + P1 ». Détail des risques et de leur prévention dans
+`docs/AMELIORATIONS.md`.
+
+### Ajouté
+- **Assign by Mesh Name** (Shading) : assigne chaque shader au mesh du même nom
+  (`Facade_MAT` -> `Facade_MESH`), avec un tableau d'aperçu avant d'appliquer. Couvre le
+  workflow Substance « un mesh = un jeu de textures » des anciens builders.
+- **Aperçus animés (GIF)** : l'aide **?** et le panneau du bas jouent une animation de
+  l'outil. 7 GIF livrés (Scene Doctor, Renamer, Transform Tools, Wetness, Texture Manager,
+  Light Scatter, Assign by Mesh Name), générés par `dev/gen_previews.py`. Les captures
+  perso dans `Documents/maya/jerem_toolbox/previews/<id>.gif` sont prioritaires.
+- **Récents** : section de la fenêtre avec les 6 derniers outils ouverts.
+- **Wetness** : choix de l'échelle de la scène (cm, m, dm, mm).
+
+### Corrigé
+- 🔴 **Scene Doctor > Shaders inutilisés** : ne passe plus par « Delete Unused Nodes ». Seuls
+  les noeuds listés et les textures / utilitaires qui ne servent QU'À eux sont supprimés.
+- 🟠 **Copies -> instances** : une copie dont la géométrie, les shaders (y compris par face)
+  ou la hiérarchie diffèrent du master est ignorée au lieu d'être écrasée, avec la raison.
+- 🟠 **Wetness** : sommets des coulures convertis dans l'unité vue par Arnold (cm), quelle
+  que soit l'unité de travail. Les bruits suivent l'échelle de la scène.
+- **Recharger** ferme d'abord les fenêtres d'outils ouvertes (évite des boutons qui
+  pointent vers l'ancien code).
+
 ## [0.1.0] - 2026-11-30
 
 Première version publiée (numérotée 1.0.0 dans le tout premier commit, renumérotée 0.1.0 :

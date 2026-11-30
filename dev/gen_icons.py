@@ -59,6 +59,8 @@ GLYPHS = {
     "export_assets": '<path d="M12 3l7.5 4v9L12 20l-7.5-4V7z" opacity=".5"/><path d="M12 15V4M8 8l4-4 4 4"/>',
     "thumb_cam": '<rect x="2.5" y="7" width="15" height="11" rx="2"/><path d="M17.5 11l4-2.5v8l-4-2.5"/><circle cx="10" cy="12.5" r="2.5"/>',
     "maya_clipboard": '<rect x="8" y="8" width="12" height="13" rx="2"/><path d="M16 8V5a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h2"/>',
+    "assign_by_name": '<circle cx="6.5" cy="7" r="4"/><path d="M4 6.2c1.5 1 3.5 1 5 0"/>'
+                      '<path d="M10.5 9.5l4 4M14.5 9.5v4h-4"/><path d="M15 15l4-2.2 3 1.8v4.2l-4 2.2-3-1.8z"/>',
     "wetness": '<path d="M8 3c2.5 3.5 4 5.7 4 7.5a4 4 0 0 1-8 0C4 8.7 5.5 6.5 8 3z"/>'
                '<path d="M17 9c1.8 2.5 3 4.2 3 5.5a3 3 0 0 1-6 0c0-1.3 1.2-3 3-5.5z"/><path d="M3 20.5h18" opacity=".6"/>',
     # ------------------------------------------------------------ actions rapides
@@ -80,6 +82,7 @@ GLYPHS = {
                     '<path d="M7.5 6h9M6.3 8.2l4.4 7.5M17.7 8.2l-4.4 7.5"/>',
     "favorites": '<path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/>',
     "help": '<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6v.6"/><circle cx="12" cy="17.2" r=".6"/>',
+    "recent": '<circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3.5 2"/>',
     "reload": '<path d="M20 12a8 8 0 1 1-2.3-5.7"/><path d="M20 4v5h-5"/>',
     "docs": '<path d="M4 4.5A1.5 1.5 0 0 1 5.5 3H19v16H5.5A1.5 1.5 0 0 0 4 20.5z"/><path d="M4 20.5A1.5 1.5 0 0 0 5.5 22H19v-3"/><path d="M8 7.5h7M8 11h5"/>',
     "launch": '<path d="M8 5l11 7-11 7z"/>',
@@ -150,7 +153,8 @@ def main():
     for c in registry.CATEGORIES:
         write(c.icon, FLAT_SVG.format(s=64, c=c.color, glyph=GLYPHS[c.icon]), 64)
         done.add(c.icon)
-    for name, color in (("favorites", "#F0C060"), ("help", "#BBBBBB"), ("reload", "#BBBBBB"),
+    for name, color in (("favorites", "#F0C060"), ("recent", "#61AFEF"), ("help", "#BBBBBB"),
+                        ("reload", "#BBBBBB"),
                         ("docs", "#BBBBBB"), ("launch", "#FFFFFF")):
         write(name, FLAT_SVG.format(s=64, c=color, glyph=GLYPHS[name]), 64)
         done.add(name)

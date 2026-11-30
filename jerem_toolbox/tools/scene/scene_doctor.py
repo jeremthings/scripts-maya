@@ -19,7 +19,6 @@ import os
 import re
 
 import maya.cmds as cmds
-import maya.mel as mel
 
 from jerem_toolbox.core import colorspace
 from jerem_toolbox.core.maya_utils import (DEFAULT_CAMERAS, PROTECTED_NODES,
@@ -133,7 +132,47 @@ def _sg_has_members(sg):
     return bool(cmds.sets(sg, query=True))
 
 
+# Noeuds "annuaires" de Maya : une connexion vers eux ne veut pas dire "utilise".
+BOOKKEEPING_TYPES = ("defaultShaderList", "defaultTextureList", "defaultRenderUtilityList",
+                     "defaultLightList", "nodeGraphEditorInfo", "materialInfo",
+                     "hyperShadePrimaryNodeEditorSavedTabsInfo", "nodeGraphEditorBookmarkInfo")
+NEVER_PURGE_TYPES = ("shadingEngine", "time", "colorManagementGlobals", "renderLayer",
+                     "displayLayer", "objectSet", "script", "reference")
+
+
+def _real_outputs(node):
+    outs = cmds.listConnections(node, source=False, destination=True) or []
+    return {o for o in outs if o != node and cmds.nodeType(o) not in BOOKKEEPING_TYPES}
+
+
+def exclusive_network(material):
+    """Le materiau + les noeuds amont qui ne servent QU'A lui (rien de partage).
+
+    Un file node utilise aussi par un autre shader n'est jamais inclus. Les noeuds
+    DAG, references, par defaut ou systeme non plus.
+    """
+    doomed = {material}
+    upstream = [n for n in (cmds.listHistory(material, pruneDagObjects=True) or [])
+                if n != material]
+    changed = True
+    while changed:
+        changed = False
+        for n in upstream:
+            if n in doomed or n in PROTECTED_NODES or is_referenced(n):
+                continue
+            if cmds.objectType(n, isAType="dagNode") or cmds.nodeType(n) in NEVER_PURGE_TYPES:
+                continue
+            if cmds.lockNode(n, query=True, lock=True)[0]:
+                continue
+            outs = _real_outputs(n)
+            if outs and outs <= doomed:
+                doomed.add(n)
+                changed = True
+    return doomed
+
+
 def find_unused_shading():
+    """Shading groups sans geometrie + materiaux relies a aucun shading group."""
     out = []
     for sg in cmds.ls(type="shadingEngine") or []:
         if sg in PROTECTED_NODES or is_referenced(sg):
@@ -143,26 +182,47 @@ def find_unused_shading():
     for mat in cmds.ls(materials=True) or []:
         if mat in PROTECTED_NODES or is_referenced(mat):
             continue
-        sgs = cmds.listConnections(mat, type="shadingEngine") or []
-        if not sgs:
+        if not cmds.listConnections(mat, type="shadingEngine"):
             out.append(mat)
     return out
 
 
 def fix_unused_shading(nodes):
-    n = 0
+    """Supprime UNIQUEMENT les noeuds listes et leur reseau amont exclusif.
+
+    (v0.1 utilisait 'Delete Unused Nodes' de Maya, qui effacait aussi des noeuds
+    utilitaires gardes expres : retire en v0.2.)
+    """
+    deleted = 0
+    materials = set()
     for node in nodes:
-        if cmds.objExists(node) and cmds.nodeType(node) == "shadingEngine":
+        if not cmds.objExists(node):
+            continue
+        if cmds.nodeType(node) == "shadingEngine":
+            for plug in ("surfaceShader", "volumeShader", "displacementShader",
+                         "aiSurfaceShader", "aiVolumeShader"):
+                if cmds.attributeQuery(plug, node=node, exists=True):
+                    materials.update(cmds.listConnections(node + "." + plug,
+                                                          source=True, destination=False) or [])
             try:
                 cmds.delete(node)
-                n += 1
+                deleted += 1
             except RuntimeError:
                 pass
-    try:
-        mel.eval("MLdeleteUnused;")
-    except RuntimeError:
-        pass
-    return n + len([x for x in nodes if not cmds.objExists(x)])
+        else:
+            materials.add(node)
+    for mat in materials:
+        if not cmds.objExists(mat) or mat in PROTECTED_NODES or is_referenced(mat):
+            continue
+        if cmds.listConnections(mat, type="shadingEngine"):
+            continue  # encore utilise par un autre SG
+        doomed = [n for n in exclusive_network(mat) if cmds.objExists(n)]
+        try:
+            cmds.delete(doomed)
+            deleted += len(doomed)
+        except RuntimeError as e:
+            print("[Scene Doctor] purge %s : %s" % (mat, e))
+    return deleted
 
 
 def find_empty_groups():
@@ -525,8 +585,9 @@ CHECKS = [
           help=u"Restes du plugin Turtle : bloquent souvent l'ouverture sur d'autres postes."),
     Check("unused_shading", u"Shaders / SG inutilisés", u"Poids mort", "info",
           find_unused_shading, fix_unused_shading, auto=True,
-          help=u"Matériaux sans shading group et shading groups vides "
-               u"(= 'Delete Unused Nodes' de l'Hypershade)."),
+          help=u"Matériaux sans shading group et shading groups vides. La réparation "
+               u"supprime ces noeuds et uniquement les textures / utilitaires qui ne "
+               u"servent qu'à eux : rien de partagé, rien de branché ailleurs."),
     Check("empty_namespaces", u"Namespaces vides", u"Poids mort", "info",
           find_empty_namespaces, fix_empty_namespaces, auto=True,
           help=u"Namespaces restés après des imports / références supprimées."),

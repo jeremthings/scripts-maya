@@ -103,6 +103,21 @@ def help_html(tool):
     return "".join(parts)
 
 
+def preview_label(tool_id, width=320):
+    """QLabel qui joue le GIF d'apercu de l'outil (None si pas de GIF)."""
+    path = style.preview_path(tool_id)
+    if not path:
+        return None
+    lb = QtWidgets.QLabel()
+    movie = QtGui.QMovie(path)
+    movie.setScaledSize(QtCore.QSize(width, int(width * 9 / 16)))
+    lb.setMovie(movie)
+    lb.setAlignment(QtCore.Qt.AlignCenter)
+    lb._movie = movie          # garder une reference
+    movie.start()
+    return lb
+
+
 def show_help(tool, parent=None):
     dlg = QtWidgets.QDialog(parent or maya_main_window())
     dlg.setObjectName("jtbDialog")
@@ -110,6 +125,10 @@ def show_help(tool, parent=None):
     dlg.setWindowTitle(u"Aide - %s" % tool.name)
     dlg.resize(460, 420)
     v = QtWidgets.QVBoxLayout(dlg)
+    gif = preview_label(tool.id)
+    if gif is not None:
+        dlg.resize(460, 640)
+        v.addWidget(gif)
     txt = QtWidgets.QTextBrowser()
     txt.setOpenExternalLinks(True)
     txt.setHtml(help_html(tool))

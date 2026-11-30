@@ -38,6 +38,22 @@ LEVEL_TIP = {
 }
 
 
+PREVIEW_DIR = os.path.join(PACKAGE_DIR, "resources", "previews").replace("\\", "/")
+
+
+def preview_path(tool_id):
+    """GIF d'apercu d'un outil : perso (Documents/maya/jerem_toolbox/previews) puis livre."""
+    try:
+        from jerem_toolbox.core import prefs
+        user = os.path.join(prefs.user_dir(), "previews", tool_id + ".gif")
+        if os.path.isfile(user):
+            return user.replace("\\", "/")
+    except Exception:
+        pass
+    p = os.path.join(PREVIEW_DIR, tool_id + ".gif")
+    return p.replace("\\", "/") if os.path.isfile(p) else ""
+
+
 def icon_path(name):
     """Chemin d'une icone PNG de la toolbox ('' si absente)."""
     p = os.path.join(ICON_DIR, name + ".png").replace("\\", "/")

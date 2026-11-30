@@ -46,10 +46,10 @@ Légende : ✅ intégré tel quel (auto-lancement retiré, chemins studio neutra
 | hello3·8 | ToDeleteGrp | 32 | 🔀 | Scene Setup, preset « ToDelete » |
 | hello3·9 | **SetDress & Lighting Toolbox v2.3** | 1 370 | ✅ | SetDress Organizer |
 
-**Limite connue** : les builders Substance de `hello.txt` assignaient le shader au mesh
-`<Matériau>_MESH`. Arnold Texture Builder, lui, remplace les matériaux FBX dont le nom
-correspond. Si tu travailles encore « un mesh = un jeu de textures Substance », c'est le
-premier ajout prévu pour la v1.1 (voir JOURNAL.md).
+**Assignation par nom de mesh** : les builders Substance de `hello.txt` assignaient le
+shader au mesh `<Matériau>_MESH`. Arnold Texture Builder remplace les matériaux FBX par
+correspondance de nom. Depuis la v0.2.0, l'outil **Assign by Mesh Name** couvre le cas
+« un mesh = un jeu de textures » (à lancer après le builder).
 
 ## 2. Ancienne toolbox MyToolbox v0.8.5 (78 boutons)
 
@@ -103,7 +103,7 @@ premier ajout prévu pour la v1.1 (voir JOURNAL.md).
 
 | | Avant | Après |
 |---|---|---|
-| Outils / boutons | 78 + 26 scripts en vrac | **23 outils + 6 actions rapides** |
+| Outils / boutons | 78 + 26 scripts en vrac | **24 outils + 6 actions rapides** (v0.2.0) |
 | Doublons de builder de shaders | 9 versions | 2 outils, aux rôles distincts (Texture Builder, Material Unifier) |
 | Chemins studio en dur | 5+ | 0 |
 | Doc par outil | description d'une ligne | fiche « quoi / quand / comment / à savoir » dans Maya et sur GitHub |

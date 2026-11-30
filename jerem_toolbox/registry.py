@@ -197,6 +197,21 @@ TOOLS = [
          origin=u"KB3D -> Arnold Shader Builder v1.4 (hello2) ; remplace les "
                 u"'Substance Painter -> Arnold' v1 à FINAL (hello1), mega2mat, connect_textures",
          keywords="shader arnold aistandardsurface textures substance megascans colorspace udim"),
+    Tool("assign_by_name", "Assign by Mesh Name", "shading",
+         T + "shading.assign_by_name", "show", "assign_by_name",
+         short=u"Assigne chaque shader au mesh qui porte son nom (Facade_MAT -> Facade_MESH), "
+               u"avec aperçu avant d'appliquer.",
+         when=u"Workflow Substance 'un mesh = un jeu de textures' : juste après l'Arnold "
+              u"Texture Builder, ou quand les assignations ont sauté après un import.",
+         how=u"1. [Analyser] : le tableau liste chaque shader et les meshes du même nom "
+             u"(<nom>, <nom>_MESH, _mesh, _GEO, _geo, _msh).\n"
+             u"2. Vérifie la colonne État ('à assigner' / 'déjà assigné').\n"
+             u"3. [Assigner]. Un seul Ctrl+Z annule tout.",
+         level="edit",
+         notes=u"Le nom de base du shader ignore namespace et suffixes _MAT, _SH, _SG, _mtl, "
+               u"_shader. Option : chercher seulement dans la sélection.",
+         origin=u"Assignation par nom de mesh des builders 'Substance Painter -> Arnold' (hello.txt)",
+         keywords="assigner assign shader mesh nom substance"),
     Tool("material_unifier", "Material Unifier", "shading",
          T + "shading.material_unifier", "main", "material_unifier",
          short=u"Nettoie les matériaux après un import FBX : noms canoniques, fusion "

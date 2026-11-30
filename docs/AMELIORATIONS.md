@@ -29,6 +29,37 @@ Il complète les autres fichiers sans les répéter :
 
 ---
 
+## Itération 0.2.0 - 2026-11-30 : risques prioritaires, P1, aperçus animés
+
+### Améliorations faites
+
+| Domaine | Amélioration | Statut |
+|---|---|---|
+| OUT | 🔴 Scene Doctor > Shaders inutilisés : suppression limitée aux noeuds listés et à leur réseau exclusif (plus de « Delete Unused Nodes ») | ✅ 🧪 |
+| OUT | 🟠 Copies -> instances : empreinte géométrie + shaders (par face) + hiérarchie. Les copies différentes sont ignorées avec leur raison | ✅ 🧪 |
+| OUT | 🟠 Wetness : échelle de scène (cm / m / dm / mm) et sommets des coulures convertis en cm | ✅ 🧪 |
+| OUT | P1 : nouvel outil **Assign by Mesh Name** (workflow Substance « un mesh = un jeu de textures »), avec aperçu avant d'assigner | ✅ 🧪 |
+| UI | **Aperçus animés** : GIF dans l'aide **?** et dans le panneau du bas au survol | ✅ |
+| UI | 7 GIF illustratifs générés (`dev/gen_previews.py`). Captures perso prioritaires | ✅ |
+| UI | Section **Récents** (6 derniers outils) | ✅ |
+| UI | Bouton d'aide : la mention « + aperçu animé » indique qu'un GIF existe | ✅ |
+| CODE | Recharger ferme les fenêtres d'outils ouvertes avant de recharger le code | ✅ |
+| DOC | Fiches, CHANGELOG, JOURNAL, INVENTAIRE et ce journal mis à jour | ✅ |
+
+### Problèmes potentiels repérés
+
+| Domaine | Risque | Problème possible | Prévention / parade |
+|---|---|---|---|
+| OUT | 🟠 | Purge exclusive : un noeud relié uniquement par un script ou une expression (pas par une connexion) pourrait être vu comme inutilisé | Les noeuds `script` et les types système sont exclus. Ctrl+Z possible. À surveiller au 1er test |
+| OUT | 🟠 | Empreinte d'instance : deux copies identiques mais avec des UV différentes sont considérées comme identiques | P2 : ajouter un hash des UV si un cas réel apparaît |
+| OUT | 🟠 | Assign by Mesh Name : un shader nommé `Wall_MAT` touche TOUS les meshes nommés `Wall` / `Wall_MESH`, dans tous les groupes | Aperçu obligatoire + option « seulement dans la sélection » |
+| OUT | 🟢 | Wetness : l'hypothèse « Arnold voit des cm » est à confirmer quand l'unité de travail n'est pas le cm | Noté au JOURNAL. Le choix d'échelle corrige le look des bruits dans tous les cas |
+| UI | 🟢 | Les GIF livrés sont des illustrations, pas des captures Maya | Documenté. Remplacer par de vraies captures au fil de l'eau (dossier perso prioritaire) |
+| UI | 🟢 | Le panneau du bas devient étroit quand un GIF s'affiche (texte à faire défiler) | P3 : panneau d'aide repliable ou plus haut |
+| CODE | 🟢 | Les outils intégrés (fenêtres `cmds`) restent ouverts après Recharger | Fermer à la main. P2 : registre des noms de fenêtres `cmds` à fermer |
+
+---
+
 ## Itération 0.1.0 (suite 2) - 2026-11-30
 
 ### Améliorations faites
@@ -118,22 +149,22 @@ Repris et réordonné à chaque itération. Un point fait passe dans l'itératio
 ### UI / UX
 | Prio | Amélioration |
 |---|---|
+| P1 | Remplacer les GIF illustratifs par de vraies captures Maya (au 1er test) |
 | P2 | Raccourcis clavier configurables pour les actions rapides |
-| P2 | Historique des derniers outils utilisés (section « Récents ») |
 | P3 | Habillage commun des outils intégrés (en-tête Quand / ? / pastille) |
-| P3 | Sections repliables dans les longues fenêtres (Wetness) |
+| P3 | Sections repliables dans les longues fenêtres (Wetness), panneau d'aide plus haut |
 | P3 | Restauration de la fenêtre dockée au redémarrage de Maya |
 
 ### Outils
 | Prio | Amélioration |
 |---|---|
-| P1 | Texture Builder : mode « un mesh = un jeu de textures Substance » (`<Mat>_MESH`, comme les scripts de hello.txt) |
-| P1 | Scene Doctor : « Shaders inutilisés » sans `MLdeleteUnused` (n'effacer que la liste) |
-| P1 | Copies -> instances : vérification du shader avant de remplacer |
-| P2 | Wetness : prise en compte de l'unité de scène, recalcul auto des sommets, normale aplatie dans les flaques |
+| P1 | Retours du premier test Maya (tous les outils marqués 🧪) |
+| P2 | Scene Doctor : « Noms en double » avec aperçu des nouveaux noms |
+| P2 | Wetness : recalcul automatique des sommets, normale aplatie dans les flaques |
 | P2 | Texture Manager : table de suffixes éditable (`_D`, `_N`, `_R`...) |
 | P2 | Outil « OSL Library / Anti-tiling » avec randomUVW (si validé, voir docs/OSL.md) |
 | P2 | Scene Doctor : UV sets vides, textures non `.tx` |
+| P3 | Empreinte d'instance avec hash des UV |
 | P3 | Place Decals / Cables (ancienne toolbox) si le besoin revient |
 
 ### Scripts / code
@@ -142,7 +173,7 @@ Repris et réordonné à chaque itération. Un point fait passe dans l'itératio
 | P1 | Premier passage de test dans Maya 2022 et correction des retours |
 | P2 | Outils intégrés : helpers dupliqués -> `core/` |
 | P2 | Thumb Cam : fusion des patchs v1.5 |
-| P2 | `reload_toolbox` ferme les fenêtres d'outils ouvertes |
+| P2 | Recharger ferme aussi les fenêtres `cmds` des outils intégrés |
 | P3 | Tests automatiques dans `mayapy` (Maya en batch) sur une scène de test versionnée |
 
 ### Installation & pipeline
@@ -154,8 +185,8 @@ Repris et réordonné à chaque itération. Un point fait passe dans l'itératio
 ### Documentation
 | Prio | Amélioration |
 |---|---|
-| P2 | Mini-tutos GIF / captures dans les fiches des outils principaux |
 | P2 | Page « Recettes » : workflows complets (import FBX -> clean -> shaders -> livraison) |
+| P2 | GIF dans les fiches GitHub (docs/TOOLS.md) |
 
 ---
 

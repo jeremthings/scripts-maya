@@ -63,8 +63,10 @@ la config OCIO active : `sRGB` en config Maya, `Utility - sRGB - Texture` en ACE
 2. Ajoute un `Tool(...)` dans `jerem_toolbox/registry.py` : nom, catégorie, `short`, `when`,
    `how`, `level`, `notes`. **Écris pour un artiste** : « quand » avant « comment », pas de jargon.
 3. Icône : ajoute un glyphe dans `dev/gen_icons.py`, puis `python dev/gen_icons.py`.
-4. `python dev/gen_docs.py`, puis `python dev/check.py`.
-5. Ajoute une ligne dans `CHANGELOG.md`, monte `VERSION`, commit.
+4. Aperçu animé (conseillé) : une capture de l'outil en action, 320 x 180 px, < 1 Mo,
+   dans `jerem_toolbox/resources/previews/<id>.gif` (ou une animation dans `dev/gen_previews.py`).
+5. `python dev/gen_docs.py`, puis `python dev/check.py`.
+6. Mets à jour `CHANGELOG.md`, `JOURNAL.md` et `docs/AMELIORATIONS.md`, monte `VERSION`, commit.
 
 ## Règles de code
 
