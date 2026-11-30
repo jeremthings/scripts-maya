@@ -55,6 +55,7 @@ si possible, une capture. Un outil qui passe tous ses scénarios peut perdre son
 |---|---|---|---|
 | 4.1 | Sélectionne les 4 `Prop_Floating` puis `Terrain` en dernier, Transform Tools > Poser > sur une surface | Les props touchent le terrain bosselé | Un prop sans terrain dessous ne part pas à l'infini |
 | 4.2 | Sélectionne `Crate_copy_01`, Transform Tools > Sélection > Meshes identiques, puis Instances | Les copies identiques trouvées puis instanciées | `Crate_copy_DIFFERENT_SHADER` : vérifie qu'il garde son shader rouge |
+| 4.2c | Déplie autrement les UV de `Crate_copy_02` (UV Editor > Automatic), refais 4.2 | « Meshes identiques » ne le prend plus ; « Même géométrie (UV libres) » oui | Instances : il est ignoré avec « UV différentes » |
 | 4.2b | SetDress Organizer sur `TEST_SetDress` (AUTO) | Vides, noms et tri rangés | Le groupe cible n'est jamais renommé |
 | 4.3 | Barre : **Grouper** sur 2 props | Groupe nommé d'après les objets, pivot en bas | Ctrl+Z |
 | 4.4 | Barre : **Pivot bas**, **Freeze**, **History** | Immédiat | Sur un objet référencé : message clair, pas d'erreur |
@@ -68,6 +69,7 @@ si possible, une capture. Un outil qui passe tous ses scénarios peut perdre son
 | 5.2 | Sélectionne une rangée d'arêtes de la bande > **Rectify Selected** | Seule cette île est redressée, sur cette rangée | Sélection vide : message, pas d'erreur |
 | 5.3 | **Rotate 90 / 180**, **Arrange**, **Sort** | Rotation par île ; rangé dans 0-1 ; alignées en ligne | Sans plugin Unfold3D : Arrange passe par le layout de secours |
 | 5.4 | Damier : Appliquer, Suivant x3, Répétition 8, Retirer | Le damier change, se répète, puis les shaders d'origine reviennent | `Building_A` (shader par face) retrouve exactement ses shaders |
+| 5.4b | Coche « Poser le damier à l'ouverture » et « Retirer en fermant », ferme, sélectionne un mesh, rouvre | Le damier se pose tout seul (motif et répétition retenus), puis part à la fermeture | Rien de sélectionné à l'ouverture : rien ne se passe |
 | 5.5 | Transfert : sélectionne la bande (pilote) + un duplicata | Les UV copiés | Topologie différente : choisir « Monde » |
 | 5.6 | NGon Fixer : `NGon_Cylinder` > **1. TROUVER** | 2 n-gons (les capuchons) sélectionnés, compteur 2 | Sélection d'un groupe = tous ses meshes |
 | 5.7 | **2. CONVERTIR** | Capuchons en quads autour d'un centre, compteurs à jour | UV et shader conservés ; un seul Ctrl+Z |
@@ -77,6 +79,18 @@ si possible, une capture. Un outil qui passe tous ses scénarios peut perdre son
 | 5.11 | Change Segments, Offset, Relax, « Tourner » | L'aperçu se refait à chaque cran | Bouge un autre objet puis change un réglage : l'aperçu s'arrête et **ton déplacement n'est pas annulé** |
 | 5.12 | **VALIDER**, puis Ctrl+Z | Bord fusionné ; Ctrl+Z annule le remplissage | `Hole_Pipe` (bout de tuyau) : Triangle puis Quad |
 | 5.13 | Scene Doctor à nouveau | Plus de ligne N-gons | - |
+
+## 5b. Model Check (3 min) - groupes `TEST_Modeling`, `TEST_UV`, `TEST_SceneDoctor`
+
+| # | Fais | Tu dois voir | Piège à vérifier |
+|---|---|---|---|
+| 5b.1 | Rien de sélectionné, profil « Asset set dress », **VÉRIFIER** | Compteurs ERREURS / À VÉRIFIER / OK ; n-gons, historique, sans shader, noms en double trouvés | La ligne de sélection dit « toute la scène » |
+| 5b.2 | Clic sur la ligne **N-gons** | Les capuchons de `NGon_Cylinder` sélectionnés en mode face | Le bouton « → NGon Fixer » ouvre l'outil avec l'objet sélectionné |
+| 5b.3 | Sélectionne `Hole_Sphere`, profil « Livraison modeling (strict) », VÉRIFIER | Bords ouverts trouvés (le trou) | « → Grid Fill » ouvre l'outil |
+| 5b.4 | Ligne **Historique** > [Supprimer] | L'historique part, la ligne passe à ✔ | Un seul Ctrl+Z le remet |
+| 5b.5 | Décoche 3 contrôles, clic droit > Erreur sur « Triangles », [Sauver...] « Mon profil » | Le profil apparaît dans la liste, gardé après fermeture | [Suppr.] sur un profil fourni : refusé |
+| 5b.6 | [Exporter le rapport (JSON)] | Un JSON lisible : contrôles, gravité, nombre, objets | - |
+| 5b.7 | `UV_CurvedStrip` après « UV hors plage » : déplace des UV en négatif | La ligne « UV hors plage » les trouve | « À cheval sur 2 tuiles » : place une face entre 0-1 et 1-2 |
 
 ## 6. Shading (6 min) - groupe `TEST_Shading`
 
@@ -90,6 +104,8 @@ si possible, une capture. Un outil qui passe tous ses scénarios peut perdre son
 | 6.6 | Wetness : Sauver un preset « Test », fermer, rouvrir | « Test » dans la liste | Suppr. sur « Averse » (fourni) : refusé gentiment |
 | 6.7 | Shader Library : enregistrer `Facade_MAT` avec vignette « Rendu Arnold » | Vignette de sphère | Sans `kick` trouvé : bascule sur la capture viewport |
 | 6.8 | Shader Library : importer *Rock* | Shader importé, colorspaces adaptés | La résolution / l'OCIO de la scène ne changent PAS |
+| 6.8b | Sélectionne `Building_A`, Shader Library > *Glass_FacadeJitter* > **⇄ Remplacer le shader de la sélection** | Facade devient du verre partout où Facade_MAT était utilisé | Les assignations par face restent ; Ctrl+Z remet Facade_MAT |
+| 6.4b | Smart Assign > onglet UDIM : **glisse le dossier** de textures depuis l'explorateur sur la fenêtre | L'onglet UDIM s'ouvre, le dossier et les tuiles se remplissent | Glisser UNE texture = son dossier |
 | 6.9 | Anti-tiling sur les 3 `Crate_copy` | Textures tournées / décalées différemment | Retirer remet tout |
 
 ## 7. Lighting (2 min) - groupe `TEST_Lighting`
@@ -106,10 +122,24 @@ si possible, une capture. Un outil qui passe tous ses scénarios peut perdre son
 | 8.1 | **Save +1** sur une scène jamais sauvée | Message + fenêtre Save As | Puis `_v002`, `_v003` aux clics suivants |
 | 8.2 | Ingest : un .zip Sketchfab (FBX + textures), coche « Vérifier les correspondances » | Le tableau matériau -> textures, modifiable | Change une ligne : la conversion suit ton choix |
 | 8.3 | Ingest avec « Exporter l'asset en .ma + vignette » | Un .ma + .png dans le dossier choisi | Le .ma ne contient aucun `requires` étranger |
+| 8.3b | Ingest d'un zip qui contient 2 modèles (ex : `hero.fbx` + `hero_LOD1.fbx`) | Une fenêtre demande lequel (le plus probable en premier) | Coche « TOUS » : 2 assets côte à côte |
+| 8.3c | Glisse un DOSSIER de 3 assets (zip, fbx, sous-dossier) | « PAR LOT » se coche tout seul ; 3 assets rangés côte à côte | Un asset cassé ne bloque pas les autres ; un seul Ctrl+Z annule le lot |
 | 8.4 | Export par Asset sur 2 groupes | 2 fichiers | Nom de fichier = nom du groupe |
 | 8.5 | Checklists : coche 3 lignes, ferme Maya, rouvre | Les coches sont gardées | Bouton « vérifier » des lignes liées au Scene Doctor |
 
 ---
+
+## 9. Enchaînements (4 min)
+
+| # | Fais | Tu dois voir | Piège à vérifier |
+|---|---|---|---|
+| 9.1 | Sélectionne `TEST_Renamer`, ouvre Enchaînements, « Nettoyer un import », **▶ LANCER** | Le journal se remplit étape par étape (✔ / ! / ■) | **Un seul Ctrl+Z** remet tout comme avant |
+| 9.2 | « Publier un asset » sur `TEST_Modeling` | S'arrête à « Model Check (barrière) » (n-gons) avec le message | Le snapshot de sécurité a été fait (dossier `_snapshots`) |
+| 9.3 | « Avant rendu » sur la scène de test | Arrêt sur « Textures introuvables » (Facade) | Rien après la barrière n'a tourné (pas de Save +1) |
+| 9.4 | Modifie « Nettoyer un import » (★) : retire une étape, Enregistrer | Une copie « (perso) » apparaît, l'original ★ est intact | - |
+| 9.5 | [+ Nouveau] : Sélection par nom `Crate*` -> Pivot en bas -> Pause -> Grouper ; Enregistrer ; LANCER | La pause demande « Continuer / Arrêter » ; Arrêter stoppe tout | Glisser les étapes pour les réordonner |
+| 9.6 | [Ajouter à l'étagère] puis clique le bouton ▶ sur l'étagère | L'enchaînement tourne sans fenêtre, message de fin | - |
+| 9.7 | [Exporter...] puis [Importer...] le JSON (ou celui d'un collègue) | Réimporté à l'identique | Un JSON modifié avec une étape inconnue : étape ignorée et signalée |
 
 ## Après les tests
 

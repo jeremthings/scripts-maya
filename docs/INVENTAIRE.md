@@ -103,12 +103,39 @@ correspondance de nom. Depuis la v0.2.0, l'outil **Smart Assign** (ex Assign by 
 | **Grid Fill** (v0.5) | Demande « Grid Fill » ; partage ses briques de topologie avec NGon Fixer. |
 | **Smart Assign UDIM** (v0.5) | Demande « UDIM Texture Assigner » : traité comme une **upgrade** d'Assign by Mesh Name (2e onglet), pas un outil de plus. |
 | **Crash Test** (v0.5) | Scène de test pour éprouver la toolbox (docs/TESTS.md). |
+| **Model Check** (v0.6) | Demande « un quality check de modélisation » : liste de contrôles de modelChecker (Jakob Kousholt, MIT), moteur réécrit, corrélé au Scene Doctor. |
+| **Enchaînements** (v0.6) | Demande « une page d'enchaînements type recette » : les recettes de docs/RECETTES.md, lancées en un clic. |
+
+## 4. Entonnoir final des scripts envoyés en vrac (v0.6)
+
+Règle de tri : on garde le **nectar** (ce que la toolbox ne sait pas déjà faire), on le
+greffe sur un outil existant quand c'est le même geste, on crée un outil seulement si c'est
+un vrai nouveau besoin. Rien de ceci n'est codé tant que Jérémie n'a pas validé la liste.
+
+| Prio | Script(s) | Nectar | Décision | Cible |
+|---|---|---|---|---|
+| ⭐ P1 | `jj_place_decals` (795 l.) | Poser des decals en cliquant sur la surface (outil de dessin dans le viewport), rotation / échelle aléatoires, banque de decals | **Nouvel outil** | Set dress : « Decal Painter » |
+| ⭐ P1 | `ASS_increment`, `nb_assExporter`, `nb_ass_loop` | Exporter des .ass par objet ou par enfant ; passer un StandIn à la version suivante ; boucler une séquence .ass | **Nouvel outil** (3 scripts -> 1) | Pipeline : « StandIn Tools » |
+| ⭐ P1 | `jj_convertFilePath` | Remapper des chemins Linux <-> Windows sur les textures | **Greffe** (générique : table de préfixes en JSON, aucun chemin studio) | Texture Manager : « Remapper les chemins » (+ StandIns, références) |
+| P2 | `combine_shapes_into_one` | Combiner un import éclaté en UN mesh propre (sans historique, pivot, freeze, soudure optionnelle) | **Greffe** | Action rapide « Combiner » + étape d'Enchaînement |
+| P2 | `Connect_textures` | Brancher les file nodes sélectionnés sur un aiStandardSurface d'après leur suffixe | **Greffe** (utilise la table de suffixes du Texture Manager) | Texture Builder : « Brancher la sélection » |
+| P2 | `nb_colorspace` | Renommer les file nodes d'après leur fichier ; deviner donnée / couleur en lisant les pixels (image grise = donnée) | **Greffe** | Texture Manager (renommage) + Scene Doctor (indice pixels) |
+| P2 | `nb_cleanup` | Fusionner TOUS les namespaces ; supprimer les objets cachés | **Greffe** | Scene Doctor : réparations « Namespaces » et « Objets cachés » (avec confirmation) |
+| ✅ | `jj_convert_FBX_ABC` | Convertir un dossier de FBX | **Absorbé (v0.6)** | Ingest PAR LOT + Enchaînement « Exporter tout le set dress ». Reste : format .abc dans Export par Asset (P3) |
+| 🧪 | `tension.osl` | Carte d'étirement / compression (tissus, plis) | **Labo** (dépend d'OSL dans Arnold) | dossier `labo/` |
+| 🧪 | `nb_camOverscan` | Dupliquer une caméra avec overscan | **Labo** (besoin rare) | dossier `labo/` |
+| ❌ | `vertex_move` | Déplacer des sommets | Écarté : natif Maya / Transform Tools | - |
+| ❌ | `jj_bottomPivot` | Pivot en bas | Écarté : action rapide « Pivot bas » | - |
+| ❌ | `jj_unparent` | Sortir de la hiérarchie | Écarté : Transform Tools > Pivots / hiérarchie | - |
+
+Ordre conseillé : Path Mapper (petit, sert tous les jours) -> StandIn Tools -> Decal Painter
+(le plus gros) -> les greffes P2 en une itération.
 
 ## Bilan
 
 | | Avant | Après |
 |---|---|---|
-| Outils / boutons | 78 + 26 scripts en vrac | **31 outils + 13 actions rapides + 9 bascules de vue** (v0.5.0) |
+| Outils / boutons | 78 + 26 scripts en vrac | **33 outils + 13 actions rapides + 9 bascules de vue** (v0.6.0) |
 | Doublons de builder de shaders | 9 versions | 2 outils, aux rôles distincts (Texture Builder, Material Unifier) |
 | Chemins studio en dur | 5+ | 0 |
 | Doc par outil | description d'une ligne | fiche « quoi / quand / comment / à savoir » dans Maya et sur GitHub |

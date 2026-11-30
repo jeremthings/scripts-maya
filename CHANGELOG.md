@@ -3,6 +3,40 @@
 Format : [version] - date. Sections : Ajouté / Modifié / Corrigé / Retiré.
 Versionnement : voir docs/CONVENTIONS.md.
 
+## [0.6.0] - 2026-11-30
+
+Rien de cette version n'a encore tourné dans Maya : tout est 🧪 (scénarios : docs/TESTS.md).
+
+### Ajouté
+- **Model Check** (Modeling & UV) : 27 contrôles qualité (noms, général, topologie, UV)
+  jusqu'à la face / l'arête / le sommet fautif. Profils fournis (Asset set dress, Livraison
+  modeling strict, Temps réel / jeu, Essentiel) + profils perso en JSON. Clic = sélection ;
+  [Réparer] (historique, freeze, pivot, shapes, doublons, groupes vides, arêtes nulles) ou
+  lien vers l'outil qui règle (NGon Fixer, Grid Fill, Smart Assign, UV Straighten, Renamer).
+  Rapport JSON. Liste de contrôles d'après modelChecker (Jakob Kousholt, MIT).
+- **Enchaînements** (Pipeline) : enchaîner des outils en un clic. 24 étapes (sélection,
+  nettoyage, modeling, shading, set dress, contrôle, pipeline, vue), barrières (Model Check,
+  « Bloquer si... »), pause, snapshot automatique, un seul Ctrl+Z, journal par étape.
+  6 enchaînements fournis, les tiens en JSON (import / export), bouton d'étagère,
+  `jerem_toolbox.run_chain("nom")`.
+- Shader Library : **⇄ Remplacer le shader de la sélection** (assignations par face gardées).
+- UV Straighten : damier posé à l'ouverture / retiré à la fermeture (options), motif et
+  répétition retenus.
+- Smart Assign UDIM : **glisser-déposer** du dossier (ou d'une texture) sur la fenêtre.
+- Ingest : **choix du modèle** quand la source en contient plusieurs (ou tous) ; **PAR LOT** :
+  un dossier = N assets rangés côte à côte, un seul Ctrl+Z.
+- Transform Tools : « Même géométrie (UV libres) ».
+- `docs/THIRD_PARTY.md` ; liste finale de l'entonnoir (`docs/INVENTAIRE.md` § 4).
+- GIF illustratifs : Model Check, Enchaînements.
+
+### Modifié
+- **Empreinte d'instance avec hash des UV** : « Meshes identiques » et « Copies -> instances »
+  ne confondent plus une copie re-dépliée avec le master.
+- Ingest : bouton principal INGEST en grand ; dossier d'export sur une ligne.
+- Messages viewport coupés pendant un enchaînement (`maya_utils.quiet()`), Script Editor complet.
+- `core/shortcuts.add_command_to_shelf` : bouton d'étagère pour n'importe quelle commande.
+- Recettes : tableau recette -> enchaînement fourni.
+
 ## [0.5.0] - 2026-11-30
 
 Rien de cette version n'a encore tourné dans Maya : tout est 🧪 (scénarios : docs/TESTS.md).

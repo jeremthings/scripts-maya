@@ -12,12 +12,6 @@ Format : une entrée par session, la plus récente en haut.
 
 > Mémoire de travail qui survit aux coupures de session. Mise à jour à chaque itération.
 
-**v0.6.0 en cours** : fait = Model Check (modelChecker MIT, docs/THIRD_PARTY.md), Enchaînements
-(tools/pipeline/chains.py + data/chains/*.json), mode `quiet()` des messages. Reste : Shader Library
-« Remplacer le shader de la sélection » ; UV Straighten damier auto à l'ouverture ; Smart Assign UDIM
-glisser-déposer du dossier ; empreinte d'instance avec hash des UV ; Ingest choix du modèle + par lot ;
-liste finale de l'entonnoir ; GIF illustratifs (on les garde) ; passe UI/UX ; docs, version, zip.
-
 **Idée en réflexion (Jérémie, ne rien coder avant validation)** : système de calques
 (layering) pour lighting / set dress dans une barre au-dessus du time slider, sur le modèle
 visuel d'un « Per-Object Undo History » (timeline de crans). Propositions faites en chat,
@@ -28,16 +22,55 @@ attendre son choix. Barre = `workspaceControl` docké au TimeSlider. Pistes :
 5. **Historique par objet** (nos propres snapshots, pas l'undo Maya) ; 6. **Render layers** en puces.
 Stockage dans un noeud network de la scène + export JSON. Recommandé pour commencer : 1 + 2.
 
-**Entonnoir des anciens scripts (en attente de la fin de l'envoi de Jérémie, ne rien coder
-avant)** :
-- ⭐ à intégrer : Decal Painter (jj_place_decals) ; StandIn Tools (ASS_increment +
-  nb_assExporter + nb_ass_loop) ; Path Mapper (jj_convertFilePath) ; Ingest par lot
-  (jj_convert_FBX_ABC) ; Combine (combine_shapes_into_one).
-- ✅ idées à greffer sur l'existant : brancher les textures sélectionnées (Connect_textures) ;
-  renommer les file nodes + analyse des pixels pour le colorspace (nb_colorspace) ;
-  fusion de tous les namespaces + suppression des objets cachés (nb_cleanup).
-- 🧪 Labo (dossier `labo/` proposé) : tension.osl, nb_camOverscan (Maya Clipboard déjà intégré).
-- ❌ écartés (déjà couverts) : vertex_move, jj_bottomPivot, jj_unparent.
+**Entonnoir des anciens scripts : liste FINALE écrite (v0.6)** dans `docs/INVENTAIRE.md` § 4.
+En attente de validation de Jérémie avant de coder. Ordre conseillé : Path Mapper -> StandIn Tools
+-> Decal Painter -> greffes P2 (Combiner, Brancher la sélection, renommage des file nodes,
+namespaces / objets cachés). Labo : tension.osl, nb_camOverscan. Écartés : vertex_move,
+jj_bottomPivot, jj_unparent. Absorbé : jj_convert_FBX_ABC (Ingest par lot).
+
+---
+
+## 2026-11-30 (suite 7) - v0.6.0 : Model Check, Enchaînements, backlog
+
+### Demandes
+- « Je voulais un quality check de modélisation » (zip de modelChecker joint).
+- « Une page d'enchaînements, type recette, où je peux enchaîner plusieurs scripts. »
+- Backlog : remplacer le shader de la sélection, damier auto, UDIM glisser-déposer, empreinte
+  d'instance avec hash des UV, Ingest choix du modèle + par lot, liste finale de l'entonnoir.
+- « Fais tout ce qu'il faut dans Maya UI/UX, garde les GIF illustratifs. »
+
+### Décisions
+- **modelChecker est sous licence MIT** : on peut reprendre en citant. On reprend la LISTE de
+  contrôles et leurs critères ; le moteur est réécrit en une passe par mesh (l'original refait
+  un itérateur par contrôle). Licence recopiée dans `docs/THIRD_PARTY.md`.
+- **Pas de doublon avec Scene Doctor** : doublons, shapes, historique, groupes vides appellent
+  les fonctions du Scene Doctor, filtrées sur l'asset. Sémantique inversée gérée : modelChecker
+  signale un shader assigné (livraison modeling = lambert1) ; on propose les deux contrôles
+  « Sans shader » (set dress) et « Shader assigné » (livraison modeling), selon le profil.
+- **Enchaînements sans code libre** : un catalogue fermé d'étapes. Un JSON partagé ne peut rien
+  exécuter d'autre ; c'est le garde-fou principal d'un fichier qui circule.
+- **Un enchaînement = un bloc d'undo**, sélection de départ remise avant chaque étape, sauf
+  les étapes « Sélection » qui la changent pour la suite. Snapshot automatique si une étape
+  rouge est présente. Messages viewport coupés (`quiet()`), le journal de la fenêtre les remplace.
+- **Remplacer le shader** : brancher le nouveau shader sur les shading groups existants plutôt
+  que réassigner les objets. Les assignations par face et les autres objets qui partagent le
+  shader suivent, sans rien recalculer.
+- **Hash des UV** : md5 des UV arrondies à 1e-4, dans l'ordre des indices (deux vraies copies
+  ont le même ordre). La règle « nombre de sommets / faces » reste en bouton « UV libres ».
+- **Ingest par lot** : chaque zip, modèle ou sous-dossier = un asset ; le dossier extrait d'un
+  zip et les dossiers `.fbm` ne comptent pas en double. Rangement côte à côte sur X.
+- **Entonnoir** : liste finale écrite (INVENTAIRE.md § 4), rien codé avant validation.
+- **GIF** : on garde le style illustratif (demande explicite).
+
+### Testé (hors Maya)
+- `dev/check.py` OK : tests purs Model Check, Enchaînements (validation, catalogue, 6 fournis
+  valides), Ingest par lot et choix du modèle sur un vrai dossier temporaire, hash UV ;
+  construction de toutes les fenêtres (PySide6 offscreen) ; captures UI relues et corrigées.
+
+### Pas testé (🧪 : Maya 2022 avec docs/TESTS.md, sections 5b et 9)
+- Model Check sur de vrais meshes (itérateurs OpenMaya, `polyUVOverlap`, passage en mode
+  composant) ; Enchaînements de bout en bout (undo global, pause, étagère) ; remplacement de
+  shader ; Ingest par lot ; glisser-déposer dans Smart Assign.
 
 ---
 

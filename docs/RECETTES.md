@@ -7,6 +7,20 @@ rapport à la méthode à la main.
 Réflexe de sécurité : la toolbox propose un **Snapshot** avant tout outil qui peut
 supprimer quelque chose. Et un clic = un Ctrl+Z, partout.
 
+> **Version automatique (v0.6)** : la plupart de ces recettes existent en **Enchaînement**
+> (Pipeline > Enchaînements) : un clic les déroule toutes, un seul Ctrl+Z les annule.
+>
+> | Recette | Enchaînement fourni |
+> |---|---|
+> | 1. Un asset venu d'ailleurs | « Nettoyer un import (FBX, OBJ, Sketchfab) » |
+> | 3. Une scène reçue | « Réception d'une scène » |
+> | 6. Avant d'envoyer en rendu | « Avant rendu » |
+> | 7. Livrer un set | « Exporter tout le set dress » |
+> | Publier un asset dans la bibliothèque | « Publier un asset » |
+> | Livrer une modélisation | « Livraison modeling (strict) » |
+>
+> Duplique-les et adapte-les : tes versions sont des JSON partageables.
+
 ---
 
 ## 1. Un asset venu d'ailleurs (Sketchfab, Blender, Kitbash, site gratuit)
@@ -14,6 +28,8 @@ supprimer quelque chose. Et un clic = un Ctrl+Z, partout.
 > ⏱ 15-30 min -> 1-2 min par asset
 
 1. **Ingest** (Pipeline) : glisse le `.zip`, le `.fbx` ou le dossier dans la fenêtre.
+   - Plusieurs modèles dans le zip (LOD, variantes) : la toolbox te demande lequel (ou tous).
+   - Un dossier plein d'assets : coche **PAR LOT**, tout arrive rangé côte à côte.
    - Garde l'échelle sur **Auto**. Un asset Blender / Sketchfab de 1,8 « unité » est
      reconnu comme exporté en mètres et passe à 180 cm.
    - [Ingest] : l'asset arrive sous `<Asset>_grp`, posé à l'origine, noms propres,

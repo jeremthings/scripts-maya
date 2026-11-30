@@ -832,8 +832,8 @@ def show():
             from jerem_toolbox.core import prefs as _prefs
             self.export_dir = QtWidgets.QLineEdit(_prefs.get("ingest_export_dir", "") or "")
             self.export_dir.setPlaceholderText(u"Dossier d'export des assets (.ma + vignette)")
-            g.addWidget(self.export_dir, 7, 0)
-            g.addWidget(button(u"...", self._pick_export, kind="flat"), 7, 1)
+            g.addLayout(row(self.export_dir, button(u"...", self._pick_export, kind="flat",
+                                                    tip=u"Choisir le dossier d'export")), 7, 0, 1, 2)
             layout.addWidget(box)
             from jerem_toolbox.ui.widgets import big_button
             layout.addWidget(big_button(u"INGEST", self._run,

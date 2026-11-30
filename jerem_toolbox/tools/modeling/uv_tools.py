@@ -515,6 +515,7 @@ def show():
             self.auto_off = QtWidgets.QCheckBox(u"Retirer le damier en fermant la fenêtre")
             self.auto_off.setChecked(bool(prefs.get("uv_checker_auto_off", False)))
             self.auto_off.toggled.connect(lambda v: prefs.set("uv_checker_auto_off", bool(v)))
+            bv.addSpacing(10)
             bv.addWidget(self.auto_on)
             bv.addWidget(self.auto_off)
             layout.addWidget(box)

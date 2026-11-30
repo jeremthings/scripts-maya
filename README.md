@@ -2,7 +2,7 @@
 
 <h1 align="center">Jerem Toolbox</h1>
 <p align="center"><b>La boîte à outils Maya du set dress, du nettoyage de scène et des shaders Arnold.</b><br>
-Maya 2022 (Python 3.7 / PySide2), compatible 2023-2025 · Arnold (MtoA) · v0.5.0</p>
+Maya 2022 (Python 3.7 / PySide2), compatible 2023-2025 · Arnold (MtoA) · v0.6.0</p>
 
 ---
 
@@ -12,12 +12,14 @@ Maya 2022 (Python 3.7 / PySide2), compatible 2023-2025 · Arnold (MtoA) · v0.5.
 
 Des dizaines de scripts accumulés en production (nettoyage, builders de shaders,
 set dress...) étaient éparpillés dans des fichiers texte et une ancienne toolbox de
-80 boutons. Cette version les **réunit en 31 outils clairs**, pensés pour l'artiste et pour **gagner du temps** :
+80 boutons. Cette version les **réunit en 33 outils clairs**, pensés pour l'artiste et pour **gagner du temps** :
 
 - **une fenêtre** dockable, une recherche, des favoris, les outils récents ;
 - des **aperçus animés** (GIF) qui montrent ce que fait l'outil ;
 - des barres **MAYA** (Hypershade, Render Settings, Layers, Références, UV Editor...) et
   **VUE** (textures, x-ray, gris, polys...) en un clic ;
+- **Enchaînements** : tes recettes (nettoyer un import, publier, avant rendu...) en UN clic et un seul Ctrl+Z ;
+- **Model Check** : 27 contrôles qualité de modélisation, jusqu'à la face fautive ;
 - **Modeling & UV** : UV redressées, n-gons convertis, trous bouchés en quads (2e bouton d'étagère) ;
 - tes **réglages en JSON** (export / import), presets Wetness à partager ;
 - **Ingest** : n'importe quel asset (Sketchfab, Blender...) importé propre, shaders compris ;
@@ -58,12 +60,12 @@ haut de la toolbox. Détails et installation studio : [docs/INSTALL.md](docs/INS
 | <img src="jerem_toolbox/resources/icons/wetness.png" width="24"> | **Wetness** : taches, flaques et coulures sur les shaders, réversible | <img src="jerem_toolbox/resources/icons/save_incremental.png" width="24"> | **Save +1** · **Export par Asset** · **Thumb Cam** · **Clipboard** |
 | <img src="jerem_toolbox/resources/icons/assign_by_name.png" width="24"> | **Smart Assign** : shader -> mesh du même nom, ou un shader par tuile UDIM | <img src="jerem_toolbox/resources/icons/ingest.png" width="24"> | **Ingest** : importer n'importe quel asset, propre |
 | <img src="jerem_toolbox/resources/icons/anti_tiling.png" width="24"> | **Anti-tiling & OSL** : casser la répétition des textures | <img src="jerem_toolbox/resources/icons/shader_library.png" width="24"> | **Shader Library** : tes shaders préférés, rangés, en un clic |
-| <img src="jerem_toolbox/resources/icons/roughness_gamma.png" width="24"> | **Roughness Gamma** · **Shader Split Preview** · **TX Converter** | <img src="jerem_toolbox/resources/icons/crash_test.png" width="24"> | **Crash Test** : scène de test pleine de pièges |
+| <img src="jerem_toolbox/resources/icons/roughness_gamma.png" width="24"> | **Roughness Gamma** · **Shader Split Preview** · **TX Converter** | <img src="jerem_toolbox/resources/icons/chains.png" width="24"> | **Enchaînements** : plusieurs outils en un clic · **Crash Test** |
 
 | | Modeling & UV | | |
 |---|---|---|---|
 | <img src="jerem_toolbox/resources/icons/uv_tools.png" width="24"> | **UV Straighten** : îles redressées, rangées, damier, transfert | <img src="jerem_toolbox/resources/icons/ngon_fixer.png" width="24"> | **NGon Fixer** : n-gons -> quads, un clic |
-| <img src="jerem_toolbox/resources/icons/grid_fill.png" width="24"> | **Grid Fill** : boucher un trou en quads, aperçu en direct | | |
+| <img src="jerem_toolbox/resources/icons/grid_fill.png" width="24"> | **Grid Fill** : boucher un trou en quads, aperçu en direct | <img src="jerem_toolbox/resources/icons/model_check.png" width="24"> | **Model Check** : contrôle qualité, profils, rapport |
 
 ➡️ **Fiche complète de chaque outil : [docs/TOOLS.md](docs/TOOLS.md)** (même texte que le bouton **?** dans Maya).
 
@@ -78,6 +80,7 @@ haut de la toolbox. Détails et installation studio : [docs/INSTALL.md](docs/INS
 | [docs/TESTS.md](docs/TESTS.md) | **Scénarios de test rapides** sur la scène Crash Test |
 | [docs/RECETTES.md](docs/RECETTES.md) | **Workflows complets** : asset externe, kit FBX, scène reçue, set dress, pluie, rendu, livraison |
 | [docs/OSL.md](docs/OSL.md) | Analyse des shaders OSL : lesquels valent le coup |
+| [docs/THIRD_PARTY.md](docs/THIRD_PARTY.md) | Code et idées tiers, avec leur licence |
 | [docs/AMELIORATIONS.md](docs/AMELIORATIONS.md) | Améliorations par itération (UI/UX, outils, code, installation, doc), risques repérés, backlog |
 | [JOURNAL.md](JOURNAL.md) | Journal de bord : décisions, état, pistes |
 | [CHANGELOG.md](CHANGELOG.md) | Historique des versions |

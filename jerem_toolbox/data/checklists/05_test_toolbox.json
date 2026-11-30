@@ -43,6 +43,10 @@
       "check": ""
     },
     {
+      "text": "Model Check : profils, clic = sélection des faces, réparer, rapport JSON",
+      "check": ""
+    },
+    {
       "text": "Texture Manager : textures manquantes, suffixes éditables",
       "check": "missing_textures"
     },
@@ -80,6 +84,18 @@
     },
     {
       "text": "Mode Présentation : tout revient comme avant",
+      "check": ""
+    },
+    {
+      "text": "Enchaînements : lancer, barrière, pause, un seul Ctrl+Z, étagère, import / export",
+      "check": ""
+    },
+    {
+      "text": "Ingest : choix du modèle dans un zip, PAR LOT sur un dossier",
+      "check": ""
+    },
+    {
+      "text": "Shader Library : remplacer le shader de la sélection",
       "check": ""
     }
   ]

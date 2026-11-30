@@ -222,7 +222,10 @@ def load_all():
             chain["builtin"] = builtin
             chain["path"] = path.replace("\\", "/")
             out[chain["name"]] = chain
-    return sorted(out.values(), key=lambda c: (not c["builtin"], c["name"].lower()))
+    # fournis : dans l'ordre de travail (01_, 02_...) ; les tiens : par nom
+    return sorted(out.values(), key=lambda c: (not c["builtin"],
+                                               os.path.basename(c["path"]).lower() if c["builtin"]
+                                               else c["name"].lower()))
 
 
 def find(name):
@@ -533,7 +536,7 @@ def show():
 
     class Chains(ToolDialog):
         TOOL_ID = "chains"
-        DEFAULT_SIZE = (760, 640)
+        DEFAULT_SIZE = (780, 740)
 
         def build(self, layout):
             self.chain = None
@@ -545,6 +548,9 @@ def show():
             lv.setContentsMargins(0, 0, 0, 0)
             lv.addWidget(label(u"ENCHAÎNEMENTS", "dim"))
             self.list = QtWidgets.QListWidget()
+            self.list.setTextElideMode(QtCore.Qt.ElideRight)
+            self.list.setHorizontalScrollBarPolicy(QtCore.Qt.ScrollBarAlwaysOff)
+            self.list.setWordWrap(True)
             self.list.currentRowChanged.connect(self._pick)
             self.list.itemDoubleClicked.connect(lambda *_: self._run())
             lv.addWidget(self.list, 1)
@@ -575,7 +581,7 @@ def show():
             self.steps.model().rowsMoved.connect(lambda *_: self._from_list())
             self.steps.itemChanged.connect(lambda *_: self._from_list())
             self.steps.itemDoubleClicked.connect(lambda *_: self._edit_step())
-            rv.addWidget(self.steps, 1)
+            rv.addWidget(self.steps, 3)
             add = button(u"+ Ajouter une étape", None, kind="primary")
             add.clicked.connect(lambda *_: self._add_menu(add))
             rv.addLayout(row(add, button(u"Réglages...", self._edit_step, kind="flat"),
@@ -603,11 +609,12 @@ def show():
                                     tip=u"Un bouton qui lance l'enchaînement sans ouvrir de fenêtre."),
                              None))
             self.log = QtWidgets.QListWidget()
-            self.log.setMaximumHeight(150)
+            self.log.setMaximumHeight(110)
             self.log.setToolTip(u"Journal du dernier lancement.")
+            self.log.addItem(u"Le journal du lancement s'affichera ici, étape par étape.")
             rv.addWidget(self.log)
             split.addWidget(right)
-            split.setSizes([220, 540])
+            split.setSizes([250, 510])
             self._reload()
 
         # ------------------------------------------------------ liste

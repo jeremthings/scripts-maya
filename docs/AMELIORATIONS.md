@@ -29,6 +29,69 @@ Il complète les autres fichiers sans les répéter :
 
 ---
 
+## Itération 0.6.0 - 2026-11-30 : Model Check, Enchaînements, backlog
+
+### Corrélation avec l'existant (décidé avant d'écrire)
+
+| Demande | Upgrade ou nouveau ? | Décision |
+|---|---|---|
+| Quality check de modélisation (modelChecker, MIT) | **8 contrôles sur ~27 recoupent Scene Doctor** ; le reste (lamina, aire nulle, non-manifold, pôles, UV à cheval...) est nouveau et au niveau composant | Nouvel outil **Model Check** (asset, géométrie). Les contrôles communs **appellent le Scene Doctor** (même règle, même réparation). Chaque problème renvoie vers NOTRE outil qui le règle |
+| Page d'enchaînements type recette | Nouveau : ni Checklists (cases à cocher à la main) ni Recettes (doc) n'exécutent | Outil **Enchaînements** qui réutilise les fonctions existantes sans fenêtre. Recettes et enchaînements fournis se répondent (tableau dans RECETTES.md) |
+| Remplacer le shader de la sélection | Upgrade de Shader Library | Bouton de plus ; branche le nouveau shader sur les SG existants |
+| Damier automatique | Upgrade d'UV Straighten | 2 options, préférences retenues |
+| UDIM : glisser-déposer | Upgrade de Smart Assign | Toute la fenêtre accepte le dépôt |
+| Empreinte d'instance + UV | Upgrade de Transform Tools | Même fonction, plus stricte ; ancienne règle gardée en bouton « UV libres » |
+| Ingest : plusieurs modèles, par lot | Upgrade d'Ingest | Fenêtre de choix + case PAR LOT (cochée toute seule si on dépose un dossier d'assets) |
+| GIF | Choix de Jérémie : **on garde les GIF illustratifs** | Nouveaux GIF Model Check et Enchaînements dans le même style |
+
+### Améliorations faites
+
+| Domaine | Amélioration | Statut |
+|---|---|---|
+| OUT | **Model Check** : 27 contrôles, 4 profils + perso, sélection des composants fautifs, réparations, liens, rapport JSON | ✅ 🧪 |
+| OUT | **Enchaînements** : 24 étapes, 6 enchaînements fournis, barrières, pause, snapshot auto, un Ctrl+Z, étagère, JSON | ✅ 🧪 |
+| OUT | Shader Library : remplacer le shader de la sélection (par face compris) | ✅ 🧪 |
+| OUT | Ingest : choix du modèle, tous les modèles, PAR LOT (un asset cassé ne bloque pas le lot) | ✅ 🧪 |
+| OUT | Empreinte d'instance avec hash des UV | ✅ 🧪 |
+| UI | UV Straighten : damier à l'ouverture / retiré à la fermeture ; motif et répétition retenus | ✅ 🧪 |
+| UI | Smart Assign : glisser-déposer du dossier ou d'une texture n'importe où sur la fenêtre | ✅ 🧪 |
+| UI | Ingest : un seul gros bouton INGEST, dossier d'export sur une ligne | ✅ |
+| UI | GIF illustratifs Model Check + Enchaînements ; icônes Model Check, Enchaînements | ✅ |
+| CODE | `maya_utils.quiet()` : pas de bulles viewport pendant un enchaînement | ✅ |
+| CODE | Model Check : UNE passe par mesh (faces, arêtes, sommets, UV) pour tous les contrôles actifs | ✅ |
+| CODE | `shortcuts.add_command_to_shelf` (étagère générique) | ✅ |
+| CODE | `check.py` : tests purs Model Check (tuiles, plages, bordures, profils, liens, réparations), Enchaînements (validation, étapes, fournis), Ingest par lot / choix du modèle (dossier temporaire), hash UV | ✅ |
+| DOC | `docs/THIRD_PARTY.md` (licence MIT de modelChecker) ; entonnoir final (`INVENTAIRE.md` § 4) ; TESTS.md (Model Check, Enchaînements, nouveautés) ; RECETTES.md -> enchaînements | ✅ |
+
+### Passe UI / UX (captures) : critique et corrections
+
+| Constat | Correction |
+|---|---|
+| Enchaînements : noms longs coupés + barre de défilement horizontale à gauche | Retour à la ligne, pas de défilement horizontal, colonne plus large |
+| Enchaînements fournis triés par ordre alphabétique (« Avant rendu » en premier) | Ordre de travail (01 Nettoyer un import -> 06 Exporter le set dress) |
+| Enchaînements : liste d'étapes trop courte, journal trop haut | Étapes prioritaires (stretch), journal 110 px, fenêtre 780 x 740 ; texte d'accueil dans le journal |
+| UV Straighten : cases du damier collées aux boutons | Espacement |
+| Ingest : « ... » sur une demi-colonne | Ligne champ + bouton |
+| Model Check : la gravité doit se lire sans légende | Couleurs (rouge erreur, orange à vérifier, gris info), ✔ vert quand le contrôle passe |
+| Model Check : on sait sur quoi on agit ? | Ligne vivante : « N élément(s) sélectionné(s) » ou « TOUTE la scène » |
+
+### Problèmes potentiels repérés
+
+| Domaine | Risque | Problème possible | Prévention / parade |
+|---|---|---|---|
+| OUT | 🔴 | Un enchaînement qui supprime (Scene Doctor) lancé sur la mauvaise scène | Snapshot automatique avant toute étape rouge ; un seul Ctrl+Z ; étapes rouges en rouge dans la liste |
+| OUT | 🔴 | Enchaînement importé d'un collègue qui exécuterait du code | **Aucune étape de code libre** : seules les étapes du catalogue ; étape inconnue ignorée et signalée |
+| OUT | 🟠 | Une étape échoue au milieu : scène à moitié traitée | « Arrêt à la 1re erreur » coché par défaut + Ctrl+Z global ; journal par étape |
+| OUT | 🟠 | Save +1 à l'intérieur du bloc d'undo : Ctrl+Z ne « dé-sauve » pas le fichier | Documenté ; le fichier _v+1 reste, la scène revient |
+| OUT | 🟠 | Model Check « UV qui se chevauchent » lent sur de gros meshes | Marqué « (lent) », désactivé dans les profils rapides |
+| OUT | 🟠 | Remplacer le shader : l'ancien reste dans la scène | Voulu (rien n'est perdu) ; Scene Doctor > Shaders inutilisés le supprime |
+| OUT | 🟠 | Ingest par lot : 50 assets = beaucoup de mémoire dans un seul bloc d'undo | Message de progression ; P2 : option « un Ctrl+Z par asset » pour les très gros lots |
+| OUT | 🟢 | Empreinte UV plus stricte : moins de copies trouvées | Bouton « Même géométrie (UV libres) » pour l'ancienne règle |
+| CODE | 🟠 | Ordre des sélections composants (faces / arêtes) entre versions de Maya | `selectType` via MEL dans un try ; 🧪 |
+| INST | 🟢 | Code tiers dans un dépôt public | Licence MIT recopiée dans docs/THIRD_PARTY.md, origine dans la fiche de l'outil |
+
+---
+
 ## Itération 0.5.0 - 2026-11-30 : Modeling & UV, UDIM, réglages JSON, tests
 
 ### Corrélation avec l'existant (décidé avant d'écrire)
@@ -279,7 +342,7 @@ Repris et réordonné à chaque itération. Un point fait passe dans l'itératio
 ### UI / UX
 | Prio | Amélioration |
 |---|---|
-| P1 | Remplacer les GIF illustratifs par de vraies captures Maya (au 1er test) |
+| P3 | GIF illustratifs gardés (choix de Jérémie) ; une vraie capture perso peut les remplacer (Documents/maya/jerem_toolbox/previews/) |
 | P2 | GIF d'aperçu pour Ingest, Anti-tiling, Grouper, barres MAYA / VUE |
 | P2 | Barres MAYA / VUE configurables (choisir ses boutons) |
 | P3 | Habillage commun des outils intégrés (en-tête Quand / ? / pastille) |
@@ -290,13 +353,13 @@ Repris et réordonné à chaque itération. Un point fait passe dans l'itératio
 | Prio | Amélioration |
 |---|---|
 | P1 | Retours du premier test Maya (tous les outils marqués 🧪) |
-| P2 | Ingest : choix du modèle quand le zip en contient plusieurs ; ingest par lot (un dossier = N assets) |
-| P2 | Shader Library : « Remplacer le shader de la sélection » (swap en gardant les assignations) |
 | P3 | Shader Library : option « retirer les AOV du SG » à l'import |
 | P2 | Anti-tiling : rotation par quarts de tour (briques, planches) |
-| P3 | Empreinte d'instance avec hash des UV |
 | P3 | Place Decals / Cables (ancienne toolbox) si le besoin revient |
-| P1 | Entonnoir des anciens scripts : liste finale quand Jérémie a tout envoyé (voir JOURNAL) |
+| P1 | Entonnoir validé -> Path Mapper, StandIn Tools, Decal Painter, puis greffes P2 (INVENTAIRE.md § 4) |
+| P2 | Enchaînements : étapes Path Mapper / StandIn / Combiner dès que ces outils existent |
+| P2 | Ingest par lot : option « un Ctrl+Z par asset » pour les très gros lots |
+| P3 | Export par Asset : format .abc |
 | P2 | Calques lighting / set dress dans une barre au-dessus du time slider (propositions faites, en attente de choix) |
 | P2 | Grid Fill : remplir plusieurs trous d'un coup (une arête par trou) |
 | P2 | NGon Fixer : aperçu avant conversion (faces colorées) |
@@ -310,8 +373,9 @@ Repris et réordonné à chaque itération. Un point fait passe dans l'itératio
 | P2 | Bouton « Rendu de la région sélectionnée » (Arnold RV cadré sur la sélection) |
 | P2 | Scene Doctor -> « Ouvrir NGon Fixer sur ces objets » directement depuis la ligne N-gons |
 | P2 | Grid Fill : touche + / - sur la fenêtre pour Segments sans viser le champ |
-| P2 | Smart Assign UDIM : glisser-déposer le dossier de textures sur la fenêtre |
-| P3 | UV Straighten : damier appliqué automatiquement à l'ouverture si l'option est cochée |
+| P2 | Model Check : bouton dans Scene Doctor « contrôler la géométrie de la sélection » |
+| P2 | Enchaînements : lancer un enchaînement depuis le clic droit d'une checklist |
+| P3 | Enchaînements : glisser une carte d'outil de la toolbox dans la liste d'étapes |
 | P3 | Historique des dossiers de textures / d'ingest récents |
 
 ### Scripts / code

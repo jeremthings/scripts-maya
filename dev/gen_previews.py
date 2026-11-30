@@ -329,11 +329,69 @@ def grid_fill():
     save("grid_fill", frames)
 
 
+def model_check():
+    rows = [(u"N-gons", 2), (u"Faces lamina", 0), (u"Non-manifold", 1), (u"Faces sans UV", 0),
+            (u"À cheval sur 2 tuiles", 3), (u"Historique", 0)]
+    frames = []
+    for f in range(40):
+        im, d = frame()
+        title(d, u"Model Check : VÉRIFIER")
+        shown = int((f - 4) / 3.0)
+        for i, (lab, n) in enumerate(rows):
+            y = 32 + i * 20
+            d.rectangle([10, y, 196, y + 16], fill=PANEL)
+            d.text((16, y + 2), lab, fill=TEXT, font=F)
+            if i <= shown:
+                if n:
+                    d.text((172, y + 2), u"%d" % n, fill=RED, font=FB)
+                else:
+                    d.text((172, y + 2), u"OK", fill=GREEN, font=FB)
+        # le mesh : une face fautive s'allume quand on clique la ligne n-gons
+        cx, cy = 258, 92
+        pts = [(cx - 40, cy - 30), (cx + 40, cy - 30), (cx + 40, cy + 30), (cx - 40, cy + 30)]
+        d.polygon(pts, outline=(200, 200, 200))
+        d.line([(cx, cy - 30), (cx, cy + 30)], fill=(150, 150, 150))
+        d.line([(cx - 40, cy), (cx, cy)], fill=(150, 150, 150))
+        if f > 26:
+            d.polygon([(cx, cy - 30), (cx + 40, cy - 30), (cx + 40, cy + 30), (cx, cy + 30)],
+                      fill=(150, 60, 60), outline=(255, 120, 120))
+            d.rectangle([10, 32, 196, 48], outline=ORANGE)
+            d.text((214, 140), u"clic = sélection", fill=ORANGE, font=FS)
+        d.text((10, H - 18), u"27 contrôles · profils · réparer en 1 clic", fill=DIM, font=FS)
+        frames.append(im)
+    save("model_check", frames)
+
+
+def chains():
+    steps = [u"Noms propres", u"Supprimer l'historique", u"Freeze", u"Pivot en bas",
+             u"Model Check (barrière)", u"Save +1"]
+    frames = []
+    for f in range(44):
+        im, d = frame()
+        title(d, u"Enchaînements : Publier un asset")
+        cur = int((f - 6) / 5.0)
+        for i, lab in enumerate(steps):
+            y = 32 + i * 20
+            done = i < cur
+            active = i == cur
+            d.rectangle([10, y, 230, y + 16], fill=(60, 60, 60) if active else PANEL,
+                        outline=TEAL if active else None)
+            d.text((16, y + 2), u"%d. %s" % (i + 1, lab), fill=TEXT if (done or active) else DIM, font=F)
+            if done:
+                d.text((212, y + 1), u"✔", fill=GREEN, font=FB)
+        d.rectangle([244, 70, 310, 100], fill=(57, 182, 240) if f < 6 else (70, 70, 70))
+        d.text((256, 79), u"▶ LANCER", fill=(255, 255, 255), font=FS)
+        if cur >= len(steps):
+            d.text((10, H - 18), u"6 étapes faites · un seul Ctrl+Z annule tout", fill=GREEN, font=FS)
+        frames.append(im)
+    save("chains", frames)
+
+
 def main():
     if not os.path.isdir(OUT):
         os.makedirs(OUT)
     for fn in (scene_doctor, renamer, transform_tools, wetness, texture_manager,
-               light_scatter, assign_by_name, uv_tools, ngon_fixer, grid_fill):
+               light_scatter, assign_by_name, uv_tools, ngon_fixer, grid_fill, model_check, chains):
         fn()
 
 
