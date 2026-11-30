@@ -391,6 +391,44 @@ _cmp = SS.compare(SS.expected_paths(_pre), ["|SET_grp", "|LIGHTS_grp"], ["|SET_g
 check(_cmp["missing"] == ["|SET_grp|PROPS_grp"] and _cmp["extra_roots"] == ["|OLD_grp"]
       and _cmp["root_meshes"] == ["|pCube1"], "comparaison de hierarchie %r" % _cmp)
 
+# 4m. NON-REGRESSION v0.8.1 : reinstaller ne doit JAMAIS garder une ancienne version en memoire
+import importlib.util as _ilu  # noqa: E402
+_d = tempfile.mkdtemp(prefix="jtb_stale_")
+for _v, _num in (("old", "0.4.0"), ("new", "9.9.9")):
+    os.makedirs(os.path.join(_d, _v, "jerem_toolbox"))
+    io.open(os.path.join(_d, _v, "jerem_toolbox", "__init__.py"), "w").write(
+        u"import os\n__version__ = open(os.path.join(os.path.dirname(__file__), 'VERSION')).read().strip()\n")
+    io.open(os.path.join(_d, _v, "jerem_toolbox", "VERSION"), "w").write(u"%s\n" % _num)
+_inst_spec = _ilu.spec_from_file_location("jtb_installer", os.path.join(ROOT, "INSTALL_DRAG_DROP.py"))
+_inst = _ilu.module_from_spec(_inst_spec)
+_inst_spec.loader.exec_module(_inst)
+from jerem_toolbox.core import shortcuts as _SC  # noqa: E402
+_saved_mods = {n: m for n, m in sys.modules.items() if n == "jerem_toolbox" or n.startswith("jerem_toolbox.")}
+_saved_path = list(sys.path)
+try:
+    for _how in ("installeur", "etagere", "carte"):
+        for _n in list(_saved_mods):
+            sys.modules.pop(_n, None)
+        sys.path[:] = [os.path.join(_d, "old")] + _saved_path + [os.path.join(_d, "new")]
+        import jerem_toolbox as _jt  # noqa: E402  - la 0.4 est chargee
+        check(_jt.__version__ == "0.4.0", "test stale : ancienne version non chargee")
+        _ns = {}
+        if _how == "installeur":
+            _inst._activate(os.path.join(_d, "new"))
+            exec("import jerem_toolbox\nv = jerem_toolbox.__version__", _ns)
+        else:
+            _boot = _inst.BOOTSTRAP if _how == "etagere" else _SC.BOOTSTRAP
+            exec(_boot % os.path.join(_d, "new") + "import jerem_toolbox\nv = jerem_toolbox.__version__", _ns)
+        check(_ns.get("v") == "9.9.9", "REINSTALL (%s) garde l'ancienne version en memoire : %s" % (_how, _ns.get("v")))
+finally:
+    for _n in [n for n in list(sys.modules) if n == "jerem_toolbox" or n.startswith("jerem_toolbox.")]:
+        del sys.modules[_n]
+    sys.modules.update(_saved_mods)
+    sys.path[:] = _saved_path
+from jerem_toolbox import launcher as _LN  # noqa: E402
+check(_LN.other_installs([os.path.join(_d, "old"), os.path.join(_d, "new")], os.path.join(_d, "new"))
+      == [os.path.abspath(os.path.join(_d, "old"))], "detection des autres installations")
+
 # 5. depot public : aucun chemin studio / donnee perso
 import re  # noqa: E402
 FORBIDDEN = re.compile(r"(/s/prods|[A-Z]:[\\/]+VFXBOX|vfxbox/tmp|Dams_joe|sgtk|@gmail\.com)", re.I)

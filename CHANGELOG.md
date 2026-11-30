@@ -3,6 +3,22 @@
 Format : [version] - date. Sections : Ajouté / Modifié / Corrigé / Retiré.
 Versionnement : voir docs/CONVENTIONS.md.
 
+## [0.8.1] - 2026-11-30
+
+### Corrigé
+- **Réinstaller affichait l'ancienne version (ex : 0.4 au lieu de 0.8)** : Maya gardait en mémoire
+  la toolbox déjà chargée depuis un autre dossier. L'installeur, les 2 boutons d'étagère et les
+  boutons ajoutés depuis les cartes font maintenant passer LEUR dossier en premier et oublient une
+  version chargée depuis ailleurs (fenêtres de l'ancienne version fermées).
+
+### Ajouté
+- Test de non-régression dans `dev/check.py` : rejoue « 0.4 en mémoire puis installation de la
+  nouvelle » pour l'installeur, l'étagère et les cartes ; aucun commit possible si ça revient.
+- Alerte au lancement si plusieurs dossiers de toolbox sont présents dans Maya (lequel est chargé,
+  lesquels sont en trop).
+- Survol du numéro de version (en-tête) = dossier d'où la toolbox est chargée ; idem dans le
+  Script Editor à chaque ouverture.
+
 ## [0.8.0] - 2026-11-30
 
 Rien de cette version n'a encore tourné dans Maya : tout est 🧪 (docs/TESTS.md, section 11).

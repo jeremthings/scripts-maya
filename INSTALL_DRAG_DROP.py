@@ -39,6 +39,41 @@ def _repo_dir():
         return picked[0].replace("\\", "/") if picked else None
 
 
+BOOTSTRAP = """# --- toujours CE dossier, jamais une ancienne version restee en memoire
+import os, sys
+p = %r
+sys.path[:] = [x for x in sys.path if os.path.normcase(os.path.abspath(x or ".")) != os.path.normcase(p)]
+sys.path.insert(0, p)
+_m = sys.modules.get("jerem_toolbox")
+if _m is not None and os.path.normcase(os.path.dirname(os.path.dirname(os.path.abspath(_m.__file__)))) != os.path.normcase(p):
+    for _n in [n for n in list(sys.modules) if n == "jerem_toolbox" or n.startswith("jerem_toolbox.")]:
+        del sys.modules[_n]
+"""
+
+
+def _same(a, b):
+    return os.path.normcase(os.path.abspath(a or ".")) == os.path.normcase(os.path.abspath(b))
+
+
+def _activate(repo):
+    """Rend CE dossier prioritaire et oublie une toolbox deja chargee depuis un autre dossier
+    (sinon Maya garde l'ancienne version en memoire : on reinstalle et on voit l'ancienne)."""
+    old = sys.modules.get("jerem_toolbox")
+    if old is not None and not _same(os.path.dirname(os.path.dirname(os.path.abspath(old.__file__))), repo):
+        try:                                   # fermer les fenetres de l'ancienne version
+            from jerem_toolbox import launcher
+            launcher.close_tool_windows()
+            from jerem_toolbox.ui import main_window
+            main_window.close()
+        except Exception:
+            pass
+        for name in [n for n in list(sys.modules) if n == "jerem_toolbox" or n.startswith("jerem_toolbox.")]:
+            del sys.modules[name]
+    sys.path[:] = [x for x in sys.path if not _same(x, repo)]
+    sys.path.insert(0, repo)
+    return old is not None
+
+
 def install(repo=None):
     import maya.cmds as cmds
     import maya.mel as mel
@@ -50,17 +85,11 @@ def install(repo=None):
                            button=["OK"])
         return
 
-    if repo not in sys.path:
-        sys.path.insert(0, repo)
+    _activate(repo)
 
     # repr() : chemin correctement echappe meme avec apostrophes / accents / espaces
     def command(arg=""):
-        return ("import sys\n"
-                "p = %r\n"
-                "if p not in sys.path:\n"
-                "    sys.path.insert(0, p)\n"
-                "import jerem_toolbox\n"
-                "jerem_toolbox.show(%s)\n" % (repo, arg))
+        return BOOTSTRAP % repo + "import jerem_toolbox\njerem_toolbox.show(%s)\n" % arg
 
     def icon(name):
         path = os.path.join(repo, "jerem_toolbox", "resources", "icons", name).replace("\\", "/")
@@ -87,7 +116,7 @@ def install(repo=None):
         pass
 
     import jerem_toolbox
-    print("[Jerem Toolbox] Installee depuis %s (v%s)" % (repo, jerem_toolbox.__version__))
+    print("[Jerem Toolbox] Installee depuis %s (v%s)" % (jerem_toolbox.ROOT_DIR, jerem_toolbox.__version__))
     jerem_toolbox.show()
 
 

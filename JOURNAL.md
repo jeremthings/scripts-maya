@@ -31,6 +31,29 @@ jj_bottomPivot, jj_unparent. Absorbé : jj_convert_FBX_ABC (Ingest par lot).
 
 ---
 
+## 2026-11-30 (suite 10) - v0.8.1 : réinstaller montrait la 0.4
+
+### Problème (remonté par Jérémie au premier test)
+- Glisser l'installeur de la 0.8 dans un Maya qui avait déjà chargé la 0.4 affichait la 0.4.
+  Cause : `import jerem_toolbox` renvoie le module DÉJÀ en mémoire (Python ne relit pas le
+  dossier) ; les boutons d'étagère n'ajoutaient leur dossier au `sys.path` que s'il n'y était
+  pas, donc pouvaient rester derrière l'ancien. Erreur de conception de mon installeur.
+- Consigne : « fais attention à ça, ça ne doit pas se refaire ».
+
+### Décisions
+- Un seul bloc de démarrage (`BOOTSTRAP`) partagé par l'installeur et TOUS les boutons
+  d'étagère : dossier en tête du `sys.path`, modules d'un autre dossier oubliés.
+- **Test de non-régression bloquant** dans `check.py`, et preuve qu'il attrape le bug : en
+  remettant l'ancien code, `check.py` échoue (« REINSTALL (carte) garde l'ancienne version »).
+- Visibilité : version + dossier au survol, dans le Script Editor, et alerte si plusieurs
+  dossiers de toolbox coexistent.
+
+### Testé
+- Simulation hors Maya (deux dossiers 0.4 / 0.8, l'ancien chargé en premier) : installeur,
+  étagère, carte -> 0.8. Pas encore dans Maya (🧪) : Jérémie re-glisse l'installeur.
+
+---
+
 ## 2026-11-30 (suite 9) - v0.8.0 : Paramètres, nomenclature, passes de nettoyage
 
 ### Demandes

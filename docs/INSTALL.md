@@ -7,12 +7,23 @@
    git clone https://github.com/jeremthings/scripts-maya.git D:/tools/scripts-maya
    ```
 2. Dans Maya 2022, **glisse `INSTALL_DRAG_DROP.py` dans le viewport**.
-3. Une étagère **JeremToolbox** est créée avec un bouton logo. La toolbox s'ouvre.
+3. Une étagère **JeremToolbox** est créée avec deux boutons (logo = toolbox, cube vert =
+   Modeling & UV). La toolbox s'ouvre.
 
 Le bouton de l'étagère contient le chemin du dossier : si tu déplaces le dossier,
 refais le glisser-déposer.
 
 ## Mise à jour
+
+**Nouveau dossier (zip d'une nouvelle version)** : glisse l'`INSTALL_DRAG_DROP.py` du NOUVEAU
+dossier. Pas besoin de relancer Maya : l'installeur ferme l'ancienne version, l'oublie et charge
+la nouvelle ; les boutons de l'étagère pointent ensuite sur le nouveau dossier.
+Vérification : survole le numéro de version en haut de la toolbox, il affiche le dossier chargé.
+Si un message « Plusieurs dossiers de toolbox » apparaît dans le Script Editor, un ancien
+`userSetup.py` ou fichier `.mod` ajoute encore l'ancien dossier : retire-le (ou supprime
+l'ancien dossier).
+
+**Même dossier (git pull)** :
 
 ```bash
 git -C D:/tools/scripts-maya pull

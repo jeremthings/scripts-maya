@@ -20,6 +20,18 @@ HOTKEY_SET = "JeremToolbox_Hotkeys"
 TOOL = "Raccourcis"
 
 
+BOOTSTRAP = """# --- toujours CE dossier, jamais une ancienne version restee en memoire
+import os, sys
+p = %r
+sys.path[:] = [x for x in sys.path if os.path.normcase(os.path.abspath(x or ".")) != os.path.normcase(p)]
+sys.path.insert(0, p)
+_m = sys.modules.get("jerem_toolbox")
+if _m is not None and os.path.normcase(os.path.dirname(os.path.dirname(os.path.abspath(_m.__file__)))) != os.path.normcase(p):
+    for _n in [n for n in list(sys.modules) if n == "jerem_toolbox" or n.startswith("jerem_toolbox.")]:
+        del sys.modules[_n]
+"""
+
+
 def python_command(tool):
     return "import jerem_toolbox\njerem_toolbox.run(%r)" % tool.id
 
@@ -27,8 +39,7 @@ def python_command(tool):
 def _repo_bootstrap():
     """Lignes qui rendent la commande autonome (chemin du depot dans sys.path)."""
     import jerem_toolbox
-    return ("import sys\np = %r\nif p not in sys.path:\n    sys.path.insert(0, p)\n"
-            % jerem_toolbox.ROOT_DIR.replace("\\", "/"))
+    return BOOTSTRAP % jerem_toolbox.ROOT_DIR.replace("\\", "/")
 
 
 def add_command_to_shelf(label, tip, icon_name, command):

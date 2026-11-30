@@ -14,6 +14,8 @@ import traceback
 
 import maya.cmds as cmds
 
+import jerem_toolbox
+
 from jerem_toolbox import registry
 
 DEV_RELOAD = False  # True : recharge le module de l'outil a chaque clic
@@ -133,6 +135,23 @@ def close_tool_windows():
 MIN_MAYA_API = 20220000
 
 
+def other_installs(paths=None, here=None):
+    """Autres dossiers du sys.path qui contiennent une toolbox (ancienne version oubliée)."""
+    import os
+    import jerem_toolbox
+    here = os.path.normcase(os.path.abspath(here or jerem_toolbox.ROOT_DIR))
+    out = []
+    for p in (sys.path if paths is None else paths):
+        try:
+            ap = os.path.normcase(os.path.abspath(p or "."))
+        except (TypeError, ValueError):
+            continue
+        if ap != here and ap not in [os.path.normcase(o) for o in out] and \
+                os.path.isfile(os.path.join(ap, "jerem_toolbox", "__init__.py")):
+            out.append(os.path.abspath(p))
+    return out
+
+
 def environment_warnings():
     """Garde-fou : signale ce qui empechera des outils de marcher (version, plugins)."""
     out = []
@@ -145,6 +164,11 @@ def environment_warnings():
                        u"peuvent ne pas marcher." % cmds.about(version=True))
     except (TypeError, ValueError, RuntimeError):
         pass
+    others = other_installs()
+    if others:
+        out.append(u"Plusieurs dossiers de toolbox dans Maya : celle-ci (v%s) vient de %s ; "
+                   u"autre(s) : %s. Si ce n'est pas la bonne, glisse l'INSTALL_DRAG_DROP.py du bon "
+                   u"dossier." % (jerem_toolbox.__version__, jerem_toolbox.ROOT_DIR, u", ".join(others)))
     try:
         if not cmds.pluginInfo("mtoa", query=True, loaded=True):
             out.append(u"Arnold (mtoa) n'est pas chargé : les outils Shading le chargeront "
@@ -156,6 +180,7 @@ def environment_warnings():
 
 def show(category=None):
     from jerem_toolbox.ui import main_window
+    print(u"[Toolbox] v%s depuis %s" % (jerem_toolbox.__version__, jerem_toolbox.ROOT_DIR))
     for w in environment_warnings():
         cmds.warning(u"[Toolbox] " + w)
     return main_window.show(category=category)

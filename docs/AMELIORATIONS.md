@@ -29,6 +29,27 @@ Il complète les autres fichiers sans les répéter :
 
 ---
 
+## Itération 0.8.1 - 2026-11-30 : correctif « réinstaller montre l'ancienne version »
+
+### Améliorations faites
+
+| Domaine | Amélioration | Statut |
+|---|---|---|
+| INST | Installeur : dossier choisi prioritaire, ancienne version oubliée et ses fenêtres fermées | ✅ (simulé hors Maya) 🧪 |
+| INST | Boutons d'étagère (2 + cartes) : même garde-fou à chaque clic | ✅ (simulé) 🧪 |
+| INST | Alerte si plusieurs dossiers de toolbox dans Maya ; dossier affiché au survol de la version | ✅ 🧪 |
+| CODE | Test de non-régression qui rejoue le bug (et qui échoue bien avec l'ancien code : vérifié) | ✅ |
+
+### Problèmes potentiels repérés
+
+| Domaine | Risque | Problème possible | Prévention / parade |
+|---|---|---|---|
+| INST | 🔴 -> ✅ | Réinstaller une nouvelle version dans un Maya qui a déjà chargé l'ancienne : l'ancienne reste active | Purge des modules d'un autre dossier + dossier en tête du sys.path, dans les 3 points d'entrée ; test bloquant |
+| INST | 🟠 | Un `userSetup.py` ou un `.mod` d'une ancienne install remet l'ancien dossier au démarrage | Alerte « plusieurs dossiers » au lancement, avec les chemins ; INSTALL.md explique comment les retirer |
+| INST | 🟢 | Les fenêtres ouvertes de l'ancienne version | Fermées par l'installeur avant de charger la nouvelle |
+
+---
+
 ## Itération 0.8.0 - 2026-11-30 : Paramètres, nomenclature, passes de nettoyage
 
 ### Corrélation avec l'existant (état avant la version)

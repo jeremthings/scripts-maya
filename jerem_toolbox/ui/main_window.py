@@ -276,6 +276,8 @@ class MainWindow(MayaQWidgetDockableMixin, QtWidgets.QWidget):
         h.addWidget(title)
         ver = QtWidgets.QLabel("v" + jerem_toolbox.__version__)
         ver.setObjectName("appVersion")
+        ver.setToolTip(u"Jerem Toolbox v%s\nChargée depuis : %s" % (jerem_toolbox.__version__,
+                                                                   jerem_toolbox.ROOT_DIR))
         h.addWidget(ver)
         h.addSpacing(10)
         self.search = QtWidgets.QLineEdit()
