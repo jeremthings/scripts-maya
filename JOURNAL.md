@@ -8,7 +8,33 @@ Format : une entrée par session, la plus récente en haut.
 
 ---
 
-## 2026-11-30 - v1.0.0 : la grande refonte
+## 2026-11-30 (suite) - v0.1.0 : coulures et numérotation
+
+### Fait
+- Version renumérotée **0.1.0** (rien n'a encore tourné en production). Le tag local
+  v1.0.0 a été supprimé. Le tag `v0.1.0` est à créer depuis GitHub (Releases), car la
+  session Claude ne peut pas pousser de tags.
+- **Wetness** refait pour coller aux références de Jérémie (taches façon marbre,
+  coulures verticales en V depuis le haut) :
+  - taches : aiNoise monde, 6 octaves + distorsion -> aiRange ;
+  - coulures : distance au sommet de l'objet (aiStateVector P, aiUserDataFloat sur
+    `mtoa_constant_jtbTop` / `jtbHeight`), longueur variable par colonne (aiNoise sans
+    variation verticale -> pointes en V), stries en aiNoise étiré, OU sa propre texture
+    de coulures en aiTriplanar, bande saturée sous l'arête, grain ;
+  - aperçu de chaque étape du masque au rendu (aiFlat temporaire, restauration exacte).
+- La recette a d'abord été mise au point hors Maya (`dev/preview_wetness.py`), pour régler
+  les valeurs par défaut sur une image avant de les traduire en noeuds.
+
+### À vérifier dans Maya
+- Noms des sorties : `aiStateVector.outValueY`, `aiUserDataFloat.outValue`. L'outil essaie
+  plusieurs noms et prévient s'il ne trouve pas.
+- Orientation de la texture de coulures en aiTriplanar sur les faces X / Z (elle doit
+  « tomber » vers le bas). Sinon, il faudra exposer `rotate`.
+- Échelles par défaut pensées pour une scène en centimètres (taches d'environ 1 m).
+
+---
+
+## 2026-11-30 - v0.1.0 (premier commit, alors numéroté 1.0.0) : la grande refonte
 
 ### Point de départ
 - Ancienne toolbox `MyToolbox` v0.8.5 : 78 boutons dans 13 onglets, plus des dossiers
@@ -48,7 +74,7 @@ Format : une entrée par session, la plus récente en haut.
    Ils restent dans l'archive locale. Si le dépôt passe en privé, on pourra ajouter un
    dossier `_archive/`.
 7. **Nommage** : le package reste `jerem_toolbox`, pour la continuité avec les boutons
-   de shelf existants. Version 1.0.0 parce que tout change.
+   de shelf existants. Version 0.1.0, à la demande de Jérémie : c'est la première itération.
 
 ### Ce qui a été vérifié (et comment)
 - `python dev/check.py` : les 29 entrées du registre pointent vers un module et une
@@ -76,8 +102,8 @@ Format : une entrée par session, la plus récente en haut.
 1. **Builder « un mesh = un jeu de textures Substance »** (`<Mat>_MESH`), comme les
    scripts de `hello.txt`, en mode supplémentaire de l'Arnold Texture Builder.
 2. **OSL** (voir `docs/OSL.md`) : outil « Anti-tiling » avec randomUVW si le test est concluant.
-3. **Wetness v2** : coulures verticales sur les murs, normale aplatie dans les flaques,
-   masque peint par vertex color.
+3. **Wetness v2** : normale aplatie dans les flaques, masque peint par vertex color,
+   gouttes / ripples animés sur les flaques.
 4. **Thumb Cam** : intégrer pour de bon les patchs v1.5 dans le code (aujourd'hui ils
    s'appliquent par-dessus la v1.4).
 5. Scene Doctor : contrôles UV sets vides, lamina / non-manifold (optionnel, coûteux),

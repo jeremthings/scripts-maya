@@ -1,27 +1,29 @@
 # -*- coding: utf-8 -*-
 """
-Wetness - ajoute de la pluie / de l'humidite sur les shaders Arnold d'un asset,
-automatiquement et de facon REVERSIBLE.
+Wetness - pluie, taches d'humidite et COULURES, en noeuds natifs Arnold / Maya,
+appliquees automatiquement aux shaders d'un asset. Reversible.
 
-Ce que fait "Mouiller" sur chaque aiStandardSurface (ou standardSurface) de la
-selection :
-    baseColor         -> assombrie la ou c'est mouille (une surface mouillee est plus sombre)
-    specularRoughness -> descend vers une roughness d'eau (reflets nets)
-    coat              -> fine couche d'eau vernie (IOR 1.33)
-Le tout pilote par UN masque partage par toute la scene :
+Sur chaque aiStandardSurface (ou standardSurface) de la selection :
+    baseColor         -> assombrie la ou c'est mouille
+    specularRoughness -> descend vers une roughness d'eau
+    coat              -> fine couche d'eau (IOR 1.33)
+Le tout pilote par UN masque partage par toute la scene (noeuds JTB_Wet_*).
 
-    humidite de base  (murs, surfaces verticales : un peu mouilles)
-        +  flaques     (surfaces tournees vers le ciel x bruit monde)
-        x  intensite globale (le "bouton pluie")
+LE MASQUE (apercu hors Maya : dev/preview_wetness.py -> docs/img/wetness_masks.png)
 
-Reseau partage (noeuds JTB_Wet_*) :
-    aiStateVector(N).Y -> aiRange (seuil sol) ---------------\
-    aiNoise (monde) -> aiRange (couverture des flaques) ---- multiplyDivide
-                                       blendColors(base -> 1) -> multiplyDivide(intensite) = MASQUE
+  1. TACHES (look "marbre")   aiNoise monde, 6 octaves + distorsion -> aiRange
+  2. FLAQUES                  taches x (normale tournee vers le ciel)
+  3. HUMIDITE DES MURS        taches x humidite de base
+  4. COULURES                 depuis le HAUT de chaque objet/asset :
+        distance au sommet   = (jtbTop - P.y) / (jtbHeight x longueur x variation par colonne)
+        fondu                = aiRange(distance) 1 -> 0
+        stries               = aiNoise etire en vertical (ou TA texture de coulures en aiTriplanar)
+        coulures             = fondu x stries, + bande saturee sous le sommet, x grain
+     jtbTop / jtbHeight sont des attributs mtoa_constant_* poses sur les shapes par
+     l'outil, lus par aiUserDataFloat : chaque objet a ses propres coulures.
+  5. FINAL = intensite x ecran(murs + flaques, coulures)
 
-Par shader : multiplyDivide (assombrir) + 2 blendColors (couleur, roughness).
-Les branchements d'origine sont memorises sur le shader (attribut jtbWetOrig) :
-[Secher] remet tout exactement comme avant et supprime les noeuds ajoutes.
+[Secher] remet chaque shader exactement comme avant (branchements memorises).
 """
 from __future__ import print_function
 
@@ -36,19 +38,35 @@ TOOL = "Wetness"
 SHADER_TYPES = ("aiStandardSurface", "standardSurface")
 TAG = "jtbWet"            # attribut string pose sur chaque noeud cree (role)
 ORIG = "jtbWetOrig"       # JSON des branchements d'origine, sur le shader
+PREVIEW_ORIG = "jtbWetPreviewOrig"   # sur le SG pendant l'apercu du masque
 PREFIX = "JTB_Wet_"
+TOP_ATTR = "mtoa_constant_jtbTop"
+HEIGHT_ATTR = "mtoa_constant_jtbHeight"
+NO_LEAK_TOP = 1.0e9       # valeur par defaut : objet sans coulures
 
 DEFAULTS = {
-    "amount": 1.0,        # intensite globale
-    "base": 0.25,         # humidite des surfaces non tournees vers le ciel
-    "ground_min": 0.35,   # normale Y a partir de laquelle on parle de "sol"
-    "ground_max": 0.85,
-    "coverage": 0.5,      # part de la surface couverte de flaques (0..1)
-    "softness": 0.15,     # douceur du bord des flaques
-    "size": 1.0,          # taille des flaques (unites scene / 100)
+    # general
+    "amount": 1.0,        # intensite globale (le "bouton pluie")
+    # taches
+    "base": 0.35,         # humidite des murs (dans les taches)
+    "coverage": 0.5,      # part de surface couverte par les taches
+    "softness": 0.6,      # douceur des taches (0 net, 1 tres doux)
+    "size": 1.0,          # taille des taches (x 100 unites)
+    "turbulence": 0.9,    # distorsion du bruit (look marbre)
+    # flaques
+    "ground_min": 0.35,   # pente a partir de laquelle on parle de "sol"
+    # coulures
+    "leak_amount": 1.0,
+    "leak_length": 0.6,   # longueur max, en fraction de la hauteur de l'objet
+    "leak_density": 0.5,  # nombre de stries
+    "leak_width": 0.5,    # largeur des stries
+    "leak_band": 0.06,    # bande saturee sous le sommet
+    "leak_grain": 0.45,   # bords ronges
+    "leak_tex_scale": 1.0,
+    # materiau mouille
     "darken": 0.55,       # multiplicateur de couleur la ou c'est mouille
     "wet_rough": 0.06,    # roughness de l'eau
-    "coat": 1.0,          # poids max du coat (couche d'eau)
+    "coat": 1.0,          # poids max du coat
 }
 
 
@@ -67,7 +85,7 @@ def _tag(node, role):
     cmds.setAttr(node + "." + TAG, role, type="string")
 
 
-def _node(ntype, name, role, utility=True):
+def _node(ntype, name, role="mask", utility=True):
     if cmds.objExists(name):
         return name
     n = cmds.shadingNode(ntype, asUtility=utility, name=name)
@@ -75,14 +93,23 @@ def _node(ntype, name, role, utility=True):
     return n
 
 
-def _enum_index(node, attr, wanted):
+def _enum(node, attr, wanted):
+    """Regle un enum par son nom ('N', 'P', 'world'...). True si trouve."""
     try:
         names = cmds.attributeQuery(attr, node=node, listEnum=True)[0].split(":")
     except (RuntimeError, TypeError, IndexError):
-        return None
+        return False
     for i, n in enumerate(names):
-        if n.split("=")[0].lower() == wanted.lower():
-            return int(n.split("=")[1]) if "=" in n else i
+        label, _, val = n.partition("=")
+        if label.lower() == wanted.lower():
+            return _set("%s.%s" % (node, attr), int(val) if val else i)
+    return False
+
+
+def _first_plug(node, candidates):
+    for a in candidates:
+        if cmds.attributeQuery(a.split(".")[0], node=node, exists=True):
+            return "%s.%s" % (node, a)
     return None
 
 
@@ -92,94 +119,264 @@ def _source(plug):
     return src[0] if src else None
 
 
+def _link(src, dst):
+    if src and _source(dst) != src:
+        cmds.connectAttr(src, dst, force=True)
+
+
+def _noise(name, octaves=4, distortion=0.0):
+    n = _node("aiNoise", PREFIX + name)
+    _enum(n, "coordSpace", "world")
+    _set(n + ".octaves", octaves)
+    _set(n + ".distortion", distortion)
+    return n
+
+
+def _range(name, src, lo=0.0, hi=1.0, out_lo=0.0, out_hi=1.0, smooth=True):
+    r = _node("aiRange", PREFIX + name)
+    if src.endswith("outColor"):
+        _link(src, r + ".input")
+    else:
+        _link(src, r + ".inputR")
+    _set(r + ".inputMin", lo)
+    _set(r + ".inputMax", max(hi, lo + 1e-4))
+    _set(r + ".outputMin", out_lo)
+    _set(r + ".outputMax", out_hi)
+    _set(r + ".smoothstep", 1 if smooth else 0)
+    return r + ".outColorR"
+
+
+def _mult(name, a, b):
+    """a, b : plug (str) ou valeur (float). Retourne le plug de sortie."""
+    m = _node("multiplyDivide", PREFIX + name)
+    for val, dst in ((a, m + ".input1X"), (b, m + ".input2X")):
+        if isinstance(val, str):
+            _link(val, dst)
+        else:
+            _set(dst, val)
+    return m + ".outputX"
+
+
+def _screen(name, a, b):
+    """1 - (1-a)(1-b) : combine deux masques sans depasser 1 (blendColors)."""
+    bc = _node("blendColors", PREFIX + name)
+    _set(bc + ".color1", 1, 1, 1, type="double3")
+    _link(a, bc + ".color2R")
+    _link(b, bc + ".blender")
+    return bc + ".outputR"
+
+
 # =========================================================================== masque partage
 def mask_plug():
     return PREFIX + "amount.outputX"
 
 
-def ensure_mask(settings=None):
-    """Cree (ou retrouve) le reseau de masque partage. Retourne le plug du masque."""
-    s = dict(DEFAULTS, **(settings or {}))
-    up_ok = True
-    up = _node("aiStateVector", PREFIX + "normal", "mask")
-    idx = _enum_index(up, "variable", "N")
-    if idx is not None:
-        _set(up + ".variable", idx)
-    up_out = up + ".outValueY"
-    if not cmds.objExists(up_out):
-        up_ok = False
-        warn(u"aiStateVector sans sortie Y : flaques partout (pas de détection du sol).", TOOL)
+def component_plugs():
+    """Plugs des etapes du masque, pour l'apercu."""
+    return {"final": mask_plug(), "blotches": PREFIX + "blotchRange.outColorR",
+            "puddles": PREFIX + "puddles.outputX", "leaks": PREFIX + "leakAmount.outputX"}
 
-    up_rng = _node("aiRange", PREFIX + "groundRange", "mask")
-    noise = _node("aiNoise", PREFIX + "noise", "mask")
-    idx = _enum_index(noise, "coordSpace", "world")
-    if idx is not None:
-        _set(noise + ".coordSpace", idx)
-    _set(noise + ".octaves", 4)
-    noise_rng = _node("aiRange", PREFIX + "puddleRange", "mask")
-    puddles = _node("multiplyDivide", PREFIX + "puddles", "mask")
-    blend = _node("blendColors", PREFIX + "baseBlend", "mask")
-    amount = _node("multiplyDivide", PREFIX + "amount", "mask")
 
-    def link(src, dst):
-        if _source(dst) != src:
-            cmds.connectAttr(src, dst, force=True)
+def ensure_mask(s=None, leak_texture=""):
+    """Cree (ou complete) le reseau de masque partage. Retourne le plug du masque final."""
+    s = dict(DEFAULTS, **(s or {}))
 
-    if up_ok:
-        link(up_out, up_rng + ".inputR")
-        link(up_rng + ".outColorR", puddles + ".input1X")
-    else:
-        _set(puddles + ".input1X", 1.0)
-    link(noise + ".outColor", noise_rng + ".input")
-    link(noise_rng + ".outColorR", puddles + ".input2X")
-    _set(blend + ".color1", 1, 1, 1, type="double3")
-    link(puddles + ".outputX", blend + ".blender")
-    link(blend + ".outputR", amount + ".input1X")
+    # --- vecteurs d'etat : normale et position monde
+    nrm = _node("aiStateVector", PREFIX + "normal")
+    _enum(nrm, "variable", "N")
+    pos = _node("aiStateVector", PREFIX + "position")
+    _enum(pos, "variable", "P")
+    n_y = _first_plug(nrm, ["outValueY"])
+    p_y = _first_plug(pos, ["outValueY"])
+    if not n_y or not p_y:
+        warn(u"aiStateVector sans sortie Y : flaques et coulures désactivées.", TOOL)
+
+    # --- 1. taches
+    blotch = _noise("blotchNoise", 6, s["turbulence"])
+    blotches = _range("blotchRange", blotch + ".outColor")
+    # --- 2. flaques = sol x taches
+    ground = _range("groundRange", n_y) if n_y else 1.0
+    puddles = _mult("puddles", ground, blotches)
+    # --- 3. murs = taches x humidite de base
+    walls = _mult("wallWet", blotches, s["base"])
+    wet = _screen("wetBlend", walls, puddles)
+
+    # --- 4. coulures
+    leaks = 0.0
+    if p_y:
+        top = _user_float("leakTop", "jtbTop", NO_LEAK_TOP)
+        hgt = _user_float("leakHeight", "jtbHeight", 1.0)
+        top_out = _first_plug(top, ["outValue", "outFloat", "outColorR"])
+        hgt_out = _first_plug(hgt, ["outValue", "outFloat", "outColorR"])
+        dist = _node("plusMinusAverage", PREFIX + "leakDist")
+        _set(dist + ".operation", 2)                       # soustraction
+        _link(top_out, dist + ".input1D[0]")
+        _link(p_y, dist + ".input1D[1]")
+        col = _noise("leakColumns", 3)                     # varie seulement en X/Z
+        col_len = _range("leakColumnRange", col + ".outColor", 0.3, 0.75, 0.15, 1.0)
+        length = _mult("leakLength", hgt_out, s["leak_length"])
+        length = _mult("leakLengthVar", length, col_len)
+        t = _node("multiplyDivide", PREFIX + "leakT")
+        _set(t + ".operation", 2)                          # division
+        _link(dist + ".output1D", t + ".input1X")
+        _link(length, t + ".input2X")
+        fade = _range("leakFade", t + ".outputX", 0.0, 1.0, 1.0, 0.0)
+        band = _range("leakBand", t + ".outputX", 0.0, 0.1, 1.0, 0.0)
+        streaks = _leak_streaks(s, leak_texture)
+        drips = _mult("leakDrips", fade, streaks)
+        drips = _screen("leakWithBand", drips, band)
+        grain = _noise("leakGrain", 2)
+        grain_m = _range("leakGrainRange", grain + ".outColor", 0.3, 0.7, 0.55, 1.0)
+        drips = _mult("leakGrainMul", drips, grain_m)
+        leaks = _mult("leakAmount", drips, s["leak_amount"])
+
+    final = _screen("finalBlend", wet, leaks) if isinstance(leaks, str) else wet
+    _mult("amount", final, s["amount"])
     update_mask(s)
     return mask_plug()
 
 
+def _user_float(name, attribute, default):
+    """aiUserDataFloat : lit mtoa_constant_<attribute> sur la shape rendue."""
+    n = _node("aiUserDataFloat", PREFIX + name)
+    for a in ("attribute", "attributeName"):
+        if _set("%s.%s" % (n, a), attribute, type="string"):
+            break
+    for a in ("default", "defaultValue"):
+        if _set("%s.%s" % (n, a), default):
+            break
+    return n
+
+
+def _leak_streaks(s, leak_texture=""):
+    """Stries verticales : bruit etire (procedural) ou texture de coulures en triplanaire."""
+    if leak_texture:
+        f = _node("file", PREFIX + "leakTexture", utility=False)
+        _set(f + ".fileTextureName", leak_texture, type="string")
+        _set(f + ".ignoreColorSpaceFileRules", 1)
+        from jerem_toolbox.core import colorspace
+        raw = colorspace.find("raw")
+        if raw:
+            _set(f + ".colorSpace", raw, type="string")
+        tri = _node("aiTriplanar", PREFIX + "leakTriplanar")
+        _enum(tri, "coordSpace", "world")
+        _link(f + ".outColor", tri + ".input")
+        # texture : sombre = coulure -> on inverse
+        return _range("leakTexRange", tri + ".outColor", 0.0, 1.0, 1.0, 0.0, smooth=False)
+    wide = _noise("leakStreakWide", 3, 0.08)
+    thin = _noise("leakStreakThin", 3, 0.12)
+    w = _range("leakStreakWideRange", wide + ".outColor")
+    th = _range("leakStreakThinRange", thin + ".outColor", out_hi=0.7)
+    return _screen("leakStreaks", w, th)
+
+
 def update_mask(s):
-    """Applique les reglages globaux sur le reseau partage."""
+    """Reglages globaux -> noeuds partages (en direct depuis l'UI)."""
     s = dict(DEFAULTS, **s)
-    _set(PREFIX + "groundRange.inputMin", s["ground_min"])
-    _set(PREFIX + "groundRange.inputMax", max(s["ground_max"], s["ground_min"] + 0.01))
-    _set(PREFIX + "groundRange.smoothstep", 1)
-    size = max(s["size"], 0.001)
-    _set(PREFIX + "noise.scale", 0.01 / size, 0.01 / size, 0.01 / size)
-    # couverture : on monte le seuil du bruit quand la couverture baisse
-    low = 1.0 - s["coverage"]
-    _set(PREFIX + "puddleRange.inputMin", max(0.0, low - s["softness"] * 0.5))
-    _set(PREFIX + "puddleRange.inputMax", min(1.0, low + s["softness"] * 0.5 + 0.001))
-    _set(PREFIX + "puddleRange.smoothstep", 1)
-    _set(PREFIX + "baseBlend.color2", s["base"], s["base"], s["base"], type="double3")
-    _set(PREFIX + "amount.input2X", s["amount"])
+    P = PREFIX
+    size = max(s["size"], 0.01)
+    k = 0.012 / size                                   # taches ~ 1 m pour size 1 (cm)
+    _set(P + "blotchNoise.scale", k, k, k)
+    _set(P + "blotchNoise.distortion", s["turbulence"])
+    lo = 1.0 - s["coverage"]
+    soft = max(s["softness"], 0.02)
+    _set(P + "blotchRange.inputMin", lo - soft * 0.5)
+    _set(P + "blotchRange.inputMax", lo + soft * 0.5)
+    _set(P + "groundRange.inputMin", s["ground_min"])
+    _set(P + "groundRange.inputMax", min(1.0, s["ground_min"] + 0.4))
+    _set(P + "wallWet.input2X", s["base"])
+    # coulures
+    _set(P + "leakLength.input2X", max(s["leak_length"], 0.01))
+    c = 0.05                                           # colonnes ~ 20 unites
+    _set(P + "leakColumns.scale", c, 0.0, c)
+    fw = 0.08 * (0.6 + s["leak_width"]) ** -1
+    _set(P + "leakStreakWide.scale", fw, fw * 0.04, fw)
+    _set(P + "leakStreakThin.scale", fw * 3.5, fw * 0.12, fw * 3.5)
+    d = s["leak_density"]
+    _set(P + "leakStreakWideRange.inputMin", 0.55 - d * 0.3)
+    _set(P + "leakStreakWideRange.inputMax", 0.75 - d * 0.2)
+    _set(P + "leakStreakThinRange.inputMin", 0.62 - d * 0.3)
+    _set(P + "leakStreakThinRange.inputMax", 0.80 - d * 0.2)
+    _set(P + "leakBand.inputMax", max(s["leak_band"], 0.001))
+    _set(P + "leakGrain.scale", 0.6, 0.35, 0.6)
+    _set(P + "leakGrainRange.outputMin", 1.0 - s["leak_grain"])
+    ts = 0.01 / max(s["leak_tex_scale"], 0.01)
+    _set(P + "leakTriplanar.scale", ts, ts, ts)
+    _set(P + "leakAmount.input2X", s["leak_amount"])
+    _set(P + "amount.input2X", s["amount"])
 
 
 def read_settings():
     """Relit les reglages depuis la scene (pour l'UI)."""
     s = dict(DEFAULTS)
+    P = PREFIX
+
+    def g(plug, key, fn=lambda v: v):
+        try:
+            s[key] = fn(cmds.getAttr(plug))
+        except (RuntimeError, ValueError, TypeError):
+            pass
+    g(P + "amount.input2X", "amount")
+    g(P + "wallWet.input2X", "base")
+    g(P + "blotchNoise.distortion", "turbulence")
+    g(P + "blotchNoise.scaleX", "size", lambda v: 0.012 / max(v, 1e-6))
+    g(P + "groundRange.inputMin", "ground_min")
+    g(P + "leakLength.input2X", "leak_length")
+    g(P + "leakBand.inputMax", "leak_band")
+    g(P + "leakGrainRange.outputMin", "leak_grain", lambda v: 1.0 - v)
+    g(P + "leakAmount.input2X", "leak_amount")
     try:
-        s["amount"] = cmds.getAttr(PREFIX + "amount.input2X")
-        s["base"] = cmds.getAttr(PREFIX + "baseBlend.color2R")
-        s["ground_min"] = cmds.getAttr(PREFIX + "groundRange.inputMin")
-        s["ground_max"] = cmds.getAttr(PREFIX + "groundRange.inputMax")
-        lo = cmds.getAttr(PREFIX + "puddleRange.inputMin")
-        hi = cmds.getAttr(PREFIX + "puddleRange.inputMax")
-        s["softness"] = max(0.0, hi - lo - 0.001)
+        lo = cmds.getAttr(P + "blotchRange.inputMin")
+        hi = cmds.getAttr(P + "blotchRange.inputMax")
+        s["softness"] = hi - lo
         s["coverage"] = 1.0 - (lo + hi) * 0.5
-        s["size"] = 0.01 / max(cmds.getAttr(PREFIX + "noise.scaleX"), 1e-6)
-    except (RuntimeError, ValueError, TypeError):
+    except (RuntimeError, ValueError):
         pass
     for n in wet_shaders()[:1]:
         base = short_name(n)
-        if cmds.objExists(base + "_wetDarken"):
-            s["darken"] = cmds.getAttr(base + "_wetDarken.input2X")
-        if cmds.objExists(base + "_wetRough"):
-            s["wet_rough"] = cmds.getAttr(base + "_wetRough.color1R")
-        if cmds.objExists(base + "_wetCoat"):
-            s["coat"] = cmds.getAttr(base + "_wetCoat.input2X")
+        g(base + "_wetDarken.input2X", "darken")
+        g(base + "_wetRough.color1R", "wet_rough")
+        g(base + "_wetCoat.input2X", "coat")
     return s
+
+
+# =========================================================================== coulures par objet
+def set_leak_source(nodes=None, per="group"):
+    """Pose jtbTop / jtbHeight (mtoa_constant_*) sur les shapes.
+
+    per = "group"  : le sommet de chaque element SELECTIONNE (un batiment entier)
+    per = "object" : le sommet de chaque mesh (chaque piece a ses coulures)
+    """
+    roots = nodes or cmds.ls(selection=True, long=True, type="transform") or []
+    n = 0
+    with undo_chunk("wetLeakSource"):
+        for root in roots:
+            shapes = mesh_shapes(root)
+            groups = [(root, shapes)] if per == "group" else [
+                (cmds.listRelatives(sh, parent=True, fullPath=True)[0], [sh]) for sh in shapes]
+            for node, shs in groups:
+                bb = cmds.exactWorldBoundingBox(node)
+                top, height = bb[4], max(bb[4] - bb[1], 1e-3)
+                for sh in shs:
+                    for attr, val in ((TOP_ATTR, top), (HEIGHT_ATTR, height)):
+                        if not cmds.attributeQuery(attr, node=sh, exists=True):
+                            cmds.addAttr(sh, longName=attr, attributeType="double")
+                        cmds.setAttr(sh + "." + attr, val)
+                    n += 1
+    return n
+
+
+def clear_leak_source(nodes=None):
+    roots = nodes or cmds.ls(selection=True, long=True, type="transform") or []
+    n = 0
+    with undo_chunk("wetLeakClear"):
+        for root in roots:
+            for sh in mesh_shapes(root):
+                for attr in (TOP_ATTR, HEIGHT_ATTR):
+                    if cmds.attributeQuery(attr, node=sh, exists=True):
+                        cmds.deleteAttr(sh + "." + attr)
+                        n += 1
+    return n
 
 
 # =========================================================================== shaders
@@ -207,11 +404,10 @@ def _remember(shader, attrs):
     data = {}
     for a in attrs:
         plug = "%s.%s" % (shader, a)
-        src = _source(plug)
         val = cmds.getAttr(plug)
         if isinstance(val, list) and val and isinstance(val[0], tuple):
             val = list(val[0])
-        data[a] = {"plug": src, "value": val}
+        data[a] = {"plug": _source(plug), "value": val}
     if not cmds.attributeQuery(ORIG, node=shader, exists=True):
         cmds.addAttr(shader, longName=ORIG, dataType="string")
     cmds.setAttr(shader + "." + ORIG, json.dumps(data), type="string")
@@ -219,7 +415,6 @@ def _remember(shader, attrs):
 
 
 def _feed(src_info, dst_plug, is_color):
-    """Rebranche l'entree d'origine (plug ou valeur) sur dst_plug."""
     if src_info["plug"]:
         cmds.connectAttr(src_info["plug"], dst_plug, force=True)
     elif is_color:
@@ -231,14 +426,13 @@ def _feed(src_info, dst_plug, is_color):
 
 def wet_shader(shader, mask, s):
     if cmds.attributeQuery(ORIG, node=shader, exists=True):
-        return False  # deja mouille
+        return False
     coat_busy = (_source(shader + ".coat") is not None) or cmds.getAttr(shader + ".coat") > 0.001
     attrs = ["baseColor", "specularRoughness"] + ([] if coat_busy else
                                                   ["coat", "coatRoughness", "coatIOR"])
     orig = _remember(shader, attrs)
     base = short_name(shader)
 
-    # couleur : original -> (x assombrir) -> blend
     dark = _node("multiplyDivide", base + "_wetDarken", "shader")
     _feed(orig["baseColor"], dark + ".input1", True)
     _set(dark + ".input2", s["darken"], s["darken"], s["darken"], type="double3")
@@ -248,7 +442,6 @@ def wet_shader(shader, mask, s):
     cmds.connectAttr(mask, cb + ".blender", force=True)
     cmds.connectAttr(cb + ".output", shader + ".baseColor", force=True)
 
-    # roughness : original -> blend vers la roughness d'eau
     rb = _node("blendColors", base + "_wetRough", "shader")
     _set(rb + ".color1", s["wet_rough"], s["wet_rough"], s["wet_rough"], type="double3")
     if orig["specularRoughness"]["plug"]:
@@ -258,7 +451,6 @@ def wet_shader(shader, mask, s):
     cmds.connectAttr(mask, rb + ".blender", force=True)
     cmds.connectAttr(rb + ".outputR", shader + ".specularRoughness", force=True)
 
-    # coat : couche d'eau
     if not coat_busy:
         cw = _node("multiplyDivide", base + "_wetCoat", "shader")
         cmds.connectAttr(mask, cw + ".input1X", force=True)
@@ -295,16 +487,60 @@ def dry_shader(shader):
 def delete_mask_if_unused():
     if wet_shaders():
         return
+    preview_mask(None)
     nodes = [n for n in cmds.ls(PREFIX + "*") or []
              if cmds.attributeQuery(TAG, node=n, exists=True)]
     if nodes:
         cmds.delete(nodes)
 
 
+# =========================================================================== apercu du masque
+def preview_mask(component="final"):
+    """Affiche une etape du masque au rendu (IPR) a la place des shaders mouilles.
+
+    component : 'final', 'blotches', 'puddles', 'leaks' ; None = retour aux shaders.
+    """
+    sgs = set()
+    for sh in wet_shaders():
+        sgs.update(cmds.listConnections(sh + ".outColor", type="shadingEngine") or [])
+    sgs.update(sg for sg in cmds.ls(type="shadingEngine") or []
+               if cmds.attributeQuery(PREVIEW_ORIG, node=sg, exists=True))
+    flat = PREFIX + "preview"
+    with undo_chunk("wetPreview"):
+        if component is None:
+            for sg in sgs:
+                if cmds.attributeQuery(PREVIEW_ORIG, node=sg, exists=True):
+                    orig = cmds.getAttr(sg + "." + PREVIEW_ORIG)
+                    if orig and cmds.objExists(orig.split(".")[0]):
+                        cmds.connectAttr(orig, sg + ".surfaceShader", force=True)
+                    cmds.deleteAttr(sg + "." + PREVIEW_ORIG)
+            if cmds.objExists(flat):
+                cmds.delete(flat)
+            return 0
+        plug = component_plugs().get(component)
+        if not plug or not cmds.objExists(plug.split(".")[0]):
+            warn(u"Cette étape du masque n'existe pas encore (mouille d'abord un asset).", TOOL)
+            return 0
+        if not cmds.objExists(flat):
+            flat = cmds.shadingNode("aiFlat", asShader=True, name=flat)
+            _tag(flat, "preview")
+        for ch in "RGB":
+            cmds.connectAttr(plug, "%s.color%s" % (flat, ch), force=True)
+        for sg in sgs:
+            if not cmds.attributeQuery(PREVIEW_ORIG, node=sg, exists=True):
+                cmds.addAttr(sg, longName=PREVIEW_ORIG, dataType="string")
+                cmds.setAttr(sg + "." + PREVIEW_ORIG, _source(sg + ".surfaceShader") or "",
+                             type="string")
+            cmds.connectAttr(flat + ".outColor", sg + ".surfaceShader", force=True)
+    return len(sgs)
+
+
 # =========================================================================== API
-def wet_selection(settings=None):
+def wet_selection(settings=None, leak_texture="", leaks_per="group"):
+    """Mouille les shaders de la selection. leaks_per : 'group', 'object' ou None."""
     if not ensure_arnold():
         return 0
+    roots = cmds.ls(selection=True, long=True, type="transform") or []
     shaders = shaders_from_selection()
     if not shaders:
         warn(u"Sélectionne un asset (ou ses shaders aiStandardSurface).", TOOL)
@@ -312,12 +548,14 @@ def wet_selection(settings=None):
     s = dict(DEFAULTS, **(settings or {}))
     n = 0
     with undo_chunk("wetness"):
-        mask = ensure_mask(s)
+        mask = ensure_mask(s, leak_texture)
         for sh in shaders:
             try:
                 n += 1 if wet_shader(sh, mask, s) else 0
             except RuntimeError as e:
                 print("[%s] %s : %s" % (TOOL, sh, e))
+        if leaks_per and roots:
+            set_leak_source(roots, leaks_per)
     info(u"Pluie ajoutée sur %d shader(s) (%d déjà mouillé(s))." % (n, len(shaders) - n), TOOL)
     return n
 
@@ -327,6 +565,7 @@ def dry_selection(all_scene=False):
                                                if s in wet_shaders()]
     n = 0
     with undo_chunk("wetnessDry"):
+        preview_mask(None)
         for sh in shaders:
             n += 1 if dry_shader(sh) else 0
         delete_mask_if_unused()
@@ -347,93 +586,167 @@ def apply_settings(s):
         _set(base + "_wetCoat.input2X", s["coat"])
 
 
+def set_leak_texture(path):
+    """Change la source des stries (texture ou '' = bruit) sur un reseau existant."""
+    if not cmds.objExists(PREFIX + "leakDrips"):
+        return
+    with undo_chunk("wetLeakTexture"):
+        plug = _leak_streaks(read_settings(), path)
+        cmds.connectAttr(plug, PREFIX + "leakDrips.input2X", force=True)
+        update_mask(read_settings())
+
+
 # =========================================================================== UI
+SECTIONS = [
+    (u"Pluie", [
+        ("amount", u"Intensité de la pluie", 0.0, 1.0, u"Le bouton principal : 0 = sec, 1 = trempé."),
+    ]),
+    (u"Taches d'humidité (look marbre)", [
+        ("base", u"Humidité des murs", 0.0, 1.0, u"Force des taches sur les surfaces verticales."),
+        ("coverage", u"Couverture", 0.0, 1.0, u"Part de la surface couverte par les taches."),
+        ("softness", u"Douceur", 0.0, 1.0, u"0 = bords nets, 1 = très diffus."),
+        ("size", u"Taille", 0.1, 10.0, u"Taille des taches (x 100 unités de scène)."),
+        ("turbulence", u"Turbulence", 0.0, 3.0, u"Distorsion du bruit : 0 = nuages, 1+ = marbre."),
+        ("ground_min", u"Seuil 'sol' (flaques)", 0.0, 1.0,
+         u"Pente à partir de laquelle les taches deviennent des flaques pleines."),
+    ]),
+    (u"Coulures (depuis le haut de chaque objet)", [
+        ("leak_amount", u"Force des coulures", 0.0, 1.0, u"0 = pas de coulures."),
+        ("leak_length", u"Longueur", 0.02, 1.5, u"Longueur max, en fraction de la hauteur de l'objet."),
+        ("leak_density", u"Densité", 0.0, 1.0, u"Nombre de stries."),
+        ("leak_width", u"Largeur", 0.0, 2.0, u"Largeur des stries."),
+        ("leak_band", u"Bande sous le sommet", 0.0, 0.3, u"Zone saturée juste sous l'arête du haut."),
+        ("leak_grain", u"Grain", 0.0, 1.0, u"Bords rongés, aspect poreux."),
+        ("leak_tex_scale", u"Échelle texture", 0.1, 10.0, u"Taille de la texture de coulures (si utilisée)."),
+    ]),
+    (u"Matériau mouillé", [
+        ("darken", u"Couleur mouillée (x)", 0.1, 1.0, u"0.5 = deux fois plus sombre là où c'est mouillé."),
+        ("wet_rough", u"Roughness de l'eau", 0.0, 0.5, u"Roughness là où c'est mouillé."),
+        ("coat", u"Couche d'eau (coat)", 0.0, 1.0, u"Vernis d'eau par-dessus le matériau."),
+    ]),
+]
+
+
 def show():
     from jerem_toolbox.core.qt import QtCore, QtWidgets
     from jerem_toolbox.ui.widgets import ToolDialog, button, label, row
 
-    SLIDERS = [
-        # cle, libelle, min, max, aide
-        ("amount", u"Intensité de la pluie", 0.0, 1.0, u"Le bouton principal : 0 = sec, 1 = trempé."),
-        ("base", u"Humidité des murs", 0.0, 1.0, u"Mouillé partout, même sur les surfaces verticales."),
-        ("coverage", u"Couverture des flaques", 0.0, 1.0, u"Part du sol couverte de flaques."),
-        ("softness", u"Bord des flaques", 0.0, 1.0, u"0 = bord net, 1 = très diffus."),
-        ("size", u"Taille des flaques", 0.1, 10.0, u"Échelle du bruit (unités de scène x100)."),
-        ("ground_min", u"Seuil 'sol'", 0.0, 1.0, u"À partir de quelle pente une surface "
-                                                 u"reçoit des flaques (0 = même les murs)."),
-        ("darken", u"Couleur mouillée (x)", 0.1, 1.0, u"Multiplicateur de la basecolor mouillée. "
-                                                       u"0.5 = deux fois plus sombre."),
-        ("wet_rough", u"Roughness de l'eau", 0.0, 0.5, u"Roughness là où c'est mouillé."),
-        ("coat", u"Couche d'eau (coat)", 0.0, 1.0, u"Vernis d'eau par-dessus le matériau."),
-    ]
-
     class Wetness(ToolDialog):
         TOOL_ID = "wetness"
-        DEFAULT_SIZE = (460, 560)
+        DEFAULT_SIZE = (500, 820)
 
         def build(self, layout):
             self.controls = {}
             s = read_settings() if cmds.objExists(PREFIX + "amount") else dict(DEFAULTS)
+
+            self.per = QtWidgets.QComboBox()
+            self.per.addItem(u"Coulures depuis le haut de chaque élément sélectionné", "group")
+            self.per.addItem(u"Coulures depuis le haut de chaque mesh", "object")
+            self.per.addItem(u"Pas de coulures", None)
+            layout.addWidget(self.per)
+            self.tex = QtWidgets.QLineEdit()
+            self.tex.setPlaceholderText(u"Texture de coulures (optionnel) - vide = bruit procédural")
+            if cmds.objExists(PREFIX + "leakTexture"):
+                self.tex.setText(cmds.getAttr(PREFIX + "leakTexture.fileTextureName") or "")
+            layout.addLayout(row(self.tex, button(u"...", self._pick_tex, kind="flat"),
+                                 button(u"Appliquer", self._apply_tex, kind="flat",
+                                        tip=u"Change la source des stries sur le réseau existant.")))
             layout.addLayout(row(button(u"Mouiller la sélection", self._wet, kind="primary",
                                         tip=u"Ajoute la pluie aux shaders de l'asset sélectionné."),
                                  button(u"Sécher la sélection", lambda: self._dry(False),
                                         tip=u"Restaure exactement les shaders d'origine."),
                                  button(u"Tout sécher", lambda: self._dry(True), kind="danger")))
-            box = QtWidgets.QGroupBox(u"Réglages (en direct sur tous les shaders mouillés)")
-            g = QtWidgets.QGridLayout(box)
-            g.setColumnStretch(1, 1)
-            for r, (key, text, lo, hi, tip) in enumerate(SLIDERS):
-                lb = label(text, wrap=False)
-                lb.setToolTip(tip)
-                sl = QtWidgets.QSlider(QtCore.Qt.Horizontal)
-                sl.setRange(0, 1000)
-                sp = QtWidgets.QDoubleSpinBox()
-                sp.setRange(lo, hi)
-                sp.setDecimals(3)
-                sp.setSingleStep((hi - lo) / 100.0)
-                sp.setValue(min(max(s.get(key, DEFAULTS[key]), lo), hi))
-                sl.setValue(int((sp.value() - lo) / (hi - lo) * 1000))
-                sl.setToolTip(tip)
-                sl.valueChanged.connect(lambda v, sp=sp, lo=lo, hi=hi: sp.setValue(lo + (hi - lo) * v / 1000.0))
-                sp.valueChanged.connect(lambda v, sl=sl, lo=lo, hi=hi: (
-                    sl.blockSignals(True), sl.setValue(int((v - lo) / (hi - lo) * 1000)),
-                    sl.blockSignals(False), self._live()))
-                g.addWidget(lb, r, 0)
-                g.addWidget(sl, r, 1)
-                g.addWidget(sp, r, 2)
-                self.controls[key] = sp
-            layout.addWidget(box)
-            layout.addWidget(label(
-                u"Astuce : rends une région (IPR Arnold) en bougeant 'Intensité' pour régler "
-                u"le look. Les flaques sont en espace monde : elles restent continues d'un "
-                u"asset à l'autre.", "faint"))
-            layout.addLayout(row(button(u"Sélectionner les shaders mouillés", self._select_wet,
-                                        kind="flat"),
-                                 button(u"Valeurs par défaut", self._defaults, kind="flat"), None))
-            layout.addStretch(1)
+
+            scroll = QtWidgets.QScrollArea()
+            scroll.setWidgetResizable(True)
+            scroll.setFrameShape(QtWidgets.QFrame.NoFrame)
+            host = QtWidgets.QWidget()
+            v = QtWidgets.QVBoxLayout(host)
+            v.setContentsMargins(0, 0, 4, 0)
+            for title, sliders in SECTIONS:
+                box = QtWidgets.QGroupBox(title)
+                g = QtWidgets.QGridLayout(box)
+                g.setColumnStretch(1, 1)
+                for r, (key, text, lo, hi, tip) in enumerate(sliders):
+                    self._slider(g, r, key, text, lo, hi, tip, s)
+                v.addWidget(box)
+            scroll.setWidget(host)
+            layout.addWidget(scroll, 1)
+
+            prev = QtWidgets.QGroupBox(u"Voir le masque au rendu (IPR Arnold)")
+            ph = QtWidgets.QHBoxLayout(prev)
+            for txt, comp in ((u"Final", "final"), (u"Taches", "blotches"),
+                              (u"Flaques", "puddles"), (u"Coulures", "leaks")):
+                ph.addWidget(button(txt, lambda c=comp: self._preview(c), kind="flat"))
+            ph.addWidget(button(u"Retour shaders", lambda: self._preview(None), kind="primary"))
+            layout.addWidget(prev)
+            layout.addLayout(row(button(u"Coulures : recalculer les sommets", self._resource,
+                                        kind="flat", tip=u"À relancer si tu as déplacé ou "
+                                                         u"redimensionné les objets."),
+                                 button(u"Coulures : retirer", self._clear_leaks, kind="flat"),
+                                 button(u"Défauts", self._defaults, kind="flat")))
             self._refresh_status()
 
+        def _slider(self, g, r, key, text, lo, hi, tip, s):
+            lb = label(text, wrap=False)
+            lb.setToolTip(tip)
+            sl = QtWidgets.QSlider(QtCore.Qt.Horizontal)
+            sl.setRange(0, 1000)
+            sl.setToolTip(tip)
+            sp = QtWidgets.QDoubleSpinBox()
+            sp.setRange(lo, hi)
+            sp.setDecimals(3)
+            sp.setSingleStep((hi - lo) / 100.0)
+            sp.setValue(min(max(s.get(key, DEFAULTS[key]), lo), hi))
+            sl.setValue(int((sp.value() - lo) / (hi - lo) * 1000))
+            sl.valueChanged.connect(lambda val, sp=sp, lo=lo, hi=hi: sp.setValue(lo + (hi - lo) * val / 1000.0))
+            sp.valueChanged.connect(lambda val, sl=sl, lo=lo, hi=hi: (
+                sl.blockSignals(True), sl.setValue(int((val - lo) / (hi - lo) * 1000)),
+                sl.blockSignals(False), self._live()))
+            g.addWidget(lb, r, 0)
+            g.addWidget(sl, r, 1)
+            g.addWidget(sp, r, 2)
+            self.controls[key] = sp
+
         def settings(self):
-            s = {k: sp.value() for k, sp in self.controls.items()}
-            s["ground_max"] = min(1.0, s["ground_min"] + 0.5)
-            return s
+            return {k: sp.value() for k, sp in self.controls.items()}
 
         def _live(self):
             apply_settings(self.settings())
 
+        def _pick_tex(self):
+            p = cmds.fileDialog2(fileMode=1, caption=u"Texture de coulures (noir = mouillé)",
+                                 fileFilter="Images (*.png *.jpg *.jpeg *.exr *.tif *.tiff *.tx *.webp)")
+            if p:
+                self.tex.setText(p[0])
+
+        def _apply_tex(self):
+            set_leak_texture(self.tex.text().strip())
+            self.status(u"Source des coulures : %s" % (self.tex.text().strip() or u"bruit procédural"), "ok")
+
         def _wet(self):
-            wet_selection(self.settings())
+            wet_selection(self.settings(), self.tex.text().strip(), self.per.currentData())
             self._refresh_status()
 
         def _dry(self, all_scene):
             dry_selection(all_scene)
             self._refresh_status()
 
-        def _select_wet(self):
-            sh = wet_shaders()
-            if sh:
-                cmds.select(sh, replace=True)
-            self._refresh_status()
+        def _preview(self, comp):
+            n = preview_mask(comp)
+            if comp:
+                self.status(u"Aperçu '%s' sur %d shading group(s). Lance l'IPR Arnold. "
+                            u"[Retour shaders] pour revenir." % (comp, n), "warn")
+            else:
+                self.status(u"Shaders d'origine rebranchés.", "ok")
+
+        def _resource(self):
+            n = set_leak_source(None, self.per.currentData() or "group")
+            self.status(u"Sommets recalculés sur %d shape(s)." % n, "ok")
+
+        def _clear_leaks(self):
+            n = clear_leak_source()
+            self.status(u"Coulures retirées (%d attribut(s))." % n, "ok")
 
         def _defaults(self):
             for k, sp in self.controls.items():

@@ -3,7 +3,10 @@
 Format : [version] - date. Sections : Ajouté / Modifié / Corrigé / Retiré.
 Versionnement : voir docs/CONVENTIONS.md.
 
-## [1.0.0] - 2026-11-30
+## [0.1.0] - 2026-11-30
+
+Première version publiée (numérotée 1.0.0 dans le tout premier commit, renumérotée 0.1.0 :
+la toolbox n'a pas encore tourné en production).
 
 Refonte complète : l'ancienne MyToolbox v0.8.5 et les scripts de `hello*.txt` sont réunis
 dans une seule toolbox Maya. Le détail des décisions est dans `docs/INVENTAIRE.md`.
@@ -26,8 +29,11 @@ dans une seule toolbox Maya. Le détail des décisions est dans `docs/INVENTAIRE
   instances, sélection par nom / shader / meshes identiques.
 - **Checklists** : modèles (Réception de scène, Livraison set dress, Avant rendu, Publish
   asset), points auto-vérifiés via le Scene Doctor, sauvegarde dans la scène ou en perso.
-- **Wetness (pluie)** : couche mouillée automatique et réversible sur les aiStandardSurface
-  (couleur, roughness, coat, flaques au sol en espace monde), réglages en direct.
+- **Wetness (pluie & coulures)** : couche mouillée automatique et réversible sur les
+  aiStandardSurface (couleur, roughness, coat). Masque 100 % noeuds natifs : taches façon
+  marbre (aiNoise + distorsion), flaques au sol, coulures depuis le haut de chaque objet
+  (bruit étiré ou texture de coulures en aiTriplanar), aperçu du masque dans l'IPR.
+- `dev/preview_wetness.py` : aperçu du masque hors Maya (docs/img/wetness_masks.png).
 - **Light Tools** : exposure en stops, intensité, light groups AOV, area lights -> planes.
 - **Scene Setup** : presets JSON (Shot VFX, Set Dress, ToDelete) et presets perso.
 - Actions rapides : History, Freeze, Pivot centre, Pivot bas, Noms propres, Isoler, Save +1, Dossier.

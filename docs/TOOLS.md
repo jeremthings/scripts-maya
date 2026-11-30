@@ -1,4 +1,4 @@
-# Jerem Toolbox - les outils (v1.0.0)
+# Jerem Toolbox - les outils (v0.1.0)
 
 > Fichier généré par `dev/gen_docs.py` depuis `jerem_toolbox/registry.py`. Ne pas éditer à la main.
 
@@ -28,7 +28,7 @@ Chaque fiche répond à trois questions : **ce que ça fait**, **quand l'utilise
   - [Texture & Colorspace Manager](#texture-manager) - Tableau de tous les file nodes : chemin, fichier manquant, colorspace, UDIM, filtre. Correction en lot + repath.
   - [Roughness Gamma](#roughness-gamma) - Monte / baisse la roughness des shaders sélectionnés en un clic (gamma de l'aiColorCorrect).
   - [Shader Split Preview](#shader-preview) - Couleur aléatoire par shading group pour voir le découpage des matériaux, puis restauration exacte.
-  - [Wetness (pluie)](#wetness) - Ajoute de la pluie sur les shaders d'un asset : couleur assombrie, roughness d'eau, couche d'eau, flaques au sol. Réversible.
+  - [Wetness (pluie & coulures)](#wetness) - Pluie automatique sur les shaders d'un asset : taches d'humidité façon marbre, flaques au sol, coulures depuis le haut des objets. 100 % noeuds natifs, réversible.
   - [TX Converter](#tx-converter) - Convertit les textures d'un dossier en .tx Arnold (maketx), avec le bon colorspace et le nom attendu par Arnold.
 - **Lighting** - Poser, disperser et régler les lights rapidement.
   - [Light Scatter](#light-scatter) - Disperse des lights Arnold sur des meshes (centre, surface, vertices) avec couleurs en température, dégradé ou palette.
@@ -281,22 +281,23 @@ Couleur aléatoire par shading group pour voir le découpage des matériaux, pui
 
 <a id="wetness"></a>
 
-### <img src="../jerem_toolbox/resources/icons/wetness.png" width="22"> Wetness (pluie)
+### <img src="../jerem_toolbox/resources/icons/wetness.png" width="22"> Wetness (pluie & coulures)
 
-Ajoute de la pluie sur les shaders d'un asset : couleur assombrie, roughness d'eau, couche d'eau, flaques au sol. Réversible.
+Pluie automatique sur les shaders d'un asset : taches d'humidité façon marbre, flaques au sol, coulures depuis le haut des objets. 100 % noeuds natifs, réversible.
 
 - **Niveau** : 🟠 Modifie la scène - Ctrl+Z annule tout le clic
-- **Quand l'utiliser** : Plan de pluie, sol mouillé après l'averse, look 'nuit humide' sur un set.
+- **Quand l'utiliser** : Plan de pluie, façades qui ont pris l'eau, coulures sous les corniches et fenêtres, sol mouillé après l'averse, look 'nuit humide'.
 - **Comment** :
 
-  1. Sélectionne l'asset (ou le set entier).  
-  2. [Mouiller la sélection] : chaque aiStandardSurface reçoit la couche mouillée, pilotée par un masque commun.  
-  3. Règle en direct : intensité, humidité des murs, couverture et taille des flaques, couleur mouillée, roughness de l'eau.  
-  4. [Sécher] remet les shaders exactement comme avant.  
+  1. Sélectionne l'asset (ou le set entier) et choisis d'où partent les coulures (haut de chaque élément sélectionné, ou de chaque mesh).  
+  2. Optionnel : une texture de coulures (noir = mouillé) à la place du bruit.  
+  3. [Mouiller la sélection] : chaque aiStandardSurface reçoit la couche mouillée (couleur assombrie, roughness d'eau, coat), pilotée par un masque commun.  
+  4. Règle en direct : taches, flaques, coulures (longueur, densité, largeur, grain).  
+  5. [Voir le masque] Final / Taches / Flaques / Coulures dans l'IPR, puis [Retour shaders]. [Sécher] remet tout exactement comme avant.  
 
-> **À savoir** : Les flaques sont en espace monde (continues d'un asset à l'autre) et ne touchent que les surfaces tournées vers le ciel. Un shader qui utilise déjà le coat garde son coat (seules couleur et roughness sont mouillées).
+> **À savoir** : Les coulures lisent la hauteur de chaque objet (attributs mtoa_constant_jtbTop / jtbHeight posés sur les shapes) : si tu déplaces un objet, clique [Coulures : recalculer les sommets]. Taches et flaques sont en espace monde, continues d'un asset à l'autre. Un shader qui utilise déjà le coat garde son coat.
 
-<sub>Module `jerem_toolbox.tools.shading.wetness.show` · origine : Nouvel outil (demande Jérémie)</sub>
+<sub>Module `jerem_toolbox.tools.shading.wetness.show` · origine : Nouvel outil (demande Jérémie), aperçu du masque : dev/preview_wetness.py</sub>
 
 <a id="tx-converter"></a>
 

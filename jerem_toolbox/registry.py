@@ -253,23 +253,28 @@ TOOLS = [
          notes=u"Ne touche ni aux noms ni aux assignations : branche juste un lambert temporaire.",
          origin=u"bms_random_sg_colors v1.0 (hello2)",
          keywords="random couleur sg shading group preview decoupage"),
-    Tool("wetness", "Wetness (pluie)", "shading",
+    Tool("wetness", "Wetness (pluie & coulures)", "shading",
          T + "shading.wetness", "show", "wetness",
-         short=u"Ajoute de la pluie sur les shaders d'un asset : couleur assombrie, "
-               u"roughness d'eau, couche d'eau, flaques au sol. Réversible.",
-         when=u"Plan de pluie, sol mouillé après l'averse, look 'nuit humide' sur un set.",
-         how=u"1. Sélectionne l'asset (ou le set entier).\n"
-             u"2. [Mouiller la sélection] : chaque aiStandardSurface reçoit la couche "
-             u"mouillée, pilotée par un masque commun.\n"
-             u"3. Règle en direct : intensité, humidité des murs, couverture et taille "
-             u"des flaques, couleur mouillée, roughness de l'eau.\n"
-             u"4. [Sécher] remet les shaders exactement comme avant.",
+         short=u"Pluie automatique sur les shaders d'un asset : taches d'humidité façon "
+               u"marbre, flaques au sol, coulures depuis le haut des objets. 100 % noeuds "
+               u"natifs, réversible.",
+         when=u"Plan de pluie, façades qui ont pris l'eau, coulures sous les corniches et "
+              u"fenêtres, sol mouillé après l'averse, look 'nuit humide'.",
+         how=u"1. Sélectionne l'asset (ou le set entier) et choisis d'où partent les "
+             u"coulures (haut de chaque élément sélectionné, ou de chaque mesh).\n"
+             u"2. Optionnel : une texture de coulures (noir = mouillé) à la place du bruit.\n"
+             u"3. [Mouiller la sélection] : chaque aiStandardSurface reçoit la couche mouillée "
+             u"(couleur assombrie, roughness d'eau, coat), pilotée par un masque commun.\n"
+             u"4. Règle en direct : taches, flaques, coulures (longueur, densité, largeur, grain).\n"
+             u"5. [Voir le masque] Final / Taches / Flaques / Coulures dans l'IPR, puis "
+             u"[Retour shaders]. [Sécher] remet tout exactement comme avant.",
          level="edit",
-         notes=u"Les flaques sont en espace monde (continues d'un asset à l'autre) et "
-               u"ne touchent que les surfaces tournées vers le ciel. Un shader qui utilise "
-               u"déjà le coat garde son coat (seules couleur et roughness sont mouillées).",
-         origin=u"Nouvel outil (demande Jérémie)",
-         keywords="pluie rain wet mouille flaque puddle humide eau"),
+         notes=u"Les coulures lisent la hauteur de chaque objet (attributs mtoa_constant_jtbTop "
+               u"/ jtbHeight posés sur les shapes) : si tu déplaces un objet, clique "
+               u"[Coulures : recalculer les sommets]. Taches et flaques sont en espace monde, "
+               u"continues d'un asset à l'autre. Un shader qui utilise déjà le coat garde son coat.",
+         origin=u"Nouvel outil (demande Jérémie), aperçu du masque : dev/preview_wetness.py",
+         keywords="pluie rain wet mouille flaque puddle humide eau coulure leak drip streak taches"),
     Tool("tx_converter", "TX Converter", "shading",
          T + "shading.tx_converter", "launch", "tx_converter",
          short=u"Convertit les textures d'un dossier en .tx Arnold (maketx), "
