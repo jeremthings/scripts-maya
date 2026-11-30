@@ -260,18 +260,42 @@ def cumulative_offset(axis="X", step=1.0, rotate_step=0.0):
 
 
 # =========================================================================== instances
+def uv_hash(us, vs, decimals=4):
+    """Empreinte des UV (ordre des indices, arrondies) : deux vraies copies ont la meme."""
+    import hashlib
+    h = hashlib.md5()
+    for u, v in zip(us, vs):
+        h.update(("%.*f,%.*f;" % (decimals, u, decimals, v)).encode("ascii"))
+    return "%d:%s" % (len(us), h.hexdigest()[:16])
+
+
+def mesh_key(shape):
+    """(vertices, faces, empreinte UV du set courant) d'une shape."""
+    import maya.api.OpenMaya as om2
+    sl = om2.MSelectionList()
+    sl.add(shape)
+    fn = om2.MFnMesh(sl.getDagPath(0))
+    try:
+        us, vs = fn.getUVs()
+    except RuntimeError:
+        us, vs = [], []
+    return fn.numVertices, fn.numPolygons, uv_hash(us, vs)
+
+
 def instance_signature(node):
-    """Empreinte d'un asset : topologie de chaque mesh, shaders, nombre de sous-objets.
+    """Empreinte d'un asset : topologie et UV de chaque mesh, shaders, nombre de sous-objets.
 
     Deux objets de meme empreinte peuvent etre remplaces l'un par l'autre sans rien
-    perdre. Les shaders comptent aussi les assignations par face.
+    perdre. Les shaders comptent aussi les assignations par face. Les UV comptent (v0.6) :
+    une copie re-depliee n'est plus prise pour le master (sa texture changerait).
     """
     shapes = sorted(mesh_shapes(node))
-    topo = tuple(sorted((cmds.polyEvaluate(s, vertex=True), cmds.polyEvaluate(s, face=True))
-                        for s in shapes))
+    keys = [mesh_key(s) for s in shapes]
+    topo = tuple(sorted(k[:2] for k in keys))
+    uvs = tuple(sorted(k[2] for k in keys))
     sgs = tuple(sorted(set(cmds.listConnections(shapes, type="shadingEngine") or []))) if shapes else ()
     kids = len(cmds.listRelatives(node, allDescendents=True, type="transform") or [])
-    return topo, sgs, kids
+    return topo, sgs, kids, uvs
 
 
 def _why_different(a, b):
@@ -279,6 +303,8 @@ def _why_different(a, b):
         return u"géométrie différente"
     if a[1] != b[1]:
         return u"shader différent (%s)" % (", ".join(b[1]) or u"aucun shader")
+    if len(a) > 3 and a[3] != b[3]:
+        return u"UV différentes (même géométrie, dépliage différent)"
     return u"hiérarchie différente"
 
 
@@ -353,18 +379,19 @@ def select_by_shader():
     return members
 
 
-def select_identical_meshes():
-    """Meshes avec le meme nombre de vertices / faces que la selection (copies)."""
+def select_identical_meshes(same_uvs=True):
+    """Copies de la selection : meme nombre de vertices / faces, et memes UV (same_uvs)."""
     sel = selected_transforms()
     if not sel:
         return []
+    size = (lambda k: k) if same_uvs else (lambda k: k[:2])
     keys = set()
     for s in sel:
         for sh in mesh_shapes(s):
-            keys.add((cmds.polyEvaluate(sh, vertex=True), cmds.polyEvaluate(sh, face=True)))
+            keys.add(size(mesh_key(sh)))
     out = []
     for sh in cmds.ls(type="mesh", long=True, noIntermediate=True) or []:
-        if (cmds.polyEvaluate(sh, vertex=True), cmds.polyEvaluate(sh, face=True)) in keys:
+        if size(mesh_key(sh)) in keys:
             t = cmds.listRelatives(sh, parent=True, fullPath=True)
             if t and t[0] not in out:
                 out.append(t[0])
@@ -542,7 +569,9 @@ def show():
             v.addLayout(grid_buttons([
                 (u"Même shader", select_by_shader, u"Tous les objets qui partagent les shaders de la sélection."),
                 (u"Meshes identiques", select_identical_meshes,
-                 u"Même nombre de vertices et de faces : retrouve toutes les copies d'un asset."),
+                 u"Mêmes vertices, faces ET UV : retrouve les vraies copies d'un asset."),
+                (u"Même géométrie (UV libres)", lambda: select_identical_meshes(False),
+                 u"Même nombre de vertices et de faces, même si les UV diffèrent."),
                 (u"Meshes du groupe", select_meshes_in_hierarchy,
                  u"Tous les meshes sous les groupes sélectionnés."),
             ]))

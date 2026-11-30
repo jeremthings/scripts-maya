@@ -260,6 +260,34 @@ try:
 except ValueError:
     pass
 
+# 4h. Ingest par lot / choix du modele, empreinte UV des instances
+from jerem_toolbox.tools.pipeline import ingest as ING  # noqa: E402
+_tmp = tempfile.mkdtemp(prefix="jtb_batch_")
+for _rel in ("a_chair.fbx", "b_table/table.obj", "b_table/textures/t_d.png", "c_lamp.zip",
+             "c_lamp/lamp.fbx", "d_notes/readme.txt", "e_rock.fbm/x.png", "_old/old.fbx"):
+    _p = os.path.join(_tmp, _rel)
+    if not os.path.isdir(os.path.dirname(_p)):
+        os.makedirs(os.path.dirname(_p))
+    if _rel.endswith(".zip"):
+        with zipfile.ZipFile(_p, "w") as _z:
+            _z.writestr("lamp.fbx", "x")
+    else:
+        io.open(_p, "w").write(u"x")
+_names = [os.path.basename(x) for x in ING.batch_sources(_tmp)]
+check(_names == ["a_chair.fbx", "b_table", "c_lamp.zip"], "ingest par lot : %r" % _names)
+_multi = os.path.join(_tmp, "multi")
+os.makedirs(_multi)
+for _f, _size in (("hero.fbx", 300), ("hero_LOD1.fbx", 100), ("hero.obj", 50)):
+    io.open(os.path.join(_multi, _f), "w").write(u"x" * _size)
+_root, _models = ING.importable_models(_multi)
+check([os.path.basename(m) for m in _models] == ["hero.fbx", "hero_LOD1.fbx", "hero.obj"],
+      "ingest : modeles proposes %r" % _models)
+_m, _r, _o = ING.resolve_source(_multi, os.path.join(_multi, "hero_LOD1.fbx"))
+check(os.path.basename(_m) == "hero_LOD1.fbx", "ingest : modele choisi respecte")
+from jerem_toolbox.tools.setdress import transform_tools as TT  # noqa: E402
+check(TT.uv_hash([0.1, 0.5], [0.2, 0.7]) == TT.uv_hash([0.10001, 0.5], [0.2, 0.69999]), "uv hash arrondi")
+check(TT.uv_hash([0.1, 0.5], [0.2, 0.7]) != TT.uv_hash([0.5, 0.1], [0.7, 0.2]), "uv hash ordre")
+
 # 5. depot public : aucun chemin studio / donnee perso
 import re  # noqa: E402
 FORBIDDEN = re.compile(r"(/s/prods|[A-Z]:[\\/]+VFXBOX|vfxbox/tmp|Dams_joe|sgtk|@gmail\.com)", re.I)

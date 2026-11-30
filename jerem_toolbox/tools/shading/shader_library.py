@@ -259,8 +259,33 @@ def _main_material(nodes):
     return mats[0] if mats else None
 
 
+def selection_shading_groups():
+    """Shading groups de la selection (objets, faces, shaders ou SG), sans ceux par defaut."""
+    out = []
+    for s in cmds.ls(selection=True, long=True) or []:
+        node = s.split(".")[0]
+        if cmds.nodeType(node) == "shadingEngine":
+            sgs = [node]
+        elif cmds.ls(node, materials=True):
+            sgs = cmds.listConnections(node + ".outColor", type="shadingEngine") or []
+        else:
+            shapes = mesh_shapes(node) if cmds.nodeType(node) != "mesh" else [node]
+            sgs = cmds.listConnections(shapes, type="shadingEngine") or []
+        for sg in sgs:
+            if sg not in out and sg not in ("initialShadingGroup", "initialParticleSE"):
+                out.append(sg)
+    return out
+
+
 def import_entry(entry, assign=False):
-    """Importe une entree. Retourne (materiau, rapport[str])."""
+    """Importe une entree. Retourne (materiau, rapport[str]).
+
+    assign : False | True (assigner a la selection) | "replace" (remplacer le shader de la
+    selection : le nouveau est branche sur ses shading groups, toutes les assignations restent).
+    """
+    old_sgs = selection_shading_groups() if assign == "replace" else []
+    if assign == "replace" and not old_sgs:
+        return None, [u"Sélectionne un objet (ou un shader) qui a déjà un shader à remplacer."]
     with io.open(entry["ma"], encoding="utf-8", errors="replace") as fh:
         clean, rep = sanitize_ma(fh.read(), anonymize_paths=False)
     tmp = os.path.join(tempfile.mkdtemp(prefix="jtb_shlib_"), entry["name"] + ".ma")
@@ -295,7 +320,19 @@ def import_entry(entry, assign=False):
         if n_cs:
             report.append(u"Colorspaces adaptés à la config de la scène : %d" % n_cs)
         report.append(u"Textures : %d retrouvée(s), %d introuvable(s)" % (found, missing))
-        if assign and mat:
+        if assign == "replace" and mat:
+            own = cmds.listConnections(mat + ".outColor", type="shadingEngine") or []
+            olds = []
+            for sg in old_sgs:
+                olds += cmds.listConnections(sg + ".surfaceShader", source=True, destination=False) or []
+                cmds.connectAttr(mat + ".outColor", sg + ".surfaceShader", force=True)
+            for sg in own:                                  # SG importe devenu inutile
+                if sg not in old_sgs and not cmds.sets(sg, query=True):
+                    cmds.delete(sg)
+            report.append(u"Remplacé dans %d shading group(s) (%s) : assignations gardées. "
+                          u"Ancien shader gardé, débranché (Scene Doctor > Shaders inutilisés "
+                          u"pour le supprimer)." % (len(old_sgs), ", ".join(sorted(set(olds)))))
+        elif assign and mat:
             sgs = cmds.listConnections(mat + ".outColor", type="shadingEngine") or []
             if sgs:
                 sg = sgs[0]
@@ -389,7 +426,11 @@ def show():
             rv.addWidget(self.info, 1)
             rv.addLayout(row(button(u"Importer", lambda: self._import(False), kind="primary",
                                     tip=u"Double-clic sur un shader = importer."),
-                             button(u"Importer + assigner à la sélection", lambda: self._import(True))))
+                             button(u"Importer + assigner", lambda: self._import(True),
+                                    tip=u"Assigne le shader importé aux objets sélectionnés.")))
+            rv.addWidget(button(u"⇄  Remplacer le shader de la sélection", lambda: self._import("replace"),
+                                tip=u"Le shader de l'objet sélectionné est remplacé PARTOUT où il est "
+                                    u"utilisé, assignations par face comprises. Un seul Ctrl+Z."))
             split.addWidget(right)
             split.setSizes([300, 440])
             layout.addWidget(split, 1)

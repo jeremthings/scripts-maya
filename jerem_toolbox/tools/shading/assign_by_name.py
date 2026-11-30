@@ -105,12 +105,13 @@ def show():
         DEFAULT_SIZE = (640, 540)
 
         def build(self, layout):
-            tabs = QtWidgets.QTabWidget()
+            tabs = self.tabs = QtWidgets.QTabWidget()
             layout.addWidget(tabs, 1)
             tabs.addTab(self._tab_name(), u"Par nom de mesh")
             tabs.addTab(self._tab_udim(), u"Par tuile UDIM")
             tabs.setCurrentIndex(int(prefs.get("smart_assign_tab", 0) or 0))
             tabs.currentChanged.connect(lambda i: prefs.set("smart_assign_tab", i))
+            self.setAcceptDrops(True)       # glisser un dossier (ou une texture) de l'explorateur
             self.refresh()
 
         # ------------------------------------------------------ par nom
@@ -165,7 +166,7 @@ def show():
                               u"reçoivent Nom_1002_MAT, avec ses textures et les bons colorspaces.",
                               "faint"))
             self.folder = QtWidgets.QLineEdit(prefs.get("smart_assign_udim_dir", "") or "")
-            self.folder.setPlaceholderText(u"Dossier des textures UDIM (Nom_BaseColor.1001.png...)")
+            self.folder.setPlaceholderText(u"Dossier des textures UDIM : glisse-le ici depuis l'explorateur")
             self.folder.editingFinished.connect(self._scan)
             v.addLayout(row(self.folder, button(u"...", self._browse, tip=u"Choisir le dossier")))
             self.base = QtWidgets.QLineEdit()
@@ -185,6 +186,33 @@ def show():
                                              u"shaders de tuile devenus inutiles.")))
             self._scan()
             return w
+
+        # glisser-deposer : un dossier, ou une texture (= son dossier), n'importe ou sur la fenetre
+        def _dropped_folder(self, event):
+            import os
+            md = event.mimeData()
+            if not md.hasUrls():
+                return None
+            for url in md.urls():
+                path = url.toLocalFile()
+                if os.path.isdir(path):
+                    return path
+                if os.path.isfile(path):
+                    return os.path.dirname(path)
+            return None
+
+        def dragEnterEvent(self, event):
+            if self._dropped_folder(event):
+                event.acceptProposedAction()
+
+        def dropEvent(self, event):
+            folder = self._dropped_folder(event)
+            if folder:
+                self.tabs.setCurrentIndex(1)
+                self.folder.setText(folder.replace("\\", "/"))
+                self._scan()
+                event.acceptProposedAction()
+                self.status(u"Dossier déposé : sélectionne le mesh, puis ASSIGNER PAR TUILE.", "ok")
 
         def _browse(self):
             d = QtWidgets.QFileDialog.getExistingDirectory(self, u"Dossier des textures UDIM",

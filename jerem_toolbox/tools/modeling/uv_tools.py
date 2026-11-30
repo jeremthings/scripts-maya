@@ -494,14 +494,29 @@ def show():
             self.pattern.currentIndexChanged.connect(lambda *_: set_checker(self.pattern.currentData()))
             self.repeat = QtWidgets.QDoubleSpinBox()
             self.repeat.setRange(0.1, 64)
-            self.repeat.setValue(4.0)
-            self.repeat.valueChanged.connect(lambda v: set_checker(None, v))
+            self.repeat.setValue(float(prefs.get("uv_checker_repeat", 4.0) or 4.0))
+            self.repeat.valueChanged.connect(lambda v: (set_checker(None, v), prefs.set("uv_checker_repeat", v)))
+            idx = self.pattern.findData(prefs.get("uv_checker_pattern", ""))
+            if idx >= 0:
+                self.pattern.blockSignals(True)
+                self.pattern.setCurrentIndex(idx)
+                self.pattern.blockSignals(False)
+            self.pattern.currentIndexChanged.connect(
+                lambda *_: prefs.set("uv_checker_pattern", self.pattern.currentData()))
             bv.addLayout(row(self.pattern, label(u"Répétition", "dim", False), self.repeat))
             bv.addLayout(row(button(u"Appliquer", lambda: self._do(lambda: apply_checker(
                                 self.pattern.currentData(), self.repeat.value())), kind="primary"),
                              button(u"Suivant", self._next, kind="flat", tip=u"Motif suivant (8 livrés)."),
                              button(u"Texture perso...", self._custom, kind="flat"),
                              button(u"Retirer", lambda: self._do(remove_checker), kind="flat")))
+            self.auto_on = QtWidgets.QCheckBox(u"Poser le damier à l'ouverture (sur la sélection)")
+            self.auto_on.setChecked(bool(prefs.get("uv_checker_auto", False)))
+            self.auto_on.toggled.connect(lambda v: prefs.set("uv_checker_auto", bool(v)))
+            self.auto_off = QtWidgets.QCheckBox(u"Retirer le damier en fermant la fenêtre")
+            self.auto_off.setChecked(bool(prefs.get("uv_checker_auto_off", False)))
+            self.auto_off.toggled.connect(lambda v: prefs.set("uv_checker_auto_off", bool(v)))
+            bv.addWidget(self.auto_on)
+            bv.addWidget(self.auto_off)
             layout.addWidget(box)
 
             tbox = QtWidgets.QGroupBox(u"Transfert d'UV (pilote = 1er sélectionné)")
@@ -517,6 +532,17 @@ def show():
                 self.space.currentData(), self.hist.isChecked())), kind="primary"))
             layout.addWidget(tbox)
             layout.addStretch(1)
+            if self.auto_on.isChecked() and cmds.ls(selection=True):
+                QtCore.QTimer.singleShot(0, lambda: self._do(lambda: apply_checker(
+                    self.pattern.currentData(), self.repeat.value())))
+
+        def closeEvent(self, e):
+            if self.auto_off.isChecked():
+                try:
+                    remove_checker()
+                except Exception as ex:  # noqa - ne jamais bloquer la fermeture
+                    print("[%s] %s" % (TOOL, ex))
+            super(UVStraighten, self).closeEvent(e)
 
         def _dir(self):
             d = "horizontal" if self.h.isChecked() else "vertical"

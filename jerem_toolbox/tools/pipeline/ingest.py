@@ -102,8 +102,11 @@ def find_models(folder, max_depth=4):
     return found
 
 
-def resolve_source(path):
-    """(fichier_modele, dossier_racine, [autres modeles]) a partir d'un fichier / zip / dossier."""
+def resolve_source(path, model=None):
+    """(fichier_modele, dossier_racine, [autres modeles]) a partir d'un fichier / zip / dossier.
+
+    model : un des modeles trouves, choisi par l'artiste (sinon le plus probable).
+    """
     path = path.strip().strip('"')
     if not path or not os.path.exists(path):
         raise ValueError(u"Fichier ou dossier introuvable : %s" % path)
@@ -114,8 +117,67 @@ def resolve_source(path):
         models = find_models(root)
         if not models:
             raise ValueError(u"Aucun modèle 3D trouvé dans %s" % root)
+        if model:
+            hit = [m for m in models if os.path.normcase(os.path.normpath(m)) ==
+                   os.path.normcase(os.path.normpath(model))]
+            if not hit:
+                raise ValueError(u"Modèle introuvable dans la source : %s" % model)
+            return hit[0], root, models
         return models[0], root, models
     return path, os.path.dirname(path), [path]
+
+
+def importable_models(path):
+    """(racine, [modeles importables]) d'une source : pour proposer un choix quand il y en a plusieurs."""
+    _m, root, models = resolve_source(path)
+    return root, [m for m in models if os.path.splitext(m)[1].lower() in MODEL_EXT]
+
+
+def batch_sources(folder):
+    """Un asset par entree du dossier : chaque .zip, chaque modele 3D, chaque sous-dossier qui
+    contient un modele. Trie par nom."""
+    out = []
+    for name in sorted(os.listdir(folder), key=lambda n: n.lower()):
+        p = os.path.join(folder, name)
+        ext = os.path.splitext(name)[1].lower()
+        if os.path.isfile(p) and (ext == ".zip" or ext in MODEL_EXT):
+            out.append(p)
+        elif os.path.isdir(p) and not name.startswith((".", "_")) and not name.lower().endswith(".fbm"):
+            if os.path.isfile(p + ".zip"):
+                continue                                  # dossier d'extraction d'un zip deja liste
+            if [m for m in find_models(p) if os.path.splitext(m)[1].lower() in MODEL_EXT]:
+                out.append(p)
+    return out
+
+
+def ingest_batch(sources, options=None, on_item=None):
+    """Ingest de plusieurs assets, ranges cote a cote sur X. Un seul Ctrl+Z pour tout.
+
+    sources : chemins, ou (chemin, modele) pour un modele precis d'une source.
+    Retourne [(source, groupe ou None, lignes)].
+    """
+    o = dict(options or {})
+    o.pop("review", None)                                 # pas de tableau par asset en lot
+    results = []
+    cursor = 0.0
+    with undo_chunk("ingestBatch"):
+        for i, src in enumerate(sources):
+            path, model = src if isinstance(src, (tuple, list)) else (src, None)
+            try:
+                grp, rep = ingest(path, dict(o, model=model) if model else o)
+                bb = cmds.exactWorldBoundingBox(grp)
+                width = bb[3] - bb[0]
+                cmds.move(cursor - bb[0], 0, 0, grp, relative=True, worldSpace=True)
+                cursor += width + max(width * 0.2, 1.0)
+                results.append((src, grp, rep))
+            except Exception as e:  # noqa - un asset casse ne bloque pas le lot
+                results.append((src, None, [u"ERREUR : %s" % e]))
+            if on_item:
+                on_item(i, len(sources), results[-1])
+    grps = [r[1] for r in results if r[1] and cmds.objExists(r[1])]
+    if grps:
+        cmds.select(grps, replace=True)
+    return results
 
 
 def texture_index(roots, limit=MAX_TEXTURE_FILES):
@@ -526,7 +588,7 @@ def ingest(path, options=None):
              to_origin=True, textures=True, shaders=True, keep_old=False)
     o.update(options or {})
     report = []
-    model, root, others = resolve_source(path)
+    model, root, others = resolve_source(path, o.get("model"))
     ext = os.path.splitext(model)[1].lower()
     name = asset_name(model)
     ns = "ING_" + name
@@ -750,7 +812,8 @@ def show():
                      ("shaders", u"Convertir en aiStandardSurface", True),
                      ("keep_old", u"Garder les anciens matériaux", False),
                      ("review", u"Vérifier les correspondances avant de convertir", False),
-                     ("export", u"Exporter l'asset en .ma + vignette", False)]
+                     ("export", u"Exporter l'asset en .ma + vignette", False),
+                     ("batch", u"PAR LOT : chaque zip / dossier / fichier du dossier = un asset", False)]
             for i, (k, text, val) in enumerate(items):
                 cb = QtWidgets.QCheckBox(text)
                 cb.setChecked(val)
@@ -761,15 +824,20 @@ def show():
                 self.scale.addItem(t, v)
             self.scale.setToolTip(u"Auto : un asset de moins de 5 unités venant d'un FBX/OBJ "
                                   u"est considéré en mètres (x100).")
-            g.addWidget(label(u"Échelle", wrap=False), 5, 0)
-            g.addWidget(self.scale, 5, 1)
+            self.opts["batch"].setToolTip(u"Glisse un DOSSIER qui contient plusieurs assets (zips, "
+                                          u"fichiers ou sous-dossiers) : tout est ingéré et rangé côte "
+                                          u"à côte. Un seul Ctrl+Z.")
+            g.addWidget(label(u"Échelle", wrap=False), 6, 0)
+            g.addWidget(self.scale, 6, 1)
             from jerem_toolbox.core import prefs as _prefs
             self.export_dir = QtWidgets.QLineEdit(_prefs.get("ingest_export_dir", "") or "")
             self.export_dir.setPlaceholderText(u"Dossier d'export des assets (.ma + vignette)")
-            g.addWidget(self.export_dir, 6, 0)
-            g.addWidget(button(u"...", self._pick_export, kind="flat"), 6, 1)
+            g.addWidget(self.export_dir, 7, 0)
+            g.addWidget(button(u"...", self._pick_export, kind="flat"), 7, 1)
             layout.addWidget(box)
-            layout.addWidget(button(u"Ingest", self._run, kind="primary"))
+            from jerem_toolbox.ui.widgets import big_button
+            layout.addWidget(big_button(u"INGEST", self._run,
+                                        tip=u"Un seul Ctrl+Z annule tout l'import."))
             self.report = QtWidgets.QTextBrowser()
             self.report.setStyleSheet("QTextBrowser{background:#262626;border:1px solid #4A4A4A;"
                                       "border-radius:4px;padding:6px;font-family:Consolas,monospace;}")
@@ -784,7 +852,15 @@ def show():
         def dropEvent(self, e):
             urls = e.mimeData().urls()
             if urls:
-                self.path.setText(urls[0].toLocalFile())
+                p = urls[0].toLocalFile()
+                self.path.setText(p)
+                import os as _os
+                if _os.path.isdir(p):
+                    n = len(batch_sources(p))
+                    if n > 1:
+                        self.opts["batch"].setChecked(True)
+                        self.status(u"Dossier avec %d assets : mode PAR LOT coché (décoche pour un seul "
+                                    u"asset)." % n, "info")
 
         def _pick_file(self):
             p = cmds.fileDialog2(fileMode=1, caption=u"Asset à ingérer",
@@ -802,20 +878,88 @@ def show():
             if p:
                 self.export_dir.setText(p[0])
 
-        def _run(self):
+        def _options(self):
             o = {k: cb.isChecked() for k, cb in self.opts.items()}
             o["scale"] = self.scale.currentData()
             if o.pop("export"):
                 d = self.export_dir.text().strip()
                 if not d:
                     self.status(u"Choisis le dossier d'export (ou décoche l'export).", "warn")
-                    return
+                    return None
                 from jerem_toolbox.core import prefs as _prefs
                 _prefs.set("ingest_export_dir", d)
                 o["export_dir"] = d
+            return o
+
+        def _pick_model(self, root, models):
+            """Plusieurs modeles dans la source : lequel ? (ou tous, un asset chacun)."""
+            import os as _os
+            from jerem_toolbox.core.qt import qexec
+            from jerem_toolbox.ui import style as _style
+            dlg = QtWidgets.QDialog(self)
+            dlg.setWindowTitle(u"Plusieurs modèles trouvés")
+            dlg.setStyleSheet(_style.QSS)
+            dlg.setObjectName("jtbDialog")
+            dlg.resize(560, 360)
+            v = QtWidgets.QVBoxLayout(dlg)
+            v.addWidget(label(u"La source contient %d modèles. Choisis celui à importer "
+                              u"(le premier est le plus probable : format, taille)." % len(models), "dim"))
+            lst = QtWidgets.QListWidget()
+            for m in models:
+                size = _os.path.getsize(m) / 1048576.0
+                it = QtWidgets.QListWidgetItem(u"%s    (%s, %.1f Mo)" % (
+                    _os.path.relpath(m, root), _os.path.splitext(m)[1][1:].upper(), size))
+                it.setData(QtCore.Qt.UserRole, m)
+                lst.addItem(it)
+            lst.setCurrentRow(0)
+            lst.itemDoubleClicked.connect(lambda *_: dlg.accept())
+            v.addWidget(lst, 1)
+            every = QtWidgets.QCheckBox(u"Importer TOUS ces modèles (un asset chacun, côte à côte)")
+            v.addWidget(every)
+            v.addLayout(row(None, button(u"Annuler", dlg.reject, kind="flat"),
+                            button(u"Importer", dlg.accept, kind="primary")))
+            if not qexec(dlg):
+                return None
+            if every.isChecked():
+                return "all"
+            return lst.currentItem().data(QtCore.Qt.UserRole) if lst.currentItem() else None
+
+        def _run(self):
+            import os as _os
+            o = self._options()
+            if o is None:
+                return
+            path = self.path.text().strip().strip('"')
+            batch = o.pop("batch")
+            sources = None
+            try:
+                if batch:
+                    if not _os.path.isdir(path):
+                        self.status(u"Le mode PAR LOT attend un dossier.", "warn")
+                        return
+                    sources = batch_sources(path)
+                    if not sources:
+                        self.status(u"Aucun asset trouvé dans ce dossier.", "warn")
+                        return
+                else:
+                    root, models = importable_models(path)
+                    if len(models) > 1:
+                        choice = self._pick_model(root, models)
+                        if choice is None:
+                            return
+                        if choice == "all":
+                            sources = [(path, m) for m in models]
+                        else:
+                            o["model"] = choice
+            except Exception as e:
+                self.status(u"%s" % e, "error")
+                return
             QtWidgets.QApplication.setOverrideCursor(QtCore.Qt.WaitCursor)
             try:
-                grp, rep = ingest(self.path.text(), o)
+                if sources:
+                    self._run_batch(sources, o)
+                    return
+                grp, rep = ingest(path, o)
                 self.report.setPlainText("\n".join(rep))
                 self.status(u"Ingest terminé : %s. Ctrl+Z annule tout." % short_name(grp), "ok")
                 if o.get("review"):
@@ -829,6 +973,27 @@ def show():
                 traceback.print_exc()
             finally:
                 QtWidgets.QApplication.restoreOverrideCursor()
+
+        def _run_batch(self, sources, o):
+            import os as _os
+            self.report.clear()
+
+            def on_item(i, n, res):
+                src, grp, rep = res
+                name = _os.path.basename(src[1] if isinstance(src, (tuple, list)) else src)
+                self.report.append(u"[%d/%d] %s : %s" % (i + 1, n, name, short_name(grp) if grp else rep[-1]))
+                self.status(u"Lot : %d / %d..." % (i + 1, n), "info")
+                QtWidgets.QApplication.processEvents()
+
+            results = ingest_batch(sources, o, on_item)
+            ok = [r for r in results if r[1]]
+            bad = [r for r in results if not r[1]]
+            self.report.append(u"\n%d asset(s) ingéré(s), %d en erreur. Détail par asset dans le "
+                               u"Script Editor." % (len(ok), len(bad)))
+            for _src, _g, rep in results:
+                print(u"\n".join(rep))
+            self.status(u"Lot terminé : %d / %d. Ctrl+Z annule tout le lot." % (len(ok), len(results)),
+                        "warn" if bad else "ok")
 
         def _review(self, export_dir=None):
             """Tableau materiau -> jeu de textures, modifiable avant conversion."""
