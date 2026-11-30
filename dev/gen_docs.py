@@ -53,6 +53,10 @@ def markdown():
     L.append(u"- **Actions rapides** (barre du haut)")
     for t in registry.QUICK_ACTIONS:
         L.append(u"  - %s - %s" % (t.name, t.short))
+    L.append(u"- **Barre VUE** (bascules du viewport)")
+    for t in registry.VIEW_ACTIONS:
+        L.append(u"  - %s - %s" % (t.name, t.short))
+    L.append(u"- **Barre MAYA** : raccourcis vers les fenêtres de Maya")
     L.append(u"")
     for c in registry.CATEGORIES:
         L.append(u"---\n\n## %s\n\n_%s_\n" % (c.name, c.tagline))
@@ -76,6 +80,28 @@ def markdown():
     for t in registry.QUICK_ACTIONS:
         L.append(u"| **%s** | %s | %s |" % (t.name, t.short, t.when))
     L.append(u"")
+    L.append(u"## Barre VUE\n")
+    L.append(u"Bascules du viewport actif (ou de toutes les vues si aucune n'a le focus).\n")
+    L.append(u"| Bouton | Ce que ça fait | Quand |\n|---|---|---|")
+    for t in registry.VIEW_ACTIONS:
+        L.append(u"| **%s** | %s | %s |" % (t.name, t.short, t.when))
+    L.append(u"")
+    L.append(u"## Barre MAYA\n")
+    L.append(u"Ouvre directement les fenêtres de Maya les plus utilisées. Le bouton **Plus** "
+             u"donne accès aux autres.\n")
+    L.append(u"| Bouton | Fenêtre |\n|---|---|")
+    import re as _re
+    src = open(os.path.join(ROOT, "jerem_toolbox", "ui", "maya_windows.py"), encoding="utf-8").read()
+    for m in _re.finditer(r'\("(\w+)", u"([^"]+)", "win_\w+", u"([^"]+)"', src):
+        L.append(u"| **%s** | %s |" % (m.group(2), m.group(3)))
+    for m in _re.finditer(r'\("(\w+)", u"([^"]+)", u"([^"]+)",\s*\n\s*\[', src):
+        L.append(u"| Plus > %s | %s |" % (m.group(2), m.group(3)))
+    L.append(u"")
+    L.append(u"## Clic droit sur un outil\n")
+    L.append(u"- **Ajouter à l'étagère JeremToolbox** : un bouton de shelf avec l'icône de l'outil.")
+    L.append(u"- **Assigner un raccourci clavier** : ex. Ctrl+Alt+D. Le jeu de raccourcis de Maya "
+             u"n'est jamais modifié : un jeu « JeremToolbox_Hotkeys » (copie du défaut) est créé.")
+    L.append(u"- **Copier la commande Python** : `jerem_toolbox.run(\"id\")`, pour tes scripts.\n")
     return u"\n".join(L)
 
 

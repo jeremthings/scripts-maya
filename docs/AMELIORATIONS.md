@@ -29,6 +29,48 @@ Il complète les autres fichiers sans les répéter :
 
 ---
 
+## Itération 0.3.0 - 2026-11-30 : gagner du temps partout, Ingest, garde-fous
+
+### Améliorations faites
+
+| Domaine | Amélioration | Statut |
+|---|---|---|
+| UI | Barre **MAYA** : 10 fenêtres en un clic + menu Plus (6 autres) | ✅ |
+| UI | Barre **VUE** : 8 bascules du viewport (textures, wire, x-ray, gris, géo seule, lumières, polys, cadrer partout) | ✅ 🧪 |
+| UI | Clic droit sur un outil : étagère, raccourci clavier, commande Python | ✅ 🧪 |
+| UI | Menu **Plus** des actions : dossier, snapshots, copier noms / chemin, réglage du snapshot | ✅ |
+| UI | Ingest : glisser-déposer du fichier dans la fenêtre | ✅ |
+| OUT | **Ingest** : n'importe quel asset -> géo propre, échelle, textures, aiStandardSurface | ✅ 🧪 |
+| OUT | **Anti-tiling** natif + bibliothèque OSL | ✅ 🧪 |
+| OUT | **Snapshot** + **Grouper intelligent** | ✅ 🧪 |
+| OUT | Scene Doctor : meshes sans UV, UV sets vides, textures sans .tx, aperçu des doublons | ✅ 🧪 |
+| OUT | Wetness : coulures en espace objet + recalcul auto, relief aplati dans les flaques | ✅ 🧪 |
+| CODE | Garde-fou : Snapshot proposé avant les outils « SAUVEGARDE AVANT » | ✅ |
+| CODE | Garde-fou : avertissements au lancement (Maya < 2022, Python < 3.7, Arnold) | ✅ |
+| CODE | Garde-fou : extraction zip protégée contre les chemins `../` (testé) | ✅ |
+| CODE | `dev/check.py` construit toutes les fenêtres Qt + tests Ingest / zip / raccourcis | ✅ |
+| CODE | Compat **PySide6** (Maya 2025) : `QActionGroup`, `exec` (bug trouvé par le test UI) | ✅ |
+| CODE | Bug d'origine Thumb Cam (`_lighting_grp` absent) corrigé | ✅ |
+| DOC | `docs/RECETTES.md` : 7 workflows complets | ✅ |
+| DOC | Règle « micro-gains de temps à chaque itération » dans CLAUDE.md | ✅ |
+
+### Problèmes potentiels repérés
+
+| Domaine | Risque | Problème possible | Prévention / parade |
+|---|---|---|---|
+| OUT | 🟠 | Ingest, échelle auto : un petit objet réellement en cm (une tasse de 4 cm) serait agrandi x100 | Hauteur avant / après dans le rapport. Forcer « x1 » dans la fenêtre. Ctrl+Z |
+| OUT | 🟠 | Ingest, correspondance « approchée » : un matériau peut recevoir les textures d'un set voisin (`Material.001` vs `material_0`) | Rapport « exact / approché » par matériau. P2 : choix manuel dans un tableau avant conversion |
+| OUT | 🟠 | Ingest : un zip qui contient plusieurs modèles, seul le plus probable est importé | Les autres sont listés dans le rapport. P2 : liste de choix dans la fenêtre |
+| OUT | 🟠 | Ingest : grosses archives, temps d'extraction et index de textures plafonné à 5 000 images | Plafond volontaire (garde-fou). À surveiller |
+| OUT | 🟠 | Raccourci clavier : active le jeu « JeremToolbox_Hotkeys » si le jeu par défaut était actif | Copie exacte du défaut, aucun raccourci Maya perdu. Documenté |
+| OUT | 🟢 | Anti-tiling : textures dont l'alpha est utilisé ignorées | Listées dans le Script Editor |
+| OUT | 🟢 | Wetness : en espace objet, un objet couché (rotation X/Z) coule selon son propre axe Y | Rare en set dress. Documenté |
+| OUT | 🟢 | Barre VUE : sans focus sur une vue, la bascule s'applique à toutes les vues | Voulu (cliquer dans la toolbox retire le focus aux vues) |
+| CODE | 🟢 | Noms d'attributs MtoA à confirmer : aiUvTransform (`passthrough`, `rotate`, `offset`), aiUserDataFloat, aiStateVector Po / Ns | Détection par plusieurs noms + messages. 1er test Maya |
+| CODE | 🟢 | Scripts intégrés : imports inutiles signalés par pyflakes | Inoffensif, laissé tel quel pour ne pas toucher au code d'origine |
+
+---
+
 ## Itération 0.2.0 - 2026-11-30 : risques prioritaires, P1, aperçus animés
 
 ### Améliorations faites
@@ -150,43 +192,53 @@ Repris et réordonné à chaque itération. Un point fait passe dans l'itératio
 | Prio | Amélioration |
 |---|---|
 | P1 | Remplacer les GIF illustratifs par de vraies captures Maya (au 1er test) |
-| P2 | Raccourcis clavier configurables pour les actions rapides |
+| P2 | GIF d'aperçu pour Ingest, Anti-tiling, Grouper, barres MAYA / VUE |
+| P2 | Barres MAYA / VUE configurables (choisir ses boutons) |
 | P3 | Habillage commun des outils intégrés (en-tête Quand / ? / pastille) |
-| P3 | Sections repliables dans les longues fenêtres (Wetness), panneau d'aide plus haut |
+| P3 | Sections repliables dans les longues fenêtres, panneau d'aide plus haut |
 | P3 | Restauration de la fenêtre dockée au redémarrage de Maya |
 
 ### Outils
 | Prio | Amélioration |
 |---|---|
 | P1 | Retours du premier test Maya (tous les outils marqués 🧪) |
-| P2 | Scene Doctor : « Noms en double » avec aperçu des nouveaux noms |
-| P2 | Wetness : recalcul automatique des sommets, normale aplatie dans les flaques |
+| P2 | Ingest : tableau de correspondance matériau <-> textures modifiable avant conversion |
+| P2 | Ingest : choix du modèle quand le zip en contient plusieurs ; ingest par lot (un dossier = N assets) |
+| P2 | Ingest : export automatique en .ma + vignette (enchaîne Export par Asset / Thumb Cam) |
+| P2 | Anti-tiling : rotation par quarts de tour (briques, planches) |
 | P2 | Texture Manager : table de suffixes éditable (`_D`, `_N`, `_R`...) |
-| P2 | Outil « OSL Library / Anti-tiling » avec randomUVW (si validé, voir docs/OSL.md) |
-| P2 | Scene Doctor : UV sets vides, textures non `.tx` |
 | P3 | Empreinte d'instance avec hash des UV |
 | P3 | Place Decals / Cables (ancienne toolbox) si le besoin revient |
+
+### Idées de micro-gains (règle « gagner du temps »)
+| Prio | Idée |
+|---|---|
+| P2 | Sélection : « même matériau », « même taille », « tout ce qui est caché » depuis la barre |
+| P2 | Bouton « Rendu de la région sélectionnée » (Arnold RV cadré sur la sélection) |
+| P2 | « Envoyer à la scène voisine » : Maya Clipboard en un clic depuis la barre d'actions |
+| P3 | Mode présentation : cacher grille, HUD, manipulateurs en un clic |
+| P3 | Historique des dossiers de textures / d'ingest récents |
 
 ### Scripts / code
 | Prio | Amélioration |
 |---|---|
-| P1 | Premier passage de test dans Maya 2022 et correction des retours |
+| P1 | Premier passage de test dans Maya 2022 (et 2025 pour PySide6) |
 | P2 | Outils intégrés : helpers dupliqués -> `core/` |
-| P2 | Thumb Cam : fusion des patchs v1.5 |
+| P2 | Thumb Cam : fusion des patchs v1.5 dans le code |
 | P2 | Recharger ferme aussi les fenêtres `cmds` des outils intégrés |
-| P3 | Tests automatiques dans `mayapy` (Maya en batch) sur une scène de test versionnée |
+| P3 | Tests automatiques dans `mayapy` sur une scène de test versionnée |
 
 ### Installation & pipeline
 | Prio | Amélioration |
 |---|---|
 | P2 | Bouton « Vérifier les mises à jour » (compare `VERSION` local / GitHub) |
-| P3 | Option d'installation par `Maya.env` / module Maya (`.mod`) pour les studios |
+| P3 | Installation par module Maya (`.mod`) pour les studios |
 
 ### Documentation
 | Prio | Amélioration |
 |---|---|
-| P2 | Page « Recettes » : workflows complets (import FBX -> clean -> shaders -> livraison) |
 | P2 | GIF dans les fiches GitHub (docs/TOOLS.md) |
+| P3 | Vidéo courte « Ingest d'un asset Sketchfab de A à Z » |
 
 ---
 

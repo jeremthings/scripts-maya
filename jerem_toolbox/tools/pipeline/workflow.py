@@ -55,6 +55,16 @@ def save_incremental():
     return new
 
 
+def open_path(folder):
+    """Ouvre un dossier dans l'explorateur du systeme."""
+    if sys.platform.startswith("win"):
+        os.startfile(os.path.normpath(folder))  # noqa
+    elif sys.platform == "darwin":
+        subprocess.Popen(["open", folder])
+    else:
+        subprocess.Popen(["xdg-open", folder])
+
+
 def open_scene_folder():
     current = cmds.file(query=True, sceneName=True)
     folder = os.path.dirname(current) if current else cmds.workspace(query=True, rootDirectory=True)

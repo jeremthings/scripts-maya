@@ -119,3 +119,93 @@ def toggle_isolate():
     else:
         mel.eval('enableIsolateSelect "%s" 1;' % panel)
         info(u"Sélection isolée.", TOOL, popup=False)
+
+
+# ------------------------------------------------------------------ v0.3 : gains de temps
+def snapshot(silent=False):
+    """Copie de secours de la scene SANS changer le fichier courant.
+
+    -> <dossier de la scene>/_snapshots/<scene>_snap_AAAAMMJJ_HHMMSS.ma
+    Les references restent des references (fichier leger). Ideal avant un outil
+    qui supprime ou fusionne des noeuds.
+    """
+    import os
+    import time
+    from jerem_toolbox.core import prefs
+    current = cmds.file(query=True, sceneName=True)
+    if current:
+        folder = os.path.join(os.path.dirname(current), "_snapshots")
+        base = os.path.splitext(os.path.basename(current))[0]
+    else:
+        folder = os.path.join(prefs.user_dir(), "snapshots")
+        base = "untitled"
+    if not os.path.isdir(folder):
+        os.makedirs(folder)
+    path = os.path.join(folder, "%s_snap_%s.ma" % (base, time.strftime("%Y%m%d_%H%M%S")))
+    path = path.replace("\\", "/")
+    cmds.file(path, exportAll=True, type="mayaAscii", preserveReferences=True, force=True)
+    if not silent:
+        info(u"Snapshot : %s" % os.path.basename(path), TOOL)
+    print("[%s] snapshot -> %s" % (TOOL, path))
+    return path
+
+
+def open_snapshots_folder():
+    import os
+    from jerem_toolbox.tools.pipeline import workflow
+    current = cmds.file(query=True, sceneName=True)
+    folder = os.path.join(os.path.dirname(current), "_snapshots") if current else None
+    if folder and os.path.isdir(folder):
+        workflow.open_path(folder)
+    else:
+        warn(u"Pas encore de snapshot pour cette scène.", TOOL)
+
+
+@undoable
+def group_smart():
+    """Ctrl+G en mieux : groupe nomme d'apres la selection, pivot en bas au centre."""
+    import re
+    sel = selected_transforms()
+    if not sel:
+        return None
+    names = [short_name(s).split(":")[-1] for s in sel]
+    prefix = names[0]
+    for n in names[1:]:
+        i = 0
+        while i < min(len(prefix), len(n)) and prefix[i] == n[i]:
+            i += 1
+        prefix = prefix[:i]
+    base = re.sub(r"[_\-\s]*\d*$", "", prefix) or re.sub(r"[_\-\s]*\d*$", "", names[0]) or "group"
+    for suf in ("_grp", "_GRP", "_mesh", "_MESH", "_geo", "_GEO"):
+        if base.endswith(suf):
+            base = base[:-len(suf)]
+    grp = cmds.group(sel, name=naming.legalize(base) + "_grp")
+    bb = cmds.exactWorldBoundingBox(grp)
+    cmds.xform(grp, worldSpace=True, pivots=((bb[0] + bb[3]) * 0.5, bb[1], (bb[2] + bb[5]) * 0.5))
+    cmds.select(grp, replace=True)
+    info(u"Groupe '%s' (%d objet(s)), pivot en bas." % (short_name(grp), len(sel)), TOOL)
+    return grp
+
+
+def _clipboard(text):
+    from jerem_toolbox.core.qt import QtWidgets
+    QtWidgets.QApplication.clipboard().setText(text)
+
+
+def copy_names():
+    """Noms courts de la selection dans le presse-papier (un par ligne)."""
+    sel = cmds.ls(selection=True) or []
+    if not sel:
+        warn(u"Rien de sélectionné.", TOOL)
+        return
+    _clipboard("\n".join(short_name(s) for s in sel))
+    info(u"%d nom(s) copié(s) dans le presse-papier." % len(sel), TOOL)
+
+
+def copy_scene_path():
+    path = cmds.file(query=True, sceneName=True)
+    if not path:
+        warn(u"Scène jamais sauvée.", TOOL)
+        return
+    _clipboard(path)
+    info(u"Chemin copié : %s" % path, TOOL)

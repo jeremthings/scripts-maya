@@ -27,7 +27,7 @@ import maya.cmds as cmds
 import jerem_toolbox
 from jerem_toolbox import launcher, registry
 from jerem_toolbox.core import prefs
-from jerem_toolbox.core.qt import QtCore, QtGui, QtWidgets
+from jerem_toolbox.core.qt import QActionGroup, QtCore, QtGui, QtWidgets, qexec
 from jerem_toolbox.ui import style
 from jerem_toolbox.ui.widgets import level_badge, show_help
 
@@ -55,6 +55,17 @@ QToolButton#quick {
 }
 QToolButton#quick:hover { background: #3A3A3A; border-color: #505050; color: white; }
 QToolButton#quick:pressed { background: #2F6F60; }
+QWidget#winBar { background: #2A2A2A; border-bottom: 1px solid #1A1A1A; }
+QLabel#winBarLabel { color: #6F6F6F; font-size: 9px; font-weight: 700; letter-spacing: 1px; padding: 0 6px 0 2px; }
+QToolButton#winBtn {
+    background: transparent; border: 1px solid transparent; border-radius: 5px;
+    padding: 2px 3px; color: #A8A8A8; font-size: 9px;
+}
+QToolButton#winBtn:hover { background: #3A3A3A; border-color: #505050; color: white; }
+QToolButton#winBtn::menu-indicator { image: none; }
+QMenu { background: #2E2E2E; border: 1px solid #4A4A4A; padding: 4px; }
+QMenu::item { padding: 5px 18px; border-radius: 4px; }
+QMenu::item:selected { background: #3d6e63; }
 QListWidget#sidebar { background: #262626; border: none; border-right: 1px solid #1A1A1A; padding-top: 6px; }
 QListWidget#sidebar::item { padding: 8px 6px; margin: 1px 6px; border-radius: 6px; color: #BDBDBD; }
 QListWidget#sidebar::item:hover { background: #333333; color: white; }
@@ -93,7 +104,8 @@ class ToolCard(QtWidgets.QFrame):
         self.tool = tool
         self.setObjectName("card")
         self.setCursor(QtCore.Qt.PointingHandCursor)
-        self.setToolTip(u"Clic : ouvrir  |  %s" % tool.when)
+        self.setToolTip(u"Clic : ouvrir  |  Clic droit : étagère, raccourci clavier...  |  %s"
+                        % tool.when)
         cat = registry.get_category(tool.category)
         accent = cat.color if cat else style.C["accent"]
         self.setStyleSheet("QFrame#card { border-left: 3px solid %s; }" % accent)
@@ -162,6 +174,21 @@ class ToolCard(QtWidgets.QFrame):
         self.hovered.emit(self.tool)
         super(ToolCard, self).enterEvent(event)
 
+    def contextMenuEvent(self, event):
+        from jerem_toolbox.core import shortcuts
+        menu = QtWidgets.QMenu(self)
+        menu.addAction(_icon("launch"), u"Ouvrir", lambda: launcher.run_tool(self.tool.id))
+        menu.addAction(_icon("help"), u"Aide et aperçu", lambda: show_help(self.tool, self.window()))
+        menu.addAction(_icon("favorites"),
+                       u"Retirer des favoris" if self.fav_btn.isChecked() else u"Ajouter aux favoris",
+                       lambda: self.fav_btn.setChecked(not self.fav_btn.isChecked()))
+        menu.addSeparator()
+        menu.addAction(u"Ajouter à l'étagère JeremToolbox", lambda: shortcuts.add_to_shelf(self.tool))
+        menu.addAction(u"Assigner un raccourci clavier...",
+                       lambda: shortcuts.ask_hotkey(self.tool, self.window()))
+        menu.addAction(u"Copier la commande Python", lambda: shortcuts.copy_command(self.tool))
+        qexec(menu, event.globalPos())
+
     def mouseReleaseEvent(self, event):
         if event.button() == QtCore.Qt.LeftButton and self.rect().contains(event.pos()):
             launcher.run_tool(self.tool.id)
@@ -184,6 +211,8 @@ class MainWindow(MayaQWidgetDockableMixin, QtWidgets.QWidget):
         root.setSpacing(0)
         root.addWidget(self._header())
         root.addWidget(self._quick_bar())
+        root.addWidget(self._windows_bar())
+        root.addWidget(self._view_bar())
 
         body = QtWidgets.QHBoxLayout()
         body.setContentsMargins(0, 0, 0, 0)
@@ -269,11 +298,12 @@ class MainWindow(MayaQWidgetDockableMixin, QtWidgets.QWidget):
         h = QtWidgets.QHBoxLayout(w)
         h.setContentsMargins(6, 4, 6, 4)
         h.setSpacing(2)
-        order = ["scene_doctor", "save_incremental", "qa_delete_history", "qa_freeze",
-                 "qa_center_pivot", "qa_bottom_pivot", "qa_clean_names", "qa_isolate",
-                 "open_scene_folder"]
+        order = ["scene_doctor", "save_incremental", "qa_snapshot", "qa_delete_history",
+                 "qa_freeze", "qa_center_pivot", "qa_bottom_pivot", "qa_group_smart",
+                 "qa_clean_names", "qa_isolate"]
         labels = {"scene_doctor": "Doctor", "save_incremental": "Save +1",
-                  "open_scene_folder": "Dossier"}
+                  "qa_center_pivot": "Piv. centre", "qa_bottom_pivot": "Piv. bas",
+                  "qa_clean_names": "Noms"}
         for tid in order:
             t = registry.get_tool(tid)
             if t is None:
@@ -285,9 +315,112 @@ class MainWindow(MayaQWidgetDockableMixin, QtWidgets.QWidget):
             b.setIconSize(QtCore.QSize(22, 22))
             b.setText(labels.get(tid, t.name))
             b.setToolTip(u"<b>%s</b><br>%s<br><i>%s</i>" % (t.name, t.short, t.when))
-            b.setMinimumWidth(52)
+            b.setMinimumWidth(46)
             b.clicked.connect(lambda *_, i=tid: launcher.run_tool(i))
             h.addWidget(b)
+        h.addWidget(self._more_button([
+            "open_scene_folder", "qa_open_snapshots", "qa_copy_names", "qa_copy_scene_path"],
+            u"Autres actions rapides", extra=self._snapshot_pref_menu))
+        h.addStretch(1)
+        return w
+
+    def _more_button(self, tool_ids, tip, extra=None):
+        more = QtWidgets.QToolButton()
+        more.setObjectName("quick")
+        more.setToolButtonStyle(QtCore.Qt.ToolButtonTextUnderIcon)
+        more.setIcon(_icon("win_more"))
+        more.setIconSize(QtCore.QSize(22, 22))
+        more.setText(u"Plus")
+        more.setToolTip(tip)
+        more.setPopupMode(QtWidgets.QToolButton.InstantPopup)
+        menu = QtWidgets.QMenu(more)
+        for tid in tool_ids:
+            t = registry.get_tool(tid)
+            if t is None:
+                continue
+            act = menu.addAction(_icon(t.icon), t.name)
+            act.setToolTip(t.short)
+            act.triggered.connect(lambda *_, i=tid: launcher.run_tool(i))
+        if extra:
+            menu.addSeparator()
+            extra(menu)
+        more.setMenu(menu)
+        return more
+
+    def _snapshot_pref_menu(self, menu):
+        sub = menu.addMenu(u"Snapshot avant les outils risqués")
+        cur = prefs.get(launcher.SNAPSHOT_PREF, "ask")
+        group = QActionGroup(sub)
+        for key, text in (("ask", u"Demander"), ("always", u"Toujours"), ("never", u"Jamais")):
+            act = sub.addAction(text)
+            act.setCheckable(True)
+            act.setChecked(cur == key)
+            group.addAction(act)
+            act.triggered.connect(lambda *_, k=key: prefs.set(launcher.SNAPSHOT_PREF, k))
+
+    def _view_bar(self):
+        """Bascules du viewport : textures, wire, x-ray, gris, geo seule, lights, polys, cadrer."""
+        w = QtWidgets.QWidget()
+        w.setObjectName("winBar")
+        h = QtWidgets.QHBoxLayout(w)
+        h.setContentsMargins(6, 2, 6, 3)
+        h.setSpacing(1)
+        lb = QtWidgets.QLabel(u"VUE")
+        lb.setObjectName("winBarLabel")
+        lb.setToolTip(u"Bascules du viewport actif (ou de toutes les vues)")
+        h.addWidget(lb)
+        for t in registry.VIEW_ACTIONS:
+            b = QtWidgets.QToolButton()
+            b.setObjectName("winBtn")
+            b.setToolButtonStyle(QtCore.Qt.ToolButtonTextUnderIcon)
+            b.setIcon(_icon(t.icon))
+            b.setIconSize(QtCore.QSize(18, 18))
+            b.setText(t.name)
+            b.setToolTip(u"<b>%s</b><br>%s" % (t.name, t.short))
+            b.setCursor(QtCore.Qt.PointingHandCursor)
+            b.clicked.connect(lambda *_, i=t.id: launcher.run_tool(i))
+            h.addWidget(b)
+        h.addStretch(1)
+        return w
+
+    def _windows_bar(self):
+        """Raccourcis vers les fenetres Maya (Hypershade, Render Settings, Layers...)."""
+        from jerem_toolbox.ui import maya_windows
+        w = QtWidgets.QWidget()
+        w.setObjectName("winBar")
+        h = QtWidgets.QHBoxLayout(w)
+        h.setContentsMargins(6, 2, 6, 3)
+        h.setSpacing(1)
+        lb = QtWidgets.QLabel(u"MAYA")
+        lb.setObjectName("winBarLabel")
+        lb.setToolTip(u"Raccourcis vers les fenêtres de Maya")
+        h.addWidget(lb)
+        for wid, text, icon, tip, commands in maya_windows.MAIN:
+            b = QtWidgets.QToolButton()
+            b.setObjectName("winBtn")
+            b.setToolButtonStyle(QtCore.Qt.ToolButtonTextUnderIcon)
+            b.setIcon(_icon(icon))
+            b.setIconSize(QtCore.QSize(18, 18))
+            b.setText(text)
+            b.setToolTip(tip)
+            b.setCursor(QtCore.Qt.PointingHandCursor)
+            b.clicked.connect(lambda *_, c=commands, t=text: maya_windows.open_window(c, t))
+            h.addWidget(b)
+        more = QtWidgets.QToolButton()
+        more.setObjectName("winBtn")
+        more.setToolButtonStyle(QtCore.Qt.ToolButtonTextUnderIcon)
+        more.setIcon(_icon("win_more"))
+        more.setIconSize(QtCore.QSize(18, 18))
+        more.setText(u"Plus")
+        more.setToolTip(u"Autres fenêtres Maya")
+        more.setPopupMode(QtWidgets.QToolButton.InstantPopup)
+        menu = QtWidgets.QMenu(more)
+        for wid, text, tip, commands in maya_windows.MORE:
+            act = menu.addAction(text)
+            act.setToolTip(tip)
+            act.triggered.connect(lambda *_, c=commands, t=text: maya_windows.open_window(c, t))
+        more.setMenu(menu)
+        h.addWidget(more)
         h.addStretch(1)
         return w
 
@@ -447,5 +580,5 @@ def show(dockable=True):
     if not _DOCKABLE:
         w.show()
     else:
-        w.show(dockable=dockable, floating=True, width=520, height=720)
+        w.show(dockable=dockable, floating=True, width=600, height=760)
     return w

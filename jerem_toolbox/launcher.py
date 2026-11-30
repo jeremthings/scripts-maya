@@ -30,6 +30,8 @@ def run_tool(tool_id):
         if DEV_RELOAD:
             mod = importlib.reload(mod)
         func = getattr(mod, tool.entry)
+        if tool.level == "danger" and not _offer_snapshot(tool):
+            return None
         print("[Toolbox] > %s  (%s)" % (tool.name, tool.dotted))
         _remember_recent(tool.id)
         return func()
@@ -44,6 +46,38 @@ def run_tool(tool_id):
                      u"Ctrl+Z annule ce qui a pu etre fait." % last),
             button=["OK"])
         return None
+
+
+SNAPSHOT_PREF = "snapshot_before_danger"   # "ask" | "always" | "never"
+
+
+def _offer_snapshot(tool):
+    """Avant un outil 'SAUVEGARDE AVANT' : propose un snapshot. False = annule."""
+    from jerem_toolbox.core import prefs
+    mode = prefs.get(SNAPSHOT_PREF, "ask")
+    if mode == "never":
+        return True
+    if mode == "ask":
+        r = cmds.confirmDialog(
+            title=tool.name,
+            message=(u"%s peut supprimer ou fusionner des noeuds.\n\n"
+                     u"Faire un snapshot de la scène avant (copie de secours datée, "
+                     u"ton fichier ne change pas) ?" % tool.name),
+            button=[u"Snapshot + ouvrir", u"Ouvrir", u"Toujours snapshot", u"Annuler"],
+            defaultButton=u"Snapshot + ouvrir", cancelButton=u"Annuler",
+            dismissString=u"Annuler")
+        if r == u"Annuler":
+            return False
+        if r == u"Ouvrir":
+            return True
+        if r == u"Toujours snapshot":
+            prefs.set(SNAPSHOT_PREF, "always")
+    try:
+        from jerem_toolbox.tools.scene import quick_actions
+        quick_actions.snapshot()
+    except Exception as e:
+        cmds.warning(u"[Toolbox] Snapshot impossible : %s" % e)
+    return True
 
 
 RECENT_KEY = "recent"
@@ -74,8 +108,34 @@ def close_tool_windows():
     ToolDialog._instances.clear()
 
 
+MIN_MAYA_API = 20220000
+
+
+def environment_warnings():
+    """Garde-fou : signale ce qui empechera des outils de marcher (version, plugins)."""
+    out = []
+    if sys.version_info < (3, 7):
+        out.append(u"Python %d.%d : la toolbox demande Python 3.7+ (Maya 2022 ou plus)."
+                   % sys.version_info[:2])
+    try:
+        if int(cmds.about(apiVersion=True)) < MIN_MAYA_API:
+            out.append(u"Maya %s : la toolbox est faite pour Maya 2022+, certains outils "
+                       u"peuvent ne pas marcher." % cmds.about(version=True))
+    except (TypeError, ValueError, RuntimeError):
+        pass
+    try:
+        if not cmds.pluginInfo("mtoa", query=True, loaded=True):
+            out.append(u"Arnold (mtoa) n'est pas chargé : les outils Shading le chargeront "
+                       u"au besoin (Plug-in Manager sinon).")
+    except RuntimeError:
+        pass
+    return out
+
+
 def show():
     from jerem_toolbox.ui import main_window
+    for w in environment_warnings():
+        cmds.warning(u"[Toolbox] " + w)
     return main_window.show()
 
 

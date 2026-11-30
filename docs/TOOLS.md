@@ -1,4 +1,4 @@
-# Jerem Toolbox - les outils (v0.2.0)
+# Jerem Toolbox - les outils (v0.3.0)
 
 > Fichier généré par `dev/gen_docs.py` depuis `jerem_toolbox/registry.py`. Ne pas éditer à la main.
 
@@ -30,11 +30,13 @@ Chaque fiche répond à trois questions : **ce que ça fait**, **quand l'utilise
   - [Roughness Gamma](#roughness-gamma) - Monte / baisse la roughness des shaders sélectionnés en un clic (gamma de l'aiColorCorrect).
   - [Shader Split Preview](#shader-preview) - Couleur aléatoire par shading group pour voir le découpage des matériaux, puis restauration exacte.
   - [Wetness (pluie & coulures)](#wetness) - Pluie automatique sur les shaders d'un asset : taches d'humidité façon marbre, flaques au sol, coulures depuis le haut des objets. 100 % noeuds natifs, réversible.
+  - [Anti-tiling & OSL](#anti-tiling) - Casse la répétition des textures : rotation / décalage d'UV aléatoires par objet, en noeuds natifs. + bibliothèque de shaders OSL.
   - [TX Converter](#tx-converter) - Convertit les textures d'un dossier en .tx Arnold (maketx), avec le bon colorspace et le nom attendu par Arnold.
 - **Lighting** - Poser, disperser et régler les lights rapidement.
   - [Light Scatter](#light-scatter) - Disperse des lights Arnold sur des meshes (centre, surface, vertices) avec couleurs en température, dégradé ou palette.
   - [Light Tools](#light-tools) - Exposure +/- en stops, sélection de toutes les lights, area light -> plane, light groups AOV.
 - **Pipeline** - Sauver, exporter, organiser, checklists de livraison.
+  - [Ingest (importer propre)](#ingest) - Importe n'importe quel asset (FBX, OBJ, ABC, USD, zip Sketchfab, dossier) et le rend propre : échelle, noms, historique, textures retrouvées, shaders Arnold.
   - [Save +1](#save-incremental) - Sauve la scène en version suivante : scene_v003.ma -> scene_v004.ma.
   - [Dossier de la scène](#open-scene-folder) - Ouvre le dossier de la scène courante dans l'explorateur.
   - [Checklists](#checklist) - Listes de choses à vérifier, cochables dans Maya, sauvées avec la scène.
@@ -48,6 +50,21 @@ Chaque fiche répond à trois questions : **ce que ça fait**, **quand l'utilise
   - Pivot bas - Pivot en bas au centre de la bounding box (props posés au sol).
   - Noms propres - Retire pasted__, décode FBXASC, renomme les shapes comme leur transform.
   - Isoler - Isole / désisole la sélection dans le viewport actif.
+  - Snapshot - Copie de secours de la scène dans _snapshots/, sans changer de fichier.
+  - Grouper - Ctrl+G en mieux : groupe nommé d'après la sélection (_grp), pivot en bas au centre.
+  - Copier les noms - Copie les noms de la sélection dans le presse-papier (un par ligne).
+  - Copier le chemin de la scène - Copie le chemin complet de la scène dans le presse-papier.
+  - Dossier des snapshots - Ouvre le dossier _snapshots de la scène courante.
+- **Barre VUE** (bascules du viewport)
+  - Textures - Affiche / cache les textures dans le viewport (touche 6).
+  - Wire - Wireframe on shaded on / off.
+  - X-Ray - Mode X-Ray (transparence) on / off.
+  - Gris - Matériau par défaut (gris) on / off : juger les formes sans les shaders.
+  - Géo seule - N'affiche que la géométrie (cache locators, curves, lights, caméras...).
+  - Lumières - Éclairage du viewport par les lights de la scène (touche 7).
+  - Polys - Affiche / cache le compteur de polygones (HUD).
+  - Cadrer - Cadre la sélection (ou toute la scène) dans TOUTES les vues.
+- **Barre MAYA** : raccourcis vers les fenêtres de Maya
 
 ---
 
@@ -318,6 +335,25 @@ Pluie automatique sur les shaders d'un asset : taches d'humidité façon marbre,
 
 <sub>Module `jerem_toolbox.tools.shading.wetness.show` · origine : Nouvel outil (demande Jérémie), aperçu du masque : dev/preview_wetness.py</sub>
 
+<a id="anti-tiling"></a>
+
+### <img src="../jerem_toolbox/resources/icons/anti_tiling.png" width="22"> Anti-tiling & OSL
+
+Casse la répétition des textures : rotation / décalage d'UV aléatoires par objet, en noeuds natifs. + bibliothèque de shaders OSL.
+
+- **Niveau** : 🟠 Modifie la scène - Ctrl+Z annule tout le clic
+- **Quand l'utiliser** : Sols, murs, dalles, planches, modules dupliqués qui montrent tous le même motif.
+- **Comment** :
+
+  1. Sélectionne les objets qui répètent la même texture.  
+  2. Rotation oui / non (non pour les briques, planches orientées), amplitude du décalage, seed.  
+  3. [Appliquer]. [Retirer] remet les textures comme avant.  
+  Onglet OSL : choisis ton dossier de .osl, crée un aiOslShader, clique Compile.  
+
+> **À savoir** : Toutes les maps d'un même objet reçoivent le même tirage (basecolor, roughness et normal restent alignées). Les textures dont l'alpha est utilisé sont ignorées. Équivalent natif de randomUVW (docs/OSL.md).
+
+<sub>Module `jerem_toolbox.tools.shading.anti_tiling.show` · origine : Nouvel outil ; analyse des shaders OSL reçus (Arnold-OSL, oslShaders, scratched)</sub>
+
 <a id="tx-converter"></a>
 
 ### <img src="../jerem_toolbox/resources/icons/tx_converter.png" width="22"> TX Converter
@@ -373,6 +409,26 @@ Exposure +/- en stops, sélection de toutes les lights, area light -> plane, lig
 ## Pipeline
 
 _Sauver, exporter, organiser, checklists de livraison._
+
+<a id="ingest"></a>
+
+### <img src="../jerem_toolbox/resources/icons/ingest.png" width="22"> Ingest (importer propre)
+
+Importe n'importe quel asset (FBX, OBJ, ABC, USD, zip Sketchfab, dossier) et le rend propre : échelle, noms, historique, textures retrouvées, shaders Arnold.
+
+- **Niveau** : 🟠 Modifie la scène - Ctrl+Z annule tout le clic
+- **Quand l'utiliser** : À CHAQUE asset qui vient d'ailleurs : Sketchfab, Blender, Kitbash, sites gratuits, autre logiciel. Remplace File > Import.
+- **Comment** :
+
+  1. Glisse le fichier (ou le zip, ou le dossier) dans la fenêtre.  
+  2. Vérifie les étapes cochées et l'échelle (Auto détecte les sources en mètres).  
+  3. [Ingest]. L'asset arrive sous <Asset>_grp, posé à l'origine, avec des aiStandardSurface (couleur sRGB, données Raw).  
+  4. Lis le rapport : textures retrouvées, matériaux convertis, ce qui manque.  
+  5. Un seul Ctrl+Z annule tout l'ingest.  
+
+> **À savoir** : Seuls les noeuds importés sont touchés (namespace temporaire). Packs glTF / Sketchfab gérés : metallicRoughness (G = rough, B = metal) et ORM. Les .glb / .gltf / .blend n'ont pas d'importeur natif dans Maya 2022 : passe par un FBX.
+
+<sub>Module `jerem_toolbox.tools.pipeline.ingest.show` · origine : Nouvel outil (demande Jérémie) ; idées de sketchfab_grab.py et des builders</sub>
 
 <a id="save-incremental"></a>
 
@@ -483,3 +539,52 @@ Boutons de la barre du haut : un clic, sur la sélection, un seul Ctrl+Z.
 | **Pivot bas** | Pivot en bas au centre de la bounding box (props posés au sol). | Props et modules d'archi avant de les disperser au sol. |
 | **Noms propres** | Retire pasted__, décode FBXASC, renomme les shapes comme leur transform. | Juste après un import ou un copier-coller. |
 | **Isoler** | Isole / désisole la sélection dans le viewport actif. | Pour travailler sur un asset au milieu d'un gros set. |
+| **Snapshot** | Copie de secours de la scène dans _snapshots/, sans changer de fichier. | Juste avant une opération risquée (nettoyage, fusion, gros renommage). Proposé automatiquement avant les outils 'SAUVEGARDE AVANT'. |
+| **Grouper** | Ctrl+G en mieux : groupe nommé d'après la sélection (_grp), pivot en bas au centre. | À chaque fois que tu groupes des objets en set dress. |
+| **Copier les noms** | Copie les noms de la sélection dans le presse-papier (un par ligne). | Pour un mail, un ticket, une note de review, un script. |
+| **Copier le chemin de la scène** | Copie le chemin complet de la scène dans le presse-papier. | Pour envoyer la scène à quelqu'un ou la noter dans un ticket. |
+| **Dossier des snapshots** | Ouvre le dossier _snapshots de la scène courante. | Pour récupérer une version d'avant un nettoyage. |
+
+## Barre VUE
+
+Bascules du viewport actif (ou de toutes les vues si aucune n'a le focus).
+
+| Bouton | Ce que ça fait | Quand |
+|---|---|---|
+| **Textures** | Affiche / cache les textures dans le viewport (touche 6). | Pour vérifier les shaders ou alléger l'affichage. |
+| **Wire** | Wireframe on shaded on / off. | Pour voir la densité du maillage ou les arêtes en set dress. |
+| **X-Ray** | Mode X-Ray (transparence) on / off. | Pour voir ce qui est caché derrière ou dans les objets. |
+| **Gris** | Matériau par défaut (gris) on / off : juger les formes sans les shaders. | Pour lire la composition et les volumes d'un set. |
+| **Géo seule** | N'affiche que la géométrie (cache locators, curves, lights, caméras...). | Pour une vue propre en review ou en capture. |
+| **Lumières** | Éclairage du viewport par les lights de la scène (touche 7). | Pour un aperçu rapide du lighting dans le viewport. |
+| **Polys** | Affiche / cache le compteur de polygones (HUD). | Pour surveiller le poids d'un asset ou d'un set. |
+| **Cadrer** | Cadre la sélection (ou toute la scène) dans TOUTES les vues. | Quand tu as perdu un objet, ou après un import. |
+
+## Barre MAYA
+
+Ouvre directement les fenêtres de Maya les plus utilisées. Le bouton **Plus** donne accès aux autres.
+
+| Bouton | Fenêtre |
+|---|---|
+| **Hypershade** | Hypershade : shaders et textures |
+| **Outliner** | Outliner : hiérarchie de la scène |
+| **Attr.** | Attribute Editor (Ctrl+A) |
+| **Render** | Render Settings |
+| **Layers** | Render Setup : render layers, collections, overrides |
+| **Arnold RV** | Arnold RenderView (IPR) |
+| **Réfs** | Reference Editor |
+| **UV** | UV Editor |
+| **Nodes** | Node Editor |
+| **Script** | Script Editor |
+| Plus > Light Editor | Light Editor (toutes les lights de la scène) |
+| Plus > Namespace Editor | Namespaces : renommer, fusionner, supprimer |
+| Plus > Plug-in Manager | Charger mtoa, fbxmaya, AbcImport... |
+| Plus > Color Management | Préférences de Color Management (OCIO) |
+| Plus > Préférences | Préférences de Maya |
+| Plus > Hotkey Editor | Raccourcis clavier de Maya |
+
+## Clic droit sur un outil
+
+- **Ajouter à l'étagère JeremToolbox** : un bouton de shelf avec l'icône de l'outil.
+- **Assigner un raccourci clavier** : ex. Ctrl+Alt+D. Le jeu de raccourcis de Maya n'est jamais modifié : un jeu « JeremToolbox_Hotkeys » (copie du défaut) est créé.
+- **Copier la commande Python** : `jerem_toolbox.run("id")`, pour tes scripts.

@@ -2,7 +2,7 @@
 
 <h1 align="center">Jerem Toolbox</h1>
 <p align="center"><b>La boîte à outils Maya du set dress, du nettoyage de scène et des shaders Arnold.</b><br>
-Maya 2022 (Python 3.7 / PySide2), compatible 2023-2025 · Arnold (MtoA) · v0.2.0</p>
+Maya 2022 (Python 3.7 / PySide2), compatible 2023-2025 · Arnold (MtoA) · v0.3.0</p>
 
 ---
 
@@ -12,10 +12,14 @@ Maya 2022 (Python 3.7 / PySide2), compatible 2023-2025 · Arnold (MtoA) · v0.2.
 
 Des dizaines de scripts accumulés en production (nettoyage, builders de shaders,
 set dress...) étaient éparpillés dans des fichiers texte et une ancienne toolbox de
-80 boutons. Cette version les **réunit en 24 outils clairs**, pensés pour l'artiste :
+80 boutons. Cette version les **réunit en 26 outils clairs**, pensés pour l'artiste et pour **gagner du temps** :
 
 - **une fenêtre** dockable, une recherche, des favoris, les outils récents ;
 - des **aperçus animés** (GIF) qui montrent ce que fait l'outil ;
+- des barres **MAYA** (Hypershade, Render Settings, Layers, Références, UV Editor...) et
+  **VUE** (textures, x-ray, gris, polys...) en un clic ;
+- **Ingest** : n'importe quel asset (Sketchfab, Blender...) importé propre, shaders compris ;
+- clic droit sur un outil : **étagère** ou **raccourci clavier** ;
 - chaque outil dit **quand l'utiliser** (survol) et **comment** (bouton **?**) ;
 - une **pastille** prévient du risque : 🟢 sûr · 🟠 modifie (Ctrl+Z) · 🔴 sauvegarde avant ;
 - **un clic = un seul Ctrl+Z**, partout ;
@@ -49,7 +53,8 @@ haut de la toolbox. Détails et installation studio : [docs/INSTALL.md](docs/INS
 | <img src="jerem_toolbox/resources/icons/material_unifier.png" width="24"> | **Material Unifier** : fusion des doublons FBX | <img src="jerem_toolbox/resources/icons/light_tools.png" width="24"> | **Light Tools** : exposure en stops, AOV, area -> plane |
 | <img src="jerem_toolbox/resources/icons/texture_manager.png" width="24"> | **Texture & Colorspace Manager** : colorspaces, manquants, repath, UDIM | <img src="jerem_toolbox/resources/icons/checklist.png" width="24"> | **Checklists** : listes cochables, sauvées dans la scène |
 | <img src="jerem_toolbox/resources/icons/wetness.png" width="24"> | **Wetness** : taches, flaques et coulures sur les shaders, réversible | <img src="jerem_toolbox/resources/icons/save_incremental.png" width="24"> | **Save +1** · **Export par Asset** · **Thumb Cam** · **Clipboard** |
-| <img src="jerem_toolbox/resources/icons/assign_by_name.png" width="24"> | **Assign by Mesh Name** : shader -> mesh du même nom | | |
+| <img src="jerem_toolbox/resources/icons/assign_by_name.png" width="24"> | **Assign by Mesh Name** : shader -> mesh du même nom | <img src="jerem_toolbox/resources/icons/ingest.png" width="24"> | **Ingest** : importer n'importe quel asset, propre |
+| <img src="jerem_toolbox/resources/icons/anti_tiling.png" width="24"> | **Anti-tiling & OSL** : casser la répétition des textures | | |
 | <img src="jerem_toolbox/resources/icons/roughness_gamma.png" width="24"> | **Roughness Gamma** · **Shader Split Preview** · **TX Converter** | | |
 
 ➡️ **Fiche complète de chaque outil : [docs/TOOLS.md](docs/TOOLS.md)** (même texte que le bouton **?** dans Maya).
@@ -62,6 +67,7 @@ haut de la toolbox. Détails et installation studio : [docs/INSTALL.md](docs/INS
 | [docs/INSTALL.md](docs/INSTALL.md) | Installation perso, studio, dépannage |
 | [docs/CONVENTIONS.md](docs/CONVENTIONS.md) | Conventions de noms, versionnement, ajouter un outil |
 | [docs/INVENTAIRE.md](docs/INVENTAIRE.md) | D'où vient chaque outil : script d'origine -> outil actuel, ou pourquoi il a été écarté |
+| [docs/RECETTES.md](docs/RECETTES.md) | **Workflows complets** : asset externe, kit FBX, scène reçue, set dress, pluie, rendu, livraison |
 | [docs/OSL.md](docs/OSL.md) | Analyse des shaders OSL : lesquels valent le coup |
 | [docs/AMELIORATIONS.md](docs/AMELIORATIONS.md) | Améliorations par itération (UI/UX, outils, code, installation, doc), risques repérés, backlog |
 | [JOURNAL.md](JOURNAL.md) | Journal de bord : décisions, état, pistes |

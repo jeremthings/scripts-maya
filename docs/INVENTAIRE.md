@@ -103,7 +103,7 @@ correspondance de nom. Depuis la v0.2.0, l'outil **Assign by Mesh Name** couvre 
 
 | | Avant | Après |
 |---|---|---|
-| Outils / boutons | 78 + 26 scripts en vrac | **24 outils + 6 actions rapides** (v0.2.0) |
+| Outils / boutons | 78 + 26 scripts en vrac | **26 outils + 11 actions rapides + 8 bascules de vue** (v0.3.0) |
 | Doublons de builder de shaders | 9 versions | 2 outils, aux rôles distincts (Texture Builder, Material Unifier) |
 | Chemins studio en dur | 5+ | 0 |
 | Doc par outil | description d'une ligne | fiche « quoi / quand / comment / à savoir » dans Maya et sur GitHub |

@@ -12,7 +12,14 @@ Cible : **Maya 2022, Python 3.7, PySide2** (compatible PySide6). Dépôt **publi
 2. **`CHANGELOG.md`** : entrée de version (Ajouté / Modifié / Corrigé / Retiré).
 3. **`JOURNAL.md`** : décisions, ce qui a été testé et comment, ce qui ne l'a pas été.
 4. **`jerem_toolbox/VERSION`** selon SemVer (voir `docs/CONVENTIONS.md`).
-5. `python dev/gen_docs.py`, puis **`python dev/check.py` doit afficher OK** avant le commit.
+5. `python dev/gen_docs.py`, puis **`python dev/check.py` doit afficher OK** avant le commit
+   (il construit aussi toutes les fenêtres Qt : installer PySide6 hors Maya).
+
+## Philosophie : faire gagner du temps
+Le but de la toolbox est de faire gagner du temps à l'artiste à chaque instant. À chaque
+itération, proposer aussi des **micro-gains** (un clic qui en évite cinq, un menu en moins,
+un nom deviné automatiquement) et les noter dans la section « Idées de micro-gains » de
+`docs/AMELIORATIONS.md`.
 
 ## Règles de code
 - Un outil = une entrée dans `jerem_toolbox/registry.py` (doc écrite pour un **artiste** :

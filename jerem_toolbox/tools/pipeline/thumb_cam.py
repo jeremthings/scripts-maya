@@ -1720,6 +1720,15 @@ def _lighting_lights():
     return found
 
 
+def _lighting_grp():
+    """(Toolbox 0.3.0) Groupe __LIGHTING__ s'il existe, sinon None.
+
+    Le fix v1.5 'IMAGE = ARNOLD RENDERVIEW' appelait cette fonction sans qu'elle
+    soit definie : le choix d'eclairage etait ignore a l'ecriture de l'image.
+    """
+    return LIGHTING_GRP if cmds.objExists(LIGHTING_GRP) else None
+
+
 def _lighting_propose():
     """A l'ouverture : propose de creer __LIGHTING__ s'il n'existe pas."""
     if cmds.objExists(LIGHTING_GRP):

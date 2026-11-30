@@ -1,0 +1,126 @@
+# -*- coding: utf-8 -*-
+"""
+Raccourcis vers un outil : bouton d'etagere, raccourci clavier, commande Python.
+(Menu clic droit sur une carte de la toolbox.)
+
+Raccourci clavier : le jeu de raccourcis "Maya_Default" est verrouille par Maya. S'il
+est actif, on cree (une fois) le jeu "JeremToolbox_Hotkeys", copie du defaut, et on
+l'active : les raccourcis de Maya restent tous la, on ajoute juste les notres.
+"""
+from __future__ import print_function
+
+import os
+
+import maya.cmds as cmds
+
+from jerem_toolbox.core.maya_utils import info, warn
+
+SHELF = "JeremToolbox"
+HOTKEY_SET = "JeremToolbox_Hotkeys"
+TOOL = "Raccourcis"
+
+
+def python_command(tool):
+    return "import jerem_toolbox\njerem_toolbox.run(%r)" % tool.id
+
+
+def _repo_bootstrap():
+    """Lignes qui rendent la commande autonome (chemin du depot dans sys.path)."""
+    import jerem_toolbox
+    return ("import sys\np = %r\nif p not in sys.path:\n    sys.path.insert(0, p)\n"
+            % jerem_toolbox.ROOT_DIR.replace("\\", "/"))
+
+
+def add_to_shelf(tool):
+    import maya.mel as mel
+    from jerem_toolbox.ui import style
+    if not cmds.shelfLayout(SHELF, exists=True):
+        mel.eval('addNewShelfTab "%s";' % SHELF)
+    label = tool.name
+    for child in cmds.shelfLayout(SHELF, query=True, childArray=True) or []:
+        try:
+            if cmds.shelfButton(child, query=True, label=True) == label:
+                cmds.deleteUI(child)
+        except RuntimeError:
+            pass
+    icon = style.icon_path(tool.icon)
+    cmds.shelfButton(parent=SHELF, label=label, annotation=tool.short,
+                     image=icon if icon and os.path.isfile(icon) else "pythonFamily.png",
+                     sourceType="python", command=_repo_bootstrap() + python_command(tool))
+    try:
+        mel.eval("saveAllShelves $gShelfTopLevel;")
+    except RuntimeError:
+        pass
+    info(u"'%s' ajouté à l'étagère %s." % (tool.name, SHELF), TOOL)
+
+
+def parse_keys(text):
+    """'Ctrl+Alt+D' -> ('d', ctl, alt, sht). None si invalide."""
+    parts = [p.strip().lower() for p in text.replace("-", "+").split("+") if p.strip()]
+    if not parts:
+        return None
+    key = parts[-1]
+    mods = set(parts[:-1])
+    if len(key) != 1 and key not in ("f1", "f2", "f3", "f4", "f5", "f6", "f7", "f8",
+                                     "f9", "f10", "f11", "f12"):
+        return None
+    return (key.upper() if key.startswith("f") and len(key) > 1 else key,
+            "ctrl" in mods or "ctl" in mods, "alt" in mods, "shift" in mods or "sht" in mods)
+
+
+def existing_hotkey(key, ctl, alt, sht):
+    try:
+        return cmds.hotkey(key, query=True, ctl=ctl, alt=alt, sht=sht, name=True) or ""
+    except RuntimeError:
+        return ""
+
+
+def assign_hotkey(tool, text, force=False):
+    """Assigne un raccourci clavier a l'outil. Retourne (ok, message)."""
+    parsed = parse_keys(text)
+    if parsed is None:
+        return False, u"Raccourci invalide. Exemple : Ctrl+Alt+D, Alt+Shift+F5"
+    key, ctl, alt, sht = parsed
+    current = existing_hotkey(key, ctl, alt, sht)
+    rtc = "JTB_" + tool.id
+    if current and current != rtc + "NameCommand" and not force:
+        return False, u"Déjà utilisé par '%s'." % current
+    if cmds.hotkeySet(query=True, current=True) == "Maya_Default":
+        if cmds.hotkeySet(HOTKEY_SET, exists=True):
+            cmds.hotkeySet(HOTKEY_SET, edit=True, current=True)
+        else:
+            cmds.hotkeySet(HOTKEY_SET, source="Maya_Default", current=True)
+    if cmds.runTimeCommand(rtc, exists=True):
+        cmds.runTimeCommand(rtc, edit=True, delete=True)
+    cmds.runTimeCommand(rtc, annotation=tool.short, category="Custom Scripts.JeremToolbox",
+                        commandLanguage="python",
+                        command=_repo_bootstrap() + python_command(tool))
+    nc = cmds.nameCommand(rtc + "NameCommand", annotation=tool.name, sourceType="mel",
+                          command=rtc)
+    cmds.hotkey(keyShortcut=key, ctl=ctl, alt=alt, sht=sht, name=nc)
+    msg = u"%s -> %s" % (text, tool.name)
+    info(u"Raccourci %s" % msg, TOOL)
+    return True, msg
+
+
+def copy_command(tool):
+    from jerem_toolbox.core.qt import QtWidgets
+    QtWidgets.QApplication.clipboard().setText(python_command(tool))
+    info(u"Commande copiée : jerem_toolbox.run(%r)" % tool.id, TOOL, popup=False)
+
+
+def ask_hotkey(tool, parent=None):
+    from jerem_toolbox.core.qt import QtWidgets
+    text, ok = QtWidgets.QInputDialog.getText(
+        parent, u"Raccourci clavier - %s" % tool.name,
+        u"Tape le raccourci (ex : Ctrl+Alt+D, Alt+Shift+R, Ctrl+F5) :")
+    if not ok or not text.strip():
+        return
+    done, msg = assign_hotkey(tool, text.strip())
+    if not done and msg.startswith(u"Déjà"):
+        r = QtWidgets.QMessageBox.question(parent, u"Raccourci déjà pris",
+                                           msg + u"\nLe remplacer pour %s ?" % tool.name)
+        if r == QtWidgets.QMessageBox.Yes:
+            done, msg = assign_hotkey(tool, text.strip(), force=True)
+    if not done:
+        warn(msg, TOOL)

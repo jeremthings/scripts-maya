@@ -10,6 +10,7 @@ Verifications hors Maya, a lancer avant chaque commit :
 4. Tests des fonctions pures (noms, colorspaces, versions).
 5. Aucun chemin studio ni donnee perso (depot public).
 6. docs/TOOLS.md a jour par rapport au registry.
+7. Toutes les fenetres Qt se construisent (attrape les ecarts PySide2 / PySide6).
 """
 from __future__ import print_function
 
@@ -95,6 +96,34 @@ check(workflow.next_version_path(d + "/shot.mb").endswith("/shot_v001.mb"), "ver
 open(os.path.join(d, "shot_v004.ma"), "w").close()
 check(workflow.next_version_path(d + "/shot_v003.ma").endswith("shot_v005.ma"), "jamais d'ecrasement")
 
+# 4b. Ingest : detection des maps, cles de materiaux, extraction zip protegee
+from jerem_toolbox.tools.pipeline import ingest as ING  # noqa: E402
+for fname, kind, key in (("material_0_baseColor.png", "basecolor", "material0"),
+                         ("material_0_metallicRoughness.png", "metalrough", "material0"),
+                         ("T_Rock_N.tga", "normal", "rock"), ("Chair_ORM.png", "orm", "chair"),
+                         ("Wood_Floor_4k_Diffuse.1001.jpg", "basecolor", "woodfloor"),
+                         ("Barrel_AO.png", "ignore", "barrel")):
+    got = ING.map_type(fname)
+    check(got == (kind, key), "ingest.map_type(%s) = %r" % (fname, got))
+for mat, key in (("material_0", "material0"), ("M_Rock", "rock"), ("WoodFloor_mtl", "woodfloor")):
+    check(ING.norm_key(mat) == key, "ingest.norm_key(%s) = %r" % (mat, ING.norm_key(mat)))
+check(ING.auto_scale(1.8, ".fbx") == 100.0 and ING.auto_scale(180, ".fbx") == 1.0, "ingest.auto_scale")
+import zipfile  # noqa: E402
+zdir = tempfile.mkdtemp()
+evil = os.path.join(zdir, "evil.zip")
+with zipfile.ZipFile(evil, "w") as z:
+    z.writestr("../../outside.txt", "x")
+try:
+    ING.safe_extract(evil)
+    errors.append("ingest.safe_extract a accepte un zip avec ../ (zip slip)")
+except ValueError:
+    pass
+check(not os.path.exists(os.path.join(os.path.dirname(zdir), "outside.txt")), "zip slip : fichier ecrit dehors")
+from jerem_toolbox.core import shortcuts  # noqa: E402
+check(shortcuts.parse_keys("Ctrl+Alt+D") == ("d", True, True, False), "parse_keys ctrl+alt+d")
+check(shortcuts.parse_keys("Alt+Shift+F5") == ("F5", False, True, True), "parse_keys F5")
+check(shortcuts.parse_keys("Ctrl+") is None, "parse_keys invalide")
+
 # 5. depot public : aucun chemin studio / donnee perso
 import re  # noqa: E402
 FORBIDDEN = re.compile(r"(/s/prods|[A-Z]:[\\/]+VFXBOX|vfxbox/tmp|Dams_joe|sgtk|@gmail\.com)", re.I)
@@ -114,6 +143,35 @@ for root, dirs, files in os.walk(ROOT):
 import gen_docs  # noqa: E402
 with io.open(os.path.join(ROOT, "docs", "TOOLS.md"), encoding="utf-8") as fh:
     check(fh.read() == gen_docs.markdown(), "docs/TOOLS.md n'est pas a jour : python dev/gen_docs.py")
+
+# 7. fumee UI : chaque fenetre Qt se construit (PySide2 ou PySide6 hors Maya)
+try:
+    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+    from jerem_toolbox.core.qt import QtWidgets as _QW
+    _app = _QW.QApplication.instance() or _QW.QApplication([])
+    from jerem_toolbox.ui import main_window as _mw
+    _w = _mw.MainWindow()
+    for _row in range(_w.sidebar.count()):
+        _w.sidebar.setCurrentRow(_row)
+    _w.search.setText("pivot")
+    for _t in registry.all_tools():
+        _w._show_help(_t)
+    _w.close()
+    for _t in registry.TOOLS:
+        _mod = importlib.import_module(_t.module)
+        _src = open(os.path.join(ROOT, *_t.module.split(".")) + ".py", encoding="utf-8").read()
+        if "ToolDialog" not in _src:
+            continue                      # outils integres en fenetres cmds : non testables ici
+        try:
+            _d = getattr(_mod, _t.entry)()
+            if _d is not None:
+                _d.close()
+        except Exception as e:  # noqa
+            errors.append("UI %s : %s: %s" % (_t.id, type(e).__name__, e))
+except ImportError:
+    print("(PySide absent : test UI saute)")
+except Exception as e:  # noqa
+    errors.append("UI fenetre principale : %s: %s" % (type(e).__name__, e))
 
 if errors:
     print("ECHEC (%d)" % len(errors))

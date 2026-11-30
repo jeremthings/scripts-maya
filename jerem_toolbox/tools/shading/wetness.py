@@ -21,6 +21,9 @@ LE MASQUE (apercu hors Maya : dev/preview_wetness.py -> docs/img/wetness_masks.p
         coulures             = fondu x stries, + bande saturee sous le sommet, x grain
      jtbTop / jtbHeight sont des attributs mtoa_constant_* poses sur les shapes par
      l'outil, lus par aiUserDataFloat : chaque objet a ses propres coulures.
+     Depuis la v0.3 ils sont en ESPACE OBJET (aiStateVector Po) : deplacer ou tourner
+     un objet ne fausse plus ses coulures. Recalcul automatique a chaque Mouiller / apercu.
+  4b. FLAQUES PLATES          le relief (normal / bump) est attenue dans les flaques
   5. FINAL = intensite x ecran(murs + flaques, coulures)
 
 [Secher] remet chaque shader exactement comme avant (branchements memorises).
@@ -199,7 +202,8 @@ def ensure_mask(s=None, leak_texture=""):
     nrm = _node("aiStateVector", PREFIX + "normal")
     _enum(nrm, "variable", "N")
     pos = _node("aiStateVector", PREFIX + "position")
-    _enum(pos, "variable", "P")
+    if not _enum(pos, "variable", "Po"):      # espace objet (v0.3) ; repli : monde
+        _enum(pos, "variable", "P")
     n_y = _first_plug(nrm, ["outValueY"])
     p_y = _first_plug(pos, ["outValueY"])
     if not n_y or not p_y:
@@ -214,6 +218,10 @@ def ensure_mask(s=None, leak_texture=""):
     # --- 3. murs = taches x humidite de base
     walls = _mult("wallWet", blotches, s["base"])
     wet = _screen("wetBlend", walls, puddles)
+    # normale aplatie dans les flaques : normale lisse (sans bump) x masque des flaques
+    smooth = _node("aiStateVector", PREFIX + "normalSmooth")
+    _enum(smooth, "variable", "Ns")
+    _mult("puddleFlat", puddles, s["amount"])
 
     # --- 4. coulures
     leaks = 0.0
@@ -319,6 +327,7 @@ def update_mask(s):
     _set(P + "leakTriplanar.scale", ts, ts, ts)
     _set(P + "leakAmount.input2X", s["leak_amount"])
     _set(P + "amount.input2X", s["amount"])
+    _set(P + "puddleFlat.input2X", s["amount"])
     amount = P + "amount"
     if cmds.objExists(amount):
         if not cmds.attributeQuery(SCALE_ATTR, node=amount, exists=True):
@@ -363,6 +372,38 @@ def read_settings():
 
 
 # =========================================================================== coulures par objet
+ROOT_ATTR = "jtbLeakRoot"      # sur la shape : l'element dont on prend le sommet
+
+
+def _dag_path(node):
+    import maya.api.OpenMaya as om
+    sl = om.MSelectionList()
+    sl.add(node)
+    return sl.getDagPath(0)
+
+
+def _write_leak_attrs(shape, root):
+    """Sommet et hauteur de root, exprimes dans l'espace OBJET de shape (en cm).
+
+    Espace objet (v0.3) : deplacer, tourner autour de Y ou mettre a l'echelle l'objet
+    ne fausse plus les coulures, plus besoin de recalculer.
+    """
+    import maya.api.OpenMaya as om
+    to_cm = UNIT_TO_CM.get(cmds.currentUnit(query=True, linear=True), 1.0)
+    bb = cmds.exactWorldBoundingBox(root)
+    cx, cz = (bb[0] + bb[3]) * 0.5 * to_cm, (bb[2] + bb[5]) * 0.5 * to_cm
+    inv = _dag_path(shape).inclusiveMatrixInverse()
+    top = om.MPoint(cx, bb[4] * to_cm, cz) * inv
+    bot = om.MPoint(cx, bb[1] * to_cm, cz) * inv
+    for attr, val in ((TOP_ATTR, top.y), (HEIGHT_ATTR, max(abs(top.y - bot.y), 1e-3))):
+        if not cmds.attributeQuery(attr, node=shape, exists=True):
+            cmds.addAttr(shape, longName=attr, attributeType="double")
+        cmds.setAttr(shape + "." + attr, val)
+    if not cmds.attributeQuery(ROOT_ATTR, node=shape, exists=True):
+        cmds.addAttr(shape, longName=ROOT_ATTR, dataType="string")
+    cmds.setAttr(shape + "." + ROOT_ATTR, root, type="string")
+
+
 def set_leak_source(nodes=None, per="group"):
     """Pose jtbTop / jtbHeight (mtoa_constant_*) sur les shapes.
 
@@ -370,23 +411,32 @@ def set_leak_source(nodes=None, per="group"):
     per = "object" : le sommet de chaque mesh (chaque piece a ses coulures)
     """
     roots = nodes or cmds.ls(selection=True, long=True, type="transform") or []
-    # exactWorldBoundingBox repond dans l'unite de travail ; Arnold voit des cm.
-    to_cm = UNIT_TO_CM.get(cmds.currentUnit(query=True, linear=True), 1.0)
     n = 0
     with undo_chunk("wetLeakSource"):
         for root in roots:
-            shapes = mesh_shapes(root)
-            groups = [(root, shapes)] if per == "group" else [
-                (cmds.listRelatives(sh, parent=True, fullPath=True)[0], [sh]) for sh in shapes]
-            for node, shs in groups:
-                bb = cmds.exactWorldBoundingBox(node)
-                top, height = bb[4] * to_cm, max((bb[4] - bb[1]) * to_cm, 1e-3)
-                for sh in shs:
-                    for attr, val in ((TOP_ATTR, top), (HEIGHT_ATTR, height)):
-                        if not cmds.attributeQuery(attr, node=sh, exists=True):
-                            cmds.addAttr(sh, longName=attr, attributeType="double")
-                        cmds.setAttr(sh + "." + attr, val)
-                    n += 1
+            for sh in mesh_shapes(root):
+                src = root if per == "group" else cmds.listRelatives(sh, parent=True, fullPath=True)[0]
+                _write_leak_attrs(sh, src)
+                n += 1
+    return n
+
+
+def refresh_leak_sources():
+    """Recalcule les coulures de TOUTE la scene, avec l'element d'origine memorise."""
+    n = 0
+    for sh in cmds.ls(type="mesh", long=True) or []:
+        if not cmds.attributeQuery(TOP_ATTR, node=sh, exists=True):
+            continue
+        root = ""
+        if cmds.attributeQuery(ROOT_ATTR, node=sh, exists=True):
+            root = cmds.getAttr(sh + "." + ROOT_ATTR) or ""
+        if not root or not cmds.objExists(root):
+            root = cmds.listRelatives(sh, parent=True, fullPath=True)[0]
+        try:
+            _write_leak_attrs(sh, root)
+            n += 1
+        except RuntimeError:
+            pass
     return n
 
 
@@ -452,8 +502,11 @@ def wet_shader(shader, mask, s):
     if cmds.attributeQuery(ORIG, node=shader, exists=True):
         return False
     coat_busy = (_source(shader + ".coat") is not None) or cmds.getAttr(shader + ".coat") > 0.001
+    has_normal = _source(shader + ".normalCamera") is not None
     attrs = ["baseColor", "specularRoughness"] + ([] if coat_busy else
                                                   ["coat", "coatRoughness", "coatIOR"])
+    if has_normal:
+        attrs.append("normalCamera")
     orig = _remember(shader, attrs)
     base = short_name(shader)
 
@@ -474,6 +527,16 @@ def wet_shader(shader, mask, s):
         _set(rb + ".color2R", orig["specularRoughness"]["value"])
     cmds.connectAttr(mask, rb + ".blender", force=True)
     cmds.connectAttr(rb + ".outputR", shader + ".specularRoughness", force=True)
+
+    # flaques : la surface de l'eau est plate -> on attenue le relief (normal / bump)
+    flat_out = _first_plug(PREFIX + "normalSmooth", ["outValue"]) if \
+        cmds.objExists(PREFIX + "normalSmooth") else None
+    if has_normal and flat_out and cmds.objExists(PREFIX + "puddleFlat"):
+        nb = _node("blendColors", base + "_wetNormal", "shader")
+        cmds.connectAttr(flat_out, nb + ".color1", force=True)
+        cmds.connectAttr(orig["normalCamera"]["plug"], nb + ".color2", force=True)
+        cmds.connectAttr(PREFIX + "puddleFlat.outputX", nb + ".blender", force=True)
+        cmds.connectAttr(nb + ".output", shader + ".normalCamera", force=True)
 
     if not coat_busy:
         cw = _node("multiplyDivide", base + "_wetCoat", "shader")
@@ -501,7 +564,7 @@ def dry_shader(shader):
         else:
             _set(plug, data["value"])
     base = short_name(shader)
-    for suffix in ("_wetDarken", "_wetColor", "_wetRough", "_wetCoat"):
+    for suffix in ("_wetDarken", "_wetColor", "_wetRough", "_wetCoat", "_wetNormal"):
         if cmds.objExists(base + suffix):
             cmds.delete(base + suffix)
     cmds.deleteAttr(shader + "." + ORIG)
@@ -541,6 +604,7 @@ def preview_mask(component="final"):
             if cmds.objExists(flat):
                 cmds.delete(flat)
             return 0
+        refresh_leak_sources()
         plug = component_plugs().get(component)
         if not plug or not cmds.objExists(plug.split(".")[0]):
             warn(u"Cette étape du masque n'existe pas encore (mouille d'abord un asset).", TOOL)
@@ -580,6 +644,7 @@ def wet_selection(settings=None, leak_texture="", leaks_per="group"):
                 print("[%s] %s : %s" % (TOOL, sh, e))
         if leaks_per and roots:
             set_leak_source(roots, leaks_per)
+        refresh_leak_sources()      # garde-fou : toute la scene a jour (ex : reseau v0.2)
     info(u"Pluie ajoutée sur %d shader(s) (%d déjà mouillé(s))." % (n, len(shaders) - n), TOOL)
     return n
 
@@ -715,9 +780,11 @@ def show():
                 ph.addWidget(button(txt, lambda c=comp: self._preview(c), kind="flat"))
             ph.addWidget(button(u"Retour shaders", lambda: self._preview(None), kind="primary"))
             layout.addWidget(prev)
-            layout.addLayout(row(button(u"Coulures : recalculer les sommets", self._resource,
-                                        kind="flat", tip=u"À relancer si tu as déplacé ou "
-                                                         u"redimensionné les objets."),
+            layout.addLayout(row(button(u"Coulures : recalculer", self._resource,
+                                        kind="flat", tip=u"Sélection : nouvelle source des "
+                                                         u"coulures. Rien de sélectionné : toute "
+                                                         u"la scène. Utile seulement si la "
+                                                         u"géométrie elle-même a changé."),
                                  button(u"Coulures : retirer", self._clear_leaks, kind="flat"),
                                  button(u"Défauts", self._defaults, kind="flat")))
             self._refresh_status()
@@ -778,7 +845,10 @@ def show():
                 self.status(u"Shaders d'origine rebranchés.", "ok")
 
         def _resource(self):
-            n = set_leak_source(None, self.per.currentData() or "group")
+            if cmds.ls(selection=True, type="transform"):
+                n = set_leak_source(None, self.per.currentData() or "group")
+            else:
+                n = refresh_leak_sources()
             self.status(u"Sommets recalculés sur %d shape(s)." % n, "ok")
 
         def _clear_leaks(self):

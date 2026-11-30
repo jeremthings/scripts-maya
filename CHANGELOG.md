@@ -3,6 +3,50 @@
 Format : [version] - date. Sections : Ajouté / Modifié / Corrigé / Retiré.
 Versionnement : voir docs/CONVENTIONS.md.
 
+## [0.3.0] - 2026-11-30
+
+Itération « gagner du temps partout » + Ingest + garde-fous. Risques et préventions dans
+`docs/AMELIORATIONS.md`.
+
+### Ajouté
+- **Ingest** (Pipeline) : importe n'importe quel asset (FBX, OBJ, ABC, USD, MA/MB, zip
+  Sketchfab, dossier), puis échelle auto (source en mètres détectée), nettoyage (caméras /
+  lights, historique, noms, UV sets vides, groupes vides), rangement sous `<Asset>_grp` à
+  l'origine, textures retrouvées, matériaux convertis en aiStandardSurface (colorspaces,
+  packs glTF metallicRoughness / ORM), rapport. Glisser-déposer du fichier dans la fenêtre.
+- **Anti-tiling & OSL** (Shading) : rotation / décalage d'UV aléatoires par objet en noeuds
+  natifs (aiUvTransform + user data), réversible ; bibliothèque de shaders OSL.
+- **Barre MAYA** : Hypershade, Outliner, Attributs, Render Settings, Layers (Render Setup),
+  Arnold RV, Références, UV Editor, Node Editor, Script Editor + menu Plus (Light Editor,
+  Namespace, Plug-ins, Color Management, Préférences, Hotkeys).
+- **Barre VUE** : Textures, Wire, X-Ray, Gris, Géo seule, Lumières, Polys, Cadrer (toutes les vues).
+- Actions rapides : **Snapshot** (copie de secours datée sans changer de fichier),
+  **Grouper** (nom + pivot en bas automatiques), Copier les noms, Copier le chemin de la
+  scène, Dossier des snapshots (menu Plus).
+- **Clic droit sur un outil** : ajouter à l'étagère, assigner un raccourci clavier (jeu de
+  raccourcis dédié, celui de Maya n'est jamais modifié), copier la commande Python.
+- Scene Doctor : **Meshes sans UV**, **UV sets vides** (réparable), **Textures sans .tx** ;
+  **aperçu exact des nouveaux noms** pour « Noms en double ».
+- Wetness : coulures en **espace objet** (suivent les objets déplacés), recalcul automatique,
+  **relief aplati dans les flaques**.
+- **docs/RECETTES.md** : 7 workflows complets (asset externe, kit FBX, scène reçue, set
+  dress, pluie, avant rendu, livraison).
+
+### Garde-fous
+- Avant chaque outil « SAUVEGARDE AVANT » : proposition de **Snapshot** (demander / toujours
+  / jamais, réglable dans le menu Plus).
+- Ingest : namespace temporaire (la scène existante n'est jamais touchée), un seul Ctrl+Z,
+  **extraction zip protégée** (aucun fichier écrit hors du dossier, testé).
+- Au lancement : avertissement si Maya < 2022, Python < 3.7, ou Arnold non chargé.
+- `dev/check.py` construit maintenant **toutes les fenêtres Qt** hors Maya et teste Ingest,
+  le zip piégé et les raccourcis clavier.
+
+### Corrigé
+- **Compatibilité Maya 2025 (PySide6)** : `QActionGroup` et `exec_` passaient par des
+  chemins Qt5 uniquement ; la fenêtre aurait planté sous 2025 (trouvé par le nouveau test UI).
+- **Thumb Cam** (bug d'origine) : le correctif v1.5 appelait `_lighting_grp` qui n'existait
+  pas ; le choix d'éclairage `__LIGHTING__` / rig THUMB était ignoré à l'écriture de l'image.
+
 ## [0.2.0] - 2026-11-30
 
 Itération « risques prioritaires + P1 ». Détail des risques et de leur prévention dans

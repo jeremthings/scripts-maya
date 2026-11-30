@@ -8,6 +8,44 @@ Format : une entrée par session, la plus récente en haut.
 
 ---
 
+## 2026-11-30 (suite 4) - v0.3.0 : gagner du temps partout, Ingest, garde-fous
+
+### Demandes de Jérémie
+- « Raccourcis vers Render Settings, render layers, Hypershade, Reference Editor, UV Editor. »
+- « Le but est de me faire gagner du temps : pense à plein de petites choses de ce style. »
+  -> devient une **règle du projet** (CLAUDE.md) : chaque itération apporte des micro-gains.
+- « Pouvoir ingérer n'importe quoi (Sketchfab, Blender, n'importe quel site ou DCC) et
+  avoir textures et géo clean à chaque fois. »
+- Backlog : page Recettes, Scene Doctor (UV sets vides, .tx, aperçu des doublons), OSL /
+  anti-tiling, Wetness (sommets auto, flaques plates). « Mets des garde-fous. »
+
+### Décisions
+- **Anti-tiling en natif** (aiUvTransform + aiUserDataFloat) plutôt qu'avec l'OSL
+  randomUVW : même résultat, sans installation sur la ferme, compatible GPU. L'OSL reste
+  disponible dans un onglet « Bibliothèque ».
+- **Ingest** : import dans un namespace temporaire pour ne toucher QUE les nouveaux noeuds.
+  Échelle auto = heuristique simple et visible (moins de 5 unités depuis un FBX / OBJ / USD /
+  ABC -> x100), affichée dans le rapport, forçable dans la fenêtre.
+- Correspondance textures <-> matériaux : tokens (BaseColor, T_Rock_D, metallicRoughness,
+  ORM...), clé normalisée, puis exact > approché > rien. Le rapport dit « exact » ou
+  « approché », pour que l'artiste sache où regarder.
+- **Wetness** : sommets des coulures en espace objet (Po) : plus besoin de recalculer
+  quand on déplace. Recalcul automatique à chaque Mouiller et à chaque aperçu, pour migrer
+  les réseaux v0.2.
+
+### Trouvé grâce aux garde-fous
+- Le nouveau test UI de `dev/check.py` a trouvé une incompatibilité **PySide6** (Maya 2025)
+  dans la fenêtre principale, corrigée.
+- Relecture de pyflakes sur les outils intégrés : bug d'origine de Thumb Cam corrigé.
+  Restent des imports inutiles inoffensifs dans les scripts d'origine (non touchés exprès).
+
+### Testé
+- Hors Maya : `dev/check.py` OK (26 outils, 11 actions, 8 bascules de vue, toutes les
+  fenêtres Qt construites, détection des maps d'Ingest, zip piégé refusé).
+- **Toujours rien dans un vrai Maya** : c'est le prochain jalon (Jérémie teste cette version).
+
+---
+
 ## 2026-11-30 (suite 3) - v0.2.0 : risques prioritaires, P1, aperçus animés
 
 ### Fait

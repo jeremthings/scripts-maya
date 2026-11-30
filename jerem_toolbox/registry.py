@@ -290,6 +290,22 @@ TOOLS = [
                u"continues d'un asset à l'autre. Un shader qui utilise déjà le coat garde son coat.",
          origin=u"Nouvel outil (demande Jérémie), aperçu du masque : dev/preview_wetness.py",
          keywords="pluie rain wet mouille flaque puddle humide eau coulure leak drip streak taches"),
+    Tool("anti_tiling", "Anti-tiling & OSL", "shading",
+         T + "shading.anti_tiling", "show", "anti_tiling",
+         short=u"Casse la répétition des textures : rotation / décalage d'UV aléatoires par "
+               u"objet, en noeuds natifs. + bibliothèque de shaders OSL.",
+         when=u"Sols, murs, dalles, planches, modules dupliqués qui montrent tous le même motif.",
+         how=u"1. Sélectionne les objets qui répètent la même texture.\n"
+             u"2. Rotation oui / non (non pour les briques, planches orientées), amplitude du "
+             u"décalage, seed.\n"
+             u"3. [Appliquer]. [Retirer] remet les textures comme avant.\n"
+             u"Onglet OSL : choisis ton dossier de .osl, crée un aiOslShader, clique Compile.",
+         level="edit",
+         notes=u"Toutes les maps d'un même objet reçoivent le même tirage (basecolor, "
+               u"roughness et normal restent alignées). Les textures dont l'alpha est utilisé "
+               u"sont ignorées. Équivalent natif de randomUVW (docs/OSL.md).",
+         origin=u"Nouvel outil ; analyse des shaders OSL reçus (Arnold-OSL, oslShaders, scratched)",
+         keywords="tiling repetition uv random rotation offset osl randomuvw"),
     Tool("tx_converter", "TX Converter", "shading",
          T + "shading.tx_converter", "launch", "tx_converter",
          short=u"Convertit les textures d'un dossier en .tx Arnold (maketx), "
@@ -325,6 +341,24 @@ TOOLS = [
          keywords="exposure stop light aov area plane"),
 
     # ===================================================================== PIPELINE
+    Tool("ingest", "Ingest (importer propre)", "pipeline",
+         T + "pipeline.ingest", "show", "ingest",
+         short=u"Importe n'importe quel asset (FBX, OBJ, ABC, USD, zip Sketchfab, dossier) et "
+               u"le rend propre : échelle, noms, historique, textures retrouvées, shaders Arnold.",
+         when=u"À CHAQUE asset qui vient d'ailleurs : Sketchfab, Blender, Kitbash, sites "
+              u"gratuits, autre logiciel. Remplace File > Import.",
+         how=u"1. Glisse le fichier (ou le zip, ou le dossier) dans la fenêtre.\n"
+             u"2. Vérifie les étapes cochées et l'échelle (Auto détecte les sources en mètres).\n"
+             u"3. [Ingest]. L'asset arrive sous <Asset>_grp, posé à l'origine, avec des "
+             u"aiStandardSurface (couleur sRGB, données Raw).\n"
+             u"4. Lis le rapport : textures retrouvées, matériaux convertis, ce qui manque.\n"
+             u"5. Un seul Ctrl+Z annule tout l'ingest.",
+         level="edit",
+         notes=u"Seuls les noeuds importés sont touchés (namespace temporaire). Packs glTF / "
+               u"Sketchfab gérés : metallicRoughness (G = rough, B = metal) et ORM. Les .glb / "
+               u".gltf / .blend n'ont pas d'importeur natif dans Maya 2022 : passe par un FBX.",
+         origin=u"Nouvel outil (demande Jérémie) ; idées de sketchfab_grab.py et des builders",
+         keywords="import importer fbx obj sketchfab blender zip ingest nettoyer asset kit"),
     Tool("save_incremental", "Save +1", "pipeline",
          T + "pipeline.workflow", "save_incremental", "save_incremental",
          short=u"Sauve la scène en version suivante : scene_v003.ma -> scene_v004.ma.",
@@ -422,6 +456,80 @@ QUICK_ACTIONS = [
 ]
 
 
+QUICK_ACTIONS += [
+    Tool("qa_snapshot", "Snapshot", "scene",
+         T + "scene.quick_actions", "snapshot", "qa_snapshot",
+         short=u"Copie de secours de la scène dans _snapshots/, sans changer de fichier.",
+         when=u"Juste avant une opération risquée (nettoyage, fusion, gros renommage). "
+              u"Proposé automatiquement avant les outils 'SAUVEGARDE AVANT'.",
+         how=u"Un clic. Le fichier courant ne change pas ; le snapshot est daté.",
+         level="safe", quick=True, keywords="backup sauvegarde secours copie"),
+    Tool("qa_group_smart", "Grouper", "scene",
+         T + "scene.quick_actions", "group_smart", "qa_group",
+         short=u"Ctrl+G en mieux : groupe nommé d'après la sélection (_grp), pivot en bas au centre.",
+         when=u"À chaque fois que tu groupes des objets en set dress.",
+         how=u"Sélectionne, clique : Barrel_01, Barrel_02 -> Barrel_grp.", level="edit",
+         quick=True, keywords="group grouper ctrl+g grp"),
+    Tool("qa_copy_names", "Copier les noms", "scene",
+         T + "scene.quick_actions", "copy_names", "qa_copy_names",
+         short=u"Copie les noms de la sélection dans le presse-papier (un par ligne).",
+         when=u"Pour un mail, un ticket, une note de review, un script.",
+         how=u"Sélectionne, clique, colle où tu veux.", level="safe", quick=True,
+         keywords="copier noms clipboard presse papier"),
+    Tool("qa_copy_scene_path", "Copier le chemin de la scène", "scene",
+         T + "scene.quick_actions", "copy_scene_path", "qa_copy_names",
+         short=u"Copie le chemin complet de la scène dans le presse-papier.",
+         when=u"Pour envoyer la scène à quelqu'un ou la noter dans un ticket.",
+         how=u"Un clic depuis le menu ... de la barre d'actions.", level="safe", quick=True,
+         keywords="chemin path scene copier"),
+    Tool("qa_open_snapshots", "Dossier des snapshots", "scene",
+         T + "scene.quick_actions", "open_snapshots_folder", "open_scene_folder",
+         short=u"Ouvre le dossier _snapshots de la scène courante.",
+         when=u"Pour récupérer une version d'avant un nettoyage.",
+         how=u"Un clic depuis le menu ... de la barre d'actions.", level="safe", quick=True,
+         keywords="snapshot backup dossier"),
+]
+
+# Bascules du viewport (barre VUE). Agissent sur la vue active, sinon sur toutes les vues.
+VIEW_ACTIONS = [
+    Tool("view_textures", "Textures", "scene", T + "scene.viewport", "toggle_textures",
+         "view_textures", short=u"Affiche / cache les textures dans le viewport (touche 6).",
+         when=u"Pour vérifier les shaders ou alléger l'affichage.", how=u"Un clic (bascule).",
+         level="safe", quick=True, keywords="textures viewport affichage"),
+    Tool("view_wireframe", "Wire", "scene", T + "scene.viewport", "toggle_wireframe",
+         "view_wireframe", short=u"Wireframe on shaded on / off.",
+         when=u"Pour voir la densité du maillage ou les arêtes en set dress.",
+         how=u"Un clic (bascule).", level="safe", quick=True, keywords="wireframe fil de fer"),
+    Tool("view_xray", "X-Ray", "scene", T + "scene.viewport", "toggle_xray", "view_xray",
+         short=u"Mode X-Ray (transparence) on / off.",
+         when=u"Pour voir ce qui est caché derrière ou dans les objets.",
+         how=u"Un clic (bascule).", level="safe", quick=True, keywords="xray transparence"),
+    Tool("view_default_material", "Gris", "scene", T + "scene.viewport",
+         "toggle_default_material", "view_default_mat",
+         short=u"Matériau par défaut (gris) on / off : juger les formes sans les shaders.",
+         when=u"Pour lire la composition et les volumes d'un set.", how=u"Un clic (bascule).",
+         level="safe", quick=True, keywords="materiau defaut gris clay"),
+    Tool("view_geometry_only", "Géo seule", "scene", T + "scene.viewport",
+         "toggle_geometry_only", "view_geo_only",
+         short=u"N'affiche que la géométrie (cache locators, curves, lights, caméras...).",
+         when=u"Pour une vue propre en review ou en capture.", how=u"Un clic (bascule).",
+         level="safe", quick=True, keywords="geometrie seulement show filtre"),
+    Tool("view_lights", "Lumières", "scene", T + "scene.viewport", "toggle_lights",
+         "view_lights", short=u"Éclairage du viewport par les lights de la scène (touche 7).",
+         when=u"Pour un aperçu rapide du lighting dans le viewport.", how=u"Un clic (bascule).",
+         level="safe", quick=True, keywords="lights eclairage viewport 7"),
+    Tool("view_polycount", "Polys", "scene", T + "scene.viewport", "toggle_polycount",
+         "view_polycount", short=u"Affiche / cache le compteur de polygones (HUD).",
+         when=u"Pour surveiller le poids d'un asset ou d'un set.", how=u"Un clic (bascule).",
+         level="safe", quick=True, keywords="polycount polygones hud triangles"),
+    Tool("view_frame_all", "Cadrer", "scene", T + "scene.viewport", "frame_all_views",
+         "view_frame", short=u"Cadre la sélection (ou toute la scène) dans TOUTES les vues.",
+         when=u"Quand tu as perdu un objet, ou après un import.",
+         how=u"Un clic : toutes les vues visibles se recadrent.",
+         level="safe", quick=True, keywords="frame cadrer focus f"),
+]
+
+
 def get_category(cat_id):
     for c in CATEGORIES:
         if c.id == cat_id:
@@ -430,7 +538,7 @@ def get_category(cat_id):
 
 
 def all_tools():
-    return list(TOOLS) + list(QUICK_ACTIONS)
+    return list(TOOLS) + list(QUICK_ACTIONS) + list(VIEW_ACTIONS)
 
 
 def get_tool(tool_id):

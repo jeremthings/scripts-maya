@@ -15,6 +15,17 @@ except ImportError:  # Maya 2025+
     QT_BINDING = "PySide6"
 
 
+# Classes deplacees entre Qt5 (PySide2) et Qt6 (PySide6)
+QActionGroup = getattr(QtWidgets, "QActionGroup", None) or getattr(QtGui, "QActionGroup")
+QAction = getattr(QtWidgets, "QAction", None) or getattr(QtGui, "QAction")
+
+
+def qexec(obj, *args):
+    """menu.exec_() (PySide2) / menu.exec() (PySide6)."""
+    fn = getattr(obj, "exec_", None) or getattr(obj, "exec")
+    return fn(*args)
+
+
 def maya_main_window():
     """La fenetre principale de Maya en QWidget (parent des dialogues)."""
     try:

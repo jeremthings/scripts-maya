@@ -369,18 +369,40 @@ def find_duplicate_names():
             if "|" in n and _in_scope(n) and not is_referenced(n)]
 
 
-def fix_duplicate_names(nodes):
-    """Renomme <nom>_01, _02... en partant des plus profonds."""
-    n = 0
+def plan_duplicate_names(nodes):
+    """[(noeud, nouveau_nom)] : simule les renommages AVANT de les faire (apercu).
+
+    Les noms deja pris (scene + renommages precedents du plan) sont evites, donc
+    l'apercu correspond exactement au resultat.
+    """
+    taken = {n.split("|")[-1] for n in (cmds.ls() or [])}
+    plan = []
     for node in sorted(nodes, key=lambda x: x.count("|"), reverse=True):
-        if not cmds.objExists(node):
-            continue
         base = re.sub(r"_?\d+$", "", short_name(node)) or "node"
         i = 1
-        while cmds.objExists("{}_{:02d}".format(base, i)):
+        while "{}_{:02d}".format(base, i) in taken:
             i += 1
+        new = "{}_{:02d}".format(base, i)
+        taken.add(new)
+        plan.append((node, new))
+    return plan
+
+
+def preview_duplicate_names(nodes):
+    return [u"%s  ->  %s" % (short_name(n), new) for n, new in plan_duplicate_names(nodes)]
+
+
+def fix_duplicate_names(nodes):
+    """Renomme <nom>_01, _02... en partant des plus profonds (meme plan que l'apercu)."""
+    n = 0
+    plan = plan_duplicate_names(nodes)
+    uuids = [((cmds.ls(node, uuid=True) or [None])[0], new) for node, new in plan]
+    for uid, new in uuids:
+        node = (cmds.ls(uid, long=True) or [None])[0] if uid else None
+        if not node:
+            continue
         try:
-            cmds.rename(node, "{}_{:02d}".format(base, i))
+            cmds.rename(node, new)
             n += 1
         except RuntimeError:
             pass
@@ -541,6 +563,79 @@ def fix_bad_colorspace(nodes):
     return n
 
 
+def _uv_counts(mesh):
+    out = {}
+    for uvset in cmds.polyUVSet(mesh, query=True, allUVSets=True) or []:
+        try:
+            out[uvset] = cmds.polyEvaluate(mesh, uvcoord=True, uvSetName=uvset) or 0
+        except (RuntimeError, TypeError):
+            out[uvset] = 0
+    return out
+
+
+def find_no_uvs():
+    """Meshes sans aucune UV : textures impossibles (sauf triplanaire)."""
+    out = []
+    for mesh in _dag("mesh", noIntermediate=True):
+        counts = _uv_counts(mesh)
+        if not any(counts.values()):
+            t = cmds.listRelatives(mesh, parent=True, fullPath=True)
+            if t and t[0] not in out:
+                out.append(t[0])
+    return _not_ref(out)
+
+
+def find_empty_uv_sets():
+    """Meshes qui ont un UV set supplementaire VIDE (souvent apres un import)."""
+    out = []
+    for mesh in _dag("mesh", noIntermediate=True):
+        counts = _uv_counts(mesh)
+        if len(counts) > 1 and any(v == 0 for v in counts.values()) and any(counts.values()):
+            out.append(mesh)
+    return _not_ref(out)
+
+
+def fix_empty_uv_sets(meshes):
+    """Supprime les UV sets vides (jamais le dernier set non vide)."""
+    n = 0
+    for mesh in meshes:
+        if not cmds.objExists(mesh):
+            continue
+        counts = _uv_counts(mesh)
+        current = (cmds.polyUVSet(mesh, query=True, currentUVSet=True) or [None])[0]
+        if counts.get(current, 0) == 0:
+            full = [s for s, c in counts.items() if c]
+            if full:
+                cmds.polyUVSet(mesh, currentUVSet=True, uvSet=full[0])
+        for uvset, c in counts.items():
+            if c == 0:
+                try:
+                    cmds.polyUVSet(mesh, delete=True, uvSet=uvset)
+                    n += 1
+                except RuntimeError:
+                    pass
+    return n
+
+
+def find_non_tx():
+    """Textures sans .tx a cote : Arnold les convertit a chaque rendu (plus lent, plus de RAM)."""
+    out = []
+    for f in cmds.ls(type="file") or []:
+        path = cmds.getAttr(f + ".fileTextureName") or ""
+        if not path or path.lower().endswith(".tx"):
+            continue
+        folder, name = os.path.split(path)
+        base = os.path.splitext(TILE_TOKEN_RE.sub("", name))[0].rstrip("._")
+        try:
+            files = os.listdir(folder)
+        except OSError:
+            continue
+        if not any(x.lower().endswith(".tx") and x.startswith(base[:max(len(base) - 5, 1)])
+                   for x in files):
+            out.append(f)
+    return out
+
+
 def find_unloaded_refs():
     out = []
     for ref in cmds.ls(type="reference") or []:
@@ -556,7 +651,8 @@ def find_unloaded_refs():
 
 # --------------------------------------------------------------------------- liste
 class Check(object):
-    def __init__(self, id, label, group, severity, find, fix=None, auto=False, help=""):
+    def __init__(self, id, label, group, severity, find, fix=None, auto=False, help="",
+                 preview=None):
         self.id = id
         self.label = label
         self.group = group          # rubrique d'affichage
@@ -565,6 +661,7 @@ class Check(object):
         self.fix = fix
         self.auto = auto            # inclus dans "Tout reparer (sur)"
         self.help = help
+        self.preview = preview      # fonction(noeuds) -> lignes "avant -> apres"
 
 
 CHECKS = [
@@ -615,12 +712,22 @@ CHECKS = [
     Check("duplicate_names", u"Noms en double", u"Noms", "warn",
           find_duplicate_names, fix_duplicate_names, auto=False,
           help=u"Plusieurs objets portent le même nom court : les exports et les "
-               u"scripts par nom se trompent d'objet. La réparation renomme en _01, _02..."),
+               u"scripts par nom se trompent d'objet. La réparation renomme en _01, _02... "
+               u"(aperçu exact des nouveaux noms ci-dessous).",
+          preview=preview_duplicate_names),
     # --- geometrie
     Check("history", u"Historique de construction", u"Géométrie", "info",
           find_history, fix_history, auto=False,
           help=u"Meshes avec un historique (polyExtrude, deformers...). Pas inclus "
                u"dans 'Tout réparer' : ça supprimerait aussi les rigs / déformeurs."),
+    Check("no_uvs", u"Meshes sans UV", u"Géométrie", "warn",
+          find_no_uvs, None,
+          help=u"Aucune UV : les textures ne pourront pas s'afficher (sauf en triplanaire). "
+               u"À déplier dans le UV Editor."),
+    Check("empty_uv_sets", u"UV sets vides", u"Géométrie", "info",
+          find_empty_uv_sets, fix_empty_uv_sets, auto=True,
+          help=u"UV sets supplémentaires sans aucune UV (souvent après un import FBX). "
+               u"Ils trompent certains exports et outils. Le set utilisé n'est jamais supprimé."),
     Check("no_shader", u"Objets sans shader (lambert1)", u"Géométrie", "warn",
           find_no_shader, None,
           help=u"Objets sur lambert1 ou sans shading group : ils sortiront gris au rendu."),
@@ -639,6 +746,10 @@ CHECKS = [
           find_bad_colorspace, fix_bad_colorspace, auto=False,
           help=u"Roughness / normal / metal en sRGB, ou basecolor en Raw (deviné d'après "
                u"le nom du fichier). La réparation met données -> Raw, couleur -> sRGB."),
+    Check("non_tx", u"Textures sans .tx", u"Textures", "info",
+          find_non_tx, None,
+          help=u"Pas de .tx à côté de la texture : Arnold la convertit en mémoire à chaque "
+               u"rendu (plus lent, plus de RAM). Ouvre le TX Converter pour les générer."),
     Check("unloaded_refs", u"Références déchargées", u"Textures", "info",
           find_unloaded_refs, None,
           help=u"Références présentes mais non chargées."),
@@ -805,7 +916,14 @@ def show():
                                     u"et la liste des objets.</i>")
                 return
             nodes = self.results.get(c.id, [])
-            listing = "<br>".join(short_name(n) for n in nodes[:40])
+            if c.preview and nodes:
+                try:
+                    lines = c.preview([n for n in nodes if cmds.objExists(n)])
+                except Exception:
+                    lines = [short_name(n) for n in nodes]
+            else:
+                lines = [short_name(n) for n in nodes]
+            listing = "<br>".join(lines[:40])
             if len(nodes) > 40:
                 listing += u"<br>... et %d autres" % (len(nodes) - 40)
             self.detail.setHtml(u"<b>%s</b><br>%s<br><br>%s" % (
