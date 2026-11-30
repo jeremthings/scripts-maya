@@ -667,7 +667,7 @@ def find_unloaded_refs():
 # --------------------------------------------------------------------------- liste
 class Check(object):
     def __init__(self, id, label, group, severity, find, fix=None, auto=False, help="",
-                 preview=None):
+                 preview=None, tool=None):
         self.id = id
         self.label = label
         self.group = group          # rubrique d'affichage
@@ -677,6 +677,7 @@ class Check(object):
         self.auto = auto            # inclus dans "Tout reparer (sur)"
         self.help = help
         self.preview = preview      # fonction(noeuds) -> lignes "avant -> apres"
+        self.tool = tool            # outil de la toolbox qui regle le probleme (bouton ->)
 
 
 CHECKS = [
@@ -775,6 +776,15 @@ CHECKS = [
 ]
 
 
+# outil qui regle chaque probleme (bouton « -> » dans la fenetre)
+TOOL_LINKS = {"ngons": "ngon_fixer", "missing_textures": "path_mapper", "non_tx": "tx_converter",
+              "bad_colorspace": "texture_manager", "no_uvs": "uv_tools", "no_shader": "assign_by_name",
+              "duplicate_names": "renamer", "pasted": "renamer", "history": "model_check",
+              "negative_scale": "model_check", "unloaded_refs": "path_mapper"}
+for _c in CHECKS:
+    _c.tool = TOOL_LINKS.get(_c.id, _c.tool)
+
+
 def get_check(check_id):
     for c in CHECKS:
         if c.id == check_id:
@@ -810,6 +820,7 @@ def fix_all_safe(report=True):
 
 # --------------------------------------------------------------------------- UI
 def show():
+    from jerem_toolbox import launcher, registry
     from jerem_toolbox.core.qt import QtCore, QtGui, QtWidgets
     from jerem_toolbox.ui import style
     from jerem_toolbox.ui.widgets import ToolDialog, button, row
@@ -853,7 +864,14 @@ def show():
             self.btn_fix_all = button(u"Tout réparer (sûr)", self.fix_safe, kind="danger",
                                       tip=u"Répare tout ce qui est sans risque "
                                           u"(lignes marquées 'auto'). Un seul Ctrl+Z.")
-            layout.addLayout(row(self.btn_scan, self.btn_select, None,
+            self.btn_tool = button(u"→ Ouvrir l'outil", self.open_tool, kind="flat",
+                                   tip=u"Sélectionne les objets de la ligne et ouvre l'outil qui règle ça.")
+            self.btn_tool.setEnabled(False)
+            self.btn_geo = button(u"Model Check", lambda: launcher.run_tool("model_check"), kind="flat",
+                                  icon="model_check",
+                                  tip=u"Contrôle qualité de la GÉOMÉTRIE de la sélection (lamina, "
+                                      u"non-manifold, UV...).")
+            layout.addLayout(row(self.btn_scan, self.btn_select, self.btn_tool, self.btn_geo, None,
                                  self.btn_fix, self.btn_fix_all))
             self._populate()
             self.scan()
@@ -928,8 +946,20 @@ def show():
             cid = it.data(0, QtCore.Qt.UserRole)
             return get_check(cid) if cid else None
 
+        def open_tool(self):
+            c = self._current()
+            if c is None or not c.tool:
+                return
+            nodes = [n for n in self.results.get(c.id, []) if cmds.objExists(n)]
+            if nodes:
+                cmds.select(nodes, replace=True, noExpand=True)
+            launcher.run_tool(c.tool)
+
         def _on_select(self):
             c = self._current()
+            t = registry.get_tool(c.tool) if (c is not None and c.tool) else None
+            self.btn_tool.setEnabled(t is not None)
+            self.btn_tool.setText(u"→ " + t.name if t else u"→ Ouvrir l'outil")
             if c is None:
                 self.detail.setHtml(u"<i>Clique un contrôle pour voir l'explication "
                                     u"et la liste des objets.</i>")

@@ -98,7 +98,8 @@ def show():
     from jerem_toolbox.core.qt import QtGui, QtWidgets
     from jerem_toolbox.tools.shading import udim_assign
     from jerem_toolbox.ui import style
-    from jerem_toolbox.ui.widgets import ToolDialog, big_button, button, label, row, stat_box
+    from jerem_toolbox.ui.widgets import (ToolDialog, big_button, button, label, recent_button,
+                                          remember_recent, row, stat_box)
 
     class AssignByName(ToolDialog):
         TOOL_ID = "assign_by_name"
@@ -168,7 +169,8 @@ def show():
             self.folder = QtWidgets.QLineEdit(prefs.get("smart_assign_udim_dir", "") or "")
             self.folder.setPlaceholderText(u"Dossier des textures UDIM : glisse-le ici depuis l'explorateur")
             self.folder.editingFinished.connect(self._scan)
-            v.addLayout(row(self.folder, button(u"...", self._browse, tip=u"Choisir le dossier")))
+            v.addLayout(row(self.folder, recent_button(self.folder, "udim_dir", lambda: self._scan()),
+                            button(u"...", self._browse, kind="flat", tip=u"Choisir le dossier")))
             self.base = QtWidgets.QLineEdit()
             self.base.setPlaceholderText(u"Nom des shaders (deviné depuis les textures)")
             v.addLayout(row(label(u"Nom :", wrap=False), self.base))
@@ -226,6 +228,7 @@ def show():
             if not d:
                 return
             prefs.set("smart_assign_udim_dir", d)
+            remember_recent("udim_dir", d)
             tiles, base = udim_assign.scan_folder(d)
             self.s_tiles.set_value(len(tiles))
             if not self.base.text().strip() or self.base.property("auto"):

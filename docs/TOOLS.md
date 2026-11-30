@@ -66,6 +66,10 @@ Chaque fiche répond à trois questions : **ce que ça fait**, **quand l'utilise
   - Copier le chemin de la scène - Copie le chemin complet de la scène dans le presse-papier.
   - Copier ⇄ - Copie la sélection vers le presse-papier INTER-SCÈNES (aucune fenêtre).
   - Coller ⇄ - Colle le presse-papier inter-scènes : sans pasted__, sans namespace.
+  - Rendre la sélection - Rendu de la seule région de l'image qui contient la sélection.
+  - Même matériau - Sélectionne tout ce qui partage les shaders de la sélection.
+  - Même taille - Sélectionne les objets de même taille (±5 %, même tournés).
+  - Tout le caché - Sélectionne tout ce qui est caché (visibility off).
   - Dossier des snapshots - Ouvre le dossier _snapshots de la scène courante.
 - **Barre VUE** (bascules du viewport)
   - Textures - Affiche / cache les textures dans le viewport (touche 6).
@@ -737,6 +741,10 @@ Boutons de la barre du haut : un clic, sur la sélection, un seul Ctrl+Z.
 | **Copier le chemin de la scène** | Copie le chemin complet de la scène dans le presse-papier. | Pour envoyer la scène à quelqu'un ou la noter dans un ticket. |
 | **Copier ⇄** | Copie la sélection vers le presse-papier INTER-SCÈNES (aucune fenêtre). | Pour envoyer des objets vers une autre scène, ou un autre Maya ouvert. |
 | **Coller ⇄** | Colle le presse-papier inter-scènes : sans pasted__, sans namespace. | Dans la scène qui reçoit, après un Copier ⇄. |
+| **Rendre la sélection** | Rendu de la seule région de l'image qui contient la sélection. | Vérifier un shader, une texture, un détail sans rendre toute l'image. |
+| **Même matériau** | Sélectionne tout ce qui partage les shaders de la sélection. | Modifier ou isoler tous les objets d'un même matériau. |
+| **Même taille** | Sélectionne les objets de même taille (±5 %, même tournés). | Retrouver toutes les caisses, chaises, lampadaires du même modèle. |
+| **Tout le caché** | Sélectionne tout ce qui est caché (visibility off). | Avant livraison : supprimer ou assumer les objets cachés. |
 | **Dossier des snapshots** | Ouvre le dossier _snapshots de la scène courante. | Pour récupérer une version d'avant un nettoyage. |
 
 ## Barre VUE

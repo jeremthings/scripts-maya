@@ -123,6 +123,10 @@ GLYPHS = {
     "chains": '<rect x="3" y="4" width="7" height="5" rx="1.5"/><rect x="14" y="10" width="7" height="5" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/><path d="M10 6.5h3a2 2 0 0 1 2 2V10M14 12.5h-1.5a2 2 0 0 0-2 2V16" opacity=".75"/>',
     "path_mapper": '<path d="M4 6h6M4 6l2.5-2.5M4 6l2.5 2.5" opacity=".75"/><path d="M20 18h-6M20 18l-2.5-2.5M20 18l-2.5 2.5" opacity=".75"/><path d="M10 6h2a3 3 0 0 1 3 3v6a3 3 0 0 0 3 3"/><circle cx="4" cy="18" r="1.6"/><circle cx="20" cy="6" r="1.6"/>',
     "standin_tools": '<path d="M12 3l7.5 4.2v8.6L12 20l-7.5-4.2V7.2z" stroke-dasharray="2.2 1.8"/><path d="M8.5 12.5h7M12 9v7" opacity=".85"/>',
+    "qa_render_region": '<rect x="3" y="5" width="18" height="14" rx="1.5" opacity=".5"/><rect x="8" y="8.5" width="8" height="7" stroke-dasharray="2 1.5"/><circle cx="12" cy="12" r="1.2"/>',
+    "qa_sel_material": '<circle cx="9" cy="12" r="5"/><circle cx="16" cy="12" r="5" opacity=".6"/>',
+    "qa_sel_size": '<rect x="3" y="9" width="7" height="7" rx="1"/><rect x="14" y="9" width="7" height="7" rx="1"/><path d="M10 6.5h4M10 19h4" opacity=".6"/>',
+    "qa_sel_hidden": '<path d="M2.5 12s3.5-6 9.5-6 9.5 6 9.5 6-3.5 6-9.5 6-9.5-6-9.5-6z" opacity=".7"/><path d="M4 20L20 4"/>',
     "settings_io": '<path d="M12 3v11M8 10l4 4 4-4"/><path d="M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/>',
 }
 

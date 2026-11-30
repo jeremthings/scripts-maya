@@ -189,6 +189,8 @@ def show():
             self.items_w.header().setSectionResizeMode(2, QtWidgets.QHeaderView.Interactive)
             self.items_w.itemChanged.connect(self._item_changed)
             self.items_w.itemDoubleClicked.connect(self._edit_item)
+            self.items_w.setContextMenuPolicy(QtCore.Qt.CustomContextMenu)
+            self.items_w.customContextMenuRequested.connect(self._item_menu)
             rv.addWidget(self.items_w, 1)
             self.new_item = QtWidgets.QLineEdit()
             self.new_item.setPlaceholderText(u"Ajouter un point puis Entrée...")
@@ -206,6 +208,30 @@ def show():
             split.addWidget(right)
             split.setSizes([220, 520])
             self.reload()
+
+        def _item_menu(self, pos):
+            """Clic droit sur un point : lancer un enchaînement, et cocher le point s'il passe."""
+            from jerem_toolbox.core.qt import qexec
+            from jerem_toolbox.tools.pipeline import chains
+            it = self.items_w.itemAt(pos)
+            m = QtWidgets.QMenu(self)
+            sub = m.addMenu(u"▶ Lancer un enchaînement (et cocher si tout passe)")
+            for c in chains.load_all():
+                a = sub.addAction((u"★ " if c["builtin"] else u"") + c["name"])
+                a.setToolTip(c.get("description", u""))
+                a.triggered.connect(lambda *_, c=c, it=it: self._run_chain(c, it))
+            m.addAction(u"Ouvrir Enchaînements...", lambda: chains.show())
+            qexec(m, self.items_w.viewport().mapToGlobal(pos))
+
+        def _run_chain(self, chain, it):
+            from jerem_toolbox.tools.pipeline import chains
+            log = chains.run(chain)
+            bad = [l for l in log if l[1] in ("stop", "error")]
+            if it is not None and not bad:
+                it.setCheckState(0, QtCore.Qt.Checked)
+            self.status(u"« %s » : %s" % (chain["name"], (u"arrêté : " + bad[-1][2]) if bad else
+                                           u"%d étape(s) OK%s" % (len(log), u", point coché" if it else u"")),
+                        "error" if bad else "ok")
 
         # ------------------------------------------------------------- donnees
         def mode(self):

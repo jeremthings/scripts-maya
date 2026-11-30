@@ -125,6 +125,15 @@ STEPS = [
     Step("frame_all", u"Cadrer dans tous les viewports", u"Vue", "_s_frame_all", level="safe"),
 ]
 BY_ID = {s.id: s for s in STEPS}
+# carte d'outil de la toolbox -> étape (clic droit sur une carte : « Ajouter comme étape »)
+STEP_FOR_TOOL = {
+    "qa_clean_names": "clean_names", "qa_delete_history": "delete_history", "qa_freeze": "freeze",
+    "qa_center_pivot": "center_pivot", "qa_bottom_pivot": "bottom_pivot", "qa_group_smart": "group_smart",
+    "qa_snapshot": "snapshot", "save_incremental": "save_plus", "scene_doctor": "sd_safe",
+    "model_check": "model_check", "ngon_fixer": "ngon_convert", "assign_by_name": "smart_assign",
+    "path_mapper": "path_map", "standin_tools": "standin_latest", "export_assets": "export_assets",
+    "view_frame_all": "frame_all", "uv_tools": "uv_arrange", "texture_manager": "fix_colorspaces",
+}
 GROUP_ORDER = (u"Sélection", u"Nettoyage", u"Modeling", u"Shading", u"Set dress", u"Contrôle",
                u"Pipeline", u"Vue")
 
@@ -535,6 +544,26 @@ def run_by_name(name):
     else:
         info(u"« %s » : %d étape(s) faites. Ctrl+Z pour tout annuler." % (name, len(log)), TOOL)
     return log
+
+
+def add_step_from_tool(tool_id):
+    """Ouvre Enchaînements (ou reprend la fenêtre ouverte) et ajoute l'étape de cet outil."""
+    sid = STEP_FOR_TOOL.get(tool_id)
+    if not sid:
+        return None
+    dlg = None
+    try:
+        from jerem_toolbox.ui.widgets import ToolDialog
+        dlg = ToolDialog._instances.get("Chains")
+        if dlg is not None and not dlg.isVisible():
+            dlg = None
+    except RuntimeError:
+        dlg = None
+    dlg = dlg or show()
+    dlg.raise_()
+    dlg._add(sid)
+    dlg.status(u"Étape « %s » ajoutée. Enregistrer pour la garder." % BY_ID[sid].label, "ok")
+    return dlg
 
 
 def add_to_shelf(chain):

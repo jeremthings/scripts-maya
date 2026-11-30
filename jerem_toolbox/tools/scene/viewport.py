@@ -170,3 +170,79 @@ def toggle_presentation():
         _PRES["on"] = False
         info(u"Mode présentation : OFF", TOOL, popup=False)
     return _PRES["on"]
+
+
+# ------------------------------------------------------------------ rendu de la selection
+def region_from_ndc(points, margin=0.04):
+    """Région normalisée (haut, gauche, bas, droite) en 0-1 couvrant des points écran
+    normalisés (-1..1), avec une marge, bornée à l'image."""
+    if not points:
+        return None
+    xs = [(x + 1.0) * 0.5 for x, _y in points]
+    ys = [(y + 1.0) * 0.5 for _x, y in points]
+    left = max(0.0, min(xs) - margin)
+    right = min(1.0, max(xs) + margin)
+    bottom = max(0.0, min(ys) - margin)
+    top = min(1.0, max(ys) + margin)
+    if right <= left or top <= bottom:
+        return None
+    return top, left, bottom, right
+
+
+def _camera():
+    for p in [cmds.getPanel(withFocus=True)] + (cmds.getPanel(visiblePanels=True) or []):
+        if p and cmds.getPanel(typeOf=p) == "modelPanel":
+            return cmds.modelPanel(p, query=True, camera=True)
+    return "persp"
+
+
+def selection_ndc(camera=None):
+    """Coins de la bounding box de la sélection projetés dans la caméra (-1..1, perspective)."""
+    import maya.api.OpenMaya as om2
+    camera = camera or _camera()
+    sel = cmds.ls(selection=True, long=True) or []
+    if not sel:
+        return []
+    bb = cmds.exactWorldBoundingBox(sel)
+    shape = (cmds.listRelatives(camera, shapes=True, fullPath=True) or [camera])[0]
+    sl = om2.MSelectionList()
+    sl.add(shape)
+    dag = sl.getDagPath(0)
+    fn = om2.MFnCamera(dag)
+    inv = dag.inclusiveMatrixInverse()
+    w = cmds.getAttr("defaultResolution.width") or 1920
+    h = cmds.getAttr("defaultResolution.height") or 1080
+    aspect = float(w) / float(h)
+    half_w = fn.horizontalFilmAperture * 25.4 * 0.5
+    fl = fn.focalLength
+    pts = []
+    for x in (bb[0], bb[3]):
+        for y in (bb[1], bb[4]):
+            for z in (bb[2], bb[5]):
+                p = om2.MPoint(x, y, z) * inv
+                if p.z >= -1e-6:
+                    continue                      # derriere la camera
+                nx = (fl * p.x / -p.z) / half_w
+                ny = (fl * p.y / -p.z) / (half_w / aspect)
+                pts.append((nx, ny))
+    return pts
+
+
+def render_selection():
+    """Rendu de la seule région de l'image qui contient la sélection (Render View de Maya)."""
+    from jerem_toolbox.core.maya_utils import warn
+    region = region_from_ndc(selection_ndc())
+    if region is None:
+        warn(u"Sélectionne ce qu'il faut rendre (visible dans la caméra).", "Rendu")
+        return None
+    mel.eval("RenderViewWindow;")
+    top, left, bottom, right = region
+    try:
+        cmds.renderWindowEditor("renderView", edit=True, markedRegion=(top, left, bottom, right))
+        mel.eval("renderWindowRenderRegion renderView;")
+    except RuntimeError as e:
+        warn(u"Rendu de région impossible : %s" % e, "Rendu")
+        return None
+    info(u"Rendu de la région de la sélection (%d %% de l'image)." % int(
+        (right - left) * (top - bottom) * 100), "Rendu", popup=False)
+    return region

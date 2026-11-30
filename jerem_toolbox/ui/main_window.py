@@ -187,6 +187,12 @@ class ToolCard(QtWidgets.QFrame):
         menu.addAction(u"Assigner un raccourci clavier...",
                        lambda: shortcuts.ask_hotkey(self.tool, self.window()))
         menu.addAction(u"Copier la commande Python", lambda: shortcuts.copy_command(self.tool))
+        from jerem_toolbox.tools.pipeline import chains as _chains
+        step = _chains.STEP_FOR_TOOL.get(self.tool.id)
+        if step:
+            menu.addSeparator()
+            menu.addAction(_icon("chains"), u"Ajouter comme étape d'enchaînement",
+                           lambda: _chains.add_step_from_tool(self.tool.id))
         qexec(menu, event.globalPos())
 
     def mouseReleaseEvent(self, event):
@@ -318,8 +324,8 @@ class MainWindow(MayaQWidgetDockableMixin, QtWidgets.QWidget):
             b.clicked.connect(lambda *_, i=tid: launcher.run_tool(i))
             h.addWidget(b)
         h.addWidget(self._more_button([
-            "open_scene_folder", "qa_open_snapshots", "qa_copy_names", "qa_copy_scene_path"],
-            u"Autres actions rapides", extra=self._snapshot_pref_menu))
+            "qa_render_region", "open_scene_folder", "qa_open_snapshots", "qa_copy_names",
+            "qa_copy_scene_path"], u"Autres actions rapides", extra=self._plus_extra))
         h.addStretch(1)
         return w
 
@@ -345,6 +351,19 @@ class MainWindow(MayaQWidgetDockableMixin, QtWidgets.QWidget):
             extra(menu)
         more.setMenu(menu)
         return more
+
+    def _plus_extra(self, menu):
+        from jerem_toolbox.tools.setdress import transform_tools
+        sub = menu.addMenu(_icon("qa_sel_material"), u"Sélectionner")
+        for tid in ("qa_sel_material", "qa_sel_size", "qa_sel_hidden"):
+            t = registry.get_tool(tid)
+            act = sub.addAction(_icon(t.icon), t.name)
+            act.setToolTip(t.short)
+            act.triggered.connect(lambda *_, i=tid: launcher.run_tool(i))
+        act = sub.addAction(u"Copies (mêmes meshes et UV)")
+        act.triggered.connect(lambda *_: transform_tools.select_identical_meshes())
+        menu.addSeparator()
+        self._snapshot_pref_menu(menu)
 
     def _snapshot_pref_menu(self, menu):
         sub = menu.addMenu(u"Snapshot avant les outils risqués")

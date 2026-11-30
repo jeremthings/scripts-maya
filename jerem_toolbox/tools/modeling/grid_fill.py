@@ -140,7 +140,8 @@ def show():
         def build(self, layout):
             for t in (u"1. Sélectionne une arête du bord du trou (mode Edge)",
                       u"2. AUTO FILL, Quad ou Triangle",
-                      u"3. Règle (aperçu en direct), puis VALIDER"):
+                      u"3. Règle (aperçu en direct), puis VALIDER",
+                      u"Clavier : + / - segments · [ ] offset · R rotation · Entrée valider · Échap annuler"):
                 layout.addWidget(label(t, "faint"))
             layout.addWidget(big_button(u"AUTO FILL", lambda: self._fill("quad", auto=True),
                                         tip=u"Quads, nombre d'anneaux choisi selon la taille du trou."))
@@ -200,6 +201,26 @@ def show():
             r = fill(self.mode, p["segments"], p["rotation"], p["offset"], p["relax"], rebuild=True)
             if r is None:
                 self.status(u"Aperçu arrêté (tu as modifié la scène entre temps).", "warn")
+
+        def keyPressEvent(self, e):
+            """Clavier, sans viser les champs : + / - segments, [ ] offset, R rotation,
+            Entrée valider, Échap annuler."""
+            k = e.key()
+            from jerem_toolbox.core.qt import QtCore as _Qc
+            step = {_Qc.Qt.Key_Plus: 1, _Qc.Qt.Key_Equal: 1, _Qc.Qt.Key_Minus: -1}.get(k)
+            if step:
+                self.sl["segments"].setValue(self.sl["segments"].value() + step)
+            elif k in (_Qc.Qt.Key_BracketRight, _Qc.Qt.Key_BracketLeft):
+                d = 0.05 if k == _Qc.Qt.Key_BracketRight else -0.05
+                self.sl["offset"].setValue(self.sl["offset"].value() + d)
+            elif k == _Qc.Qt.Key_R:
+                self.rot.setChecked(not self.rot.isChecked())
+            elif k in (_Qc.Qt.Key_Return, _Qc.Qt.Key_Enter):
+                self._commit()
+            elif k == _Qc.Qt.Key_Escape and _SESSION["active"]:
+                self._cancel()                        # sinon Échap ferme la fenêtre, comme partout
+            else:
+                super(GridFill, self).keyPressEvent(e)
 
         def _commit(self):
             commit()

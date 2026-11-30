@@ -315,6 +315,19 @@ check(_lv == 10 and _lp.endswith("tree_v010.ass"), "derniere version sur le disq
 check(SI.loop_expression("si1", 24, 5) == "si1.frameNumber = (frame + 5) % 24;", "expression de boucle")
 check(SI.export_name("|grp|ns:Tree 01", u"SET_{name}", 1) == "SET_Tree_01_v001", "nom d'export")
 
+# 4j. micro-gains v0.7
+check(TT.same_size((1, 2, 3), (3.05, 1, 2)) and not TT.same_size((1, 2, 3), (1, 2, 4)), "meme taille")
+from jerem_toolbox.tools.scene import viewport as VP  # noqa: E402
+_r = VP.region_from_ndc([(-0.5, -0.5), (0.5, 0.5)], margin=0.0)
+check(_r == (0.75, 0.25, 0.25, 0.75), "region de rendu %r" % (_r,))
+check(VP.region_from_ndc([(-3, -3), (3, 3)]) == (1.0, 0.0, 0.0, 1.0) and VP.region_from_ndc([]) is None,
+      "region bornee")
+for _tid, _sid in CH.STEP_FOR_TOOL.items():
+    check(registry.get_tool(_tid) is not None and _sid in CH.BY_ID, "etape d'outil %s" % _tid)
+from jerem_toolbox.tools.scene import scene_doctor as SDX  # noqa: E402
+for _c in SDX.CHECKS:
+    check(_c.tool is None or registry.get_tool(_c.tool) is not None, "lien Scene Doctor %s" % _c.id)
+
 # 5. depot public : aucun chemin studio / donnee perso
 import re  # noqa: E402
 FORBIDDEN = re.compile(r"(/s/prods|[A-Z]:[\\/]+VFXBOX|vfxbox/tmp|Dams_joe|sgtk|@gmail\.com)", re.I)

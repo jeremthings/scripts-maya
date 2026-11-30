@@ -333,7 +333,8 @@ def show():
     from jerem_toolbox.core import prefs
     from jerem_toolbox.core.qt import QtCore, QtGui, QtWidgets
     from jerem_toolbox.ui import style
-    from jerem_toolbox.ui.widgets import ToolDialog, big_button, button, label, row
+    from jerem_toolbox.ui.widgets import (ToolDialog, big_button, button, label, recent_button,
+                                          remember_recent, row)
 
     class StandInTools(ToolDialog):
         TOOL_ID = "standin_tools"
@@ -366,7 +367,8 @@ def show():
             v.addLayout(row(label(u"Mode", "dim", False), self.mode))
             self.folder = QtWidgets.QLineEdit(prefs.get("standin_dir", "") or "")
             self.folder.setPlaceholderText(u"Dossier des .ass")
-            v.addLayout(row(self.folder, button(u"...", self._pick_dir, kind="flat", tip=u"Choisir le dossier")))
+            v.addLayout(row(self.folder, recent_button(self.folder, "standin_dir"),
+                            button(u"...", self._pick_dir, kind="flat", tip=u"Choisir le dossier")))
             self.template = QtWidgets.QLineEdit(prefs.get("standin_template", u"{name}") or u"{name}")
             self.template.setToolTip(u"{name} = nom de l'objet. Ex : SET_{name}")
             self.ver = QtWidgets.QCheckBox(u"Ajouter _v001 au nom")
@@ -421,6 +423,7 @@ def show():
                 self.status(u"Sélectionne ce qu'il faut exporter.", "warn")
                 return
             prefs.set("standin_dir", folder)
+            remember_recent("standin_dir", folder)
             prefs.set("standin_mode", self.mode.currentData())
             prefs.set("standin_template", self.template.text())
             prefs.set("standin_version", self.ver.isChecked())

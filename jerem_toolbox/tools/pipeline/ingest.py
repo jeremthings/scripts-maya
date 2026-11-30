@@ -787,7 +787,7 @@ def export_asset(grp, folder, thumbnail=True):
 # =========================================================================== UI
 def show():
     from jerem_toolbox.core.qt import QtCore, QtWidgets
-    from jerem_toolbox.ui.widgets import ToolDialog, button, label, row
+    from jerem_toolbox.ui.widgets import ToolDialog, button, label, recent_button, remember_recent, row
 
     class Ingest(ToolDialog):
         TOOL_ID = "ingest"
@@ -798,7 +798,8 @@ def show():
             self.path = QtWidgets.QLineEdit()
             self.path.setPlaceholderText(u"Glisse ici un fichier .fbx / .obj / .abc / .usd / .zip "
                                          u"ou un dossier...")
-            layout.addLayout(row(self.path, button(u"Fichier...", self._pick_file, kind="flat"),
+            layout.addLayout(row(self.path, recent_button(self.path, "ingest_src"),
+                                 button(u"Fichier...", self._pick_file, kind="flat"),
                                  button(u"Dossier...", self._pick_dir, kind="flat")))
             box = QtWidgets.QGroupBox(u"Étapes")
             g = QtWidgets.QGridLayout(box)
@@ -832,7 +833,8 @@ def show():
             from jerem_toolbox.core import prefs as _prefs
             self.export_dir = QtWidgets.QLineEdit(_prefs.get("ingest_export_dir", "") or "")
             self.export_dir.setPlaceholderText(u"Dossier d'export des assets (.ma + vignette)")
-            g.addLayout(row(self.export_dir, button(u"...", self._pick_export, kind="flat",
+            g.addLayout(row(self.export_dir, recent_button(self.export_dir, "ingest_export"),
+                            button(u"...", self._pick_export, kind="flat",
                                                     tip=u"Choisir le dossier d'export")), 7, 0, 1, 2)
             layout.addWidget(box)
             from jerem_toolbox.ui.widgets import big_button
@@ -930,6 +932,9 @@ def show():
             if o is None:
                 return
             path = self.path.text().strip().strip('"')
+            remember_recent("ingest_src", path)
+            if o.get("export_dir"):
+                remember_recent("ingest_export", o["export_dir"])
             batch = o.pop("batch")
             sources = None
             try:

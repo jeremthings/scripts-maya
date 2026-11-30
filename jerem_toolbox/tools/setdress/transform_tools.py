@@ -400,6 +400,56 @@ def select_identical_meshes(same_uvs=True):
     return out
 
 
+def same_size(a, b, tolerance=0.05):
+    """Deux tailles de bounding box (x, y, z) égales à `tolerance` près (5 %), dans n'importe
+    quel ordre d'axes (un objet tourné de 90° reste « de même taille »)."""
+    a, b = sorted(a), sorted(b)
+    return all(abs(x - y) <= tolerance * max(abs(x), abs(y), 1e-6) for x, y in zip(a, b))
+
+
+def _bbox_size(node):
+    bb = cmds.exactWorldBoundingBox(node)
+    return (bb[3] - bb[0], bb[4] - bb[1], bb[5] - bb[2])
+
+
+def select_same_size(tolerance=0.05):
+    """Objets dont la bounding box a la même taille que la sélection (à 5 % près)."""
+    sel = selected_transforms()
+    if not sel:
+        return []
+    refs = [_bbox_size(s) for s in sel]
+    out = []
+    for sh in cmds.ls(type="mesh", long=True, noIntermediate=True) or []:
+        t = cmds.listRelatives(sh, parent=True, fullPath=True)
+        if not t or t[0] in out:
+            continue
+        size = _bbox_size(t[0])
+        if any(same_size(size, r, tolerance) for r in refs):
+            out.append(t[0])
+    cmds.select(out, replace=True)
+    info(u"%d objet(s) de même taille (±%d %%)." % (len(out), int(tolerance * 100)), TOOL, popup=False)
+    return out
+
+
+def select_hidden():
+    """Tout ce qui est caché (visibility off, ou parent caché) : objets meshes et groupes."""
+    out = []
+    for t in cmds.ls(type="transform", long=True) or []:
+        if t in ("|persp", "|top", "|front", "|side"):
+            continue
+        try:
+            if not cmds.getAttr(t + ".visibility"):
+                out.append(t)
+        except (RuntimeError, ValueError):
+            pass
+    if out:
+        cmds.select(out, replace=True)
+    else:
+        cmds.select(clear=True)
+    info(u"%d objet(s) caché(s) sélectionné(s)." % len(out), TOOL, popup=False)
+    return out
+
+
 def select_meshes_in_hierarchy():
     sel = selected_transforms()
     out = []
@@ -572,6 +622,9 @@ def show():
                  u"Mêmes vertices, faces ET UV : retrouve les vraies copies d'un asset."),
                 (u"Même géométrie (UV libres)", lambda: select_identical_meshes(False),
                  u"Même nombre de vertices et de faces, même si les UV diffèrent."),
+                (u"Même taille", select_same_size,
+                 u"Même taille de bounding box (±5 %, même tourné) : toutes les caisses du même modèle."),
+                (u"Tout le caché", select_hidden, u"Tout ce qui a visibility off."),
                 (u"Meshes du groupe", select_meshes_in_hierarchy,
                  u"Tous les meshes sous les groupes sélectionnés."),
             ]))

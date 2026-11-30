@@ -88,6 +88,42 @@ def stat_box(caption):
     return StatBox(caption)
 
 
+def remember_recent(key, path, n=8):
+    """Ajoute un dossier / fichier en tête de la liste des récents (préférences)."""
+    from jerem_toolbox.core import prefs
+    path = (path or u"").strip()
+    if not path:
+        return
+    items = [p for p in (prefs.get("recent_" + key, []) or []) if p != path]
+    prefs.set("recent_" + key, ([path] + items)[:n])
+
+
+def recent_button(edit, key, on_pick=None):
+    """Petit bouton ▾ : les derniers dossiers / fichiers utilisés dans ce champ."""
+    from jerem_toolbox.core import prefs
+    b = QtWidgets.QToolButton()
+    b.setText(u"▾")
+    b.setToolTip(u"Récents")
+    b.setPopupMode(QtWidgets.QToolButton.InstantPopup)
+    b.setCursor(QtCore.Qt.PointingHandCursor)
+    menu = QtWidgets.QMenu(b)
+
+    def fill():
+        menu.clear()
+        items = prefs.get("recent_" + key, []) or []
+        if not items:
+            menu.addAction(u"(aucun récent)").setEnabled(False)
+        for p in items:
+            a = menu.addAction(p)
+            a.triggered.connect(lambda *_, p=p: (edit.setText(p), on_pick() if on_pick else None))
+        if items:
+            menu.addSeparator()
+            menu.addAction(u"Vider la liste", lambda: prefs.set("recent_" + key, []))
+    menu.aboutToShow.connect(fill)
+    b.setMenu(menu)
+    return b
+
+
 def hline():
     f = QtWidgets.QFrame()
     f.setFrameShape(QtWidgets.QFrame.HLine)
