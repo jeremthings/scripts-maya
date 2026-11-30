@@ -290,6 +290,25 @@ TOOLS = [
                u"continues d'un asset à l'autre. Un shader qui utilise déjà le coat garde son coat.",
          origin=u"Nouvel outil (demande Jérémie), aperçu du masque : dev/preview_wetness.py",
          keywords="pluie rain wet mouille flaque puddle humide eau coulure leak drip streak taches"),
+    Tool("shader_library", "Shader Library", "shading",
+         T + "shading.shader_library", "show", "shader_library",
+         short=u"Ta bibliothèque de shaders préférés : enregistrer, ranger par catégorie, "
+               u"importer (et assigner) en un clic, avec vignette et description.",
+         when=u"Quand un shader est réussi : enregistre-le. Quand tu attaques un asset : "
+              u"pars d'un shader de la bibliothèque plutôt que de zéro.",
+         how=u"1. Enregistrer : sélectionne le shader (ou un objet qui le porte) > "
+             u"[Enregistrer la sélection...] > nom, catégorie, description, tags.\n"
+             u"2. Importer : choisis dans la liste (recherche par nom / tag) > [Importer] ou "
+             u"[Importer + assigner à la sélection]. Double-clic = importer.\n"
+             u"3. Textures introuvables : [Dossier de textures...] une fois, elles seront "
+             u"cherchées là.",
+         level="edit",
+         notes=u"Chaque fichier est NETTOYÉ (enregistrement et import) : un shader importé ne "
+               u"peut jamais changer la résolution, l'OCIO ou les AOV de ta scène, ni réclamer "
+               u"des plugins d'autres studios. Colorspaces adaptés à la config de la scène. "
+               u"Dossier par défaut : shader_library/ du dépôt (modifiable).",
+         origin=u"Nouvel outil (demande Jérémie) ; 5 shaders fournis (verres, métal packé, roche)",
+         keywords="shader library bibliotheque save load enregistrer importer preset verre metal roche"),
     Tool("anti_tiling", "Anti-tiling & OSL", "shading",
          T + "shading.anti_tiling", "show", "anti_tiling",
          short=u"Casse la répétition des textures : rotation / décalage d'UV aléatoires par "

@@ -1,0 +1,23 @@
+{
+  "name": "Metal_PackedMask",
+  "category": "Metal",
+  "description": "Métal à masque packé : une seule map _m (R = roughness, G = metalness, B = occlusion multipliée sur la basecolor via aiFloatToRgba + aiRange + aiMultiply) + normal map. Modèle réutilisable pour tous les assets à masques RGB.",
+  "tags": [
+    "metal",
+    "barriere",
+    "mask",
+    "packed",
+    "rgb",
+    "orm"
+  ],
+  "textures": [
+    "t_BalconyBarrier_01_01_bc.png",
+    "t_BalconyBarrier_01_01_m.png",
+    "t_BalconyBarrier_01_01_n.png"
+  ],
+  "nodes": 13,
+  "maya": "2022",
+  "renderer": "arnold",
+  "created": "2026-11-30",
+  "sanitized": true
+}

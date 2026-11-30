@@ -2,7 +2,7 @@
 
 <h1 align="center">Jerem Toolbox</h1>
 <p align="center"><b>La boîte à outils Maya du set dress, du nettoyage de scène et des shaders Arnold.</b><br>
-Maya 2022 (Python 3.7 / PySide2), compatible 2023-2025 · Arnold (MtoA) · v0.3.0</p>
+Maya 2022 (Python 3.7 / PySide2), compatible 2023-2025 · Arnold (MtoA) · v0.4.0</p>
 
 ---
 
@@ -12,7 +12,7 @@ Maya 2022 (Python 3.7 / PySide2), compatible 2023-2025 · Arnold (MtoA) · v0.3.
 
 Des dizaines de scripts accumulés en production (nettoyage, builders de shaders,
 set dress...) étaient éparpillés dans des fichiers texte et une ancienne toolbox de
-80 boutons. Cette version les **réunit en 26 outils clairs**, pensés pour l'artiste et pour **gagner du temps** :
+80 boutons. Cette version les **réunit en 27 outils clairs**, pensés pour l'artiste et pour **gagner du temps** :
 
 - **une fenêtre** dockable, une recherche, des favoris, les outils récents ;
 - des **aperçus animés** (GIF) qui montrent ce que fait l'outil ;
@@ -54,7 +54,7 @@ haut de la toolbox. Détails et installation studio : [docs/INSTALL.md](docs/INS
 | <img src="jerem_toolbox/resources/icons/texture_manager.png" width="24"> | **Texture & Colorspace Manager** : colorspaces, manquants, repath, UDIM | <img src="jerem_toolbox/resources/icons/checklist.png" width="24"> | **Checklists** : listes cochables, sauvées dans la scène |
 | <img src="jerem_toolbox/resources/icons/wetness.png" width="24"> | **Wetness** : taches, flaques et coulures sur les shaders, réversible | <img src="jerem_toolbox/resources/icons/save_incremental.png" width="24"> | **Save +1** · **Export par Asset** · **Thumb Cam** · **Clipboard** |
 | <img src="jerem_toolbox/resources/icons/assign_by_name.png" width="24"> | **Assign by Mesh Name** : shader -> mesh du même nom | <img src="jerem_toolbox/resources/icons/ingest.png" width="24"> | **Ingest** : importer n'importe quel asset, propre |
-| <img src="jerem_toolbox/resources/icons/anti_tiling.png" width="24"> | **Anti-tiling & OSL** : casser la répétition des textures | | |
+| <img src="jerem_toolbox/resources/icons/anti_tiling.png" width="24"> | **Anti-tiling & OSL** : casser la répétition des textures | <img src="jerem_toolbox/resources/icons/shader_library.png" width="24"> | **Shader Library** : tes shaders préférés, rangés, en un clic |
 | <img src="jerem_toolbox/resources/icons/roughness_gamma.png" width="24"> | **Roughness Gamma** · **Shader Split Preview** · **TX Converter** | | |
 
 ➡️ **Fiche complète de chaque outil : [docs/TOOLS.md](docs/TOOLS.md)** (même texte que le bouton **?** dans Maya).
@@ -91,6 +91,7 @@ scripts-maya/
 │   │   └── pipeline/           <- Save +1, Checklists, Export, Thumb Cam, Clipboard
 │   ├── data/                   <- presets Scene Setup, modèles de checklists
 │   └── resources/icons/        <- icônes PNG + sources SVG
+├── shader_library/             <- bibliothèque de shaders (Glass/, Metal/, Rock/...)
 ├── docs/                       <- documentation
 └── dev/                        <- outils de développement (icônes, doc, tests hors Maya)
 ```

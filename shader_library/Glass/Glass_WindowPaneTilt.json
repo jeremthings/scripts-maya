@@ -1,0 +1,20 @@
+{
+  "name": "Glass_WindowPaneTilt",
+  "category": "Glass",
+  "description": "Vitre réfléchissante : chaque face reçoit une très légère inclinaison de normale aléatoire (aiColorJitter en mode face -> aiNormalMap force 0.015). Les reflets cassent d'un carreau à l'autre comme sur de vraies vitres. Base metalness 0.72, roughness 0.06.",
+  "tags": [
+    "verre",
+    "vitre",
+    "reflet",
+    "fenetre",
+    "jitter",
+    "face",
+    "normal"
+  ],
+  "textures": [],
+  "nodes": 10,
+  "maya": "2022",
+  "renderer": "arnold",
+  "created": "2026-11-30",
+  "sanitized": true
+}

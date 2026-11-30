@@ -103,6 +103,7 @@ GLYPHS = {
     "view_lights": '<circle cx="12" cy="12" r="4"/><path d="M12 2.5v2.5M12 19v2.5M2.5 12H5M19 12h2.5M5.3 5.3l1.8 1.8M16.9 16.9l1.8 1.8M5.3 18.7l1.8-1.8M16.9 7.1l1.8-1.8"/>',
     "view_polycount": '<path d="M12 3L21 19H3z"/><path d="M12 3v16M7.5 11h9" opacity=".6"/>',
     "view_frame": '<path d="M3 8V4h4M17 4h4v4M21 16v4h-4M7 20H3v-4"/><rect x="8" y="8" width="8" height="8" rx="1"/>',
+    "shader_library": '<path d="M4 4h4v16H4zM9.5 4h4v16h-4z"/><circle cx="18" cy="15" r="3.5"/><path d="M15.2 14c1.6.9 4 .9 5.6 0" opacity=".7"/>',
     "ingest": '<path d="M12 3v10M8 9l4 4 4-4"/><path d="M4 14v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/><path d="M8 17h8" opacity=".6"/>',
     "anti_tiling": '<rect x="3" y="3" width="8" height="8" rx="1"/><rect x="13" y="13" width="8" height="8" rx="1"/><rect x="13" y="3" width="8" height="8" rx="1" transform="rotate(12 17 7)"/><rect x="3" y="13" width="8" height="8" rx="1" transform="rotate(-10 7 17)"/>',
     "win_more": '<circle cx="5.5" cy="12" r="1.4"/><circle cx="12" cy="12" r="1.4"/><circle cx="18.5" cy="12" r="1.4"/>',

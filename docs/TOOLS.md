@@ -1,4 +1,4 @@
-# Jerem Toolbox - les outils (v0.3.0)
+# Jerem Toolbox - les outils (v0.4.0)
 
 > Fichier généré par `dev/gen_docs.py` depuis `jerem_toolbox/registry.py`. Ne pas éditer à la main.
 
@@ -30,6 +30,7 @@ Chaque fiche répond à trois questions : **ce que ça fait**, **quand l'utilise
   - [Roughness Gamma](#roughness-gamma) - Monte / baisse la roughness des shaders sélectionnés en un clic (gamma de l'aiColorCorrect).
   - [Shader Split Preview](#shader-preview) - Couleur aléatoire par shading group pour voir le découpage des matériaux, puis restauration exacte.
   - [Wetness (pluie & coulures)](#wetness) - Pluie automatique sur les shaders d'un asset : taches d'humidité façon marbre, flaques au sol, coulures depuis le haut des objets. 100 % noeuds natifs, réversible.
+  - [Shader Library](#shader-library) - Ta bibliothèque de shaders préférés : enregistrer, ranger par catégorie, importer (et assigner) en un clic, avec vignette et description.
   - [Anti-tiling & OSL](#anti-tiling) - Casse la répétition des textures : rotation / décalage d'UV aléatoires par objet, en noeuds natifs. + bibliothèque de shaders OSL.
   - [TX Converter](#tx-converter) - Convertit les textures d'un dossier en .tx Arnold (maketx), avec le bon colorspace et le nom attendu par Arnold.
 - **Lighting** - Poser, disperser et régler les lights rapidement.
@@ -334,6 +335,24 @@ Pluie automatique sur les shaders d'un asset : taches d'humidité façon marbre,
 > **À savoir** : Les coulures lisent la hauteur de chaque objet (attributs mtoa_constant_jtbTop / jtbHeight posés sur les shapes) : si tu déplaces un objet, clique [Coulures : recalculer les sommets]. Taches et flaques sont en espace monde, continues d'un asset à l'autre. Un shader qui utilise déjà le coat garde son coat.
 
 <sub>Module `jerem_toolbox.tools.shading.wetness.show` · origine : Nouvel outil (demande Jérémie), aperçu du masque : dev/preview_wetness.py</sub>
+
+<a id="shader-library"></a>
+
+### <img src="../jerem_toolbox/resources/icons/shader_library.png" width="22"> Shader Library
+
+Ta bibliothèque de shaders préférés : enregistrer, ranger par catégorie, importer (et assigner) en un clic, avec vignette et description.
+
+- **Niveau** : 🟠 Modifie la scène - Ctrl+Z annule tout le clic
+- **Quand l'utiliser** : Quand un shader est réussi : enregistre-le. Quand tu attaques un asset : pars d'un shader de la bibliothèque plutôt que de zéro.
+- **Comment** :
+
+  1. Enregistrer : sélectionne le shader (ou un objet qui le porte) > [Enregistrer la sélection...] > nom, catégorie, description, tags.  
+  2. Importer : choisis dans la liste (recherche par nom / tag) > [Importer] ou [Importer + assigner à la sélection]. Double-clic = importer.  
+  3. Textures introuvables : [Dossier de textures...] une fois, elles seront cherchées là.  
+
+> **À savoir** : Chaque fichier est NETTOYÉ (enregistrement et import) : un shader importé ne peut jamais changer la résolution, l'OCIO ou les AOV de ta scène, ni réclamer des plugins d'autres studios. Colorspaces adaptés à la config de la scène. Dossier par défaut : shader_library/ du dépôt (modifiable).
+
+<sub>Module `jerem_toolbox.tools.shading.shader_library.show` · origine : Nouvel outil (demande Jérémie) ; 5 shaders fournis (verres, métal packé, roche)</sub>
 
 <a id="anti-tiling"></a>
 

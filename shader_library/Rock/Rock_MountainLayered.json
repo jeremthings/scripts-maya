@@ -1,0 +1,26 @@
+{
+  "name": "Rock_MountainLayered",
+  "category": "Rock",
+  "description": "Roche / montagne en couches : albédo Megascans corrigé + couches par aiLayerRgba pilotées par aiCurvature (arêtes vives, creux), aiNoise et une couverture de neige (snow procédural x noise). Roughness en aiLayerFloat avec les mêmes masques.",
+  "tags": [
+    "roche",
+    "rock",
+    "montagne",
+    "falaise",
+    "curvature",
+    "neige",
+    "snow",
+    "megascans",
+    "layer"
+  ],
+  "textures": [
+    "veikcjnlw_8K_Albedo.jpg",
+    "veikcjnlw_8K_Normal.jpg",
+    "veikcjnlw_8K_Roughness.jpg"
+  ],
+  "nodes": 24,
+  "maya": "2022",
+  "renderer": "arnold",
+  "created": "2026-11-30",
+  "sanitized": true
+}

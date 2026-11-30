@@ -1,0 +1,24 @@
+{
+  "name": "Glass_ShopWindowSticker",
+  "category": "Glass",
+  "description": "Vitrine de magasin : aiLayerShader = verre (transmission depuis une map alpha inversée, roughness map) + autocollant / vitrophanie (standardSurface basecolor + opacity) mélangés par l'alpha de l'autocollant.",
+  "tags": [
+    "verre",
+    "vitrine",
+    "sticker",
+    "autocollant",
+    "layer shader",
+    "magasin"
+  ],
+  "textures": [
+    "shop_pizzaAlicia_Glass.png",
+    "shop_pizzaAlicia_Glass_alpha.png",
+    "shop_pizzaAlicia_sticker_BaseColor.png",
+    "shop_pizzaAlicia_sticker_Opacity.png"
+  ],
+  "nodes": 13,
+  "maya": "2022",
+  "renderer": "arnold",
+  "created": "2026-11-30",
+  "sanitized": true
+}

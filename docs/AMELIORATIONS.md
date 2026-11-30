@@ -29,6 +29,33 @@ Il complète les autres fichiers sans les répéter :
 
 ---
 
+## Itération 0.4.0 - 2026-11-30 : bibliothèque de shaders
+
+### Améliorations faites
+
+| Domaine | Amélioration | Statut |
+|---|---|---|
+| OUT | **Shader Library** : enregistrer / ranger / rechercher / importer / importer et assigner | ✅ 🧪 |
+| OUT | 5 shaders livrés (3 verres, 1 métal packé, 1 roche en couches), décrits et taggés | ✅ |
+| UI | Arborescence par catégorie avec vignettes, recherche, fiche (description, tags, textures) | ✅ |
+| UI | Vignette automatique par capture du viewport à l'enregistrement | ✅ 🧪 |
+| CODE | **Nettoyeur de .ma** testable hors Maya, utilisé par la bibliothèque et Ingest | ✅ |
+| CODE | Import suivi par UUID (aucun noeud perdu si Maya renomme) | ✅ |
+| CODE | `check.py` : scan des `.ma` + test du nettoyeur | ✅ |
+| DOC | `shader_library/README.md`, recette « Lookdev rapide », fiche outil | ✅ |
+
+### Problèmes potentiels repérés
+
+| Domaine | Risque | Problème possible | Prévention / parade |
+|---|---|---|---|
+| OUT | 🔴 -> ✅ | Un .ma de prod importé écrasait OCIO / résolution / AOV de la scène | Nettoyeur appliqué à l'import, toujours (même pour un fichier ancien ou externe) |
+| OUT | 🟠 | Textures des shaders livrés absentes (non versionnées) | Relink automatique : dossiers mémorisés, `textures/`, « Dossier de textures ». Le rapport compte les manquantes |
+| OUT | 🟠 | Un SG livré garde des AOV custom (`RGBA_spotlight`, `SP`) absents de la scène | Inoffensif (AOV ignorés), à nettoyer si gênant. P3 : option « retirer les AOV du SG » |
+| OUT | 🟢 | La vignette par playblast montre tout le viewport, pas seulement le shader | Isoler l'objet avant d'enregistrer. P2 : rendu sphère Arnold automatique |
+| INST | 🟠 | Bibliothèque perso dans le dépôt public : un shader enregistré avec chemins complets serait publié | Case « chemins réduits » cochée par défaut dans le dépôt + `check.py` bloque tout chemin studio dans un `.ma` |
+
+---
+
 ## Itération 0.3.0 - 2026-11-30 : gagner du temps partout, Ingest, garde-fous
 
 ### Améliorations faites
@@ -205,6 +232,9 @@ Repris et réordonné à chaque itération. Un point fait passe dans l'itératio
 | P2 | Ingest : tableau de correspondance matériau <-> textures modifiable avant conversion |
 | P2 | Ingest : choix du modèle quand le zip en contient plusieurs ; ingest par lot (un dossier = N assets) |
 | P2 | Ingest : export automatique en .ma + vignette (enchaîne Export par Asset / Thumb Cam) |
+| P2 | Shader Library : vignette par rendu Arnold d'une sphère (plutôt que capture viewport) |
+| P2 | Shader Library : « Remplacer le shader de la sélection » (swap en gardant les assignations) |
+| P3 | Shader Library : option « retirer les AOV du SG » à l'import |
 | P2 | Anti-tiling : rotation par quarts de tour (briques, planches) |
 | P2 | Texture Manager : table de suffixes éditable (`_D`, `_N`, `_R`...) |
 | P3 | Empreinte d'instance avec hash des UV |

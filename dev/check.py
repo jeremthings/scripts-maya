@@ -124,13 +124,33 @@ check(shortcuts.parse_keys("Ctrl+Alt+D") == ("d", True, True, False), "parse_key
 check(shortcuts.parse_keys("Alt+Shift+F5") == ("F5", False, True, True), "parse_keys F5")
 check(shortcuts.parse_keys("Ctrl+") is None, "parse_keys invalide")
 
+# 4c. nettoyage des .ma (bibliotheque de shaders, ingest)
+from jerem_toolbox.core.ma_sanitize import sanitize_ma  # noqa: E402
+_ma = ('//Maya ASCII 2022 scene\nrequires maya "2022";\nrequires "dnAssets" "5.1";\n'
+       'requires -nodeType "aiStandardSurface" "mtoa" "5.3";\nfileInfo "osv" "Linux host";\n'
+       'createNode aiStandardSurface -n "env:Glass_SH";\n\tsetAttr ".thin_walled" yes;\n'
+       'createNode file -n "env:file1";\n\tsetAttr ".ftn" -type "string" "/s/prods/x/tex/a.jpg";\n'
+       'createNode lightLinker -s -n "lightLinker1";\n\tsetAttr -s 3 ".lnk";\n'
+       'select -ne :defaultColorMgtGlobals;\n\tsetAttr ".cfp" -type "string" "/s/prods/x/ocio";\n'
+       'select -ne :defaultResolution;\n\tsetAttr ".w" 5148;\n'
+       'connectAttr "env:file1.oc" "env:Glass_SH.base_color";\n'
+       'connectAttr "env:Glass_SH.out" ":internal_standInSE.ss";\n'
+       'dataStructure -fmt "raw" -as "name=x:string=value";\n')
+_clean, _rep = sanitize_ma(_ma, anonymize_paths=True)
+for bad in ("dnAssets", "/s/prods", "defaultColorMgtGlobals", "defaultResolution", "lightLinker",
+            "dataStructure", "internal_standInSE", "env:", "osv"):
+    check(bad not in _clean, "sanitize_ma laisse '%s'" % bad)
+for good in ('requires maya "2022"', '"mtoa"', 'createNode aiStandardSurface -n "Glass_SH"',
+             '"a.jpg"', 'connectAttr "file1.oc" "Glass_SH.base_color"'):
+    check(good in _clean, "sanitize_ma a perdu '%s'" % good)
+
 # 5. depot public : aucun chemin studio / donnee perso
 import re  # noqa: E402
 FORBIDDEN = re.compile(r"(/s/prods|[A-Z]:[\\/]+VFXBOX|vfxbox/tmp|Dams_joe|sgtk|@gmail\.com)", re.I)
 for root, dirs, files in os.walk(ROOT):
     dirs[:] = [d for d in dirs if d not in (".git", "screenshots", "__pycache__")]
     for f in files:
-        if not f.endswith((".py", ".json", ".md", ".html", ".txt")) or f in ("JOURNAL.md", "AMELIORATIONS.md"):
+        if not f.endswith((".py", ".json", ".md", ".html", ".txt", ".ma")) or f in ("JOURNAL.md", "AMELIORATIONS.md"):
             continue
         path = os.path.join(root, f)
         if os.path.abspath(path) == os.path.abspath(__file__):

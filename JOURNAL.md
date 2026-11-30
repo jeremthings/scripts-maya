@@ -8,6 +8,34 @@ Format : une entrée par session, la plus récente en haut.
 
 ---
 
+## 2026-11-30 (suite 5) - v0.4.0 : bibliothèque de shaders
+
+### Demande
+- « J'ai ces shaders qui sont cool, place-les dans un dossier pour que je puisse save et
+  import mes shaders. Les scripts d'import et d'export doivent pointer vers ce dossier. »
+
+### Ce que l'analyse des 5 .ma a montré (et décidé)
+- Exportés depuis la prod, ils contenaient : environ 130 `requires` vers des plugins d'autres
+  studios, plus de 100 `dataStructure`, et surtout des blocs `select -ne :defaultColorMgtGlobals`
+  / `:defaultResolution` / `:defaultRenderGlobals` / AOV de `initialShadingGroup`.
+  **Importer un tel fichier peut changer l'OCIO, la résolution et les AOV de la scène
+  courante.** D'où le nettoyeur `core/ma_sanitize.py`, appliqué à l'enregistrement ET à
+  l'import, et aussi aux .ma passés par Ingest.
+- Dépôt public : chemins `/s/prods/...` et namespaces de prod retirés. Les noms de fichiers
+  et de productions sont neutralisés (`GlassShader_Jerem_fant` -> `Glass_FacadeJitter`...).
+  Les textures (souvent tierces : Textures.com, Megascans) ne sont pas versionnées.
+- Les colorspaces des fichiers sont ceux de l'OCIO studio (`srgb_texture`, `raw`,
+  `rec709_gamma22`). À l'import, ils sont adaptés à la config de la scène, s'ils n'y existent pas.
+- Import dans un namespace temporaire, nœuds suivis par UUID (les renommages de Maya en
+  cas de conflit de noms ne perdent plus de nœud).
+
+### Testé
+- Hors Maya : le nettoyeur sur les 5 fichiers (574 -> 236 lignes pour le plus gros, plus
+  aucun chemin studio), le test dédié dans `dev/check.py`, et la fenêtre construite et capturée.
+- **À tester dans Maya** : import, assignation, vignette par playblast, relink des textures.
+
+---
+
 ## 2026-11-30 (suite 4) - v0.3.0 : gagner du temps partout, Ingest, garde-fous
 
 ### Demandes de Jérémie

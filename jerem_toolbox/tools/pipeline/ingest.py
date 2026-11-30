@@ -239,6 +239,15 @@ def import_file(path, namespace):
             raise ValueError(u"Plugin USD (mayaUsdPlugin) indisponible.")
         kw["type"] = "USD Import"
     elif ext == ".ma":
+        # garde-fou : un .ma recu peut ecraser OCIO / resolution / AOVs de la scene
+        import tempfile
+        from jerem_toolbox.core.ma_sanitize import sanitize_ma
+        with open(path, "r") as fh:
+            clean, _ = sanitize_ma(fh.read(), anonymize_paths=False, strip_namespaces=False)
+        tmp = os.path.join(tempfile.mkdtemp(prefix="jtb_ingest_"), os.path.basename(path))
+        with open(tmp, "w") as fh:
+            fh.write(clean)
+        path = tmp
         kw["type"] = "mayaAscii"
     elif ext == ".mb":
         kw["type"] = "mayaBinary"

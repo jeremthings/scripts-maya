@@ -1,0 +1,24 @@
+{
+  "name": "Glass_FacadeJitter",
+  "category": "Glass",
+  "description": "Verre de façade thin-walled : texture de façade + aiColorJitter (variation de teinte/saturation par objet), transmission pilotée par opacity x transmission (aiMultiply -> aiRange), roughness dérivée du même masque.",
+  "tags": [
+    "verre",
+    "glass",
+    "facade",
+    "fenetre",
+    "jitter",
+    "thin walled",
+    "transmission"
+  ],
+  "textures": [
+    "TCom_BuildingsIndustrial0088_3_XL_NoIpWarranty.jpg",
+    "TCom_BuildingsIndustrial0088_3_XL_NoIpWarranty_opacity2.jpg",
+    "TCom_BuildingsIndustrial0088_3_XL_NoIpWarranty_transmission2.jpg"
+  ],
+  "nodes": 15,
+  "maya": "2022",
+  "renderer": "arnold",
+  "created": "2026-11-30",
+  "sanitized": true
+}

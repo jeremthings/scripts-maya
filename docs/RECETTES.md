@@ -105,6 +105,23 @@ File > Export > FBX, et reprends à l'étape 1.
 
 ---
 
+## 5b. Lookdev rapide avec la bibliothèque de shaders
+
+> ⏱ repartir d'un shader réussi au lieu de zéro
+
+1. **Shader Library** : cherche « verre », « métal », « roche »...
+2. Sélectionne les objets > [Importer + assigner à la sélection].
+3. Si des textures manquent : [Dossier de textures...] une fois, puis réimporte.
+4. Ajuste, et quand le résultat te plaît : [Enregistrer la sélection...] avec une
+   description et des tags, pour la prochaine fois.
+
+Bons réflexes :
+- `Metal_PackedMask` pour tout asset livré avec un masque RGB (rough / metal / AO) ;
+- `Glass_WindowPaneTilt` pour des façades vitrées vivantes ;
+- `Glass_ShopWindowSticker` pour les vitrines de commerces.
+
+---
+
 ## 6. Avant d'envoyer en rendu
 
 > ⏱ évite les rendus ratés (textures manquantes, colorspaces faux)

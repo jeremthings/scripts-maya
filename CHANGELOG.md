@@ -3,6 +3,28 @@
 Format : [version] - date. Sections : Ajouté / Modifié / Corrigé / Retiré.
 Versionnement : voir docs/CONVENTIONS.md.
 
+## [0.4.0] - 2026-11-30
+
+### Ajouté
+- **Shader Library** (Shading) : bibliothèque de shaders rangée par catégorie
+  (`shader_library/<Catégorie>/<Nom>.ma + .json + .png`). Enregistrer la sélection (nom,
+  catégorie, description, tags, vignette du viewport), rechercher, importer, importer et
+  assigner. Dossier par défaut dans le dépôt, modifiable (partage studio).
+- **5 shaders** dans la bibliothèque : `Glass_FacadeJitter`, `Glass_ShopWindowSticker`,
+  `Glass_WindowPaneTilt`, `Metal_PackedMask`, `Rock_MountainLayered` (vignettes illustratives).
+- **Nettoyeur de .ma** (`core/ma_sanitize.py`) : ne garde que les noeuds et leurs
+  connexions.
+- Recette « Lookdev rapide avec la bibliothèque de shaders ».
+
+### Garde-fous
+- Un .ma importé (bibliothèque **et** Ingest) ne peut plus écraser l'OCIO, la résolution,
+  les render settings ni les AOV de la scène, ni réclamer des plugins d'autres studios.
+- Colorspaces d'un shader importé adaptés à la config OCIO de la scène (`srgb_texture`
+  ACES -> `sRGB` en config Maya, et inversement).
+- Bibliothèque dans le dépôt public : chemins de textures réduits au nom de fichier ; les
+  dossiers d'origine sont mémorisés en local seulement pour retrouver les textures.
+- `dev/check.py` : scanne aussi les `.ma` (aucun chemin studio) et teste le nettoyeur.
+
 ## [0.3.0] - 2026-11-30
 
 Itération « gagner du temps partout » + Ingest + garde-fous. Risques et préventions dans
