@@ -68,6 +68,10 @@ def main():
         dlg = getattr(mod, t.entry)()
         if dlg is not None:
             grab(dlg, "tool_" + tid)
+            if tid == "settings":
+                for i in range(1, dlg.nav.count()):
+                    dlg.nav.setCurrentRow(i)
+                    grab(dlg, "tool_settings_%d" % i)
             tabs = dlg.findChildren(QtWidgets.QTabWidget)
             for i in range(1, tabs[0].count() if tabs else 0):
                 tabs[0].setCurrentIndex(i)

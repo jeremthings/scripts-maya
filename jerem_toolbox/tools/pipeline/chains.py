@@ -82,6 +82,9 @@ STEPS = [
     Step("delete_history", u"Supprimer l'historique", u"Nettoyage", "_s_delete_history"),
     Step("freeze", u"Freeze transforms", u"Nettoyage", "_s_freeze"),
     Step("center_pivot", u"Pivot au centre", u"Nettoyage", "_s_center_pivot"),
+    Step("sanitize_names", u"Nomenclature : appliquer (sanitize)", u"Nettoyage", "_s_sanitize_names",
+         [_p("shading", u"Shaders et SG compris", "bool", True)],
+         help=u"Renomme selon Paramètres > Nomenclature : suffixes, variantes, numéros, SG = shader."),
     Step("bottom_pivot", u"Pivot en bas", u"Nettoyage", "_s_bottom_pivot"),
     Step("sd_safe", u"Scene Doctor : tout réparer (sûr)", u"Nettoyage", "_s_sd_safe", level="danger",
          help=u"Les réparations « sûres » du Scene Doctor (poids mort, noms, virus...)."),
@@ -133,6 +136,7 @@ STEP_FOR_TOOL = {
     "model_check": "model_check", "ngon_fixer": "ngon_convert", "assign_by_name": "smart_assign",
     "path_mapper": "path_map", "standin_tools": "standin_latest", "export_assets": "export_assets",
     "view_frame_all": "frame_all", "uv_tools": "uv_arrange", "texture_manager": "fix_colorspaces",
+    "renamer": "sanitize_names", "settings": "sanitize_names",
 }
 GROUP_ORDER = (u"Sélection", u"Nettoyage", u"Modeling", u"Shading", u"Set dress", u"Contrôle",
                u"Pipeline", u"Vue")
@@ -169,7 +173,12 @@ def validate(chain):
 
 
 def new_chain(name=u"Nouvel enchaînement"):
-    return validate({"format": FORMAT, "name": name, "steps": []})[0]
+    try:
+        from jerem_toolbox.core import settings
+        snap = settings.get("chain_snapshot_default")
+    except Exception:
+        snap = "auto"
+    return validate({"format": FORMAT, "name": name, "steps": [], "snapshot": snap})[0]
 
 
 def needs_snapshot(chain):
@@ -344,6 +353,15 @@ def _s_group_smart(_p):
     return "ok", g.split("|")[-1] if g else u"-"
 
 
+def _s_sanitize_names(p):
+    from jerem_toolbox.core import nomenclature
+    import maya.cmds as cmds
+    roots = cmds.ls(selection=True, long=True, type="transform") or None
+    rows = nomenclature.plan(nomenclature.scene_nodes(roots, shading=bool(p.get("shading", True))))
+    n = nomenclature.apply(rows)
+    return "ok", u"%d nom(s) remis à la nomenclature%s" % (n, u"" if roots else u" (toute la scène)")
+
+
 def _s_sd_safe(_p):
     from jerem_toolbox.tools.scene import scene_doctor as sd
     done = sd.fix_all_safe(report=False)
@@ -441,6 +459,7 @@ def _s_save_plus(_p):
 def _s_export_assets(p):
     import maya.cmds as cmds
     from jerem_toolbox.tools.pipeline import export_assets as ea
+    ea.refresh_file_type()
     folder = p.get("folder") or ea.remembered_dir()
     if not folder:
         return "stop", u"aucun dossier d'export (renseigne-le dans l'étape)"

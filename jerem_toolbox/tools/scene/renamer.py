@@ -18,7 +18,7 @@ import re
 
 import maya.cmds as cmds
 
-from jerem_toolbox.core import naming
+from jerem_toolbox.core import naming, nomenclature
 from jerem_toolbox.core.maya_utils import is_referenced, short_name, undo_chunk
 
 TYPE_SUFFIX = {"group": "_grp", "mesh": "_mesh", "light": "_lgt",
@@ -48,6 +48,7 @@ def compute(nodes, o):
     """[(node, ancien, nouveau)] selon les options o (dict)."""
     out = []
     regex = None
+    conv = nomenclature.load()
     if o.get("find") and o.get("use_regex"):
         try:
             regex = re.compile(o["find"])
@@ -89,15 +90,18 @@ def compute(nodes, o):
             name = naming.add_affix(name, prefix=o["prefix"])
         if o.get("suffix"):
             name = naming.add_affix(name, suffix=o["suffix"])
-        # 5. suffixe auto
+        # 5. ma nomenclature (Paramètres) : suffixes, variantes, numéros, SG = shader
         if o.get("auto_suffix"):
-            suf = TYPE_SUFFIX.get(node_kind(node))
-            if suf:
-                for known in KNOWN_SUFFIXES:
-                    if name.endswith(known) and known != suf:
-                        name = name[:-len(known)]
-                        break
-                name = naming.add_affix(name, suffix=suf)
+            kind = nomenclature.node_kind(node)
+            if kind == "shading_group" and conv["rules"]["sg_matches"]:
+                mats = cmds.listConnections(node + ".surfaceShader", source=True, destination=False) or []
+                if mats:
+                    name = nomenclature.sg_name(nomenclature.expected(mats[0], "material", conv), conv)
+                    name = name.split(":")[-1]
+                elif kind:
+                    name = nomenclature.expected(name, kind, conv)
+            elif kind:
+                name = nomenclature.expected(name, kind, conv)
         name = naming.legalize(name) if name else old
         out.append((node, old, ns + name))
     return out
@@ -136,7 +140,11 @@ def apply(plan, rename_shapes=True):
     return done
 
 
-def collect(include_children, whole_scene_if_empty=True):
+def collect(include_children, whole_scene_if_empty=True, shading=False):
+    """Transforms à renommer (+ shaders et SG de ces objets si shading=True)."""
+    if shading:
+        roots = cmds.ls(selection=True, long=True, type="transform") or None
+        return nomenclature.scene_nodes(roots, shading=True)
     sel = cmds.ls(selection=True, long=True, type="transform") or []
     if not sel and whole_scene_if_empty:
         sel = [n for n in cmds.ls(type="transform", long=True) or []
@@ -150,6 +158,7 @@ def collect(include_children, whole_scene_if_empty=True):
 
 # --------------------------------------------------------------------------- UI
 def show():
+    from jerem_toolbox import launcher
     from jerem_toolbox.core.qt import QtGui, QtWidgets
     from jerem_toolbox.ui import style
     from jerem_toolbox.ui.widgets import ToolDialog, big_button, button, label, row
@@ -166,8 +175,11 @@ def show():
             self.children = QtWidgets.QCheckBox(u"Inclure les enfants")
             self.shapes = QtWidgets.QCheckBox(u"Renommer les shapes (<nom>Shape)")
             self.shapes.setChecked(True)
+            self.shading = QtWidgets.QCheckBox(u"Shaders et SG")
+            self.shading.setToolTip(u"Charge aussi les shaders et shading groups des objets (ou de la scène).")
             top.addWidget(self.children)
             top.addWidget(self.shapes)
+            top.addWidget(self.shading)
             top.addStretch(1)
             top.addWidget(button(u"Charger la sélection", self.load, kind="primary",
                                  tip=u"Rien de sélectionné = toute la scène."))
@@ -232,9 +244,15 @@ def show():
             grid.addWidget(self.rm_prefix, 4, 1)
             grid.addWidget(self.rm_suffix, 4, 2)
 
-            self.auto = cb(u"Suffixe selon le type : _grp  _mesh  _lgt  _cam  _loc  _crv")
+            conv = nomenclature.load()
+            sufs = u"  ".join(conv["suffixes"][k] for k in ("group", "mesh", "light", "camera", "material",
+                                                            "shading_group") if conv["suffixes"].get(k))
+            self.auto = cb(u"Ma nomenclature : %s" % sufs,
+                           u"Suffixes, variantes (_MAT -> _SH), numéros, SG = shader. Réglable dans Paramètres.")
             grid.addWidget(label(u"5. Convention", "h2", False), 5, 0)
-            grid.addWidget(self.auto, 5, 1, 1, 3)
+            grid.addWidget(self.auto, 5, 1, 1, 2)
+            grid.addWidget(button(u"Paramètres...", lambda: launcher.run_tool("settings"), kind="flat",
+                                  tip=u"Choisir ses suffixes et ses règles (Paramètres > Nomenclature)."), 5, 3)
             layout.addWidget(form_box)
 
             self.table = QtWidgets.QTableWidget(0, 2)
@@ -263,7 +281,7 @@ def show():
 
         def load(self):
             self.whole = not cmds.ls(selection=True, type="transform")
-            self.nodes = collect(self.children.isChecked())
+            self.nodes = collect(self.children.isChecked(), shading=self.shading.isChecked())
             self.preview()
             self.status(u"%d objet(s) chargé(s)%s." % (
                 len(self.nodes), "" if cmds.ls(selection=True) else u" (toute la scène)"))
@@ -305,7 +323,9 @@ def show():
 
         def apply(self):
             o = self.options()
-            if self.whole and (o["base"] or o["prefix"] or o["suffix"] or o["find"]):
+            from jerem_toolbox.core import settings
+            if self.whole and settings.get("confirm_whole_scene") and \
+                    (o["base"] or o["prefix"] or o["suffix"] or o["find"] or o.get("auto_suffix")):
                 from jerem_toolbox.core.maya_utils import confirm
                 if not confirm(u"Renamer", u"Rien n'était sélectionné : ces opérations vont "
                                u"renommer TOUTE la scène (%d objets).\nContinuer ?" % len(self.plan)):
@@ -313,7 +333,7 @@ def show():
             n = apply(self.plan, self.shapes.isChecked())
             self.status(u"%d objet(s) renommé(s). Ctrl+Z pour annuler." % n, "ok")
             # la selection Maya suit les objets renommes : on recharge
-            self.nodes = collect(self.children.isChecked())
+            self.nodes = collect(self.children.isChecked(), shading=self.shading.isChecked())
             self.reset()
 
     return Renamer.launch()

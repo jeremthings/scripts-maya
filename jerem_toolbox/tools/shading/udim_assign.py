@@ -143,7 +143,7 @@ def _file(name, path, role):
     cmds.connectAttr(p + ".outUV", f + ".uvCoord", force=True)
     cmds.connectAttr(p + ".outUvFilterSize", f + ".uvFilterSize", force=True)
     cmds.setAttr(f + ".fileTextureName", path, type="string")
-    cs = colorspace.find("srgb" if role == "color" else "raw")
+    cs = colorspace.find(colorspace.color_role() if role == "color" else "raw")
     if cs:
         try:
             cmds.setAttr(f + ".ignoreColorSpaceFileRules", 1)
@@ -158,8 +158,12 @@ def _file(name, path, role):
 def build_material(name, tile, maps):
     """aiStandardSurface + textures de la tuile. Retourne le SG."""
     import maya.cmds as cmds
-    mat = cmds.shadingNode("aiStandardSurface", asShader=True, name="%s_%d_MAT" % (name, tile))
-    sg = cmds.sets(renderable=True, noSurfaceShader=True, empty=True, name="%s_%d_SG" % (name, tile))
+    from jerem_toolbox.core import nomenclature
+    conv = nomenclature.load()
+    mat = cmds.shadingNode("aiStandardSurface", asShader=True,
+                           name="%s_%d%s" % (name, tile, conv["suffixes"]["material"] or "_SH"))
+    sg = cmds.sets(renderable=True, noSurfaceShader=True, empty=True,
+                   name=nomenclature.sg_name(mat, conv))
     cmds.connectAttr(mat + ".outColor", sg + ".surfaceShader", force=True)
     cmds.addAttr(mat, longName=TAG, attributeType="long")
     cmds.setAttr(mat + "." + TAG, tile)

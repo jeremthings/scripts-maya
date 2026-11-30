@@ -62,7 +62,9 @@ def icon_path(name):
 
 QSS = """
 QWidget { color: %(text)s; font-size: 12px; }
-QWidget#jtbRoot, QDialog#jtbDialog { background: %(bg)s; }
+QWidget#jtbRoot, QDialog#jtbDialog, QWidget#jtbPage { background: %(bg)s; }
+QScrollArea, QStackedWidget { background: transparent; border: none; }
+QScrollArea > QWidget > QWidget { background: transparent; }
 QToolTip { background: #1F1F1F; color: %(text)s; border: 1px solid %(line)s; padding: 6px; }
 
 QLabel#h1 { font-size: 15px; font-weight: 600; }

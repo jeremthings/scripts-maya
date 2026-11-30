@@ -12,6 +12,13 @@
       "params": {}
     },
     {
+      "step": "sanitize_names",
+      "enabled": true,
+      "params": {
+        "shading": true
+      }
+    },
+    {
       "step": "delete_history",
       "enabled": true,
       "params": {}

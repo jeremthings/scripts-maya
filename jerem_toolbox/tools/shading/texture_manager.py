@@ -184,6 +184,67 @@ def relink_missing(nodes, search_root):
 
 
 # --------------------------------------------------------------------------- UI
+def edit_suffixes_dialog(parent=None, on_saved=None):
+    """Éditeur de la table des suffixes de textures (Texture Manager et Paramètres)."""
+    from jerem_toolbox.core.qt import QtWidgets
+    from jerem_toolbox.ui import style
+    from jerem_toolbox.ui.widgets import button, label, row
+    from jerem_toolbox.core import prefs
+    dlg = QtWidgets.QDialog(parent)
+    dlg.setWindowTitle(u"Suffixes de textures")
+    dlg.setStyleSheet(style.QSS)
+    dlg.setObjectName("jtbDialog")
+    dlg.resize(360, 460)
+    v = QtWidgets.QVBoxLayout(dlg)
+    v.addWidget(label(u"Un suffixe par ligne. Les suffixes d'une lettre ne comptent "
+                      u"qu'en fin de nom (T_Rock_D, Wall_N). Couleur = sRGB / ACEScg, "
+                      u"donnée = Raw.", "dim"))
+    table = QtWidgets.QTableWidget(0, 2)
+    table.setHorizontalHeaderLabels([u"Suffixe", u"Rôle"])
+    table.horizontalHeader().setSectionResizeMode(QtWidgets.QHeaderView.Stretch)
+    table.verticalHeader().setVisible(False)
+
+    def add_row(tok="", role="data"):
+        r = table.rowCount()
+        table.insertRow(r)
+        table.setItem(r, 0, QtWidgets.QTableWidgetItem(tok))
+        cb = QtWidgets.QComboBox()
+        cb.addItem(u"couleur", "color")
+        cb.addItem(u"donnée", "data")
+        cb.setCurrentIndex(0 if role == "color" else 1)
+        table.setCellWidget(r, 1, cb)
+
+    def fill(rows):
+        table.setRowCount(0)
+        for t, r in rows:
+            add_row(t, r)
+    fill(colorspace.user_suffixes())
+    v.addWidget(table, 1)
+
+    def save():
+        rows = []
+        for r in range(table.rowCount()):
+            it = table.item(r, 0)
+            tok = (it.text() if it else "").strip().lower().lstrip("_")
+            if tok:
+                rows.append([tok, table.cellWidget(r, 1).currentData()])
+        prefs.set(colorspace.SUFFIX_PREF, rows)
+        dlg.accept()
+        if on_saved:
+            on_saved(len(rows))
+
+    def remove():
+        rows = sorted({i.row() for i in table.selectedIndexes()}, reverse=True)
+        for r in rows:
+            table.removeRow(r)
+    v.addLayout(row(button(u"+ Ajouter", lambda: add_row(), kind="flat"),
+                    button(u"Retirer", remove, kind="flat"),
+                    button(u"Défauts", lambda: fill(colorspace.DEFAULT_SUFFIXES), kind="flat"),
+                    None, button(u"Enregistrer", save, kind="primary")))
+    dlg.show()
+    return dlg
+
+
 def show():
     from jerem_toolbox import launcher
     from jerem_toolbox.core.qt import QtCore, QtGui, QtWidgets
@@ -343,59 +404,8 @@ def show():
             self.status(msg, "ok" if not unknown else "warn")
 
         def _edit_suffixes(self):
-            from jerem_toolbox.core import prefs
-            dlg = QtWidgets.QDialog(self)
-            dlg.setWindowTitle(u"Suffixes de textures")
-            dlg.setStyleSheet(style.QSS)
-            dlg.setObjectName("jtbDialog")
-            dlg.resize(360, 460)
-            v = QtWidgets.QVBoxLayout(dlg)
-            v.addWidget(label(u"Un suffixe par ligne. Les suffixes d'une lettre ne comptent "
-                              u"qu'en fin de nom (T_Rock_D, Wall_N). Couleur = sRGB / ACEScg, "
-                              u"donnée = Raw.", "dim"))
-            table = QtWidgets.QTableWidget(0, 2)
-            table.setHorizontalHeaderLabels([u"Suffixe", u"Rôle"])
-            table.horizontalHeader().setSectionResizeMode(QtWidgets.QHeaderView.Stretch)
-            table.verticalHeader().setVisible(False)
-
-            def add_row(tok="", role="data"):
-                r = table.rowCount()
-                table.insertRow(r)
-                table.setItem(r, 0, QtWidgets.QTableWidgetItem(tok))
-                cb = QtWidgets.QComboBox()
-                cb.addItem(u"couleur", "color")
-                cb.addItem(u"donnée", "data")
-                cb.setCurrentIndex(0 if role == "color" else 1)
-                table.setCellWidget(r, 1, cb)
-
-            def fill(rows):
-                table.setRowCount(0)
-                for t, r in rows:
-                    add_row(t, r)
-            fill(colorspace.user_suffixes())
-            v.addWidget(table, 1)
-
-            def save():
-                rows = []
-                for r in range(table.rowCount()):
-                    it = table.item(r, 0)
-                    tok = (it.text() if it else "").strip().lower().lstrip("_")
-                    if tok:
-                        rows.append([tok, table.cellWidget(r, 1).currentData()])
-                prefs.set(colorspace.SUFFIX_PREF, rows)
-                dlg.accept()
-                self.refresh()
-                self.status(u"%d suffixe(s) enregistré(s)." % len(rows), "ok")
-
-            def remove():
-                rows = sorted({i.row() for i in table.selectedIndexes()}, reverse=True)
-                for r in rows:
-                    table.removeRow(r)
-            v.addLayout(row(button(u"+ Ajouter", lambda: add_row(), kind="flat"),
-                            button(u"Retirer", remove, kind="flat"),
-                            button(u"Défauts", lambda: fill(colorspace.DEFAULT_SUFFIXES), kind="flat"),
-                            None, button(u"Enregistrer", save, kind="primary")))
-            dlg.show()
+            edit_suffixes_dialog(self, lambda n: (self.refresh(), self.status(
+                u"%d suffixe(s) enregistré(s)." % n, "ok")))
 
         def _force_cs(self):
             space = self.space_combo.currentText()

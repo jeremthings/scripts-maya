@@ -34,11 +34,15 @@ import zipfile
 import maya.cmds as cmds
 import maya.mel as mel
 
-from jerem_toolbox.core import colorspace, naming
+from jerem_toolbox.core import colorspace, naming, nomenclature
 from jerem_toolbox.core.maya_utils import (ensure_plugin, info, is_referenced, short_name,
                                            undo_chunk)
 
 TOOL = "Ingest"
+
+
+def GRP():  # noqa: N802 - suffixe de groupe de la nomenclature
+    return nomenclature.suffix("group") or "_grp"
 MODEL_EXT = (".fbx", ".obj", ".abc", ".usd", ".usda", ".usdc", ".ma", ".mb")
 NO_IMPORTER = (".glb", ".gltf", ".blend", ".3ds", ".dae", ".stl", ".ply")
 IMAGE_EXT = (".png", ".jpg", ".jpeg", ".tga", ".tif", ".tiff", ".exr", ".tx", ".bmp", ".hdr",
@@ -451,7 +455,7 @@ def _new_file(path, name, data):
 
 def set_cs(fnode, data):
     spaces = colorspace.available_spaces()
-    target = colorspace.find("raw" if data else "srgb", spaces)
+    target = colorspace.find("raw" if data else colorspace.color_role(), spaces)
     try:
         cmds.setAttr(fnode + ".ignoreColorSpaceFileRules", 1)
         if target:
@@ -477,7 +481,8 @@ def convert_material(mat, sg, sets, report, keep_old=False, forced_key=False):
     else:
         texset, how = sets.get(forced_key), u"choix manuel : %s" % forced_key
     texset = dict(texset or {})
-    ai = cmds.shadingNode("aiStandardSurface", asShader=True, name=base + "_MAT")
+    ai = cmds.shadingNode("aiStandardSurface", asShader=True,
+                          name=base + (nomenclature.suffix("material") or "_SH"))
     used = []
 
     # --- couleur : texture branchee dans le materiau importe, sinon le jeu trouve
@@ -613,7 +618,7 @@ def ingest(path, options=None):
         if not tops:
             raise ValueError(u"Aucun objet 3D dans le fichier importé.")
 
-        grp = cmds.group(tops, name=name + "_grp", world=True)
+        grp = cmds.group(tops, name=name + GRP(), world=True)
         grp = cmds.ls(grp, long=True)[0]
         # echelle
         h = measure_height([grp])
@@ -629,7 +634,7 @@ def ingest(path, options=None):
             cmds.namespace(removeNamespace=ns, mergeNamespaceWithRoot=True)
         except RuntimeError as e:
             report.append(u"Namespace non fusionné : %s" % e)
-        grp = (cmds.ls(name + "_grp", long=True) or [grp])[0] if not cmds.objExists(grp) else grp
+        grp = (cmds.ls(name + GRP(), long=True) or [grp])[0] if not cmds.objExists(grp) else grp
         all_dag = [grp] + (cmds.listRelatives(grp, allDescendents=True, fullPath=True) or [])
         meshes = [m for m in cmds.ls(all_dag, type="mesh", long=True, noIntermediate=True) or []]
 
@@ -644,7 +649,7 @@ def ingest(path, options=None):
             n = clean_names(all_dag)
             report.append(u"Noms nettoyés : %d" % n)
             grp = cmds.ls(grp, long=True)[0] if cmds.objExists(grp) else \
-                (cmds.ls(name + "_grp", long=True) or [grp])[0]
+                (cmds.ls(name + GRP(), long=True) or [grp])[0]
             n = delete_empty_transforms(grp)
             if n:
                 report.append(u"Groupes vides supprimés : %d" % n)

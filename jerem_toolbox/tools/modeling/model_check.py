@@ -59,6 +59,9 @@ CHECKS = [
     Check("shape_names", u"Shapes mal nommées", u"Noms", "nodes",
           u"La shape doit s'appeler <objet>Shape (Alembic, USD, outils par nom).",
           fix="fix_shape_names", fix_label=u"Renommer"),
+    Check("nomenclature", u"Nomenclature (Paramètres)", u"Noms", "nodes",
+          u"Suffixes, variantes (_MAT -> _SH), numéros, noms par défaut, SG = shader : ta nomenclature.",
+          fix="fix_nomenclature", fix_label=u"Renommer"),
     Check("namespaces", u"Namespaces", u"Noms", "nodes",
           u"Objet dans un namespace (reste d'import ou de référence).", link="renamer"),
     # ------------------------------------------------------------------ general
@@ -123,11 +126,11 @@ GROUPS = (u"Noms", u"Général", u"Topologie", u"UV")
 PROFILES = {
     u"Asset set dress": {
         "duplicate_names": "warn", "shape_names": "warn", "namespaces": "info", "history": "warn",
-        "no_shader": "warn", "parent_geometry": "info", "empty_groups": "info", "ngons": "warn",
+        "nomenclature": "warn", "no_shader": "warn", "parent_geometry": "info", "empty_groups": "info", "ngons": "warn",
         "lamina": "error", "zero_area": "error", "zero_length": "error", "non_manifold": "error",
         "missing_uvs": "error", "uv_range": "info", "cross_border": "info"},
     u"Livraison modeling (strict)": {
-        "trailing_numbers": "warn", "duplicate_names": "error", "shape_names": "error",
+        "trailing_numbers": "warn", "nomenclature": "error", "duplicate_names": "error", "shape_names": "error",
         "namespaces": "error", "history": "error", "unfrozen": "error", "pivot_origin": "warn",
         "layers": "warn", "has_shader": "warn", "parent_geometry": "error", "empty_groups": "warn",
         "triangles": "warn", "ngons": "error", "poles": "info", "hard_edges": "info",
@@ -136,7 +139,7 @@ PROFILES = {
         "cross_border": "warn", "on_border": "info"},
     u"Temps réel / jeu": {
         "duplicate_names": "error", "shape_names": "warn", "namespaces": "error", "history": "error",
-        "unfrozen": "warn", "no_shader": "error", "ngons": "error", "lamina": "error",
+        "nomenclature": "warn", "unfrozen": "warn", "no_shader": "error", "ngons": "error", "lamina": "error",
         "zero_area": "error", "zero_length": "error", "non_manifold": "error", "non_starlike": "warn",
         "missing_uvs": "error", "uv_overlap": "warn", "uv_range": "warn", "cross_border": "warn"},
     u"Essentiel (rapide)": {
@@ -274,6 +277,9 @@ def _node_checks(trs, enabled):
         shapes = sd.find_shape_names()
         res["shape_names"] = [s for s in _scope(shapes, None)
                               if (cmds.listRelatives(s, parent=True, fullPath=True) or [""])[0] in allowed]
+    if "nomenclature" in enabled:
+        from jerem_toolbox.core import nomenclature
+        res["nomenclature"] = [r[0] for r in nomenclature.plan(nomenclature.scene_nodes(trs))] if trs else []
     if "namespaces" in enabled:
         res["namespaces"] = [t for t in trs if ":" in t.split("|")[-1]]
     if "history" in enabled:
@@ -452,6 +458,11 @@ def _objects(result):
 def fix_duplicate_names(result):
     from jerem_toolbox.tools.scene import scene_doctor as sd
     return sd.fix_duplicate_names(_objects(result))
+
+
+def fix_nomenclature(result):
+    from jerem_toolbox.core import nomenclature
+    return nomenclature.apply(nomenclature.plan(list(result or [])))
 
 
 def fix_shape_names(result):

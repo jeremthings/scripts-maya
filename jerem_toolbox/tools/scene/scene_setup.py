@@ -87,6 +87,58 @@ def build(preset_data):
     return stats
 
 
+def expected_paths(preset_data):
+    """Chemins attendus d'un preset : ["|SET_grp", "|SET_grp|PROPS_grp", ...] (pur, testé)."""
+    out = []
+
+    def walk(spec, parent):
+        name = spec.get("name")
+        if not name:
+            return
+        path = parent + "|" + name
+        out.append(path)
+        for c in spec.get("children") or []:
+            walk(c, path)
+    for g in preset_data.get("groups") or []:
+        walk(g, "")
+    return out
+
+
+def compare(expected, existing, roots, root_meshes):
+    """Écarts entre la hiérarchie attendue et la scène (pur, testé).
+
+    expected : chemins attendus ; existing : chemins de groupes présents ;
+    roots : noeuds de premier niveau ; root_meshes : meshes posés à la racine.
+    Retourne {"missing": [...], "extra_roots": [...], "root_meshes": [...]}.
+    """
+    exp_roots = {p.split("|")[1] for p in expected}
+    have = {e.lower() for e in existing}
+    return {"missing": [p for p in expected if p.lower() not in have],
+            "extra_roots": [r for r in roots if r.lstrip("|") not in exp_roots],
+            "root_meshes": list(root_meshes)}
+
+
+def verify(preset_key=None):
+    """Compare la scène à la hiérarchie de référence (Paramètres > Hiérarchie)."""
+    from jerem_toolbox.core import settings
+    presets = list_presets()
+    key = preset_key or settings.get("hierarchy_preset")
+    if key not in presets:
+        return None, {"missing": [], "extra_roots": [], "root_meshes": []}
+    data = presets[key][1]
+    skip = {"|persp", "|top", "|front", "|side"}
+    roots = [r for r in cmds.ls(assemblies=True, long=True) or [] if r not in skip
+             and not cmds.referenceQuery(r, isNodeReferenced=True)]
+    existing = [t for t in cmds.ls(type="transform", long=True) or []]
+    root_meshes = [r for r in roots if cmds.listRelatives(r, shapes=True, type="mesh")]
+    res = compare(expected_paths(data), existing, [r for r in roots if r not in root_meshes], root_meshes)
+    if not settings.get("hierarchy_strict"):
+        res["extra_roots"] = []
+    if not settings.get("hierarchy_no_root_mesh"):
+        res["root_meshes"] = []
+    return data, res
+
+
 def open_folder(path):
     if sys.platform.startswith("win"):
         os.startfile(path)  # noqa
@@ -121,6 +173,12 @@ def show():
                 button(u"Recharger", self._load, kind="flat"), None))
             layout.addWidget(big_button(u"CRÉER LA HIÉRARCHIE", self._build,
                                         tip=u"Crée les groupes manquants (rien n'est supprimé)."))
+            layout.addLayout(row(button(u"Vérifier la scène", self._verify, kind="flat",
+                                        tip=u"Compare la scène à ce preset : groupes manquants, objets "
+                                            u"hors hiérarchie, meshes à la racine."),
+                                 button(u"En faire la référence", self._make_ref, kind="flat",
+                                        tip=u"Le Scene Doctor contrôlera la scène avec ce preset "
+                                            u"(Paramètres > Hiérarchie)."), None))
             self._load()
 
         def _load(self):
@@ -163,6 +221,24 @@ def show():
             prefs.set("scene_setup_last", key)
             s = build(self.presets[key][1])
             self.status(u"%d créé(s), %d déjà présent(s)." % (s["created"], s["kept"]), "ok")
+
+        def _verify(self):
+            key = self.combo.currentData()
+            data, res = verify(key)
+            if data is None:
+                return
+            bad = res["missing"] + res["extra_roots"] + res["root_meshes"]
+            sel = [n for n in res["extra_roots"] + res["root_meshes"] if cmds.objExists(n)]
+            if sel:
+                cmds.select(sel, replace=True)
+            self.status(u"%d groupe(s) manquant(s), %d groupe(s) racine hors preset, %d mesh(es) à la racine%s." % (
+                len(res["missing"]), len(res["extra_roots"]), len(res["root_meshes"]),
+                u" (sélectionnés)" if sel else u""), "warn" if bad else "ok")
+
+        def _make_ref(self):
+            from jerem_toolbox.core import settings
+            settings.set("hierarchy_preset", self.combo.currentData())
+            self.status(u"« %s » est la hiérarchie de référence du Scene Doctor." % self.combo.currentText(), "ok")
 
         def _open_user(self):
             open_folder(user_preset_dir())

@@ -47,6 +47,15 @@ def available_spaces():
         return []
 
 
+def color_role():
+    """Rôle des maps couleur choisi dans Paramètres > Shaders & textures (srgb / acescg)."""
+    try:
+        from jerem_toolbox.core import settings
+        return settings.get("color_maps_role") or "srgb"
+    except Exception:
+        return "srgb"
+
+
 def find(role, spaces=None):
     """Nom reel du colorspace pour ce role, "" si absent."""
     spaces = available_spaces() if spaces is None else spaces

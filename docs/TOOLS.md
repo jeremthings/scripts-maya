@@ -52,6 +52,7 @@ Chaque fiche répond à trois questions : **ce que ça fait**, **quand l'utilise
   - [Path Mapper](#path-mapper) - Remappe tous les chemins de la scène (textures, StandIns, caches, IES, références) avec une table De -> Vers.
   - [StandIn Tools](#standin-tools) - Exporte en .ass, remplace par des StandIns, met à jour les versions, boucle les séquences.
   - [Enchaînements](#chains) - Enchaîne plusieurs outils en un clic (et un seul Ctrl+Z) : tes recettes, automatisées.
+  - [Paramètres](#settings) - Adapte la toolbox à tes habitudes : nomenclature (_SH ou _MAT...), colorspaces, hiérarchie, sécurité, dossiers, export, interface. + passe de nettoyage des noms.
   - [Crash Test](#crash-test) - Crée une scène neuve pleine de problèmes volontaires pour éprouver la toolbox.
 - **Actions rapides** (barre du haut)
   - History - Supprime l'historique de construction de la sélection.
@@ -703,6 +704,25 @@ Enchaîne plusieurs outils en un clic (et un seul Ctrl+Z) : tes recettes, automa
 > **À savoir** : Les étapes barrière (Model Check, Bloquer si...) arrêtent l'enchaînement s'il y a un problème ; la Pause te laisse regarder. Snapshot automatique avant une étape risquée (rouge). Pas de code libre dans un enchaînement : ceux d'un collègue s'importent sans risque. En script : jerem_toolbox.run_chain("nom").
 
 <sub>Module `jerem_toolbox.tools.pipeline.chains.show` · origine : Demande Jérémie (v0.6) : « une page d'enchaînements type recette »</sub>
+
+<a id="settings"></a>
+
+### <img src="../jerem_toolbox/resources/icons/settings.png" width="22"> Paramètres
+
+Adapte la toolbox à tes habitudes : nomenclature (_SH ou _MAT...), colorspaces, hiérarchie, sécurité, dossiers, export, interface. + passe de nettoyage des noms.
+
+- **Niveau** : 🟢 Sûr - ne détruit rien
+- **Quand l'utiliser** : À l'installation, en arrivant sur un projet / un studio qui a ses conventions, ou quand un outil ne nomme pas comme toi.
+- **Comment** :
+
+  1. Choisis une section à gauche (Nomenclature d'abord).  
+  2. Nomenclature : un préréglage ou tes suffixes un par un (l'ancien suffixe devient une variante reconnue), les règles, les exemples se mettent à jour en direct.  
+  3. [LANCER LA PASSE DE NETTOYAGE] : la liste des noms à corriger, tu coches, un Ctrl+Z.  
+  Tout est enregistré tout de suite. Sauvegarde : export / import JSON de tous tes réglages.  
+
+> **À savoir** : Les outils qui CRÉENT (Texture Builder, Ingest, Smart Assign, Material Unifier, Shader Library, StandIn Tools, Grouper), RENOMMENT (Renamer) et CONTRÔLENT (Scene Doctor, Model Check) suivent la nomenclature. Chaque réglage dit quels outils l'utilisent.
+
+<sub>Module `jerem_toolbox.tools.pipeline.settings_page.show` · origine : Demande Jérémie (v0.8) : « une section paramètres pour adapter les trucs génériques »</sub>
 
 <a id="crash-test"></a>
 

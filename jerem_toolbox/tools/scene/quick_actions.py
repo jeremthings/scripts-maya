@@ -131,14 +131,14 @@ def snapshot(silent=False):
     """
     import os
     import time
-    from jerem_toolbox.core import prefs
+    from jerem_toolbox.core import prefs, settings
     current = cmds.file(query=True, sceneName=True)
-    if current:
+    if current and settings.get("snapshot_location") == "scene":
         folder = os.path.join(os.path.dirname(current), "_snapshots")
         base = os.path.splitext(os.path.basename(current))[0]
     else:
         folder = os.path.join(prefs.user_dir(), "snapshots")
-        base = "untitled"
+        base = os.path.splitext(os.path.basename(current))[0] if current else "untitled"
     if not os.path.isdir(folder):
         os.makedirs(folder)
     path = os.path.join(folder, "%s_snap_%s.ma" % (base, time.strftime("%Y%m%d_%H%M%S")))
@@ -176,10 +176,9 @@ def group_smart():
             i += 1
         prefix = prefix[:i]
     base = re.sub(r"[_\-\s]*\d*$", "", prefix) or re.sub(r"[_\-\s]*\d*$", "", names[0]) or "group"
-    for suf in ("_grp", "_GRP", "_mesh", "_MESH", "_geo", "_GEO"):
-        if base.endswith(suf):
-            base = base[:-len(suf)]
-    grp = cmds.group(sel, name=naming.legalize(base) + "_grp")
+    from jerem_toolbox.core import nomenclature
+    base = nomenclature.split_suffix(base)[0]
+    grp = cmds.group(sel, name=naming.legalize(base) + (nomenclature.suffix("group") or "_grp"))
     bb = cmds.exactWorldBoundingBox(grp)
     cmds.xform(grp, worldSpace=True, pivots=((bb[0] + bb[3]) * 0.5, bb[1], (bb[2] + bb[5]) * 0.5))
     cmds.select(grp, replace=True)

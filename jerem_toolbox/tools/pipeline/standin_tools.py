@@ -89,13 +89,21 @@ def loop_expression(standin, frames, offset=0):
     return "%s.frameNumber = (frame + %d) %% %d;" % (standin, int(offset), max(1, int(frames)))
 
 
+def _padding():
+    try:
+        from jerem_toolbox.core import settings
+        return int(settings.get("version_padding"))
+    except Exception:
+        return 3
+
+
 def export_name(node_name, template=u"{name}", version=None):
     """Nom de fichier propre d'après le template ({name}, {scene})."""
     short = node_name.split("|")[-1].split(":")[-1]
     name = template.replace("{name}", short)
     name = re.sub(r"[^\w\-.]+", "_", name, flags=re.UNICODE).strip("_") or "standin"
     if version and not VERSION_RE.search(name):
-        name += "_v%03d" % int(version)
+        name += "_v%s" % str(int(version)).zfill(_padding())
     return name
 
 
@@ -159,8 +167,10 @@ def _first_frame_file(ass_path, start):
 
 def make_standin(path, name, matrix=None, parent=None, seq=False):
     import maya.cmds as cmds
-    tr = cmds.createNode("transform", name=name + "_SI")
-    shape = cmds.createNode("aiStandIn", name=name + "_SIShape", parent=tr)
+    from jerem_toolbox.core import nomenclature
+    suf = nomenclature.suffix("standin") or "_SI"
+    tr = cmds.createNode("transform", name=name + suf)
+    shape = cmds.createNode("aiStandIn", name=name + suf + "Shape", parent=tr)
     cmds.setAttr(shape + ".dso", path, type="string")
     if seq:
         cmds.setAttr(shape + ".useFrameExtension", 1)
@@ -330,7 +340,7 @@ def clear_loop(shapes, undo=True):
 # =========================================================================== UI
 def show():
     import maya.cmds as cmds
-    from jerem_toolbox.core import prefs
+    from jerem_toolbox.core import prefs, settings
     from jerem_toolbox.core.qt import QtCore, QtGui, QtWidgets
     from jerem_toolbox.ui import style
     from jerem_toolbox.ui.widgets import (ToolDialog, big_button, button, label, recent_button,
@@ -383,7 +393,7 @@ def show():
             self.o_all.setToolTip(u"Par défaut : géométrie + shaders seulement (ce qu'un StandIn doit contenir).")
             self.o_replace = QtWidgets.QCheckBox(u"Remplacer par des StandIns (originaux cachés)")
             self.o_replace.setToolTip(u"Crée un StandIn au même endroit pour chaque fichier, sous STANDINS_grp.")
-            for i, (cb, key, dflt) in enumerate(((self.o_origin, "origin", True), (self.o_gz, "gz", False),
+            for i, (cb, key, dflt) in enumerate(((self.o_origin, "origin", True), (self.o_gz, "gz", settings.get("standin_compress")),
                                                  (self.o_bbox, "bbox", True), (self.o_all, "all", False),
                                                  (self.o_replace, "replace", False))):
                 cb.setChecked(bool(prefs.get("standin_" + key, dflt)))

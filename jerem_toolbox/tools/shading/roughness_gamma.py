@@ -142,8 +142,10 @@ def find_rough_cc(shader):
         return live, True
 
     # dernier recours : convention de nom du builder
-    if shader.endswith("_MAT"):
-        guess = shader[:-4] + "_RoughCC"
+    from jerem_toolbox.core import nomenclature
+    base, kind, _t = nomenclature.split_suffix(shader)
+    if kind == "material":
+        guess = base + "_RoughCC"
         if cmds.objExists(guess) and cmds.nodeType(guess) == "aiColorCorrect":
             return guess, False
     return None, False

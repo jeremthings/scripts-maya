@@ -253,7 +253,7 @@ STRIP_FBX_NOISE = True
 FBX_NOISE_RES = (
     (r"_?ncl\d+(?:_\d+)*$", re.IGNORECASE, "NCL"),
     (r"(?:_[Ss][Gg]|SG)\d*$", 0, "SG"),
-    (r"_(?:mat|mtl|material|shader|shd|surf)\d*$", re.IGNORECASE, "MAT"),
+    (r"_(?:mat|mtl|material|shader|shd|sh|surf)\d*$", re.IGNORECASE, "MAT"),
     (r"(?<=[a-z0-9])(?:Mat|Mtl|Material|Shader)\d*$", 0, "MAT"),
     (r"_fbx\d*$", re.IGNORECASE, "FBX"),
 )
@@ -3219,7 +3219,23 @@ def launch(root, tab=0, rescan=True):
     run_build(plan)
 
 
+def sync_nomenclature():
+    """Suffixes des shaders / SG créés = ceux de Paramètres > Nomenclature (_SH, _MAT...)."""
+    global SHADER_SUFFIX, SG_SUFFIX
+    try:
+        from jerem_toolbox.core import nomenclature
+        conv = nomenclature.load()
+        SHADER_SUFFIX = conv["suffixes"].get("material") or SHADER_SUFFIX
+        SG_SUFFIX = conv["suffixes"].get("shading_group") or SG_SUFFIX
+    except Exception:
+        pass
+
+
+sync_nomenclature()
+
+
 def main():
+    sync_nomenclature()
     title("MATERIAL UNIFIER  1.4")
     STATE["target"] = TARGET
     root = resolve_root()

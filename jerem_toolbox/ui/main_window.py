@@ -284,7 +284,9 @@ class MainWindow(MayaQWidgetDockableMixin, QtWidgets.QWidget):
         self.search.setClearButtonEnabled(True)
         self.search.textChanged.connect(self._on_search)
         h.addWidget(self.search, 1)
-        for icon, tip, slot in (("checklist", u"Checklists", lambda: launcher.run_tool("checklist")),
+        for icon, tip, slot in (("settings_flat", u"Paramètres : nomenclature, colorspaces, hiérarchie...",
+                                 lambda: launcher.run_tool("settings")),
+                                ("checklist", u"Checklists", lambda: launcher.run_tool("checklist")),
                                 ("docs", u"Documentation complète (navigateur)", self._open_docs),
                                 ("reload", u"Recharger la toolbox (après une mise à jour)",
                                  launcher.reload_toolbox)):
@@ -560,7 +562,8 @@ class MainWindow(MayaQWidgetDockableMixin, QtWidgets.QWidget):
             % (style.C["safe"], style.C["edit"], style.C["danger"]))
 
     def _show_gif(self, tool):
-        path = style.preview_path(tool.id)
+        from jerem_toolbox.core import settings
+        path = style.preview_path(tool.id) if settings.get("help_gifs") else ""
         if self._movie is not None:
             self._movie.stop()
             self._movie = None

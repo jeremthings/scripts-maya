@@ -127,6 +127,8 @@ GLYPHS = {
     "qa_sel_material": '<circle cx="9" cy="12" r="5"/><circle cx="16" cy="12" r="5" opacity=".6"/>',
     "qa_sel_size": '<rect x="3" y="9" width="7" height="7" rx="1"/><rect x="14" y="9" width="7" height="7" rx="1"/><path d="M10 6.5h4M10 19h4" opacity=".6"/>',
     "qa_sel_hidden": '<path d="M2.5 12s3.5-6 9.5-6 9.5 6 9.5 6-3.5 6-9.5 6-9.5-6-9.5-6z" opacity=".7"/><path d="M4 20L20 4"/>',
+    "settings": '<circle cx="12" cy="12" r="3"/><path d="M12 2.5v2.6M12 18.9v2.6M2.5 12h2.6M18.9 12h2.6M5.3 5.3l1.8 1.8M16.9 16.9l1.8 1.8M5.3 18.7l1.8-1.8M16.9 7.1l1.8-1.8"/><circle cx="12" cy="12" r="6.6" opacity=".55"/>',
+    "settings_flat": '<circle cx="12" cy="12" r="3"/><path d="M12 2.5v2.6M12 18.9v2.6M2.5 12h2.6M18.9 12h2.6M5.3 5.3l1.8 1.8M16.9 16.9l1.8 1.8M5.3 18.7l1.8-1.8M16.9 7.1l1.8-1.8"/><circle cx="12" cy="12" r="6.6" opacity=".55"/>',
     "settings_io": '<path d="M12 3v11M8 10l4 4 4-4"/><path d="M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/>',
 }
 
@@ -205,7 +207,7 @@ def main():
     for name in [k for k in GLYPHS if k.startswith("win_")]:
         write(name, FLAT_SVG.format(s=64, c="#C8C8C8", glyph=GLYPHS[name]), 64)
     for name, color in (("favorites", "#F0C060"), ("recent", "#61AFEF"), ("help", "#BBBBBB"),
-                        ("reload", "#BBBBBB"), ("settings_io", "#BBBBBB"),
+                        ("reload", "#BBBBBB"), ("settings_io", "#BBBBBB"), ("settings_flat", "#BBBBBB"),
                         ("docs", "#BBBBBB"), ("launch", "#FFFFFF")):
         write(name, FLAT_SVG.format(s=64, c=color, glyph=GLYPHS[name]), 64)
         done.add(name)

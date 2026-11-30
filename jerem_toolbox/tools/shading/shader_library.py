@@ -337,7 +337,9 @@ def import_entry(entry, assign=False):
             if sgs:
                 sg = sgs[0]
             else:
-                sg = cmds.sets(renderable=True, noSurfaceShader=True, empty=True, name=mat + "SG")
+                from jerem_toolbox.core import nomenclature
+                sg = cmds.sets(renderable=True, noSurfaceShader=True, empty=True,
+                               name=nomenclature.sg_name(mat))
                 cmds.connectAttr(mat + ".outColor", sg + ".surfaceShader", force=True)
             objs = [t for t in targets if cmds.objExists(t) and mesh_shapes(t)]
             if objs:

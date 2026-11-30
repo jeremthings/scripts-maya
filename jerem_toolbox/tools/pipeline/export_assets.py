@@ -110,6 +110,18 @@ OPTION_VAR_DIR = "kb3dAssetExportDir"
 
 EXTENSION = ".ma" if FILE_TYPE == "mayaAscii" else ".mb"
 
+
+def refresh_file_type():
+    """Format d'export lu dans Paramètres > Export & versions."""
+    global FILE_TYPE, EXTENSION
+    try:
+        from jerem_toolbox.core import settings
+        FILE_TYPE = settings.get("export_file_type")
+    except Exception:
+        pass
+    EXTENSION = ".ma" if FILE_TYPE == "mayaAscii" else ".mb"
+    return FILE_TYPE
+
 # Etat vivant de l'interface
 STATE = {
     "dir": "",
@@ -319,6 +331,7 @@ def describe(node, out_dir, used_names, scene_stamp, scene_dirty):
 
 def scan_assets(out_dir):
     """Inventaire complet, trie selon l'interface."""
+    refresh_file_type()
     scene_stamp, scene_dirty = scene_reference_time()
     used = set()
     assets = []
@@ -801,6 +814,7 @@ def do_export(*_):
 
 
 def launch(out_dir=""):
+    refresh_file_type()
     if cmds.window(WINDOW, exists=True):
         cmds.deleteUI(WINDOW)
 

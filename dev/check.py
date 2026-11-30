@@ -345,9 +345,10 @@ for _root, _dirs, _files in os.walk(os.path.join(ROOT, "jerem_toolbox")):
         for _tid in re.findall(r'TOOL_ID = "(\w+)"', _src):
             check(registry.get_tool(_tid) is not None, "design : TOOL_ID inconnu %s (%s)" % (_tid, _rel))
         _bigs = re.findall(r'big_button\(u?"([^"]*)"', _src)
-        _tabs = len(re.findall(r"\.addTab\(", _src))
-        check(len(_bigs) <= max(1, _tabs), "design : %d gros boutons pour %d vue(s) dans %s" % (
-            len(_bigs), max(1, _tabs), _rel))
+        for _fn in re.split(r"\n\s*def ", _src):          # un gros bouton par vue = par fonction
+            _nb = len(re.findall(r"big_button\(", _fn))
+            check(_nb <= 1, "design : %d gros boutons dans une meme vue (%s : def %s)" % (
+                _nb, _rel, _fn.split("(")[0][:40]))
         for _b in _bigs:
             check(_b == _b.upper(), "design : gros bouton pas en MAJUSCULES '%s' (%s)" % (_b, _rel))
         for _k in re.findall(r'kind="(\w+)"', _src):
@@ -356,6 +357,39 @@ for _root, _dirs, _files in os.walk(os.path.join(ROOT, "jerem_toolbox")):
             check(not _ENGLISH.match(_b), "design : libelle anglais '%s' (%s)" % (_b, _rel))
         for _o in re.findall(r'\blabel\([^()]*?,\s*"(\w+)"', _src):
             check(_o in _LABEL_OBJ, "design : style de label inconnu '%s' (%s)" % (_o, _rel))
+
+# 4l. Nomenclature + Paramètres (v0.8)
+from jerem_toolbox.core import nomenclature as NM, settings as ST  # noqa: E402
+_c = NM.clean(NM.DEFAULT)
+for _n, _k, _want in (("Rock_MAT", "material", "Rock_SH"), ("Rock_SH", "material", "Rock_SH"),
+                      ("rock_geo", "mesh", "rock_mesh"), ("Rock_mesh1", "mesh", "Rock_01_mesh"),
+                      ("Rock1", "mesh", "Rock_01_mesh"), ("Rock_grp_mesh", "mesh", "Rock_mesh"),
+                      ("RockSG", "shading_group", "Rock_SG"), ("Barrel_A", "group", "Barrel_A_grp"),
+                      ("ns:Rock_GEO", "mesh", "ns:Rock_mesh"), ("Barrel_B02_mesh", "mesh", "Barrel_B02_mesh"),
+                      ("My Rock-03", "mesh", "My_Rock_03_mesh"), ("Key_lgt", "light", "Key_lgt")):
+    check(NM.expected(_n, _k, _c) == _want, "nomenclature %s -> %s (obtenu %s)" % (_n, _want, NM.expected(_n, _k, _c)))
+for _n, _k in (("Rock_01_mesh", "mesh"), ("Rock_SH", "material"), ("Rock_SG", "shading_group"),
+               ("Barrel_A_grp", "group"), ("lambert1", "material"), ("initialShadingGroup", "shading_group")):
+    check(NM.issues(_n, _k, _c) == [], "nom conforme signale : %s %r" % (_n, NM.issues(_n, _k, _c)))
+check([r for r, _m in NM.issues("pCube1", "mesh", _c)][0] == "default_name", "nom par defaut Maya")
+check(NM.sg_name("Rock_SH", _c) == "Rock_SG" and NM.sg_name("Rock_MAT", _c) == "Rock_SG", "SG = shader")
+from jerem_toolbox.tools.pipeline import settings_page as SP  # noqa: E402
+_c2 = SP.choose_suffix(_c, "material", "_MAT")
+check(_c2["suffixes"]["material"] == "_MAT" and "_SH" in _c2["aliases"]["material"]
+      and "_MAT" not in _c2["aliases"]["material"], "choisir _MAT : _SH devient variante")
+check(NM.expected("Rock_SH", "material", _c2) == "Rock_MAT", "passe de nettoyage suit le choix _MAT")
+check(NM.clean({"suffixes": {"material": "_X", "bogus": "1"}, "padding": 99})["padding"] == 6, "nomenclature bornee")
+for _s in ST.SETTINGS:
+    for _t in _s.used_by:
+        check(registry.get_tool(_t) is not None, "parametre %s : outil inconnu %s" % (_s.key, _t))
+    check(_s.section in [x[0] for x in ST.SECTIONS], "parametre %s : section inconnue" % _s.key)
+check(ST.get("color_maps_role") == "srgb" and ST.get("version_padding") == 3, "defauts des parametres")
+from jerem_toolbox.tools.scene import scene_setup as SS  # noqa: E402
+_pre = {"groups": [{"name": "SET_grp", "children": [{"name": "PROPS_grp"}]}, {"name": "LIGHTS_grp"}]}
+check(SS.expected_paths(_pre) == ["|SET_grp", "|SET_grp|PROPS_grp", "|LIGHTS_grp"], "chemins attendus")
+_cmp = SS.compare(SS.expected_paths(_pre), ["|SET_grp", "|LIGHTS_grp"], ["|SET_grp", "|OLD_grp"], ["|pCube1"])
+check(_cmp["missing"] == ["|SET_grp|PROPS_grp"] and _cmp["extra_roots"] == ["|OLD_grp"]
+      and _cmp["root_meshes"] == ["|pCube1"], "comparaison de hierarchie %r" % _cmp)
 
 # 5. depot public : aucun chemin studio / donnee perso
 import re  # noqa: E402

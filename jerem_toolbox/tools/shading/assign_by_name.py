@@ -29,6 +29,20 @@ MAT_SUFFIX_RE = re.compile(r"(_(mat|sh|sg|mtl|shader|material|aiss|aistd))+$", r
 MESH_SUFFIXES = ("", "_mesh", "_geo", "_msh", "_geometry")
 
 
+def _mesh_suffixes():
+    """Suffixes de mesh reconnus : ceux d'origine + la nomenclature (Paramètres)."""
+    out = list(MESH_SUFFIXES)
+    try:
+        from jerem_toolbox.core import nomenclature
+        conv = nomenclature.load()
+        for s in [conv["suffixes"].get("mesh", "")] + conv["aliases"].get("mesh", []):
+            if s and s.lower() not in out:
+                out.append(s.lower())
+    except Exception:
+        pass
+    return out
+
+
 def material_base(name):
     return MAT_SUFFIX_RE.sub("", bare_name(name))
 
@@ -66,7 +80,7 @@ def build_plan(roots=None):
         if not base:
             continue
         meshes = []
-        for suf in MESH_SUFFIXES:
+        for suf in _mesh_suffixes():
             for m in idx.get((base + suf).lower(), []):
                 if m not in meshes:
                     meshes.append(m)

@@ -588,6 +588,40 @@ def find_ngons():
     return _not_ref(out)
 
 
+def find_nomenclature():
+    """Noeuds (transforms, shaders, SG) qui ne suivent pas Paramètres > Nomenclature."""
+    from jerem_toolbox.core import nomenclature
+    return [r[0] for r in nomenclature.plan(nomenclature.scene_nodes())]
+
+
+def preview_nomenclature(nodes):
+    from jerem_toolbox.core import nomenclature
+    return [u"%s  ->  %s   (%s)" % (old, new, u", ".join(m for _c, m in probs))
+            for _n, _k, old, new, probs in nomenclature.plan(nodes)]
+
+
+def fix_nomenclature(nodes):
+    from jerem_toolbox.core import nomenclature
+    return nomenclature.apply(nomenclature.plan(nodes))
+
+
+_HIER = {"missing": []}
+
+
+def find_hierarchy():
+    """Groupes racine hors de la hiérarchie de référence + meshes posés à la racine."""
+    from jerem_toolbox.tools.scene import scene_setup
+    data, res = scene_setup.verify()
+    _HIER["missing"] = res["missing"]
+    return res["extra_roots"] + res["root_meshes"]
+
+
+def preview_hierarchy(nodes):
+    lines = [u"manquant : %s" % p for p in _HIER["missing"][:20]]
+    lines += [u"hors hiérarchie : %s" % short_name(n) for n in nodes]
+    return lines
+
+
 def find_no_uvs():
     """Meshes sans aucune UV : textures impossibles (sauf triplanaire)."""
     out = []
@@ -744,6 +778,17 @@ CHECKS = [
           find_ngons, None,
           help=u"Faces à 5 côtés ou plus : smooth, subdivision Arnold et exports jeu les "
                u"supportent mal. Sélectionne les objets, ouvre NGon Fixer (catégorie Modeling)."),
+    Check("nomenclature", u"Nomenclature (mes suffixes et règles)", u"Noms", "warn",
+          find_nomenclature, fix_nomenclature, auto=False,
+          help=u"Noms qui ne suivent pas Paramètres > Nomenclature : suffixe manquant ou variante "
+               u"(_MAT au lieu de _SH, _GEO au lieu de _mesh), numéros, noms par défaut de Maya, SG "
+               u"qui ne suit pas son shader. Aperçu exact des nouveaux noms ci-dessous.",
+          preview=preview_nomenclature),
+    Check("hierarchy", u"Hiérarchie (preset de référence)", u"Outliner", "info",
+          find_hierarchy, None,
+          help=u"Compare la scène à la hiérarchie de référence (Paramètres > Hiérarchie) : groupes "
+               u"manquants, groupes racine hors preset, meshes posés à la racine. Scene Setup crée "
+               u"les groupes manquants.", preview=preview_hierarchy),
     Check("empty_uv_sets", u"UV sets vides", u"Géométrie", "info",
           find_empty_uv_sets, fix_empty_uv_sets, auto=True,
           help=u"UV sets supplémentaires sans aucune UV (souvent après un import FBX). "
@@ -777,7 +822,7 @@ CHECKS = [
 
 
 # outil qui regle chaque probleme (bouton « -> » dans la fenetre)
-TOOL_LINKS = {"ngons": "ngon_fixer", "missing_textures": "path_mapper", "non_tx": "tx_converter",
+TOOL_LINKS = {"hierarchy": "scene_setup", "nomenclature": "settings", "ngons": "ngon_fixer", "missing_textures": "path_mapper", "non_tx": "tx_converter",
               "bad_colorspace": "texture_manager", "no_uvs": "uv_tools", "no_shader": "assign_by_name",
               "duplicate_names": "renamer", "pasted": "renamer", "history": "model_check",
               "negative_scale": "model_check", "unloaded_refs": "path_mapper"}

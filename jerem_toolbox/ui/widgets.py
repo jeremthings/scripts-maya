@@ -187,7 +187,10 @@ def help_html(tool):
 
 
 def preview_label(tool_id, width=320):
-    """QLabel qui joue le GIF d'apercu de l'outil (None si pas de GIF)."""
+    """QLabel qui joue le GIF d'apercu de l'outil (None si pas de GIF ou GIF desactives)."""
+    from jerem_toolbox.core import settings
+    if not settings.get("help_gifs"):
+        return None
     path = style.preview_path(tool_id)
     if not path:
         return None

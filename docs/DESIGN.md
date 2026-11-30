@@ -36,7 +36,7 @@ couleurs pour le même sens, mêmes mots pour le même geste.
 
 | Rang | Widget | Rendu | Quand |
 |---|---|---|---|
-| 1 | `big_button("VERBE EN MAJUSCULES")` | dégradé bleu-vert, 44 px | L'action pour laquelle on a ouvert la fenêtre. **Un seul par vue** (un par onglet au plus) 🤖, texte en MAJUSCULES 🤖 |
+| 1 | `big_button("VERBE EN MAJUSCULES")` | dégradé bleu-vert, 44 px | L'action pour laquelle on a ouvert la fenêtre. **Un seul par vue** (une fenêtre, un onglet, une section de la page Paramètres) 🤖, texte en MAJUSCULES 🤖 |
 | 2 | `button(..., kind="primary")` | vert | L'action principale d'un sous-bloc (Enregistrer, Appliquer le damier, OK d'un dialogue) |
 | 3 | `button(...)` | gris | Actions courantes |
 | 4 | `button(..., kind="flat")` | contour | Actions secondaires : Rafraîchir, Importer / Exporter, Retirer, « ... » |

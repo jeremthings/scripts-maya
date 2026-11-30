@@ -130,7 +130,7 @@ SUPPORTED_EXTENSIONS = (".exr", ".tif", ".tiff", ".png", ".jpg", ".jpeg", ".tx")
 RECURSIVE = True
 
 # Suffixe des noeuds crees
-SHADER_SUFFIX = "_MAT"
+SHADER_SUFFIX = "_MAT"   # remplacé par la nomenclature (sync_nomenclature)
 SG_SUFFIX = "_SG"
 
 # Retire ce prefixe des NOMS DE NOEUDS uniquement (la cle de correspondance
@@ -1834,7 +1834,23 @@ VERSION = "1.4"
 WINDOW = "KB3D_ARNOLD_BUILDER"
 
 
+def sync_nomenclature():
+    """Suffixes des shaders / SG créés = ceux de Paramètres > Nomenclature (_SH, _MAT...)."""
+    global SHADER_SUFFIX, SG_SUFFIX
+    try:
+        from jerem_toolbox.core import nomenclature
+        conv = nomenclature.load()
+        SHADER_SUFFIX = conv["suffixes"].get("material") or SHADER_SUFFIX
+        SG_SUFFIX = conv["suffixes"].get("shading_group") or SG_SUFFIX
+    except Exception:
+        pass
+
+
+sync_nomenclature()
+
+
 def launch():
+    sync_nomenclature()
     print("\n" + "=" * 70)
     print("Arnold Texture Builder - version %s" % VERSION)
     print("=" * 70)

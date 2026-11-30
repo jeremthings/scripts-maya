@@ -566,6 +566,24 @@ TOOLS = [
                u"s'importent sans risque. En script : jerem_toolbox.run_chain(\"nom\").",
          origin=u"Demande Jérémie (v0.6) : « une page d'enchaînements type recette »",
          keywords="enchainement chaine recette macro batch workflow automatiser sequence pipeline"),
+    Tool("settings", "Paramètres", "pipeline",
+         T + "pipeline.settings_page", "show", "settings",
+         short=u"Adapte la toolbox à tes habitudes : nomenclature (_SH ou _MAT...), colorspaces, "
+               u"hiérarchie, sécurité, dossiers, export, interface. + passe de nettoyage des noms.",
+         when=u"À l'installation, en arrivant sur un projet / un studio qui a ses conventions, ou "
+              u"quand un outil ne nomme pas comme toi.",
+         how=u"1. Choisis une section à gauche (Nomenclature d'abord).\n"
+             u"2. Nomenclature : un préréglage ou tes suffixes un par un (l'ancien suffixe devient une "
+             u"variante reconnue), les règles, les exemples se mettent à jour en direct.\n"
+             u"3. [LANCER LA PASSE DE NETTOYAGE] : la liste des noms à corriger, tu coches, un Ctrl+Z.\n"
+             u"Tout est enregistré tout de suite. Sauvegarde : export / import JSON de tous tes réglages.",
+         level="safe",
+         notes=u"Les outils qui CRÉENT (Texture Builder, Ingest, Smart Assign, Material Unifier, Shader "
+               u"Library, StandIn Tools, Grouper), RENOMMENT (Renamer) et CONTRÔLENT (Scene Doctor, "
+               u"Model Check) suivent la nomenclature. Chaque réglage dit quels outils l'utilisent.",
+         origin=u"Demande Jérémie (v0.8) : « une section paramètres pour adapter les trucs génériques »",
+         keywords="parametres settings preferences reglages nomenclature suffixe convention _sh _mat "
+                  "colorspace hierarchie sanitize nettoyage noms"),
     Tool("crash_test", "Crash Test", "pipeline",
          T + "pipeline.crash_test", "show", "crash_test",
          short=u"Crée une scène neuve pleine de problèmes volontaires pour éprouver la toolbox.",

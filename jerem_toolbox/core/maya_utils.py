@@ -117,10 +117,21 @@ def quiet():
         _QUIET["on"] -= 1
 
 
+def _bubbles():
+    """Paramètres > Interface > Messages dans le viewport."""
+    if _QUIET["on"]:
+        return False
+    try:
+        from jerem_toolbox.core import settings
+        return bool(settings.get("viewport_messages"))
+    except Exception:
+        return True
+
+
 def info(msg, tool="Toolbox", popup=True):
     """Message vert dans le viewport + Script Editor."""
     print("[{}] {}".format(tool, msg))
-    if popup and not _QUIET["on"]:
+    if popup and _bubbles():
         try:
             cmds.inViewMessage(
                 amg='<span style="color:#9be29b">{}</span>'.format(msg),
@@ -132,7 +143,7 @@ def info(msg, tool="Toolbox", popup=True):
 def warn(msg, tool="Toolbox", popup=True):
     """Warning jaune dans la ligne de commande + viewport."""
     cmds.warning("[{}] {}".format(tool, msg))
-    if popup and not _QUIET["on"]:
+    if popup and _bubbles():
         try:
             cmds.inViewMessage(
                 amg='<span style="color:#f0c060">{}</span>'.format(msg),
