@@ -8,6 +8,25 @@ Format : une entrée par session, la plus récente en haut.
 
 ---
 
+## 2026-11-30 (suite 2) - v0.1.0 : journal d'améliorations
+
+### Fait
+- Demande de Jérémie : « tenir un journal d'améliorations à chaque itération pour prévenir
+  les problèmes, séparé en UI/UX, tools, scripts ». Création de `docs/AMELIORATIONS.md`,
+  avec 5 domaines (UI, Outils, Code, Installation, Doc), un niveau de risque par problème,
+  la prévention associée et un backlog priorisé.
+- `CLAUDE.md` : la mise à jour de ce journal devient une règle du dépôt, à chaque itération.
+- La relecture a fait ressortir des risques. 4 ont été corrigés tout de suite (recherche
+  sans accents, regex du Renamer, rayons du « poser sur la surface », chemin de
+  l'installeur). Les autres sont notés avec leur parade dans AMELIORATIONS.md.
+- `dev/check.py` protège maintenant le dépôt public (chemins studio) et la doc (à jour).
+
+### Décidé
+- Installation : le dossier peut être posé n'importe où, puis glisser-déposer. Le bouton
+  retient l'emplacement : si le dossier est déplacé, il faut refaire le glisser-déposer.
+
+---
+
 ## 2026-11-30 (suite) - v0.1.0 : coulures et numérotation
 
 ### Fait

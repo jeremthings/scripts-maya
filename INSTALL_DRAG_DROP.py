@@ -10,6 +10,10 @@ Ce qui se passe :
     2. Le bouton sait ou se trouve la toolbox (ce dossier) : rien a copier.
     3. La toolbox s'ouvre.
 
+Le dossier peut etre n'importe ou (disque local, autre disque, reseau). Ne le
+deplace plus ensuite : le bouton retient son emplacement. Si tu le deplaces,
+refais simplement le glisser-deposer.
+
 Pour mettre a jour : remplace / git pull le dossier, puis clique le bouton
 "Recharger" (fleche ronde) en haut de la toolbox. Pas besoin de reinstaller.
 
@@ -46,9 +50,10 @@ def install(repo=None):
     if repo not in sys.path:
         sys.path.insert(0, repo)
 
+    # repr() : chemin correctement echappe meme avec apostrophes / accents / espaces
     command = (
         "import sys\n"
-        "p = r'%s'\n"
+        "p = %r\n"
         "if p not in sys.path:\n"
         "    sys.path.insert(0, p)\n"
         "import jerem_toolbox\n"

@@ -116,6 +116,25 @@ def _fn_mesh(shape):
     return om.MFnMesh(sl.getDagPath(0))
 
 
+MAX_RAYS = 1500
+
+
+def _lowest_points(pts, band=0.15):
+    """Garde les vertices du bas de l'objet (15 % de sa hauteur), au plus MAX_RAYS.
+
+    Le point de contact est forcement en bas : inutile de lancer 100 000 rayons
+    pour un rocher detaille.
+    """
+    if len(pts) <= MAX_RAYS:
+        return pts
+    ys = [p.y for p in pts]
+    lo, hi = min(ys), max(ys)
+    limit = lo + (hi - lo) * band
+    low = [p for p in pts if p.y <= limit]
+    step = max(1, len(low) // MAX_RAYS)
+    return low[::step]
+
+
 @undoable
 def drop_on_surface():
     """Pose chaque objet sur la surface selectionnee EN DERNIER (rayon vertical).
@@ -164,6 +183,7 @@ def drop_on_surface():
         pts = []
         for shape in mesh_shapes(obj):
             pts.extend(_fn_mesh(shape).getPoints(om.MSpace.kWorld))
+        pts = _lowest_points(pts)
         if not pts:
             p = cmds.xform(obj, query=True, worldSpace=True, rotatePivot=True)
             pts = [om.MPoint(p[0], p[1], p[2])]

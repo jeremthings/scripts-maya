@@ -8,11 +8,14 @@ Verifications hors Maya, a lancer avant chaque commit :
 2. Chaque icone du registry existe.
 3. Tous les modules s'importent (avec un faux module maya).
 4. Tests des fonctions pures (noms, colorspaces, versions).
+5. Aucun chemin studio ni donnee perso (depot public).
+6. docs/TOOLS.md a jour par rapport au registry.
 """
 from __future__ import print_function
 
 import ast
 import importlib
+import io
 import os
 import sys
 
@@ -91,6 +94,26 @@ check(workflow.next_version_path(d + "/shot_v003.ma") == d.replace("\\", "/") + 
 check(workflow.next_version_path(d + "/shot.mb").endswith("/shot_v001.mb"), "version initiale")
 open(os.path.join(d, "shot_v004.ma"), "w").close()
 check(workflow.next_version_path(d + "/shot_v003.ma").endswith("shot_v005.ma"), "jamais d'ecrasement")
+
+# 5. depot public : aucun chemin studio / donnee perso
+import re  # noqa: E402
+FORBIDDEN = re.compile(r"(/s/prods|[A-Z]:[\\/]+VFXBOX|vfxbox/tmp|Dams_joe|sgtk|@gmail\.com)", re.I)
+for root, dirs, files in os.walk(ROOT):
+    dirs[:] = [d for d in dirs if d not in (".git", "screenshots", "__pycache__")]
+    for f in files:
+        if not f.endswith((".py", ".json", ".md", ".html", ".txt")) or f in ("JOURNAL.md", "AMELIORATIONS.md"):
+            continue
+        path = os.path.join(root, f)
+        if os.path.abspath(path) == os.path.abspath(__file__):
+            continue
+        for n, line in enumerate(io.open(path, encoding="utf-8", errors="replace"), 1):
+            if FORBIDDEN.search(line):
+                errors.append("chemin studio / donnee perso : %s:%d" % (os.path.relpath(path, ROOT), n))
+
+# 6. doc a jour (sinon : python dev/gen_docs.py)
+import gen_docs  # noqa: E402
+with io.open(os.path.join(ROOT, "docs", "TOOLS.md"), encoding="utf-8") as fh:
+    check(fh.read() == gen_docs.markdown(), "docs/TOOLS.md n'est pas a jour : python dev/gen_docs.py")
 
 if errors:
     print("ECHEC (%d)" % len(errors))

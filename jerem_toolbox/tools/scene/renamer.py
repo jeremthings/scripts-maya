@@ -51,8 +51,8 @@ def compute(nodes, o):
     if o.get("find") and o.get("use_regex"):
         try:
             regex = re.compile(o["find"])
-        except re.error:
-            regex = None
+        except re.error as e:
+            o["regex_error"] = str(e)   # affiche par l'UI, aucun renommage par regex
     for i, node in enumerate(nodes):
         old = short_name(node)
         ns = ""
@@ -289,7 +289,12 @@ def show():
                     b.setForeground(QtGui.QBrush(QtGui.QColor(style.C["text_faint"])))
                 self.table.setItem(r, 0, a)
                 self.table.setItem(r, 1, b)
-            self.status(u"%d / %d nom(s) changeront." % (changed, len(plan)))
+            opts = self.options()
+            compute([], opts)
+            if opts.get("regex_error"):
+                self.status(u"Regex invalide : %s" % opts["regex_error"], "error")
+            else:
+                self.status(u"%d / %d nom(s) changeront." % (changed, len(plan)))
 
         def reset(self):
             for w in (self.base, self.find, self.replace, self.prefix, self.suffix,

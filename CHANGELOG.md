@@ -42,6 +42,18 @@ dans une seule toolbox Maya. Le détail des décisions est dans `docs/INVENTAIRE
 - Documentation : README, TOOLS (généré), INSTALL, CONVENTIONS, INVENTAIRE, OSL, JOURNAL.
 - `dev/check.py` : contrôles hors Maya (registre, imports, fonctions pures).
 
+### Corrigé (avant publication)
+- Recherche de la toolbox insensible aux accents.
+- Renamer : une regex invalide est signalée au lieu d'être ignorée en silence.
+- Poser sur la surface : au plus 1 500 rayons, lancés depuis le bas de l'objet (évite de
+  figer Maya sur les meshes lourds).
+- Installeur : chemin d'installation échappé (apostrophes, accents, espaces).
+
+### Process
+- `docs/AMELIORATIONS.md` : journal d'améliorations par itération et par domaine.
+- `CLAUDE.md` : règles du dépôt (journaux à jour, check obligatoire avant commit).
+- `dev/check.py` : refuse les chemins studio / e-mails, vérifie que la doc est à jour.
+
 ### Intégré (scripts existants, logique conservée)
 - Arnold Texture Builder (ex KB3D Shader Builder 1.4), Material Unifier (ex BMS Shader
   Builder 1.4), TX Converter, Shader Split Preview, Roughness Gamma, SetDress Organizer

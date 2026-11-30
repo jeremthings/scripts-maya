@@ -22,7 +22,8 @@ set dress...) étaient éparpillés dans des fichiers texte et une ancienne tool
 
 ### Installation (10 secondes)
 
-1. Télécharge ou clone ce dépôt où tu veux (ex : `D:/tools/scripts-maya`).
+1. Télécharge ou clone ce dépôt **où tu veux** (disque local, autre disque, réseau), ex : `D:/tools/scripts-maya`.
+   Ne le déplace plus ensuite (sinon refais l'étape 2).
 2. **Glisse-dépose `INSTALL_DRAG_DROP.py` dans le viewport de Maya.**
 3. Une étagère **JeremToolbox** apparaît avec le bouton logo, et la toolbox s'ouvre.
 
@@ -60,6 +61,7 @@ haut de la toolbox. Détails et installation studio : [docs/INSTALL.md](docs/INS
 | [docs/CONVENTIONS.md](docs/CONVENTIONS.md) | Conventions de noms, versionnement, ajouter un outil |
 | [docs/INVENTAIRE.md](docs/INVENTAIRE.md) | D'où vient chaque outil : script d'origine -> outil actuel, ou pourquoi il a été écarté |
 | [docs/OSL.md](docs/OSL.md) | Analyse des shaders OSL : lesquels valent le coup |
+| [docs/AMELIORATIONS.md](docs/AMELIORATIONS.md) | Améliorations par itération (UI/UX, outils, code, installation, doc), risques repérés, backlog |
 | [JOURNAL.md](JOURNAL.md) | Journal de bord : décisions, état, pistes |
 | [CHANGELOG.md](CHANGELOG.md) | Historique des versions |
 

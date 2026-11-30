@@ -35,6 +35,10 @@ la config OCIO active : `sRGB` en config Maya, `Utility - sRGB - Texture` en ACE
   - `2.0.0` : changement qui casse les habitudes (outil retiré ou renommé, presets incompatibles).
 - **Chaque version** a une entrée dans `CHANGELOG.md` (Ajouté / Modifié / Corrigé / Retiré).
 - **Le journal** (`JOURNAL.md`) garde le *pourquoi* : décisions, essais, pistes.
+- **Le journal d'améliorations** (`docs/AMELIORATIONS.md`) est mis à jour **à chaque itération** :
+  améliorations par domaine (UI/UX, Outils, Scripts/code, Installation, Doc), problèmes
+  potentiels repérés avec leur prévention, backlog priorisé.
+- **Avant chaque commit** : `python dev/gen_docs.py` puis `python dev/check.py` (doit afficher OK).
 - **Commits** : un sujet clair à l'impératif, par exemple `Scene Doctor: ajoute le contrôle des UV sets vides`.
 - **Tag git** à chaque version : `git tag v1.1.0 && git push --tags`.
 

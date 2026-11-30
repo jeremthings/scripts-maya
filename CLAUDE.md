@@ -1,0 +1,28 @@
+# Règles du dépôt (pour Claude et pour tout contributeur)
+
+Toolbox Maya **Jerem Toolbox** : set dress, nettoyage de scène, shaders Arnold.
+Cible : **Maya 2022, Python 3.7, PySide2** (compatible PySide6). Dépôt **public**.
+
+## À CHAQUE itération (commit de fond ou version), obligatoire
+
+1. **`docs/AMELIORATIONS.md`** : ajouter une section « Itération X.Y.Z » en haut, avec
+   les améliorations classées par domaine (**UI**, **OUT**ils, **CODE**, **INST**allation,
+   **DOC**) et les **problèmes potentiels repérés**, chacun avec son risque et sa
+   prévention. Mettre à jour le backlog.
+2. **`CHANGELOG.md`** : entrée de version (Ajouté / Modifié / Corrigé / Retiré).
+3. **`JOURNAL.md`** : décisions, ce qui a été testé et comment, ce qui ne l'a pas été.
+4. **`jerem_toolbox/VERSION`** selon SemVer (voir `docs/CONVENTIONS.md`).
+5. `python dev/gen_docs.py`, puis **`python dev/check.py` doit afficher OK** avant le commit.
+
+## Règles de code
+- Un outil = une entrée dans `jerem_toolbox/registry.py` (doc écrite pour un **artiste** :
+  quand avant comment, français clair).
+- Toute modification de scène dans `undo_chunk` : un clic = un Ctrl+Z.
+- Jamais de chemin studio, d'e-mail ni d'outil tiers sans licence (dépôt public ;
+  `dev/check.py` le vérifie).
+- Python 3.7 strict : `vermin -t=3.7- jerem_toolbox`.
+- Ne jamais annoncer un outil comme testé s'il n'a pas tourné dans Maya : statut 🧪.
+
+## Releases
+La session Claude pousse les commits sur `main`, mais ne peut pas pousser de tags.
+Les releases sont créées par Jérémie sur GitHub (Releases > Draft a new release > tag `vX.Y.Z`).

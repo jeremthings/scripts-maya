@@ -19,6 +19,7 @@ Clic sur une carte = lance l'outil. Etoile = favori. ? = aide complete.
 from __future__ import print_function
 
 import os
+import unicodedata
 import webbrowser
 
 import maya.cmds as cmds
@@ -68,6 +69,12 @@ QToolButton#cardBtn { background: transparent; border: none; border-radius: 4px;
 QToolButton#cardBtn:hover { background: #4A4A4A; }
 QTextBrowser#helpPanel { background: #232323; border: none; border-top: 1px solid #1A1A1A; padding: 6px 10px; }
 """
+
+
+def _fold(text):
+    """Minuscules sans accents : 'Scène' et 'scene' se trouvent pareil."""
+    text = unicodedata.normalize("NFKD", u"%s" % text)
+    return u"".join(c for c in text if not unicodedata.combining(c)).lower()
 
 
 def _icon(name):
@@ -302,14 +309,14 @@ class MainWindow(MayaQWidgetDockableMixin, QtWidgets.QWidget):
             self._show_cards(c.name, c.tagline, c.color, registry.tools_in(cid))
 
     def _on_search(self, text):
-        text = text.strip().lower()
+        text = _fold(text.strip())
         if not text:
             self._on_category(self.sidebar.currentRow())
             return
         words = text.split()
         found = []
         for t in registry.all_tools():
-            hay = " ".join([t.name, t.short, t.when, t.keywords, t.category]).lower()
+            hay = _fold(" ".join([t.name, t.short, t.when, t.keywords, t.category]))
             if all(w in hay for w in words):
                 found.append(t)
         self._show_cards(u"Recherche : %s" % text, u"%d outil(s)" % len(found),
