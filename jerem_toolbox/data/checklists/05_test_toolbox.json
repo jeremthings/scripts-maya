@@ -109,6 +109,14 @@
     {
       "text": "Fenêtres Maya d'origine : même en-tête, rien de coupé",
       "check": ""
+    },
+    {
+      "text": "Paramètres : nomenclature _SH / _MAT, passe de nettoyage, un Ctrl+Z",
+      "check": "nomenclature"
+    },
+    {
+      "text": "Hiérarchie de référence vérifiée (Scene Doctor / Scene Setup)",
+      "check": "hierarchy"
     }
   ]
 }

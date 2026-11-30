@@ -1,21 +1,48 @@
 # Conventions
 
-## Noms dans Maya (ce que les outils produisent et vérifient)
+## Noms dans Maya : la nomenclature
 
-| Élément | Convention | Exemple |
-|---|---|---|
-| Groupe d'asset | `<Asset>_grp` | `Barrel_A_grp` |
-| Mesh | `<Asset>_mesh` (ou nom de l'asset seul) | `Barrel_A_mesh` |
-| Shape | `<transform>Shape` | `Barrel_A_meshShape` |
-| Light | `<Nom>_lgt` | `Key_lgt` |
-| Caméra | `<Nom>_cam` | `shot010_cam` |
-| Shader Arnold | `<Matériau>_MAT` | `RustyMetal_MAT` |
-| Shading group | `<Matériau>_SG` | `RustyMetal_SG` |
-| Numérotation | `_01`, `_02`... (2 chiffres minimum) | `Rock_07` |
-| Interdits | `pasted__`, `FBXASC045`, chiffres collés ajoutés par Maya (`Rock12`), noms en double | |
+**Une seule source de vérité** : Paramètres > Nomenclature (`core/nomenclature.py`). Les outils
+qui créent (Texture Builder, Ingest, Smart Assign, Material Unifier, Shader Library, StandIn
+Tools, Grouper), renomment (Renamer « 5. Convention ») et contrôlent (Scene Doctor
+« Nomenclature », Model Check) la suivent. Tu changes `_SH` en `_MAT` : tout suit, et l'ancien
+suffixe devient une variante que la passe de nettoyage renomme.
 
-Le **Renamer** (option « Suffixe selon le type ») et le **Scene Doctor** appliquent et
-contrôlent ces règles. Elles vivent dans `jerem_toolbox/core/naming.py`.
+### Suffixes par défaut (modifiables)
+
+| Élément | Suffixe | Variantes reconnues (renommées) | Exemple |
+|---|---|---|---|
+| Groupe | `_grp` | `_GRP`, `_Grp`, `_group` | `Barrel_A_grp` |
+| Mesh | `_mesh` | `_geo`, `_GEO`, `_msh`, `_MSH`, `_Mesh`, `_geom` | `Barrel_A_01_mesh` |
+| Light | `_lgt` | `_LGT`, `_light`, `_lt` | `Key_lgt` |
+| Caméra | `_cam` | `_CAM`, `_camera` | `shot010_cam` |
+| Locator / courbe / joint | `_loc` / `_crv` / `_jnt` | majuscules, mot entier | `Aim_loc` |
+| StandIn | `_SI` | `_ass`, `_standin` | `Tree_A_SI` |
+| **Shader** | **`_SH`** | `_MAT`, `_mat`, `_mtl`, `_shader`, `_SHD` | `RustyMetal_SH` |
+| **Shading group** | **`_SG`** | `SG` collé, `_sg`, `_SGN` | `RustyMetal_SG` |
+| Shape | `<transform>Shape` | | `Barrel_A_01_meshShape` |
+| Texture / place2d | aucun par défaut | `_file`, `_tex` / `_p2d` | |
+
+### Règles minimales (activables une par une)
+
+1. **Suffixe** : chaque élément finit par le suffixe de son type.
+2. **Variante** : une variante reconnue est remplacée par TON suffixe (`_MAT` -> `_SH`).
+3. **Unique** : un seul suffixe de type (`Rock_mesh_mesh`, `Rock_grp_mesh` -> `Rock_mesh`).
+4. **Numéros** : sur N chiffres (2 par défaut), AVANT le suffixe : `Rock1`, `Rock_mesh1` ->
+   `Rock_01_mesh`. Une lettre de variante + numéro complet est gardée : `Barrel_B02_mesh`.
+5. **Pas de nom par défaut** de Maya : `pCube1`, `group3`, `lambert2`, `aiStandardSurface1`.
+6. **Caractères** : lettres, chiffres, `_` ; commence par une lettre ; pas de `__`.
+7. **SG = shader** : le shading group porte le nom de son shader (`Rock_SH` -> `Rock_SG`).
+8. **Shape** : `<transform>Shape` (Scene Doctor).
+9. **PascalCase** (désactivée par défaut) : `Rock_Wall`, pas `rock_wall`.
+
+Interdits dans tous les cas : `pasted__`, `FBXASC045`, namespaces résiduels, noms en double.
+
+### Hiérarchie
+
+La hiérarchie de référence est un preset Scene Setup (Paramètres > Hiérarchie, ou bouton « En
+faire la référence » dans Scene Setup). Le Scene Doctor signale : groupes manquants, groupes
+racine hors preset, meshes posés à la racine.
 
 ## Colorspaces
 

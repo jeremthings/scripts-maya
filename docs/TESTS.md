@@ -159,6 +159,21 @@ si possible, une capture. Un outil qui passe tous ses scénarios peut perdre son
 | 10.12 | ▾ à côté des dossiers (Ingest, StandIn, UDIM) | Les derniers dossiers utilisés | - |
 | 10.13 | Ouvre Export par Asset, Texture Builder, Thumb Cam (fenêtres Maya d'origine) | Même en-tête que les autres (icône, Quand, pastille, ?), mêmes couleurs | Aucun bouton coupé ; si oui, le noter (fenêtre + bouton) |
 
+## 11. Paramètres et nomenclature (5 min)
+
+| # | Fais | Tu dois voir | Piège à vérifier |
+|---|---|---|---|
+| 11.1 | En-tête de la toolbox > ⚙ Paramètres > Nomenclature | Tes suffixes (_grp, _mesh, _SH, _SG...), règles, exemples en direct | - |
+| 11.2 | Shader : choisis `_MAT` dans la liste | `_SH` passe dans les variantes ; l'exemple « Rock_SH » donne Rock_MAT | Reviens à `_SH` |
+| 11.3 | Préréglage « Classique » puis « Ma nomenclature » | Tout le tableau change, les exemples suivent | - |
+| 11.4 | Sur la scène Crash Test : [LANCER LA PASSE DE NETTOYAGE] | Liste : `Wood_MATSG` -> `Wood_SG`, `pCube1` (nom par défaut), `rock12` -> `rock_12_mesh`... | Décoche une ligne, corrige un nom à la main (double-clic) ; un seul Ctrl+Z |
+| 11.5 | Texture Builder / Ingest / Smart Assign UDIM après le choix | Shaders créés en `_SH` (ou ton choix) et SG en `_SG` | - |
+| 11.6 | Renamer > coche « Shaders et SG », « 5. Ma nomenclature » | Aperçu : shaders et SG renommés, SG = nom de son shader | - |
+| 11.7 | Scene Doctor : lignes « Nomenclature » et « Hiérarchie » | Aperçu exact avant / après ; Hiérarchie : groupes manquants, racines hors preset | [→ Paramètres] / [→ Scene Setup] |
+| 11.8 | Scene Setup > « Vérifier la scène » puis « En faire la référence » | Bilan dans la barre de statut | Le Scene Doctor suit ce preset |
+| 11.9 | Paramètres > Shaders & textures : colorspace couleur en ACEScg ; Interface : messages viewport off | Smart Assign UDIM pose ACEScg ; plus de bulles dans le viewport | Remets en sRGB |
+| 11.10 | Paramètres > Sauvegarde : Exporter, Tout remettre par défaut, Importer | Réglages revenus | - |
+
 ## Après les tests
 
 - Note les retours dans une issue GitHub ou envoie-les directement : ils deviennent la P1

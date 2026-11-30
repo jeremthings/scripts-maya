@@ -31,6 +31,43 @@ jj_bottomPivot, jj_unparent. Absorbé : jj_convert_FBX_ABC (Ingest par lot).
 
 ---
 
+## 2026-11-30 (suite 9) - v0.8.0 : Paramètres, nomenclature, passes de nettoyage
+
+### Demandes
+- « Les outils de rename et de checking de hiérarchie doivent couvrir tous les cas de mes
+  nomenclatures. Y a-t-il des règles minimales ? Shaders _SH et _SG, groupes _grp, mesh _mesh... »
+- « Refais des passes de sanitize, genre _MAT et _SH : je dois pouvoir choisir dans une section
+  paramètres. » « Une section paramètres qui permet d'adapter certains trucs génériques, pense-la
+  bien, c'est important. »
+
+### Constat (honnête)
+- Non, tout n'était pas couvert, et c'était incohérent : la toolbox créait des shaders en `_MAT`
+  alors que Jérémie utilise `_SH` ; le SG était `_SG` ou `SG` collé selon l'outil ; rien ne
+  CONTRÔLAIT la nomenclature ni la hiérarchie (Scene Setup créait, ne vérifiait pas).
+
+### Décisions
+- **Une seule source de vérité** pour les noms (`core/nomenclature.py`) et pour les réglages
+  génériques (`core/settings.py`, registre déclaratif d'où la page est construite). Chaque
+  réglage déclare les outils qui l'utilisent : la page le dit, `check.py` vérifie qu'ils existent.
+- **Choisir un suffixe ne perd rien** : l'ancien passe en variante reconnue ; la passe de
+  nettoyage renomme l'existant. Défauts = habitudes de Jérémie (`_SH`, `_SG`).
+- **Règles minimales** retenues (9), toutes désactivables ; « lettre de variante + numéro »
+  (`Barrel_B02`) accepté pour ne pas casser une convention courante.
+- **Passe de nettoyage = toujours une liste avant d'agir** (cochable, corrigeable à la main) ;
+  confirmation si toute la scène ; un Ctrl+Z ; jamais de noeud référencé ni de noeud par défaut.
+- Clés de préférences existantes réutilisées : aucun réglage perdu en mettant à jour.
+
+### Testé (hors Maya)
+- `dev/check.py` OK : 12 cas de nomenclature, noms conformes non signalés, nom par défaut, SG =
+  shader, choix `_MAT` -> `_SH` en variante, bornes, registre de réglages, hiérarchie attendue /
+  comparaison ; construction de toutes les fenêtres ; captures de la page Paramètres relues
+  (un défaut de fond corrigé).
+
+### Pas testé (🧪 : docs/TESTS.md § 11)
+- Passe de nettoyage sur une vraie scène, outils créateurs avec `_SH`, contrôle Hiérarchie, ACEScg.
+
+---
+
 ## 2026-11-30 (suite 8) - v0.7.0 : Path Mapper, StandIn Tools, micro-gains, cohérence design
 
 ### Demandes

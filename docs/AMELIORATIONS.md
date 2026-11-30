@@ -29,6 +29,55 @@ Il complète les autres fichiers sans les répéter :
 
 ---
 
+## Itération 0.8.0 - 2026-11-30 : Paramètres, nomenclature, passes de nettoyage
+
+### Corrélation avec l'existant (état avant la version)
+
+| Élément | Renamer | Contrôle | Création | Décision |
+|---|---|---|---|---|
+| `_grp` / `_mesh` / `_lgt` / `_cam` | ✅ | ❌ | ✅ en dur | nomenclature unique, contrôlée |
+| Shader `_SH` (habitude de Jérémie) | ❌ | ❌ | ❌ **`_MAT` partout** | défaut `_SH`, `_MAT` en variante, tous les créateurs suivent |
+| SG `_SG` | ❌ | ❌ | ⚠️ `_SG` ou `SG` collé selon l'outil | une règle : SG = nom du shader + `_SG` |
+| Hiérarchie | - | ❌ | ✅ Scene Setup | vérification contre un preset de référence |
+| Réglages génériques éparpillés (constantes, préférences par outil) | | | | registre `core/settings.py` + page Paramètres |
+
+### Améliorations faites
+
+| Domaine | Amélioration | Statut |
+|---|---|---|
+| OUT | **Nomenclature** : 12 types, variantes, 9 règles, préréglages, JSON | ✅ 🧪 |
+| OUT | **Passe de nettoyage** (Paramètres, Renamer, Scene Doctor, étape d'enchaînement) | ✅ 🧪 |
+| OUT | Scene Doctor : Nomenclature + Hiérarchie ; Scene Setup : vérifier / référence ; Model Check : Nomenclature | ✅ 🧪 |
+| OUT | Créateurs alignés sur la nomenclature (8 outils) | ✅ 🧪 |
+| UI | **Page Paramètres** : 8 sections, « Utilisé par », enregistrement immédiat, exemples en direct | ✅ |
+| UI | ⚙ dans l'en-tête de la toolbox | ✅ |
+| CODE | `core/settings.py` (registre déclaratif) ; `core/nomenclature.py` (pur, testé) | ✅ |
+| CODE | 11 réglages branchés dans les outils (colorspace, format, versions, snapshots, messages...) | ✅ 🧪 |
+| CODE | `check.py` : 12 cas de nomenclature, conformes non signalés, choix de suffixe, réglages -> outils existants, hiérarchie | ✅ |
+| DOC | `CONVENTIONS.md` réécrit (suffixes, variantes, règles minimales, hiérarchie) ; TESTS § 11 | ✅ |
+
+### Passe UI / UX
+
+| Constat | Correction |
+|---|---|
+| Fond clair dans les zones défilantes de la page Paramètres (textes et titres illisibles) | Règle de style commune : zones défilantes transparentes, page sur le fond sombre (protège aussi les autres fenêtres) |
+| Barre de défilement horizontale sur la nomenclature | Désactivée, tableau à la largeur |
+| Choisir un suffixe : risque de perdre l'ancien | L'ancien devient automatiquement une variante (renommée par la passe) |
+| Comprendre l'effet d'une règle | Exemples en direct sous les règles |
+
+### Problèmes potentiels repérés
+
+| Domaine | Risque | Problème possible | Prévention / parade |
+|---|---|---|---|
+| OUT | 🔴 | Passe de nettoyage sur toute la scène : des centaines de renommages, scripts / références par nom cassés | Confirmation si rien n'est sélectionné, liste cochable AVANT, un seul Ctrl+Z ; noeuds référencés jamais touchés |
+| OUT | 🟠 | Variante trop large (ex : `_sh` dans un nom propre « Brush_sh ») | Variantes éditables ; aperçu « pourquoi » ligne par ligne |
+| OUT | 🟠 | Material Unifier retire maintenant aussi `_sh` comme bruit FBX | Même règle que les autres variantes de shader ; 🧪 sur un kit FBX |
+| OUT | 🟠 | Hiérarchie « stricte » trop bavarde sur une scène de lighting | Réglage « Signaler les groupes racine hors du preset » désactivable ; preset de référence au choix |
+| CODE | 🟠 | Constantes de suffixes lues à l'import des vieux outils (Texture Builder, Material Unifier) | `sync_nomenclature()` relu à chaque ouverture de l'outil |
+| CODE | 🟢 | Préférences d'avant v0.8 | Clés reprises telles quelles (`snapshot_before_danger`, `shader_library_dir`...) : rien n'est perdu |
+
+---
+
 ## Itération 0.7.0 - 2026-11-30 : Path Mapper, StandIn Tools, micro-gains, cohérence design
 
 ### Corrélation avec l'existant
@@ -427,6 +476,9 @@ Repris et réordonné à chaque itération. Un point fait passe dans l'itératio
 |---|---|
 | P3 | Rendu de la sélection dans l'Arnold RenderView (aujourd'hui : Render View de Maya) |
 | P2 | Path Mapper : règles par projet chargées automatiquement selon le dossier de la scène |
+| P2 | Paramètres par projet : un JSON de nomenclature / hiérarchie à côté de la scène, chargé tout seul |
+| P2 | Nomenclature : préfixes de type (GEO_, SH_) en plus des suffixes, pour les studios qui préfixent |
+| P3 | Nomenclature des AOV, des light groups et des render layers |
 | P2 | StandIn Tools : glisser-déposer de .ass sur la fenêtre = StandIns créés |
 | P3 | Glisser une carte d'outil dans la liste d'étapes (le clic droit existe déjà) |
 | P3 | Dossiers récents aussi dans Shader Library et Path Mapper |

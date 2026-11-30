@@ -3,6 +3,39 @@
 Format : [version] - date. Sections : Ajouté / Modifié / Corrigé / Retiré.
 Versionnement : voir docs/CONVENTIONS.md.
 
+## [0.8.0] - 2026-11-30
+
+Rien de cette version n'a encore tourné dans Maya : tout est 🧪 (docs/TESTS.md, section 11).
+
+### Ajouté
+- **Paramètres** (⚙ dans l'en-tête, outil Pipeline) : page construite depuis un registre unique
+  (`core/settings.py`), sections Nomenclature, Shaders & textures, Hiérarchie, Sécurité, Dossiers,
+  Export & versions, Interface, Sauvegarde. Chaque réglage dit quels outils l'utilisent ;
+  enregistrement immédiat.
+- **Nomenclature** (`core/nomenclature.py`) : suffixes par type au choix (défaut : `_grp`, `_mesh`,
+  `_lgt`, `_cam`, `_loc`, `_crv`, `_jnt`, `_SI`, `_SH`, `_SG`), variantes reconnues (`_MAT`, `_GEO`,
+  `SG` collé...), 9 règles (suffixe, variante, unique, numéros, noms par défaut, caractères,
+  SG = shader, shape, PascalCase), préréglages, exemples en direct, import / export JSON.
+  Choisir `_MAT` à la place de `_SH` fait de `_SH` une variante : la passe la renomme.
+- **Passe de nettoyage des noms** : liste cochable avant / après / pourquoi, nom corrigeable à la
+  main, un Ctrl+Z ; depuis Paramètres, l'étape d'enchaînement « Nomenclature : appliquer »
+  (ajoutée à Nettoyer un import, Publier un asset, Livraison modeling), le Renamer et le Scene Doctor.
+- Scene Doctor : contrôles **Nomenclature** (aperçu exact + réparation) et **Hiérarchie**
+  (groupes manquants, racines hors preset, meshes à la racine).
+- Scene Setup : « Vérifier la scène », « En faire la référence ».
+- Model Check : contrôle « Nomenclature » (28 contrôles).
+- Renamer : « Shaders et SG » + « 5. Ma nomenclature » + bouton Paramètres.
+
+### Modifié
+- **Tous les outils qui créent des shaders, SG, groupes, StandIns suivent la nomenclature** (plus
+  de `_MAT` / `SG` codés en dur) : Texture Builder, Material Unifier, Ingest, Smart Assign UDIM,
+  Shader Library, StandIn Tools, Grouper, Roughness Gamma.
+- Réglages branchés : colorspace des maps couleur (sRGB / ACEScg), format .ma / .mb, chiffres de
+  version, StandIns compressés, emplacement des snapshots, snapshot des nouveaux enchaînements,
+  confirmation « toute la scène », messages viewport, GIF d'aide.
+- Éditeur des suffixes de textures partagé (Texture Manager et Paramètres).
+- Charte : « un gros bouton par vue » vérifié par fonction ; fond correct des zones défilantes.
+
 ## [0.7.0] - 2026-11-30
 
 Rien de cette version n'a encore tourné dans Maya : tout est 🧪 (docs/TESTS.md, section 10).

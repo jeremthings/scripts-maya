@@ -136,7 +136,7 @@ couvert par l'action « Tout le caché » (v0.7).
 
 | | Avant | Après |
 |---|---|---|
-| Outils / boutons | 78 + 26 scripts en vrac | **35 outils + 17 actions rapides + 9 bascules de vue** (v0.7.0) |
+| Outils / boutons | 78 + 26 scripts en vrac | **36 outils + 17 actions rapides + 9 bascules de vue** (v0.8.0) |
 | Doublons de builder de shaders | 9 versions | 2 outils, aux rôles distincts (Texture Builder, Material Unifier) |
 | Chemins studio en dur | 5+ | 0 |
 | Doc par outil | description d'une ligne | fiche « quoi / quand / comment / à savoir » dans Maya et sur GitHub |

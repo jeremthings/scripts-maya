@@ -11,6 +11,10 @@
       "check": "history"
     },
     {
+      "text": "Noms à la nomenclature (Paramètres) : suffixes, numéros, SG = shader",
+      "check": "nomenclature"
+    },
+    {
       "text": "Noms aux conventions (Renamer > suffixe selon le type)",
       "check": ""
     },
