@@ -15,6 +15,11 @@ refais le glisser-déposer.
 
 ## Mise à jour
 
+**Copier la nouvelle version PAR-DESSUS l'ancienne (même dossier)** : c'est prévu. Copie le
+contenu du zip dans ton dossier, puis glisse `INSTALL_JeremToolbox_<version>.py`. L'installeur
+oublie la version en mémoire et supprime les installeurs des anciennes versions restés dans le
+dossier. Les boutons d'étagère rechargent tout seuls si la version sur le disque a changé.
+
 **Nouveau dossier (zip d'une nouvelle version)** : glisse l'`INSTALL_JeremToolbox_<version>.py` du NOUVEAU
 dossier. Pas besoin de relancer Maya : l'installeur ferme l'ancienne version, l'oublie et charge
 la nouvelle ; les boutons de l'étagère pointent ensuite sur le nouveau dossier.

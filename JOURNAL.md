@@ -31,6 +31,17 @@ jj_bottomPivot, jj_unparent. Absorbé : jj_convert_FBX_ABC (Ingest par lot).
 
 ---
 
+## 2026-11-30 (suite 12) - v0.8.3 : copie par-dessus, même dossier
+
+- Jérémie installe en copiant le contenu du zip DANS son dossier existant (lecteur réseau), puis
+  en glissant l'installeur. Reproduit hors Maya : la 0.8.2 gardait la 0.4 (même dossier = pas de
+  purge ; ancien `INSTALL_DRAG_DROP.py` laissé par la copie).
+- Corrigé : purge systématique à l'installation ; étagère qui compare la VERSION disque / mémoire ;
+  suppression des anciens installeurs du dossier. Rejoué : 0.4 en mémoire -> copie 0.8.3
+  par-dessus -> installeur et étagère donnent 0.8.3. Test ajouté. Dans Maya : à confirmer.
+
+---
+
 ## 2026-11-30 (suite 11) - v0.8.2 : la 0.8.1 n'avait pas corrigé le vrai problème
 
 ### Ce qui s'est passé

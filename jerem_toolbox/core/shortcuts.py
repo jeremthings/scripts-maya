@@ -20,16 +20,22 @@ HOTKEY_SET = "JeremToolbox_Hotkeys"
 TOOL = "Raccourcis"
 
 
-BOOTSTRAP = """# --- toujours CE dossier, jamais une ancienne version restee en memoire
+BOOTSTRAP = """# --- toujours CE dossier et la version qui est SUR LE DISQUE (jamais une version restee en memoire)
 import os, sys
 p = %r
 sys.path[:] = [x for x in sys.path if os.path.normcase(os.path.abspath(x or ".")) != os.path.normcase(p)
                and not os.path.isfile(os.path.join(x or ".", "jerem_toolbox", "__init__.py"))]
 sys.path.insert(0, p)
 _m = sys.modules.get("jerem_toolbox")
-if _m is not None and os.path.normcase(os.path.dirname(os.path.dirname(os.path.abspath(_m.__file__)))) != os.path.normcase(p):
-    for _n in [n for n in list(sys.modules) if n == "jerem_toolbox" or n.startswith("jerem_toolbox.")]:
-        del sys.modules[_n]
+if _m is not None:
+    try:
+        _disk = open(os.path.join(p, "jerem_toolbox", "VERSION")).read().strip()
+    except (IOError, OSError):
+        _disk = None
+    _here = os.path.normcase(os.path.dirname(os.path.dirname(os.path.abspath(_m.__file__))))
+    if _here != os.path.normcase(p) or _disk != getattr(_m, "__version__", None):
+        for _n in [n for n in list(sys.modules) if n == "jerem_toolbox" or n.startswith("jerem_toolbox.")]:
+            del sys.modules[_n]
 """
 
 

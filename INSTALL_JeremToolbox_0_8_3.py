@@ -43,16 +43,22 @@ def _repo_dir():
         return picked[0].replace("\\", "/") if picked else None
 
 
-BOOTSTRAP = """# --- toujours CE dossier, jamais une ancienne version restee en memoire
+BOOTSTRAP = """# --- toujours CE dossier et la version qui est SUR LE DISQUE (jamais une version restee en memoire)
 import os, sys
 p = %r
 sys.path[:] = [x for x in sys.path if os.path.normcase(os.path.abspath(x or ".")) != os.path.normcase(p)
                and not os.path.isfile(os.path.join(x or ".", "jerem_toolbox", "__init__.py"))]
 sys.path.insert(0, p)
 _m = sys.modules.get("jerem_toolbox")
-if _m is not None and os.path.normcase(os.path.dirname(os.path.dirname(os.path.abspath(_m.__file__)))) != os.path.normcase(p):
-    for _n in [n for n in list(sys.modules) if n == "jerem_toolbox" or n.startswith("jerem_toolbox.")]:
-        del sys.modules[_n]
+if _m is not None:
+    try:
+        _disk = open(os.path.join(p, "jerem_toolbox", "VERSION")).read().strip()
+    except (IOError, OSError):
+        _disk = None
+    _here = os.path.normcase(os.path.dirname(os.path.dirname(os.path.abspath(_m.__file__))))
+    if _here != os.path.normcase(p) or _disk != getattr(_m, "__version__", None):
+        for _n in [n for n in list(sys.modules) if n == "jerem_toolbox" or n.startswith("jerem_toolbox.")]:
+            del sys.modules[_n]
 """
 
 
@@ -67,6 +73,19 @@ def _is_toolbox_dir(p):
         return False
 
 
+def _remove_old_installers(repo):
+    """Supprime les installeurs d'anciennes versions restes dans CE dossier (copie par-dessus :
+    l'ancien INSTALL_DRAG_DROP.py n'est pas efface, et le glisser relancerait l'ancienne version)."""
+    me = os.path.basename(__file__) if "__file__" in globals() else ""
+    for f in os.listdir(repo):
+        if f.startswith("INSTALL_") and f.endswith(".py") and f != me:
+            try:
+                os.remove(os.path.join(repo, f))
+                print("[Jerem Toolbox] ancien installeur supprime : %s" % f)
+            except OSError as e:
+                print("[Jerem Toolbox] impossible de supprimer %s : %s" % (f, e))
+
+
 def _activate(repo):
     """Rend CE dossier prioritaire et oublie une toolbox deja chargee depuis un autre dossier
     (sinon Maya garde l'ancienne version en memoire : on reinstalle et on voit l'ancienne).
@@ -76,7 +95,9 @@ def _activate(repo):
     for name in [n for n in list(sys.modules) if n.startswith("INSTALL_") and n != __name__]:
         del sys.modules[name]
     old = sys.modules.get("jerem_toolbox")
-    if old is not None and not _same(os.path.dirname(os.path.dirname(os.path.abspath(old.__file__))), repo):
+    if old is not None:
+        # TOUJOURS oublier la version en memoire : meme dossier ne veut pas dire meme version
+        # (cas courant : la nouvelle version copiee PAR-DESSUS l'ancienne, dans le meme dossier)
         try:                                   # fermer les fenetres de l'ancienne version
             from jerem_toolbox import launcher
             launcher.close_tool_windows()
@@ -86,6 +107,7 @@ def _activate(repo):
             pass
         for name in [n for n in list(sys.modules) if n == "jerem_toolbox" or n.startswith("jerem_toolbox.")]:
             del sys.modules[name]
+    _remove_old_installers(repo)
     sys.path[:] = [x for x in sys.path if not _same(x, repo) and not _is_toolbox_dir(x)]
     sys.path.insert(0, repo)
     return old is not None

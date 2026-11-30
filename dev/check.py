@@ -448,6 +448,36 @@ finally:
     sys.modules.pop(_new_name, None)
     sys.modules.pop("INSTALL_DRAG_DROP", None)
     sys.path[:] = _saved_path
+# copie PAR-DESSUS dans le meme dossier (cas de Jérémie) : meme dossier, version differente
+_same_dir = os.path.join(_d, "same")
+os.makedirs(os.path.join(_same_dir, "jerem_toolbox"))
+io.open(os.path.join(_same_dir, "jerem_toolbox", "__init__.py"), "w").write(
+    u"import os\n__version__ = open(os.path.join(os.path.dirname(__file__), 'VERSION')).read().strip()\n")
+io.open(os.path.join(_same_dir, "INSTALL_DRAG_DROP.py"), "w").write(u"# installeur 0.4 oublie\n")
+try:
+    for _how in ("installeur", "etagere", "carte"):
+        for _n in [n for n in list(sys.modules) if n == "jerem_toolbox" or n.startswith("jerem_toolbox.")]:
+            del sys.modules[_n]
+        io.open(os.path.join(_same_dir, "jerem_toolbox", "VERSION"), "w").write(u"0.4.0\n")
+        sys.path[:] = [_same_dir] + _saved_path
+        import jerem_toolbox as _jt  # noqa: E402
+        check(_jt.__version__ == "0.4.0", "test meme dossier : 0.4 non chargee")
+        io.open(os.path.join(_same_dir, "jerem_toolbox", "VERSION"), "w").write(u"9.9.9\n")   # copie par-dessus
+        _ns = {}
+        if _how == "installeur":
+            _inst._activate(_same_dir)
+            exec("import jerem_toolbox\nv = jerem_toolbox.__version__", _ns)
+            check(not os.path.exists(os.path.join(_same_dir, "INSTALL_DRAG_DROP.py")),
+                  "l'ancien installeur reste dans le dossier (il relancerait l'ancienne version)")
+        else:
+            _boot = _inst.BOOTSTRAP if _how == "etagere" else _SC.BOOTSTRAP
+            exec(_boot % _same_dir + "import jerem_toolbox\nv = jerem_toolbox.__version__", _ns)
+        check(_ns.get("v") == "9.9.9", "COPIE PAR-DESSUS (%s) garde la version en memoire : %s" % (_how, _ns.get("v")))
+finally:
+    for _n in [n for n in list(sys.modules) if n == "jerem_toolbox" or n.startswith("jerem_toolbox.")]:
+        del sys.modules[_n]
+    sys.modules.update(_saved_mods)
+    sys.path[:] = _saved_path
 from jerem_toolbox import launcher as _LN  # noqa: E402
 check(_LN.other_installs([os.path.join(_d, "old"), os.path.join(_d, "new")], os.path.join(_d, "new"))
       == [os.path.abspath(os.path.join(_d, "old"))], "detection des autres installations")

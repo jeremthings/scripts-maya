@@ -3,6 +3,20 @@
 Format : [version] - date. Sections : Ajouté / Modifié / Corrigé / Retiré.
 Versionnement : voir docs/CONVENTIONS.md.
 
+## [0.8.3] - 2026-11-30
+
+### Corrigé
+- **Copier la nouvelle version PAR-DESSUS l'ancienne (même dossier) gardait la 0.4** : l'installeur
+  ne vidait la mémoire que si le dossier changeait. Il oublie maintenant TOUJOURS la version en
+  mémoire ; les boutons d'étagère comparent la version sur le disque à celle en mémoire et
+  rechargent si elles diffèrent.
+- L'ancien `INSTALL_DRAG_DROP.py` restait dans le dossier après la copie (la copie n'efface pas) :
+  l'installeur supprime les installeurs d'anciennes versions de son dossier.
+
+### Ajouté
+- `dev/check.py` : scénario « copie par-dessus dans le même dossier » (installeur, étagère,
+  carte) + suppression de l'ancien installeur.
+
 ## [0.8.2] - 2026-11-30
 
 ### Corrigé

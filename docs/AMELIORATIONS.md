@@ -29,6 +29,17 @@ Il complète les autres fichiers sans les répéter :
 
 ---
 
+## Itération 0.8.3 - 2026-11-30 : copie par-dessus dans le même dossier
+
+| Domaine | Amélioration / risque | Statut / prévention |
+|---|---|---|
+| INST | L'installeur oublie toujours la version en mémoire (même dossier ne veut pas dire même version) | ✅ (simulé) 🧪 |
+| INST | Étagère : recharge si la VERSION sur le disque diffère de celle en mémoire | ✅ (simulé) 🧪 |
+| INST | Anciens installeurs supprimés du dossier (la copie par-dessus ne les efface pas) | ✅ (simulé) 🧪 |
+| INST 🟠 | Leçon : chaque correctif d'install doit être testé sur LA façon d'installer de Jérémie (copie par-dessus, même dossier réseau) | Scénario ajouté à `check.py`, à côté des deux précédents |
+
+---
+
 ## Itération 0.8.2 - 2026-11-30 : la vraie cause du « toujours 0.4 »
 
 ### Améliorations faites
