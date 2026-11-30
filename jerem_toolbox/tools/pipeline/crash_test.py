@@ -11,7 +11,8 @@ Groupes crees (un par famille de tests) :
     TEST_SetDress      terrain bossele + props qui flottent, copies a instancier
     TEST_UV            bande aux UV courbes (arc), a redresser
     TEST_Modeling      cylindre a capuchons n-gons, forme en L, sphere trouee (Grid Fill)
-    TEST_Shading       shaders + textures introuvables + colorspace suspect, batiment pour la pluie
+    TEST_Shading       shaders + textures introuvables + colorspace suspect, batiment pour la pluie,
+                       Tangled_Box (assignation emmelee : « Connection not made »)
     TEST_Lighting      deux area lights
 """
 from __future__ import print_function
@@ -197,6 +198,17 @@ def build(new_scene=True):
         elif cmds.nodeType(tex_mat) == "aiStandardSurface":
             cmds.connectAttr(f + ".outColorR", tex_mat + ".specularRoughness", force=True)
     _assign([building], tex_sg)
+    # mesh « emmêlé » : par face ET en entier (reproduit « Connection not made ») -> Assign+ / Scene Doctor
+    tangled = cmds.polyCube(name="Tangled_Box")[0]
+    cmds.move(-14, 0.5, 0, tangled)
+    cmds.parent(tangled, shg)
+    tshape = cmds.listRelatives(tangled, shapes=True, fullPath=True)[0]
+    cmds.sets(["%s.f[0:2]" % tshape], edit=True, forceElement=red_sg)
+    cmds.sets(["%s.f[3:5]" % tshape], edit=True, forceElement=metal_sg)
+    try:
+        cmds.connectAttr(tshape + ".instObjGroups[0]", wood_sg + ".dagSetMembers", nextAvailable=True)
+    except RuntimeError:
+        pass
 
     # ------------------------------------------------------------- Lighting
     lg = _grp("TEST_Lighting", (1.0, 0.85, 0.0))

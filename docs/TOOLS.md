@@ -1,4 +1,4 @@
-# Jerem Toolbox - les outils (v0.9.0)
+# Jerem Toolbox - les outils (v0.10.0)
 
 > Fichier généré par `dev/gen_docs.py` depuis `jerem_toolbox/registry.py`. Ne pas éditer à la main.
 
@@ -25,6 +25,7 @@ Chaque fiche répond à trois questions : **ce que ça fait**, **quand l'utilise
 - **Shading** - Reconstruire les shaders Arnold, contrôler textures et colorspaces.
   - [Arnold Texture Builder](#texture-builder) - Construit un aiStandardSurface par jeu de textures d'un dossier, avec colorspaces justes et correcteurs exposés.
   - [Smart Assign](#assign-by-name) - Assigne les shaders tout seul : par nom de mesh (Facade_MAT -> Facade_MESH) ou un shader par tuile UDIM, avec les bons colorspaces.
+  - [Assign+](#assign-plus) - Assigne ce qui est sélectionné QUOI QU'IL ARRIVE : shader, SG ou textures (Hypershade) sur objets ou faces (viewport). Répare tout seul « Connection not made ».
   - [Material Unifier](#material-unifier) - Nettoie les matériaux après un import FBX : noms canoniques, fusion des doublons (Wood1, Wood2... -> Wood), puis construction Arnold.
   - [Texture & Colorspace Manager](#texture-manager) - Tableau de tous les file nodes : chemin, fichier manquant, colorspace, UDIM, filtre. Correction en lot + repath.
   - [Roughness Gamma](#roughness-gamma) - Monte / baisse la roughness des shaders sélectionnés en un clic (gamma de l'aiColorCorrect).
@@ -73,6 +74,7 @@ Chaque fiche répond à trois questions : **ce que ça fait**, **quand l'utilise
   - Même matériau - Sélectionne tout ce qui partage les shaders de la sélection.
   - Même taille - Sélectionne les objets de même taille (±5 %, même tournés).
   - Tout le caché - Sélectionne tout ce qui est caché (visibility off).
+  - Assign+ - Assigne la sélection (shader / SG / textures + objets / faces), en forçant si Maya refuse.
   - Dossier des snapshots - Ouvre le dossier _snapshots de la scène courante.
 - **Barre VUE** (bascules du viewport)
   - Textures - Affiche / cache les textures dans le viewport (touche 6).
@@ -271,6 +273,25 @@ Assigne les shaders tout seul : par nom de mesh (Facade_MAT -> Facade_MESH) ou u
 > **À savoir** : Par nom : le nom de base du shader ignore namespace et suffixes _MAT, _SH, _SG, _mtl, _shader. UDIM : BaseColor / Emissive en sRGB, Roughness / Metal / Normal / Opacity en Raw (noms lus dans la config OCIO), normal via aiNormalMap. Une tuile utilisée par des faces mais sans texture est signalée et laissée telle quelle.
 
 <sub>Module `jerem_toolbox.tools.shading.assign_by_name.show` · origine : Assignation par nom des builders 'Substance Painter -> Arnold' (hello.txt) ; mode UDIM = demande 'UDIM Texture Assigner' (upgrade, pas un outil de plus)</sub>
+
+<a id="assign-plus"></a>
+
+### <img src="../jerem_toolbox/resources/icons/assign_plus.png" width="22"> Assign+
+
+Assigne ce qui est sélectionné QUOI QU'IL ARRIVE : shader, SG ou textures (Hypershade) sur objets ou faces (viewport). Répare tout seul « Connection not made ».
+
+- **Niveau** : 🟠 Modifie la scène - Ctrl+Z annule tout le clic
+- **Quand l'utiliser** : Chaque fois que tu assignes un shader à la main, et surtout quand Maya refuse (« Connection not made », mesh qui reste gris après un combine / duplicate / import).
+- **Comment** :
+
+  1. Hypershade : sélectionne le shader, le shading group ou juste les TEXTURES.  
+  2. Viewport / Outliner : ajoute (Shift) les objets, groupes ou faces.  
+  3. [ASSIGNER (FORCÉ)]. Textures seules = un aiStandardSurface créé et branché.  
+  Sans fenêtre : Plus > Assign+ (ou un raccourci clavier : clic droit sur la carte).  
+
+> **À savoir** : Si Maya refuse : déverrouillage, coupure des connexions de shading fantômes / emmêlées (instObjGroups), passage par lambert1, puis la cible. Refuse proprement un SG de dôme / de light et un objet référencé (à corriger dans le fichier source). Un seul Ctrl+Z. Smart Assign et Shader Library utilisent le même moteur.
+
+<sub>Module `jerem_toolbox.tools.shading.assign_plus.show` · origine : Demande Jérémie (v0.10) ; nectar de Connect_textures (entonnoir P2 « Brancher la sélection »)</sub>
 
 <a id="material-unifier"></a>
 
@@ -792,6 +813,7 @@ Boutons de la barre du haut : un clic, sur la sélection, un seul Ctrl+Z.
 | **Même matériau** | Sélectionne tout ce qui partage les shaders de la sélection. | Modifier ou isoler tous les objets d'un même matériau. |
 | **Même taille** | Sélectionne les objets de même taille (±5 %, même tournés). | Retrouver toutes les caisses, chaises, lampadaires du même modèle. |
 | **Tout le caché** | Sélectionne tout ce qui est caché (visibility off). | Avant livraison : supprimer ou assumer les objets cachés. |
+| **Assign+** | Assigne la sélection (shader / SG / textures + objets / faces), en forçant si Maya refuse. | Assigner à la main sans ouvrir l'Hypershade d'assignation ni rater sur un mesh cassé. |
 | **Dossier des snapshots** | Ouvre le dossier _snapshots de la scène courante. | Pour récupérer une version d'avant un nettoyage. |
 
 ## Barre VUE

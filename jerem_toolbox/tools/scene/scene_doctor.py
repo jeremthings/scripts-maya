@@ -622,6 +622,17 @@ def preview_hierarchy(nodes):
     return lines
 
 
+def find_tangled_shading():
+    """Objets branchés à la fois en entier ET par face sur des shading groups (assignation emmêlée)."""
+    from jerem_toolbox.core import shading
+    return _not_ref(shading.tangled_shapes())
+
+
+def fix_tangled_shading(nodes):
+    from jerem_toolbox.core import shading
+    return shading.fix_tangled(nodes)
+
+
 def find_no_uvs():
     """Meshes sans aucune UV : textures impossibles (sauf triplanaire)."""
     out = []
@@ -796,6 +807,11 @@ CHECKS = [
     Check("no_shader", u"Objets sans shader (lambert1)", u"Géométrie", "warn",
           find_no_shader, None,
           help=u"Objets sur lambert1 ou sans shading group : ils sortiront gris au rendu."),
+    Check("tangled_shading", u"Assignations emmêlées (Connection not made)", u"Géométrie", "warn",
+          find_tangled_shading, fix_tangled_shading, auto=False,
+          help=u"Objets branchés à la fois en entier ET par face sur des shading groups (après un combine, "
+               u"un duplicate, un import). Cause n°1 de « Connection not made » à l'assignation. La "
+               u"réparation garde le par-face. Assign+ force une assignation quoi qu'il arrive."),
     Check("negative_scale", u"Scale négatif", u"Géométrie", "info",
           find_negative_scale, None,
           help=u"Objets miroirs (scale -1) : normales inversées possibles à l'export."),
@@ -822,8 +838,8 @@ CHECKS = [
 
 
 # outil qui regle chaque probleme (bouton « -> » dans la fenetre)
-TOOL_LINKS = {"hierarchy": "scene_setup", "nomenclature": "settings", "ngons": "ngon_fixer", "missing_textures": "path_mapper", "non_tx": "tx_converter",
-              "bad_colorspace": "texture_manager", "no_uvs": "uv_tools", "no_shader": "assign_by_name",
+TOOL_LINKS = {"tangled_shading": "assign_plus", "hierarchy": "scene_setup", "nomenclature": "settings", "ngons": "ngon_fixer", "missing_textures": "path_mapper", "non_tx": "tx_converter",
+              "bad_colorspace": "texture_manager", "no_uvs": "uv_tools", "no_shader": "assign_plus",
               "duplicate_names": "renamer", "pasted": "renamer", "history": "model_check",
               "negative_scale": "model_check", "unloaded_refs": "path_mapper"}
 for _c in CHECKS:

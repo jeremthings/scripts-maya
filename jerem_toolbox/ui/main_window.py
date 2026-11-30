@@ -328,7 +328,7 @@ class MainWindow(MayaQWidgetDockableMixin, QtWidgets.QWidget):
             b.clicked.connect(lambda *_, i=tid: launcher.run_tool(i))
             h.addWidget(b)
         h.addWidget(self._more_button([
-            "qa_render_region", "open_scene_folder", "qa_open_snapshots", "qa_copy_names",
+            "qa_assign_plus", "qa_render_region", "open_scene_folder", "qa_open_snapshots", "qa_copy_names",
             "qa_copy_scene_path"], u"Autres actions rapides", extra=self._plus_extra))
         h.addStretch(1)
         return w

@@ -343,8 +343,9 @@ def import_entry(entry, assign=False):
                 cmds.connectAttr(mat + ".outColor", sg + ".surfaceShader", force=True)
             objs = [t for t in targets if cmds.objExists(t) and mesh_shapes(t)]
             if objs:
-                cmds.sets(objs, edit=True, forceElement=sg)
-                report.append(u"Assigné à %d objet(s)." % len(objs))
+                from jerem_toolbox.core import shading
+                ok, fixed, failed = shading.force_assign(objs, sg, True, report)
+                report.append(u"Assigné à %d objet(s)%s." % (ok + fixed, u" (%d réparé(s))" % fixed if fixed else u""))
             else:
                 report.append(u"Rien de sélectionné à assigner.")
     if mat:

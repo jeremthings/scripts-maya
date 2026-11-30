@@ -3,6 +3,24 @@
 Format : [version] - date. Sections : Ajouté / Modifié / Corrigé / Retiré.
 Versionnement : voir docs/CONVENTIONS.md.
 
+## [0.10.0] - 2026-11-30
+
+### Ajouté
+- **Assign+** (Shading) et action rapide **Plus > Assign+** : la sélection (shader, shading group ou
+  textures dans l'Hypershade + objets, groupes ou faces dans le viewport) est assignée QUOI QU'IL
+  ARRIVE. Si Maya refuse (« Connection not made ») : déverrouillage, coupure des connexions de
+  shading fantômes / emmêlées (instObjGroups), passage par lambert1, puis la cible. Textures seules
+  -> aiStandardSurface créé (nom deviné, nomenclature) et branché avec les bons colorspaces ;
+  shader + textures -> textures branchées sur ce shader (nectar de Connect_textures). Refuse
+  proprement un SG de dôme / de light et un objet référencé. Remettre sur lambert1, Démêler.
+- `core/shading.py` : moteur d'assignation robuste partagé.
+- Scene Doctor : contrôle **Assignations emmêlées** (réparation : garde le par-face).
+- Crash Test : `Tangled_Box`, un mesh volontairement emmêlé pour reproduire le bug.
+
+### Modifié
+- Smart Assign (par nom et UDIM) et Shader Library assignent avec le moteur robuste (réparent au besoin).
+- Scene Doctor « Objets sans shader » renvoie vers Assign+.
+
 ## [0.9.0] - 2026-11-30
 
 ### Ajouté

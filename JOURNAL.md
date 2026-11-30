@@ -25,10 +25,31 @@ Stockage dans un noeud network de la scène + export JSON. Recommandé pour comm
 **Entonnoir VALIDÉ (v0.7) : faits Path Mapper et StandIn Tools ; suivant Decal Painter, puis greffes P2.**
 **Liste FINALE écrite (v0.6)** dans `docs/INVENTAIRE.md` § 4.
 En attente de validation de Jérémie avant de coder. Ordre conseillé : Path Mapper -> StandIn Tools
--> Decal Painter -> greffes P2 (Combiner, Brancher la sélection, renommage des file nodes,
+-> Decal Painter -> greffes P2 (Combiner, Brancher la sélection [FAIT v0.10 dans Assign+], renommage des file nodes,
 namespaces / objets cachés). Labo (fait en v0.9, catégorie Labo 🧪) : Jérémie y dépose
 tension.osl (dossier OSL) et nb_camOverscan (dossier Labo). Écartés : vertex_move,
 jj_bottomPivot, jj_unparent. Absorbé : jj_convert_FBX_ABC (Ingest par lot).
+
+---
+
+## 2026-11-30 (suite 14) - v0.10.0 : Assign+
+
+### Demande
+- « Connection not made » (HDRI2_SG -> ...mesh2Shape) de temps en temps, « ça me rend fou » :
+  forcer l'assignation quoi qu'il arrive, et une interface d'assignation meilleure que
+  l'Hypershade (textures sélectionnées dans l'Hypershade + mesh dans le viewport).
+
+### Décisions
+- Moteur unique `core/shading.force_assign` : essayer ; si refus, réparer la SHAPE (déverrouiller,
+  couper ses connexions instObjGroups / compInstObjGroups vers des SG, lambert1) puis réessayer.
+  Les causes qu'on ne peut pas forcer sont DITES : objet référencé, SG de dôme / light.
+- Textures seules -> aiStandardSurface (nomenclature) ; shader + textures -> branchées dessus :
+  c'est la greffe « Brancher la sélection » de l'entonnoir, faite au bon endroit.
+- Prévention : contrôle Scene Doctor « Assignations emmêlées » + mesh de test dans le Crash Test.
+
+### Testé
+- Hors Maya : logique pure (classification surface / light, composants, nom deviné, type de map),
+  construction de la fenêtre + capture. Dans Maya : TESTS § 13 (🧪), à commencer par Tangled_Box.
 
 ---
 

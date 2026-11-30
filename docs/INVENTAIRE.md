@@ -118,7 +118,7 @@ un vrai nouveau besoin. Rien de ceci n'est codé tant que Jérémie n'a pas vali
 | ✅ v0.7 | `ASS_increment`, `nb_assExporter`, `nb_ass_loop` | Exporter des .ass par objet ou par enfant ; passer un StandIn à la version suivante ; boucler une séquence .ass | **Nouvel outil** (3 scripts -> 1) | Pipeline : « StandIn Tools » |
 | ✅ v0.7 | `jj_convertFilePath` | Remapper des chemins Linux <-> Windows sur les textures | **Outil Path Mapper** (couvre aussi StandIns, caches, IES, références : plus qu'une greffe du Texture Manager, qui y renvoie par un bouton) | Pipeline : « Path Mapper » |
 | P2 | `combine_shapes_into_one` | Combiner un import éclaté en UN mesh propre (sans historique, pivot, freeze, soudure optionnelle) | **Greffe** | Action rapide « Combiner » + étape d'Enchaînement |
-| P2 | `Connect_textures` | Brancher les file nodes sélectionnés sur un aiStandardSurface d'après leur suffixe | **Greffe** (utilise la table de suffixes du Texture Manager) | Texture Builder : « Brancher la sélection » |
+| ✅ v0.10 | `Connect_textures` | Brancher les file nodes sélectionnés sur un aiStandardSurface d'après leur suffixe | **Greffe** (utilise la table de suffixes du Texture Manager) | Texture Builder : « Brancher la sélection » |
 | P2 | `nb_colorspace` | Renommer les file nodes d'après leur fichier ; deviner donnée / couleur en lisant les pixels (image grise = donnée) | **Greffe** | Texture Manager (renommage) + Scene Doctor (indice pixels) |
 | P2 | `nb_cleanup` | Fusionner TOUS les namespaces ; supprimer les objets cachés | **Greffe** | Scene Doctor : réparations « Namespaces » et « Objets cachés » (avec confirmation) |
 | ✅ | `jj_convert_FBX_ABC` | Convertir un dossier de FBX | **Absorbé (v0.6)** | Ingest PAR LOT + Enchaînement « Exporter tout le set dress ». Reste : format .abc dans Export par Asset (P3) |
@@ -136,7 +136,7 @@ couvert par l'action « Tout le caché » (v0.7).
 
 | | Avant | Après |
 |---|---|---|
-| Outils / boutons | 78 + 26 scripts en vrac | **37 outils + 17 actions rapides + 9 bascules de vue** (v0.9.0) |
+| Outils / boutons | 78 + 26 scripts en vrac | **38 outils + 18 actions rapides + 9 bascules de vue** (v0.10.0) |
 | Doublons de builder de shaders | 9 versions | 2 outils, aux rôles distincts (Texture Builder, Material Unifier) |
 | Chemins studio en dur | 5+ | 0 |
 | Doc par outil | description d'une ligne | fiche « quoi / quand / comment / à savoir » dans Maya et sur GitHub |

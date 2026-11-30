@@ -224,6 +224,24 @@ TOOLS = [
          origin=u"Assignation par nom des builders 'Substance Painter -> Arnold' (hello.txt) ; "
                 u"mode UDIM = demande 'UDIM Texture Assigner' (upgrade, pas un outil de plus)",
          keywords="assigner assign shader mesh nom substance udim tuile tile smart"),
+    Tool("assign_plus", "Assign+", "shading",
+         T + "shading.assign_plus", "show", "assign_plus",
+         short=u"Assigne ce qui est sélectionné QUOI QU'IL ARRIVE : shader, SG ou textures (Hypershade) "
+               u"sur objets ou faces (viewport). Répare tout seul « Connection not made ».",
+         when=u"Chaque fois que tu assignes un shader à la main, et surtout quand Maya refuse "
+              u"(« Connection not made », mesh qui reste gris après un combine / duplicate / import).",
+         how=u"1. Hypershade : sélectionne le shader, le shading group ou juste les TEXTURES.\n"
+             u"2. Viewport / Outliner : ajoute (Shift) les objets, groupes ou faces.\n"
+             u"3. [ASSIGNER (FORCÉ)]. Textures seules = un aiStandardSurface créé et branché.\n"
+             u"Sans fenêtre : Plus > Assign+ (ou un raccourci clavier : clic droit sur la carte).",
+         level="edit",
+         notes=u"Si Maya refuse : déverrouillage, coupure des connexions de shading fantômes / emmêlées "
+               u"(instObjGroups), passage par lambert1, puis la cible. Refuse proprement un SG de dôme / "
+               u"de light et un objet référencé (à corriger dans le fichier source). Un seul Ctrl+Z. "
+               u"Smart Assign et Shader Library utilisent le même moteur.",
+         origin=u"Demande Jérémie (v0.10) ; nectar de Connect_textures (entonnoir P2 « Brancher la sélection »)",
+         keywords="assign assigner shader force connection not made instobjgroups texture hypershade "
+                  "brancher material sg lambert"),
     Tool("material_unifier", "Material Unifier", "shading",
          T + "shading.material_unifier", "main", "material_unifier",
          short=u"Nettoie les matériaux après un import FBX : noms canoniques, fusion "
@@ -706,6 +724,11 @@ QUICK_ACTIONS += [
          when=u"Avant livraison : supprimer ou assumer les objets cachés.",
          how=u"Clic (rien à sélectionner avant) : tous les objets cachés sont sélectionnés.",
          level="safe", origin=u"Micro-gain v0.7 (nectar de nb_cleanup)", keywords="selection cache hidden visibility"),
+    Tool("qa_assign_plus", "Assign+", "shading", T + "shading.assign_plus", "quick", "qa_assign_plus",
+         short=u"Assigne la sélection (shader / SG / textures + objets / faces), en forçant si Maya refuse.",
+         when=u"Assigner à la main sans ouvrir l'Hypershade d'assignation ni rater sur un mesh cassé.",
+         how=u"Sélectionne le shader (ou les textures) puis les objets / faces, clic.",
+         level="edit", origin=u"Micro-gain v0.10", keywords="assign force shader rapide"),
     Tool("qa_open_snapshots", "Dossier des snapshots", "scene",
          T + "scene.quick_actions", "open_snapshots_folder", "open_scene_folder",
          short=u"Ouvre le dossier _snapshots de la scène courante.",

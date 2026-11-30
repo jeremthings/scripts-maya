@@ -186,7 +186,6 @@ def build_material(name, tile, maps):
 
 def assign(meshes, folder, name=None):
     """Cree un materiau par tuile et l'assigne aux faces. Retourne (tuiles, faces, sans_texture)."""
-    import maya.cmds as cmds
     from jerem_toolbox.core.maya_utils import ensure_arnold, mesh_shapes, undo_chunk, warn
     tiles, base = scan_folder(folder)
     if not tiles:
@@ -208,7 +207,8 @@ def assign(meshes, folder, name=None):
                         continue
                     if tile not in made:
                         made[tile] = build_material(name, tile, tiles[tile])
-                    cmds.sets(["%s.f[%d]" % (sh, f) for f in faces], edit=True, forceElement=made[tile])
+                    from jerem_toolbox.core import shading
+                    shading.force_assign(["%s.f[%d]" % (sh, f) for f in faces], made[tile])
                     n_faces += len(faces)
     return len(made), n_faces, sorted(missing)
 

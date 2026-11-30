@@ -497,6 +497,21 @@ check(os.path.isfile(os.path.join(ROOT, "labo", "exemple_labo.py")), "labo : exe
 _lab_py = [f for f in os.listdir(os.path.join(ROOT, "labo")) if f.endswith((".py", ".mel"))]
 check(_lab_py == ["exemple_labo.py"], "labo/ du depot : seul l'exemple est versionne (depot public) %r" % _lab_py)
 
+# 4o. Assign+ (v0.10) : logique pure du moteur d'assignation
+from jerem_toolbox.core import shading as SH  # noqa: E402
+check(SH.is_surface_classification(["shader/surface:drawdb/shader/surface/aiStandardSurface"]), "surface : aiStandardSurface")
+check(SH.is_surface_classification(["shader/surface"]), "surface : lambert")
+check(not SH.is_surface_classification(["light/general:drawdb/light/aiSkyDomeLight"]), "dome refuse")
+check(not SH.is_surface_classification(["texture/2d"]), "texture refusee comme shader")
+check(SH.split_components(["|a", "|a.f[2:4]", "|b"]) == {"|a": ["|a.f[2:4]"], "|b": []}, "composants")
+for _paths, _want in ((["/t/Rock_BaseColor.1001.png", "/t/Rock_Roughness.1001.png"], "Rock"),
+                      (["/t/Wall_D.png", "/t/Wall_N.png", "/t/Wall_R.png"], "Wall"),
+                      (["/t/HDRI2_albedo.jpg"], "HDRI2"), ([], "Texture")):
+    check(SH.material_name_from_textures(_paths) == _want, "nom depuis textures %r -> %r" % (
+        _paths, SH.material_name_from_textures(_paths)))
+check(SH.texture_kind("/t/Wall_Normal.png") == "normal" and SH.texture_kind("/t/Wall_BaseColor.png") == "basecolor",
+      "type de texture")
+
 # 5. depot public : aucun chemin studio / donnee perso
 import re  # noqa: E402
 FORBIDDEN = re.compile(r"(/s/prods|[A-Z]:[\\/]+VFXBOX|vfxbox/tmp|Dams_joe|sgtk|@gmail\.com)", re.I)

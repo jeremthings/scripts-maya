@@ -98,11 +98,15 @@ def apply(plan):
         for sg, mat, base, meshes, done in plan:
             if done:
                 continue
+            from jerem_toolbox.core import shading
+            report = []
             try:
-                cmds.sets(meshes, edit=True, forceElement=sg)
-                n += len(meshes)
-            except RuntimeError as e:
-                print("[%s] %s : %s" % (TOOL, sg, e))
+                ok, fixed, failed = shading.force_assign(meshes, sg, True, report)
+                n += ok + fixed
+            except ValueError as e:
+                report.append(u"%s" % e)
+            for line in report:
+                print(u"[%s] %s" % (TOOL, line))
     info(u"%d mesh(es) assigné(s)." % n, TOOL)
     return n
 

@@ -185,6 +185,19 @@ si possible, une capture. Un outil qui passe tous ses scénarios peut perdre son
 | 12.5 | [+ Nouveau script] | Un modèle s'ouvre dans ton éditeur | - |
 | 12.6 | Paramètres > Dossiers > Dossier Labo : un dossier partagé | Le Labo liste ce dossier | - |
 
+## 13. Assign+ (4 min) - `TEST_Shading`
+
+| # | Fais | Tu dois voir | Piège à vérifier |
+|---|---|---|---|
+| 13.1 | Scene Doctor : ligne « Assignations emmêlées » | `Tangled_Box` trouvé | [→ Assign+] |
+| 13.2 | Hypershade : sélectionne `Facade_MAT` ; Shift + `Tangled_Box` dans le viewport ; Assign+ > ASSIGNER (FORCÉ) | Assigné ; le détail dit « réparé puis assigné » si Maya refusait | Un seul Ctrl+Z remet l'état emmêlé |
+| 13.3 | Hypershade : sélectionne seulement 2-3 file nodes (BaseColor, Roughness, Normal) + un mesh | Un `<Nom>_SH` créé, textures branchées, Raw sur roughness / normal | Le nom deviné vient des textures |
+| 13.4 | Un shader + des file nodes + un mesh | Les textures se branchent sur CE shader | - |
+| 13.5 | Sélectionne le SG d'un aiSkyDomeLight (ou la light) + un mesh | Refusé avec l'explication, rien de cassé | - |
+| 13.6 | Faces seulement (mode face) + un shader | Seulement ces faces changent | - |
+| 13.7 | Plus > Assign+ (sans fenêtre) | Même résultat, message dans le viewport | Clic droit sur la carte > raccourci clavier |
+| 13.8 | Mesh référencé + shader | Message « référencé : corrige dans le fichier source » | - |
+
 ## Après les tests
 
 - Note les retours dans une issue GitHub ou envoie-les directement : ils deviennent la P1

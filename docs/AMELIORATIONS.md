@@ -29,6 +29,38 @@ Il complète les autres fichiers sans les répéter :
 
 ---
 
+## Itération 0.10.0 - 2026-11-30 : Assign+ (assignation forcée)
+
+### Corrélation
+| Demande | Décision |
+|---|---|
+| « Connection not made » de temps en temps, il faut forcer | Moteur commun `core/shading.force_assign` : assigner, sinon réparer puis réassigner. Utilisé par Assign+, Smart Assign, UDIM, Shader Library |
+| « Une super interface d'assign, mieux que l'Hypershade, textures sélectionnées + mesh » | Outil Assign+ + action rapide sans fenêtre ; textures seules = shader créé ; = greffe P2 « Brancher la sélection » de l'entonnoir (Connect_textures) |
+| Prévenir plutôt que guérir | Scene Doctor « Assignations emmêlées » + Tangled_Box dans le Crash Test |
+
+### Améliorations faites
+| Domaine | Amélioration | Statut |
+|---|---|---|
+| OUT | Assign+ : source / cibles en direct, assignation forcée, rapport ligne par ligne | ✅ 🧪 |
+| OUT | Textures -> shader (nom deviné, colorspaces, aiNormalMap) ; shader + textures -> branchées | ✅ 🧪 |
+| OUT | Refus expliqués : SG de dôme / light, shader non surface, objet référencé | ✅ 🧪 |
+| OUT | Scene Doctor : Assignations emmêlées (réparation garde le par-face) | ✅ 🧪 |
+| CODE | `core/shading.py` partagé ; 4 outils passent par lui | ✅ |
+| CODE | Tests purs : classification surface / light, composants, nom depuis textures, type de map | ✅ |
+
+### Problèmes potentiels repérés
+| Domaine | Risque | Problème possible | Prévention / parade |
+|---|---|---|---|
+| OUT | 🟠 | La réparation coupe AUSSI les assignations par face des autres shaders de l'objet | Seulement si Maya a refusé ; détail dans le rapport ; un Ctrl+Z ; « Démêler » d'abord si on veut garder le par-face |
+| OUT | 🟠 | Nom de shader deviné bizarre (textures sans préfixe commun) | Nom modifiable ensuite (Renamer / passe de nomenclature) ; ligne « Nouveau shader » dans le rapport |
+| OUT | 🟢 | Plusieurs SG sélectionnés | Le premier est utilisé, affiché dans « Source » avant de cliquer |
+
+### Idées de micro-gains
+- Assign+ : glisser une texture de l'explorateur directement sur la fenêtre = file node créé + assigné.
+- Assign+ : « Pipette » : prendre le shader d'un objet du viewport et l'appliquer aux autres sélectionnés.
+
+---
+
 ## Itération 0.9.0 - 2026-11-30 : zone Labo
 
 ### Améliorations faites
@@ -562,6 +594,7 @@ Repris et réordonné à chaque itération. Un point fait passe dans l'itératio
 | P2 | StandIn Tools : glisser-déposer de .ass sur la fenêtre = StandIns créés |
 | P3 | Glisser une carte d'outil dans la liste d'étapes (le clic droit existe déjà) |
 | P2 | Labo : compteur de lancements -> « candidat à l'entonnoir » |
+| P2 | Assign+ : glisser des textures de l'explorateur sur la fenêtre ; pipette de shader |
 | P3 | Labo : étape d'enchaînement « Script Labo » (script local, référencé par nom) |
 | P3 | Dossiers récents aussi dans Shader Library et Path Mapper |
 
