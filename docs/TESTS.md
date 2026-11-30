@@ -5,7 +5,7 @@ Chaque scénario dit quoi faire, ce qu'on doit voir, et le piège à vérifier (
 
 ## Préparer
 
-1. Glisse `INSTALL_DRAG_DROP.py` dans le viewport : deux boutons apparaissent sur l'étagère
+1. Glisse `INSTALL_JeremToolbox_<version>.py` dans le viewport : deux boutons apparaissent sur l'étagère
    *JeremToolbox* (logo = toolbox, cube vert = Modeling & UV).
 2. Pipeline > **Crash Test** : une scène neuve se crée avec 7 groupes de test.
 3. Ouvre Pipeline > Checklists > « Test de la toolbox » pour cocher au fur et à mesure.

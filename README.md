@@ -2,7 +2,7 @@
 
 <h1 align="center">Jerem Toolbox</h1>
 <p align="center"><b>La boîte à outils Maya du set dress, du nettoyage de scène et des shaders Arnold.</b><br>
-Maya 2022 (Python 3.7 / PySide2), compatible 2023-2025 · Arnold (MtoA) · v0.8.1</p>
+Maya 2022 (Python 3.7 / PySide2), compatible 2023-2025 · Arnold (MtoA) · v0.8.2</p>
 
 ---
 
@@ -35,7 +35,7 @@ set dress...) étaient éparpillés dans des fichiers texte et une ancienne tool
 
 1. Télécharge ou clone ce dépôt **où tu veux** (disque local, autre disque, réseau), ex : `D:/tools/scripts-maya`.
    Ne le déplace plus ensuite (sinon refais l'étape 2).
-2. **Glisse-dépose `INSTALL_DRAG_DROP.py` dans le viewport de Maya.**
+2. **Glisse-dépose `INSTALL_JeremToolbox_<version>.py` dans le viewport de Maya.**
 3. Une étagère **JeremToolbox** apparaît avec deux boutons (logo = toolbox, cube vert = Modeling & UV), et la toolbox s'ouvre.
 4. Pour tester : Pipeline > **Crash Test**, puis [docs/TESTS.md](docs/TESTS.md).
 
@@ -93,7 +93,7 @@ haut de la toolbox. Détails et installation studio : [docs/INSTALL.md](docs/INS
 
 ```
 scripts-maya/
-├── INSTALL_DRAG_DROP.py        <- glisser dans Maya
+├── INSTALL_JeremToolbox_<version>.py        <- glisser dans Maya
 ├── jerem_toolbox/
 │   ├── registry.py             <- LA liste des outils (nom, doc, icône, module)
 │   ├── launcher.py             <- lancement + gestion d'erreur

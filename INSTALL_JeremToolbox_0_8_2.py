@@ -5,6 +5,10 @@ JEREM TOOLBOX - installation en 10 secondes
 
 GLISSE-DEPOSE ce fichier dans le viewport de Maya.
 
+Son nom change a chaque version (INSTALL_JeremToolbox_<version>.py) : Maya garde en memoire
+le dernier installeur glisse SOUS SON NOM ; un nom unique garantit que c'est bien celui-ci
+qui s'execute, meme si une ancienne version a ete installee dans la meme session.
+
 Ce qui se passe :
     1. Une etagere (shelf) "JeremToolbox" est creee avec deux boutons :
        - le logo : la toolbox complete ;
@@ -42,7 +46,8 @@ def _repo_dir():
 BOOTSTRAP = """# --- toujours CE dossier, jamais une ancienne version restee en memoire
 import os, sys
 p = %r
-sys.path[:] = [x for x in sys.path if os.path.normcase(os.path.abspath(x or ".")) != os.path.normcase(p)]
+sys.path[:] = [x for x in sys.path if os.path.normcase(os.path.abspath(x or ".")) != os.path.normcase(p)
+               and not os.path.isfile(os.path.join(x or ".", "jerem_toolbox", "__init__.py"))]
 sys.path.insert(0, p)
 _m = sys.modules.get("jerem_toolbox")
 if _m is not None and os.path.normcase(os.path.dirname(os.path.dirname(os.path.abspath(_m.__file__)))) != os.path.normcase(p):
@@ -55,9 +60,21 @@ def _same(a, b):
     return os.path.normcase(os.path.abspath(a or ".")) == os.path.normcase(os.path.abspath(b))
 
 
+def _is_toolbox_dir(p):
+    try:
+        return os.path.isfile(os.path.join(p or ".", "jerem_toolbox", "__init__.py"))
+    except (TypeError, ValueError):
+        return False
+
+
 def _activate(repo):
     """Rend CE dossier prioritaire et oublie une toolbox deja chargee depuis un autre dossier
-    (sinon Maya garde l'ancienne version en memoire : on reinstalle et on voit l'ancienne)."""
+    (sinon Maya garde l'ancienne version en memoire : on reinstalle et on voit l'ancienne).
+
+    Retire aussi du sys.path les AUTRES dossiers de toolbox (anciennes versions) et oublie les
+    anciens installeurs (INSTALL_*) restes en memoire."""
+    for name in [n for n in list(sys.modules) if n.startswith("INSTALL_") and n != __name__]:
+        del sys.modules[name]
     old = sys.modules.get("jerem_toolbox")
     if old is not None and not _same(os.path.dirname(os.path.dirname(os.path.abspath(old.__file__))), repo):
         try:                                   # fermer les fenetres de l'ancienne version
@@ -69,7 +86,7 @@ def _activate(repo):
             pass
         for name in [n for n in list(sys.modules) if n == "jerem_toolbox" or n.startswith("jerem_toolbox.")]:
             del sys.modules[name]
-    sys.path[:] = [x for x in sys.path if not _same(x, repo)]
+    sys.path[:] = [x for x in sys.path if not _same(x, repo) and not _is_toolbox_dir(x)]
     sys.path.insert(0, repo)
     return old is not None
 

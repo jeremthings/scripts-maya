@@ -16,6 +16,7 @@ from __future__ import print_function
 
 import ast
 import importlib
+import glob
 import io
 import json
 import re
@@ -399,7 +400,12 @@ for _v, _num in (("old", "0.4.0"), ("new", "9.9.9")):
     io.open(os.path.join(_d, _v, "jerem_toolbox", "__init__.py"), "w").write(
         u"import os\n__version__ = open(os.path.join(os.path.dirname(__file__), 'VERSION')).read().strip()\n")
     io.open(os.path.join(_d, _v, "jerem_toolbox", "VERSION"), "w").write(u"%s\n" % _num)
-_inst_spec = _ilu.spec_from_file_location("jtb_installer", os.path.join(ROOT, "INSTALL_DRAG_DROP.py"))
+_installers = sorted(glob.glob(os.path.join(ROOT, "INSTALL_*.py")))
+_want_inst = "INSTALL_JeremToolbox_%s.py" % io.open(os.path.join(ROOT, "jerem_toolbox", "VERSION")).read().strip().replace(".", "_")
+check([os.path.basename(x) for x in _installers] == [_want_inst],
+      "installeur : un seul fichier, nommé %s (renomme-le à chaque version : Maya garde en mémoire "
+      "un installeur glissé sous le même nom) ; trouvé %r" % (_want_inst, [os.path.basename(x) for x in _installers]))
+_inst_spec = _ilu.spec_from_file_location("jtb_installer", _installers[0] if _installers else os.path.join(ROOT, _want_inst))
 _inst = _ilu.module_from_spec(_inst_spec)
 _inst_spec.loader.exec_module(_inst)
 from jerem_toolbox.core import shortcuts as _SC  # noqa: E402
@@ -424,6 +430,23 @@ finally:
     for _n in [n for n in list(sys.modules) if n == "jerem_toolbox" or n.startswith("jerem_toolbox.")]:
         del sys.modules[_n]
     sys.modules.update(_saved_mods)
+    sys.path[:] = _saved_path
+# glisser-deposer facon Maya : un ANCIEN installeur deja importe sous l'ancien nom, son dossier
+# en tete du sys.path ; on depose le NOUVEAU : c'est lui qui doit s'executer.
+_old_inst_dir = os.path.join(_d, "old")
+io.open(os.path.join(_old_inst_dir, "INSTALL_DRAG_DROP.py"), "w").write(u"WHO = 'old'\n")
+sys.path.insert(0, _old_inst_dir)
+import INSTALL_DRAG_DROP  # noqa: E402,F401  - l'installeur 0.4 en memoire
+_new_file = _installers[0] if _installers else ""
+_new_dir, _new_name = os.path.dirname(_new_file), os.path.splitext(os.path.basename(_new_file))[0]
+sys.path.insert(0, _new_dir)
+try:
+    _dropped = importlib.import_module(_new_name)
+    check(os.path.abspath(_dropped.__file__) == os.path.abspath(_new_file),
+          "glisser-deposer : Maya executerait un ANCIEN installeur (%s)" % _dropped.__file__)
+finally:
+    sys.modules.pop(_new_name, None)
+    sys.modules.pop("INSTALL_DRAG_DROP", None)
     sys.path[:] = _saved_path
 from jerem_toolbox import launcher as _LN  # noqa: E402
 check(_LN.other_installs([os.path.join(_d, "old"), os.path.join(_d, "new")], os.path.join(_d, "new"))

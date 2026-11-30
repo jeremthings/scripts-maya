@@ -29,6 +29,27 @@ Il complète les autres fichiers sans les répéter :
 
 ---
 
+## Itération 0.8.2 - 2026-11-30 : la vraie cause du « toujours 0.4 »
+
+### Améliorations faites
+
+| Domaine | Amélioration | Statut |
+|---|---|---|
+| INST | Installeur renommé par version (`INSTALL_JeremToolbox_0_8_2.py`) : le fichier glissé est TOUJOURS celui qui s'exécute | ✅ (simulé) 🧪 |
+| INST | Les anciens dossiers de toolbox sont retirés du sys.path, les anciens installeurs oubliés | ✅ (simulé) 🧪 |
+| CODE | `check.py` : nom de l'installeur = VERSION ; simulation du glisser-déposer de Maya | ✅ |
+| DOC | Procédure de secours (Script Editor) ; règle ajoutée à CLAUDE.md | ✅ |
+
+### Problèmes potentiels repérés
+
+| Domaine | Risque | Problème possible | Prévention / parade |
+|---|---|---|---|
+| INST | 🔴 -> ✅ | Glisser un installeur de même nom qu'un précédent dans la même session : l'ancien s'exécute | Nom unique par version + test bloquant |
+| INST | 🟠 | Leçon : la 0.8.1 a été testée sur le mauvais scénario (module de la toolbox en mémoire, pas l'INSTALLEUR en mémoire) | Le test simule désormais le mécanisme réel de Maya (import du fichier glissé par son nom) |
+| INST | 🟢 | Oublier de renommer à la prochaine version | `check.py` échoue tant que le nom ne correspond pas à VERSION |
+
+---
+
 ## Itération 0.8.1 - 2026-11-30 : correctif « réinstaller montre l'ancienne version »
 
 ### Améliorations faites

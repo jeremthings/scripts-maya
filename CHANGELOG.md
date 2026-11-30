@@ -3,6 +3,22 @@
 Format : [version] - date. Sections : Ajouté / Modifié / Corrigé / Retiré.
 Versionnement : voir docs/CONVENTIONS.md.
 
+## [0.8.2] - 2026-11-30
+
+### Corrigé
+- **La réinstallation montrait toujours la 0.4 (la 0.8.1 ne corrigeait pas ce cas)** : Maya importe
+  le fichier glissé SOUS SON NOM ; l'installeur 0.4, déjà importé sous `INSTALL_DRAG_DROP`,
+  était réutilisé (et son dossier était en tête du sys.path) : c'est l'ANCIEN installeur qui
+  tournait, le nouveau code n'était jamais exécuté.
+  L'installeur s'appelle maintenant **`INSTALL_JeremToolbox_<version>.py`** (nom unique par
+  version) ; il retire du sys.path les autres dossiers de toolbox et oublie les anciens
+  installeurs en mémoire. Les boutons d'étagère font de même.
+
+### Ajouté
+- `dev/check.py` : un seul installeur, nommé d'après VERSION ; simulation du glisser-déposer de
+  Maya avec un ancien installeur en mémoire (le nouveau doit s'exécuter).
+- `docs/INSTALL.md` > Dépannage : procédure de secours à coller dans le Script Editor.
+
 ## [0.8.1] - 2026-11-30
 
 ### Corrigé

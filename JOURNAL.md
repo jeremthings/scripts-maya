@@ -31,6 +31,28 @@ jj_bottomPivot, jj_unparent. Absorbé : jj_convert_FBX_ABC (Ingest par lot).
 
 ---
 
+## 2026-11-30 (suite 11) - v0.8.2 : la 0.8.1 n'avait pas corrigé le vrai problème
+
+### Ce qui s'est passé
+- Jérémie : « j'ai toujours v0.4 ». Mon correctif 0.8.1 visait le module de la TOOLBOX resté en
+  mémoire ; or c'est l'INSTALLEUR lui-même qui l'était. Maya importe le fichier glissé par son
+  nom de module : `INSTALL_DRAG_DROP` (0.4) était déjà importé, et l'installeur 0.4 avait mis
+  son dossier en tête du sys.path. Glisser le fichier 0.8.1 exécutait donc le code 0.4 : mon
+  nouveau code ne tournait jamais. Mon test simulait le mauvais scénario.
+
+### Décisions
+- Nom d'installeur UNIQUE par version (`INSTALL_JeremToolbox_<version>.py`) : seule correction
+  qui marche même si une ancienne version a été installée dans la même session.
+- `check.py` : simulation du mécanisme réel (ancien installeur importé, nouveau déposé) +
+  nom = VERSION ; règle écrite dans CLAUDE.md. Démontré : même nom -> « old » s'exécute.
+- Procédure de secours dans INSTALL.md pour débloquer sans relancer Maya.
+
+### Testé
+- Hors Maya : simulation du glisser-déposer (ancien installeur en mémoire) -> le nouveau
+  s'exécute ; toolbox 0.4 en mémoire -> 0.8.2 chargée. Dans Maya : à confirmer par Jérémie.
+
+---
+
 ## 2026-11-30 (suite 10) - v0.8.1 : réinstaller montrait la 0.4
 
 ### Problème (remonté par Jérémie au premier test)

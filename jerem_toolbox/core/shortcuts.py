@@ -23,7 +23,8 @@ TOOL = "Raccourcis"
 BOOTSTRAP = """# --- toujours CE dossier, jamais une ancienne version restee en memoire
 import os, sys
 p = %r
-sys.path[:] = [x for x in sys.path if os.path.normcase(os.path.abspath(x or ".")) != os.path.normcase(p)]
+sys.path[:] = [x for x in sys.path if os.path.normcase(os.path.abspath(x or ".")) != os.path.normcase(p)
+               and not os.path.isfile(os.path.join(x or ".", "jerem_toolbox", "__init__.py"))]
 sys.path.insert(0, p)
 _m = sys.modules.get("jerem_toolbox")
 if _m is not None and os.path.normcase(os.path.dirname(os.path.dirname(os.path.abspath(_m.__file__)))) != os.path.normcase(p):

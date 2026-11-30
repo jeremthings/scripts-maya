@@ -6,7 +6,7 @@
    ```bash
    git clone https://github.com/jeremthings/scripts-maya.git D:/tools/scripts-maya
    ```
-2. Dans Maya 2022, **glisse `INSTALL_DRAG_DROP.py` dans le viewport**.
+2. Dans Maya 2022, **glisse `INSTALL_JeremToolbox_<version>.py` dans le viewport**.
 3. Une étagère **JeremToolbox** est créée avec deux boutons (logo = toolbox, cube vert =
    Modeling & UV). La toolbox s'ouvre.
 
@@ -15,7 +15,7 @@ refais le glisser-déposer.
 
 ## Mise à jour
 
-**Nouveau dossier (zip d'une nouvelle version)** : glisse l'`INSTALL_DRAG_DROP.py` du NOUVEAU
+**Nouveau dossier (zip d'une nouvelle version)** : glisse l'`INSTALL_JeremToolbox_<version>.py` du NOUVEAU
 dossier. Pas besoin de relancer Maya : l'installeur ferme l'ancienne version, l'oublie et charge
 la nouvelle ; les boutons de l'étagère pointent ensuite sur le nouveau dossier.
 Vérification : survole le numéro de version en haut de la toolbox, il affiche le dossier chargé.
@@ -69,6 +69,30 @@ utilisateur : elles sont dans les `optionVar` Maya et dans `Documents/maya/jerem
 | Presse-papier Maya Clipboard | `Documents/maya/jerem_toolbox/clipboard/maya_clipboard.mb` |
 
 ## Dépannage
+
+### La toolbox affiche une ANCIENNE version après une réinstallation
+
+Cause (corrigée en 0.8.2) : jusqu'à la 0.8.1, l'installeur s'appelait toujours
+`INSTALL_DRAG_DROP.py`. Maya garde en mémoire le dernier fichier glissé SOUS CE NOM : en
+glissant celui d'une nouvelle version dans la même session, c'est l'ANCIEN qui s'exécutait.
+Depuis la 0.8.2, le nom change à chaque version (`INSTALL_JeremToolbox_0_8_2.py`...).
+
+Si tu es coincé (ou pour être sûr) : relance Maya, OU colle ceci une fois dans le Script Editor :
+
+```python
+# Jerem Toolbox : forcer le bon dossier (copie dans le Script Editor, onglet Python, Ctrl+Entrée)
+import os, sys, runpy
+import maya.cmds as cmds
+d = cmds.fileDialog2(fileMode=3, caption="Choisis le dossier de la NOUVELLE toolbox (scripts-maya-x.y.z)")[0]
+for n in [n for n in list(sys.modules) if n.startswith(("jerem_toolbox", "INSTALL_"))]:
+    del sys.modules[n]
+sys.path[:] = [p for p in sys.path if not os.path.isfile(os.path.join(p or ".", "jerem_toolbox", "__init__.py"))]
+inst = [f for f in os.listdir(d) if f.startswith("INSTALL_") and f.endswith(".py")][0]
+runpy.run_path(os.path.join(d, inst))["install"](d)
+```
+
+Vérifie ensuite : survol du numéro de version en haut de la toolbox = dossier chargé.
+
 
 | Problème | Solution |
 |---|---|

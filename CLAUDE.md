@@ -11,7 +11,9 @@ Cible : **Maya 2022, Python 3.7, PySide2** (compatible PySide6). Dépôt **publi
    prévention. Mettre à jour le backlog.
 2. **`CHANGELOG.md`** : entrée de version (Ajouté / Modifié / Corrigé / Retiré).
 3. **`JOURNAL.md`** : décisions, ce qui a été testé et comment, ce qui ne l'a pas été.
-4. **`jerem_toolbox/VERSION`** selon SemVer (voir `docs/CONVENTIONS.md`).
+4. **`jerem_toolbox/VERSION`** selon SemVer (voir `docs/CONVENTIONS.md`), et **renommer
+   l'installeur** en `INSTALL_JeremToolbox_X_Y_Z.py` (`git mv`) : Maya garde en mémoire un
+   installeur glissé sous le même nom (bug 0.8.1). `dev/check.py` le vérifie.
 5. `python dev/gen_docs.py`, puis **`python dev/check.py` doit afficher OK** avant le commit
    (il construit aussi toutes les fenêtres Qt : installer PySide6 hors Maya).
 

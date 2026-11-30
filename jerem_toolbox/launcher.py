@@ -167,7 +167,7 @@ def environment_warnings():
     others = other_installs()
     if others:
         out.append(u"Plusieurs dossiers de toolbox dans Maya : celle-ci (v%s) vient de %s ; "
-                   u"autre(s) : %s. Si ce n'est pas la bonne, glisse l'INSTALL_DRAG_DROP.py du bon "
+                   u"autre(s) : %s. Si ce n'est pas la bonne, glisse l'INSTALL_JeremToolbox_<version>.py du bon "
                    u"dossier." % (jerem_toolbox.__version__, jerem_toolbox.ROOT_DIR, u", ".join(others)))
     try:
         if not cmds.pluginInfo("mtoa", query=True, loaded=True):
