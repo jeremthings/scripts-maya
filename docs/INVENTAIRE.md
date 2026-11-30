@@ -115,8 +115,8 @@ un vrai nouveau besoin. Rien de ceci n'est codé tant que Jérémie n'a pas vali
 | Prio | Script(s) | Nectar | Décision | Cible |
 |---|---|---|---|---|
 | ⭐ P1 | `jj_place_decals` (795 l.) | Poser des decals en cliquant sur la surface (outil de dessin dans le viewport), rotation / échelle aléatoires, banque de decals | **Nouvel outil** | Set dress : « Decal Painter » |
-| ⭐ P1 | `ASS_increment`, `nb_assExporter`, `nb_ass_loop` | Exporter des .ass par objet ou par enfant ; passer un StandIn à la version suivante ; boucler une séquence .ass | **Nouvel outil** (3 scripts -> 1) | Pipeline : « StandIn Tools » |
-| ⭐ P1 | `jj_convertFilePath` | Remapper des chemins Linux <-> Windows sur les textures | **Greffe** (générique : table de préfixes en JSON, aucun chemin studio) | Texture Manager : « Remapper les chemins » (+ StandIns, références) |
+| ✅ v0.7 | `ASS_increment`, `nb_assExporter`, `nb_ass_loop` | Exporter des .ass par objet ou par enfant ; passer un StandIn à la version suivante ; boucler une séquence .ass | **Nouvel outil** (3 scripts -> 1) | Pipeline : « StandIn Tools » |
+| ✅ v0.7 | `jj_convertFilePath` | Remapper des chemins Linux <-> Windows sur les textures | **Outil Path Mapper** (couvre aussi StandIns, caches, IES, références : plus qu'une greffe du Texture Manager, qui y renvoie par un bouton) | Pipeline : « Path Mapper » |
 | P2 | `combine_shapes_into_one` | Combiner un import éclaté en UN mesh propre (sans historique, pivot, freeze, soudure optionnelle) | **Greffe** | Action rapide « Combiner » + étape d'Enchaînement |
 | P2 | `Connect_textures` | Brancher les file nodes sélectionnés sur un aiStandardSurface d'après leur suffixe | **Greffe** (utilise la table de suffixes du Texture Manager) | Texture Builder : « Brancher la sélection » |
 | P2 | `nb_colorspace` | Renommer les file nodes d'après leur fichier ; deviner donnée / couleur en lisant les pixels (image grise = donnée) | **Greffe** | Texture Manager (renommage) + Scene Doctor (indice pixels) |
@@ -128,14 +128,15 @@ un vrai nouveau besoin. Rien de ceci n'est codé tant que Jérémie n'a pas vali
 | ❌ | `jj_bottomPivot` | Pivot en bas | Écarté : action rapide « Pivot bas » | - |
 | ❌ | `jj_unparent` | Sortir de la hiérarchie | Écarté : Transform Tools > Pivots / hiérarchie | - |
 
-Ordre conseillé : Path Mapper (petit, sert tous les jours) -> StandIn Tools -> Decal Painter
-(le plus gros) -> les greffes P2 en une itération.
+Liste validée par Jérémie (v0.7). Faits : Path Mapper, StandIn Tools. Suivants : Decal Painter
+(le plus gros) -> les greffes P2 en une itération. `nb_cleanup` « objets cachés » : déjà en partie
+couvert par l'action « Tout le caché » (v0.7).
 
 ## Bilan
 
 | | Avant | Après |
 |---|---|---|
-| Outils / boutons | 78 + 26 scripts en vrac | **33 outils + 13 actions rapides + 9 bascules de vue** (v0.6.0) |
+| Outils / boutons | 78 + 26 scripts en vrac | **35 outils + 17 actions rapides + 9 bascules de vue** (v0.7.0) |
 | Doublons de builder de shaders | 9 versions | 2 outils, aux rôles distincts (Texture Builder, Material Unifier) |
 | Chemins studio en dur | 5+ | 0 |
 | Doc par outil | description d'une ligne | fiche « quoi / quand / comment / à savoir » dans Maya et sur GitHub |

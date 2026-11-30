@@ -823,7 +823,7 @@ def show():
     from jerem_toolbox import launcher, registry
     from jerem_toolbox.core.qt import QtCore, QtGui, QtWidgets
     from jerem_toolbox.ui import style
-    from jerem_toolbox.ui.widgets import ToolDialog, button, row
+    from jerem_toolbox.ui.widgets import ToolDialog, big_button, button, row
 
     SEV_COLOR = {"error": style.C["danger"], "warn": style.C["edit"],
                  "info": style.C["info"]}
@@ -855,15 +855,15 @@ def show():
                                       "border-radius:4px;padding:6px;}")
             layout.addWidget(self.detail, 1)
 
-            self.btn_scan = button(u"Analyser", self.scan, kind="primary",
+            self.btn_scan = button(u"Analyser", self.scan, kind="flat",
                                    tip=u"Lance tous les contrôles (ne modifie rien).")
             self.btn_select = button(u"Sélectionner", self.select_nodes,
                                      tip=u"Sélectionne dans Maya les objets de la ligne active.")
             self.btn_fix = button(u"Réparer les cochés", self.fix_checked,
                                   tip=u"Répare uniquement les lignes cochées.")
-            self.btn_fix_all = button(u"Tout réparer (sûr)", self.fix_safe, kind="danger",
-                                      tip=u"Répare tout ce qui est sans risque "
-                                          u"(lignes marquées 'auto'). Un seul Ctrl+Z.")
+            self.btn_fix_all = big_button(u"TOUT RÉPARER (SÛR)", self.fix_safe,
+                                          tip=u"Répare tout ce qui est sans risque "
+                                              u"(lignes marquées 'auto'). Un seul Ctrl+Z.")
             self.btn_tool = button(u"→ Ouvrir l'outil", self.open_tool, kind="flat",
                                    tip=u"Sélectionne les objets de la ligne et ouvre l'outil qui règle ça.")
             self.btn_tool.setEnabled(False)
@@ -872,7 +872,8 @@ def show():
                                   tip=u"Contrôle qualité de la GÉOMÉTRIE de la sélection (lamina, "
                                       u"non-manifold, UV...).")
             layout.addLayout(row(self.btn_scan, self.btn_select, self.btn_tool, self.btn_geo, None,
-                                 self.btn_fix, self.btn_fix_all))
+                                 self.btn_fix))
+            layout.addWidget(self.btn_fix_all)
             self._populate()
             self.scan()
 

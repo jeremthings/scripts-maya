@@ -3,6 +3,38 @@
 Format : [version] - date. Sections : Ajouté / Modifié / Corrigé / Retiré.
 Versionnement : voir docs/CONVENTIONS.md.
 
+## [0.7.0] - 2026-11-30
+
+Rien de cette version n'a encore tourné dans Maya : tout est 🧪 (docs/TESTS.md, section 10).
+
+### Ajouté
+- **Path Mapper** (Pipeline) : table de règles De -> Vers appliquée à toute la scène (textures,
+  textures Arnold, StandIns, volumes, caches Alembic / GPU, image planes, IES, références),
+  aperçu avant / après / trouvé, « ✨ Deviner depuis un dossier », seulement si le nouveau
+  fichier existe (défaut), UDIM et séquences, JSON, un Ctrl+Z. Nectar de jj_convertFilePath.
+- **StandIn Tools** (Pipeline) : export .ass par objet / par enfant / un fichier, recentré,
+  .ass.gz, séquences, remplacement par des StandIns ; état des StandIns de la scène avec la
+  dernière version sur le disque, mise à jour en un clic, nouvelle version d'une source ; mode
+  d'affichage ; boucles avec décalage aléatoire. Réunit ASS_increment, nb_assExporter, nb_ass_loop.
+- Étapes d'enchaînement « Path Mapper » et « StandIns : dernière version ».
+- Micro-gains : Plus > Sélectionner (même matériau, même taille, tout le caché, copies) ;
+  Plus > Rendre la sélection (région) ; Scene Doctor -> bouton vers l'outil qui règle chaque
+  problème + bouton Model Check ; checklist : clic droit > lancer un enchaînement (et cocher) ;
+  carte d'outil : clic droit > ajouter comme étape ; Grid Fill au clavier ; dossiers récents ▾.
+- **Charte de design** `docs/DESIGN.md`, vérifiée par `dev/check.py` (TOOL_ID, un gros bouton
+  par vue, MAJUSCULES, kinds, libellés anglais, styles de label).
+- Habillage des 13 outils en fenêtres Maya cmds (`ui/cmds_skin.py`) : même en-tête, mêmes
+  couleurs, titre unifié.
+- GIF illustratifs : Path Mapper, StandIn Tools.
+
+### Modifié
+- Cohérence : gros bouton principal partout (Scene Doctor TOUT RÉPARER (SÛR), Renamer RENOMMER,
+  Scene Setup, Wetness, Anti-tiling, Shader Library IMPORTER, Ingest IMPORTER PROPRE) ;
+  libellés en français (UV : Redresser les UV, Ranger, Aligner, Tourner ; Remplacer ; Remettre
+  les shaders d'avant ; Exposition) ; titres de section uniformes ; style des boutons ▾.
+- Texture Manager : bouton vers Path Mapper. Message d'erreur du lanceur accentué.
+- `core/qt` : `maya_ui_pointer`, `wrap`.
+
 ## [0.6.0] - 2026-11-30
 
 Rien de cette version n'a encore tourné dans Maya : tout est 🧪 (scénarios : docs/TESTS.md).

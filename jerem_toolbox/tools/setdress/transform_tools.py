@@ -504,7 +504,7 @@ def show():
         def _tab_pivots(self):
             from jerem_toolbox.tools.scene import quick_actions as qa
             w, v = self._page()
-            v.addWidget(label(u"Pivots", "h2"))
+            v.addWidget(label(u"Pivots", "section"))
             v.addLayout(grid_buttons([
                 (u"Centre bbox", qa.center_pivot, u"Pivot au centre de la bounding box."),
                 (u"Bas bbox", qa.bottom_pivot, u"Pivot en bas au centre : idéal pour poser au sol."),
@@ -512,7 +512,7 @@ def show():
                 (u"Aligner sur le dernier", align_pivot_to_last,
                  u"Sélectionne les objets puis la référence en dernier."),
             ]))
-            v.addWidget(label(u"Transforms", "h2"))
+            v.addWidget(label(u"Transforms", "section"))
             v.addLayout(grid_buttons([
                 (u"Freeze T/R/S", qa.freeze_transforms, u"Gèle les transforms (les valeurs passent à 0/1)."),
                 (u"Reset T/R/S", reset_transforms, u"Remet translate/rotate à 0 et scale à 1."),
@@ -526,7 +526,7 @@ def show():
 
         def _tab_place(self):
             w, v = self._page()
-            v.addWidget(label(u"Poser", "h2"))
+            v.addWidget(label(u"Poser", "section"))
             self.ground_h = dspin(0.0)
             v.addLayout(row(button(u"Poser au sol à Y =", lambda: drop_to_ground(self.ground_h.value()),
                                    kind="primary", tip=u"Le bas de chaque objet va à cette hauteur."),
@@ -536,7 +536,7 @@ def show():
                                tip=u"Rayon vertical depuis chaque vertex : l'objet touche "
                                    u"le terrain par son point le plus bas."))
             v.addWidget(button(u"Ramener à l'origine (bas-centre en 0,0,0)", move_to_origin))
-            v.addWidget(label(u"Match transform (référence en dernier)", "h2"))
+            v.addWidget(label(u"Match transform (référence en dernier)", "section"))
             self.m_t = QtWidgets.QCheckBox("Position")
             self.m_t.setChecked(True)
             self.m_r = QtWidgets.QCheckBox("Rotation")
@@ -545,7 +545,7 @@ def show():
             v.addLayout(row(self.m_t, self.m_r, self.m_s, None,
                             button(u"Aligner", lambda: match_transform(
                                 self.m_t.isChecked(), self.m_r.isChecked(), self.m_s.isChecked()))))
-            v.addWidget(label(u"Instances", "h2"))
+            v.addWidget(label(u"Instances", "section"))
             v.addWidget(button(u"Copies -> instances du 1er sélectionné", duplicates_to_instances,
                                tip=u"Allège la scène : chaque copie devient une instance "
                                    u"du master, à la même place. Les copies qui diffèrent "
@@ -589,7 +589,7 @@ def show():
                                    kind="flat"), None,
                             button(u"Appliquer le random", self._do_random, kind="primary",
                                    tip=u"Relatif à la position actuelle. Même seed = même résultat.")))
-            v.addWidget(label(u"Offset cumulatif", "h2"))
+            v.addWidget(label(u"Offset cumulatif", "section"))
             self.off_axis = QtWidgets.QComboBox()
             self.off_axis.addItems(["X", "Y", "Z"])
             self.off_step = dspin(1.0)
@@ -609,13 +609,13 @@ def show():
 
         def _tab_select(self):
             w, v = self._page()
-            v.addWidget(label(u"Par nom", "h2"))
+            v.addWidget(label(u"Par nom", "section"))
             self.pattern = QtWidgets.QLineEdit()
             self.pattern.setPlaceholderText(u"ex : *rock*   Tree_??   *_grp   (plusieurs motifs séparés par un espace)")
             self.pattern.returnPressed.connect(lambda: select_by_name(self.pattern.text()))
             v.addLayout(row(self.pattern, button(u"Sélectionner",
                                                  lambda: select_by_name(self.pattern.text()))))
-            v.addWidget(label(u"Par relation", "h2"))
+            v.addWidget(label(u"Par relation", "section"))
             v.addLayout(grid_buttons([
                 (u"Même shader", select_by_shader, u"Tous les objets qui partagent les shaders de la sélection."),
                 (u"Meshes identiques", select_identical_meshes,

@@ -68,6 +68,10 @@ QToolTip { background: #1F1F1F; color: %(text)s; border: 1px solid %(line)s; pad
 QLabel#h1 { font-size: 15px; font-weight: 600; }
 QLabel#h2 { font-size: 13px; font-weight: 600; }
 QLabel#dim { color: %(text_dim)s; }
+QLabel#section {
+    color: %(text_dim)s; font-size: 11px; font-weight: 700; letter-spacing: 1px;
+    border-bottom: 1px solid %(line)s; padding: 6px 0 3px 0;
+}
 QLabel#faint { color: %(text_faint)s; font-size: 11px; }
 QLabel#when {
     color: %(text_dim)s; background: %(panel)s; border-left: 3px solid %(accent)s;
@@ -95,6 +99,12 @@ QPushButton[kind="danger"] { background: #7A3A40; border-color: #96474F; font-we
 QPushButton[kind="danger"]:hover { background: #8C434A; }
 QPushButton[kind="flat"] { background: transparent; border: 1px solid #4A4A4A; color: #CFCFCF; }
 QPushButton[kind="flat"]:hover { background: #3F3F3F; border-color: #555555; }
+QToolButton {
+    background: transparent; border: 1px solid %(line)s; border-radius: 4px; padding: 3px 6px;
+    color: #CFCFCF;
+}
+QToolButton:hover { background: #3F3F3F; border-color: #555555; }
+QToolButton::menu-indicator { image: none; width: 0; }
 
 QTabWidget::pane { border: 1px solid %(line)s; border-radius: 4px; top: -1px; background: %(panel)s; }
 QTabBar::tab {
@@ -108,7 +118,8 @@ QGroupBox {
     border: 1px solid %(line)s; border-radius: 5px; margin-top: 14px; padding: 8px 6px 6px 6px;
     background: %(panel)s;
 }
-QGroupBox::title { subcontrol-origin: margin; left: 8px; padding: 0 4px; color: %(text_dim)s; font-weight: 600; }
+QGroupBox::title { subcontrol-origin: margin; left: 8px; padding: 0 4px; color: %(text_dim)s;
+    font-size: 11px; font-weight: 700; letter-spacing: 1px; }
 
 QTreeWidget, QTableWidget, QListWidget {
     background: #262626; alternate-background-color: #2C2C2C; border: 1px solid %(line)s;

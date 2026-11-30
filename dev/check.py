@@ -18,6 +18,7 @@ import ast
 import importlib
 import io
 import json
+import re
 import os
 import sys
 
@@ -327,6 +328,34 @@ for _tid, _sid in CH.STEP_FOR_TOOL.items():
 from jerem_toolbox.tools.scene import scene_doctor as SDX  # noqa: E402
 for _c in SDX.CHECKS:
     check(_c.tool is None or registry.get_tool(_c.tool) is not None, "lien Scene Doctor %s" % _c.id)
+
+# 4k. charte de design (docs/DESIGN.md) sur les fenetres Qt de la toolbox
+_ENGLISH = re.compile(r"^(?:[^\w]*)(Apply|Cancel|Refresh|Export|Import|Select|Browse|Save|Load|Delete|Close|"
+                      r"Arrange|Sort|Rectify|Rotate|Straight|Repath|Run|Reset|Remove|Add)\b")
+_LABEL_OBJ = {"h1", "h2", "section", "dim", "faint", "when"}
+for _root, _dirs, _files in os.walk(os.path.join(ROOT, "jerem_toolbox")):
+    for _f in _files:
+        if not _f.endswith(".py"):
+            continue
+        _path = os.path.join(_root, _f)
+        _src = io.open(_path, encoding="utf-8").read()
+        _rel = os.path.relpath(_path, ROOT)
+        if "ToolDialog" not in _src or _f == "widgets.py":
+            continue
+        for _tid in re.findall(r'TOOL_ID = "(\w+)"', _src):
+            check(registry.get_tool(_tid) is not None, "design : TOOL_ID inconnu %s (%s)" % (_tid, _rel))
+        _bigs = re.findall(r'big_button\(u?"([^"]*)"', _src)
+        _tabs = len(re.findall(r"\.addTab\(", _src))
+        check(len(_bigs) <= max(1, _tabs), "design : %d gros boutons pour %d vue(s) dans %s" % (
+            len(_bigs), max(1, _tabs), _rel))
+        for _b in _bigs:
+            check(_b == _b.upper(), "design : gros bouton pas en MAJUSCULES '%s' (%s)" % (_b, _rel))
+        for _k in re.findall(r'kind="(\w+)"', _src):
+            check(_k in ("primary", "flat", "danger"), "design : kind inconnu '%s' (%s)" % (_k, _rel))
+        for _b in re.findall(r'\bbutton\(u?"([^"]+)"', _src):
+            check(not _ENGLISH.match(_b), "design : libelle anglais '%s' (%s)" % (_b, _rel))
+        for _o in re.findall(r'\blabel\([^()]*?,\s*"(\w+)"', _src):
+            check(_o in _LABEL_OBJ, "design : style de label inconnu '%s' (%s)" % (_o, _rel))
 
 # 5. depot public : aucun chemin studio / donnee perso
 import re  # noqa: E402

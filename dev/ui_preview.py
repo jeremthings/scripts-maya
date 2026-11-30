@@ -46,6 +46,14 @@ def main():
     from jerem_toolbox import registry as _reg
     w._show_help(_reg.get_tool("wetness"))
     grab(w, "main_window_gif", (600, 760))
+    from jerem_toolbox.ui import cmds_skin
+    from jerem_toolbox.core.qt import QtWidgets as _QW
+    _mw = _QW.QMainWindow()
+    _mw.setMenuWidget(cmds_skin.header(_reg.get_tool("export_assets"), _mw))
+    _body = _QW.QLabel(u"   (interface Maya d'origine de l'outil, aux couleurs de la toolbox)")
+    _mw.setCentralWidget(_body)
+    _mw.setStyleSheet(cmds_skin.SKIN_QSS % __import__("jerem_toolbox.ui.style", fromlist=["C"]).C)
+    grab(_mw, "cmds_skin_header", (560, 220))
     from jerem_toolbox.ui.widgets import show_help
     grab(show_help(_reg.get_tool("transform_tools")), "help_transform_tools")
     names = sys.argv[1:] or ["scene_doctor", "renamer", "texture_manager", "transform_tools",

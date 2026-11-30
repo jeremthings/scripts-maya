@@ -29,6 +29,61 @@ Il complète les autres fichiers sans les répéter :
 
 ---
 
+## Itération 0.7.0 - 2026-11-30 : Path Mapper, StandIn Tools, micro-gains, cohérence design
+
+### Corrélation avec l'existant
+
+| Demande | Décision |
+|---|---|
+| Path Mapper (prévu en greffe du Texture Manager) | Devient un **outil** : il couvre StandIns, caches, IES, références, pas seulement les textures. Le Texture Manager y renvoie par un bouton, Scene Doctor aussi (Textures introuvables, Références déchargées). Le « Repath » du Texture Manager reste pour un remplacement rapide de texte |
+| StandIn Tools | 3 scripts -> 1 outil à onglets (Exporter / Scène / Boucle). Path Mapper gère leurs chemins |
+| Micro-gains | Greffés dans l'existant (barre Plus, Scene Doctor, Checklists, cartes, Grid Fill, champs de dossier), aucun outil de plus |
+| Cohérence design | Charte écrite + vérifiée ; habillage des fenêtres cmds plutôt que réécriture (risque, non testable hors Maya) |
+
+### Améliorations faites
+
+| Domaine | Amélioration | Statut |
+|---|---|---|
+| OUT | **Path Mapper** : 8 familles de chemins + références, aperçu, devinette de règles, JSON | ✅ 🧪 |
+| OUT | **StandIn Tools** : export (4 modes d'options), remplacement, versions, boucles | ✅ 🧪 |
+| OUT | Sélections : même matériau, même taille (±5 %, tourné), tout le caché | ✅ 🧪 |
+| OUT | Rendre la sélection (région du Render View calculée depuis la caméra) | ✅ 🧪 |
+| UI | Scene Doctor : « → <outil> » par ligne + bouton Model Check | ✅ 🧪 |
+| UI | Checklists : lancer un enchaînement, cocher si tout passe ; cartes : « Ajouter comme étape » | ✅ 🧪 |
+| UI | Grid Fill au clavier ; dossiers récents ▾ (Ingest, StandIn, UDIM) | ✅ 🧪 |
+| UI | **Cohérence** : gros bouton principal dans 7 fenêtres de plus, libellés français, titres de section, style ▾, vert parasite retiré (Light Tools) | ✅ |
+| UI | **Habillage des 13 fenêtres cmds** : en-tête commun, couleurs, titre | ✅ 🧪 |
+| CODE | `ui/cmds_skin.py` (zone de menu de la fenêtre : l'arbre des contrôles Maya n'est pas touché) | ✅ |
+| CODE | `check.py` : tests Path Mapper, StandIn, sélections, région, liens ; **lint de charte** | ✅ |
+| DOC | `docs/DESIGN.md` ; TESTS.md § 10 ; entonnoir mis à jour | ✅ |
+
+### Passe UI / UX : critique (audit de 19 fenêtres Qt)
+
+| Constat | Correction |
+|---|---|
+| Action principale en petit bouton vert dans les outils les plus anciens, gros dégradé dans les récents | Gros bouton partout où il y a UNE action principale ; Transform Tools / Light Tools (boîtes à gestes) restent sans gros bouton, c'est voulu |
+| Scene Doctor : « Tout réparer (sûr) » en ROUGE (contradiction) | Gros bouton TOUT RÉPARER (SÛR) ; Analyser en plat (l'analyse est automatique à l'ouverture) |
+| Titres de section : gros titres h2 ici, cadres là | Style « section » (petit, gras, filet) = même rendu que les titres de cadre |
+| Anglais : Arrange / Sort / Rectify / Rotate / STRAIGHT UVs / Repath / Exposure / Reset / INGEST | Français partout ; un lint empêche le retour |
+| Bouton ▾ des récents rendu en carré blanc | Style QToolButton commun |
+| Light Tools : « +1 stop » seul en vert | Neutre comme ses voisins |
+| Fenêtres cmds sans en-tête, ni « Quand », ni aide | En-tête commun posé à l'ouverture |
+
+### Problèmes potentiels repérés
+
+| Domaine | Risque | Problème possible | Prévention / parade |
+|---|---|---|---|
+| OUT | 🔴 | Path Mapper : une règle trop large (« C:/ ») remappe tout | Aperçu obligatoire à l'écran + « seulement si le nouveau fichier existe » par défaut + un Ctrl+Z |
+| OUT | 🟠 | Références rechargées : pas d'annulation | Confirmation explicite ; famille décochée par défaut |
+| OUT | 🟠 | StandIn : `arnoldExportAss` diffère entre versions de MtoA (gz, plage) | Vérification du fichier écrit, gz fait à la main au besoin (repris d'ASS_increment) ; 🧪 |
+| OUT | 🟠 | Masque d'export « asset » (géométrie + shaders) : un .ass sans lights alors qu'on les voulait | Case « Tout exporter (lights, caméra...) » |
+| OUT | 🟠 | Rendre la sélection : convention de la région du Render View (haut / bas) à confirmer | Calcul isolé et testé ; seule l'orientation est 🧪 |
+| UI | 🟠 | Habillage cmds : une fenêtre à hauteurs fixes pourrait se couper si la police change | Feuille de style « légère » : aucune taille ni marge modifiée ; scénario 10.13 pour le vérifier |
+| UI | 🟢 | Une fenêtre cmds qui a sa propre barre de menus | L'en-tête n'est pas posé (on ne remplace jamais une vraie barre de menus) |
+| CODE | 🟢 | Le lint de charte bloque un libellé légitime | Liste courte de mots anglais ; les noms propres Maya / Arnold passent |
+
+---
+
 ## Itération 0.6.0 - 2026-11-30 : Model Check, Enchaînements, backlog
 
 ### Corrélation avec l'existant (décidé avant d'écrire)
@@ -356,8 +411,9 @@ Repris et réordonné à chaque itération. Un point fait passe dans l'itératio
 | P3 | Shader Library : option « retirer les AOV du SG » à l'import |
 | P2 | Anti-tiling : rotation par quarts de tour (briques, planches) |
 | P3 | Place Decals / Cables (ancienne toolbox) si le besoin revient |
-| P1 | Entonnoir validé -> Path Mapper, StandIn Tools, Decal Painter, puis greffes P2 (INVENTAIRE.md § 4) |
-| P2 | Enchaînements : étapes Path Mapper / StandIn / Combiner dès que ces outils existent |
+| P1 | Entonnoir : Decal Painter, puis greffes P2 (Combiner, Brancher la sélection, renommer les file nodes, namespaces) |
+| P2 | Passer en Qt les 13 outils en fenêtres cmds (habillés en v0.7), en commençant par les petits : Color Tags, Asset Layout, Roughness Gamma, Maya Clipboard |
+| P2 | Enchaînements : étape « Combiner » quand la greffe existe |
 | P2 | Ingest par lot : option « un Ctrl+Z par asset » pour les très gros lots |
 | P3 | Export par Asset : format .abc |
 | P2 | Calques lighting / set dress dans une barre au-dessus du time slider (propositions faites, en attente de choix) |
@@ -369,14 +425,11 @@ Repris et réordonné à chaque itération. Un point fait passe dans l'itératio
 ### Idées de micro-gains (règle « gagner du temps »)
 | Prio | Idée |
 |---|---|
-| P2 | Sélection : « même matériau », « même taille », « tout ce qui est caché » depuis la barre |
-| P2 | Bouton « Rendu de la région sélectionnée » (Arnold RV cadré sur la sélection) |
-| P2 | Scene Doctor -> « Ouvrir NGon Fixer sur ces objets » directement depuis la ligne N-gons |
-| P2 | Grid Fill : touche + / - sur la fenêtre pour Segments sans viser le champ |
-| P2 | Model Check : bouton dans Scene Doctor « contrôler la géométrie de la sélection » |
-| P2 | Enchaînements : lancer un enchaînement depuis le clic droit d'une checklist |
-| P3 | Enchaînements : glisser une carte d'outil de la toolbox dans la liste d'étapes |
-| P3 | Historique des dossiers de textures / d'ingest récents |
+| P3 | Rendu de la sélection dans l'Arnold RenderView (aujourd'hui : Render View de Maya) |
+| P2 | Path Mapper : règles par projet chargées automatiquement selon le dossier de la scène |
+| P2 | StandIn Tools : glisser-déposer de .ass sur la fenêtre = StandIns créés |
+| P3 | Glisser une carte d'outil dans la liste d'étapes (le clic droit existe déjà) |
+| P3 | Dossiers récents aussi dans Shader Library et Path Mapper |
 
 ### Scripts / code
 | Prio | Amélioration |

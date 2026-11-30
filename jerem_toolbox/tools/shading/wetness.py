@@ -729,7 +729,7 @@ SECTIONS = [
 
 def show():
     from jerem_toolbox.core.qt import QtCore, QtWidgets
-    from jerem_toolbox.ui.widgets import ToolDialog, button, label, row
+    from jerem_toolbox.ui.widgets import ToolDialog, big_button, button, label, row
 
     class Wetness(ToolDialog):
         TOOL_ID = "wetness"
@@ -771,9 +771,9 @@ def show():
             layout.addLayout(row(self.tex, button(u"...", self._pick_tex, kind="flat"),
                                  button(u"Appliquer", self._apply_tex, kind="flat",
                                         tip=u"Change la source des stries sur le réseau existant.")))
-            layout.addLayout(row(button(u"Mouiller la sélection", self._wet, kind="primary",
-                                        tip=u"Ajoute la pluie aux shaders de l'asset sélectionné."),
-                                 button(u"Sécher la sélection", lambda: self._dry(False),
+            layout.addWidget(big_button(u"MOUILLER LA SÉLECTION", self._wet,
+                                        tip=u"Ajoute la pluie aux shaders de l'asset sélectionné."))
+            layout.addLayout(row(button(u"Sécher la sélection", lambda: self._dry(False),
                                         tip=u"Restaure exactement les shaders d'origine."),
                                  button(u"Tout sécher", lambda: self._dry(True), kind="danger")))
 
@@ -798,7 +798,7 @@ def show():
             for txt, comp in ((u"Final", "final"), (u"Taches", "blotches"),
                               (u"Flaques", "puddles"), (u"Coulures", "leaks")):
                 ph.addWidget(button(txt, lambda c=comp: self._preview(c), kind="flat"))
-            ph.addWidget(button(u"Retour shaders", lambda: self._preview(None), kind="primary"))
+            ph.addWidget(button(u"Retour aux shaders", lambda: self._preview(None), kind="primary"))
             layout.addWidget(prev)
             layout.addLayout(row(button(u"Coulures : recalculer", self._resource,
                                         kind="flat", tip=u"Sélection : nouvelle source des "

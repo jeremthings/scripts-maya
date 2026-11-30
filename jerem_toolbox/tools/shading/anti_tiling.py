@@ -265,7 +265,7 @@ def create_osl_node(path):
 # =========================================================================== UI
 def show():
     from jerem_toolbox.core.qt import QtWidgets
-    from jerem_toolbox.ui.widgets import ToolDialog, button, label, row
+    from jerem_toolbox.ui.widgets import ToolDialog, big_button, button, label, row
 
     class AntiTiling(ToolDialog):
         TOOL_ID = "anti_tiling"
@@ -293,7 +293,9 @@ def show():
             v.addWidget(self.rot)
             v.addLayout(row(label(u"Amplitude du décalage (en tuiles)", wrap=False), self.amp,
                             label(u"Seed", wrap=False), self.seed, stretch=True))
-            v.addLayout(row(button(u"Appliquer", self._apply, kind="primary"),
+            v.addWidget(big_button(u"CASSER LA RÉPÉTITION", self._apply,
+                                   tip=u"Rotation / décalage d'UV aléatoires par objet. Un seul Ctrl+Z."))
+            v.addLayout(row(
                             button(u"Mettre à jour les réglages", self._update,
                                    tip=u"Rotation / amplitude, sur tous les objets traités."),
                             button(u"Retirer (sélection ou tout)", self._remove, kind="flat")))

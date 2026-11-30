@@ -458,7 +458,7 @@ def show():
 
         def build(self, layout):
             layout.addWidget(label(u"Sélectionne un mesh, des faces, des UV ou une rangée d'arêtes.", "faint"))
-            big = big_button(u"STRAIGHT UVs", lambda: self._do(lambda: straight_uvs(self._dir())),
+            big = big_button(u"REDRESSER LES UV", lambda: self._do(lambda: straight_uvs(self._dir())),
                              tip=u"Redresse chaque île : trouve son grand côté, le rend droit, "
                                  u"oriente l'île. Un seul Ctrl+Z.")
             layout.addWidget(big)
@@ -470,14 +470,14 @@ def show():
             g = QtWidgets.QGridLayout()
             g.setSpacing(6)
             items = [
-                (u"▦ Arrange Shells", lambda: arrange_shells(),
+                (u"▦ Ranger (0-1)", lambda: arrange_shells(),
                  u"Range les îles dans le carré 0-1 sans chevauchement."),
-                (u"☰ Sort Shells", lambda: sort_shells(),
+                (u"☰ Aligner en ligne", lambda: sort_shells(),
                  u"Aligne les îles sur une ligne propre, les plus hautes à gauche."),
-                (u"⟂ Rectify Selected", lambda: rectify_selected(self._dir()),
+                (u"⟂ Redresser la rangée", lambda: rectify_selected(self._dir()),
                  u"Redresse la rangée d'arêtes sélectionnée ; le reste de l'île suit."),
-                (u"↻ Rotate 90°", lambda: rotate_shells(90.0), u"Chaque île tourne de 90° sur elle-même."),
-                (u"↻ Rotate 180°", lambda: rotate_shells(180.0), u"Chaque île tourne de 180°."),
+                (u"↻ Tourner 90°", lambda: rotate_shells(90.0), u"Chaque île tourne de 90° sur elle-même."),
+                (u"↻ Tourner 180°", lambda: rotate_shells(180.0), u"Chaque île tourne de 180°."),
                 (u"⧉ UV Editor", lambda: mel.eval("TextureViewWindow;"), u"Ouvre l'UV Editor."),
             ]
             for i, (t, fn, tip) in enumerate(items):

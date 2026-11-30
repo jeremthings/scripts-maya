@@ -205,7 +205,7 @@ def show():
             self.only_issues = QtWidgets.QCheckBox(u"Seulement les problèmes")
             self.only_issues.toggled.connect(self._apply_filter)
             layout.addLayout(row(self.filter_edit, self.only_issues,
-                                 button(u"Rafraîchir", self.refresh, kind="primary")))
+                                 button(u"Rafraîchir", self.refresh, kind="flat")))
             layout.addWidget(self.cm_label)
 
             self.table = QtWidgets.QTableWidget(0, len(COLS))
@@ -258,7 +258,7 @@ def show():
             self.find_edit.setPlaceholderText(u"Remplacer dans le chemin : ancien  (ex : D:/old_project/)")
             self.repl_edit = QtWidgets.QLineEdit()
             self.repl_edit.setPlaceholderText(u"nouveau  (ex : //serveur/projet/)")
-            v.addLayout(row(self.find_edit, self.repl_edit, button(u"Repath", self._repath)))
+            v.addLayout(row(self.find_edit, self.repl_edit, button(u"Remplacer", self._repath, tip=u"Remplace ce texte dans le chemin des textures listées.")))
             v.addLayout(row(button(u"Path Mapper (table De -> Vers, toute la scène)...",
                                    lambda: launcher.run_tool("path_mapper"), kind="flat",
                                    tip=u"Remapper d'un coup textures, StandIns, caches, références.")))

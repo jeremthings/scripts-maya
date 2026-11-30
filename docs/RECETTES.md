@@ -32,7 +32,7 @@ supprimer quelque chose. Et un clic = un Ctrl+Z, partout.
    - Un dossier plein d'assets : coche **PAR LOT**, tout arrive rangé côte à côte.
    - Garde l'échelle sur **Auto**. Un asset Blender / Sketchfab de 1,8 « unité » est
      reconnu comme exporté en mètres et passe à 180 cm.
-   - [Ingest] : l'asset arrive sous `<Asset>_grp`, posé à l'origine, noms propres,
+   - [IMPORTER PROPRE] : l'asset arrive sous `<Asset>_grp`, posé à l'origine, noms propres,
      sans historique, textures retrouvées, shaders aiStandardSurface aux bons colorspaces.
 2. Lis le **rapport** : les matériaux sans texture trouvée y sont listés.
 3. **Texture & Colorspace Manager** : [Seulement les problèmes]. S'il reste des textures

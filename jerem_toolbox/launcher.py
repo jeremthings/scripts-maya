@@ -34,18 +34,40 @@ def run_tool(tool_id):
             return None
         print("[Toolbox] > %s  (%s)" % (tool.name, tool.dotted))
         _remember_recent(tool.id)
-        return func()
+        before = _windows_before(tool)
+        result = func()
+        if before is not None:                     # outil en fenetre Maya cmds : meme habillage
+            from jerem_toolbox.ui import cmds_skin
+            cmds_skin.skin_new_windows(before, tool)
+        return result
     except Exception:
         tb = traceback.format_exc()
         print("[Toolbox] ERREUR dans '%s' :\n%s" % (tool.name, tb))
         last = tb.strip().splitlines()[-1] if tb else "?"
         cmds.confirmDialog(
             title="%s - erreur" % tool.name,
-            message=(u"L'outil s'est arrete sur une erreur :\n\n%s\n\n"
-                     u"Le detail complet est dans le Script Editor.\n"
-                     u"Ctrl+Z annule ce qui a pu etre fait." % last),
+            message=(u"L'outil s'est arrêté sur une erreur :\n\n%s\n\n"
+                     u"Le détail complet est dans le Script Editor.\n"
+                     u"Ctrl+Z annule ce qui a pu être fait." % last),
             button=["OK"])
         return None
+
+
+def _windows_before(tool):
+    """Fenetres Maya ouvertes avant un outil a fenetre cmds (None pour les autres outils)."""
+    if tool.id in CMDS_WINDOW_TOOLS:
+        try:
+            from jerem_toolbox.ui import cmds_skin
+            return cmds_skin.open_windows()
+        except Exception:
+            return None
+    return None
+
+
+# outils integres dont la fenetre est encore en cmds (habilles par ui/cmds_skin.py)
+CMDS_WINDOW_TOOLS = ("setdress_organizer", "group_per_asset", "asset_layout", "color_tags",
+                     "texture_builder", "material_unifier", "roughness_gamma", "shader_preview",
+                     "tx_converter", "light_scatter", "export_assets", "thumb_cam", "maya_clipboard")
 
 
 SNAPSHOT_PREF = "snapshot_before_danger"   # "ask" | "always" | "never"

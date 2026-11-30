@@ -12,11 +12,6 @@ Format : une entrée par session, la plus récente en haut.
 
 > Mémoire de travail qui survit aux coupures de session. Mise à jour à chaque itération.
 
-**v0.7.0 en cours** (entonnoir validé par Jérémie) : fait = Path Mapper, StandIn Tools (+ étapes
-d'enchaînement, lien Texture Manager). Reste : micro-gains du backlog ; passe de COHÉRENCE DESIGN
-approfondie (docs/DESIGN.md, outils en fenêtres cmds) ; GIF ; docs ; version ; zip. Ensuite : Decal Painter,
-greffes P2 de l'entonnoir.
-
 **Idée en réflexion (Jérémie, ne rien coder avant validation)** : système de calques
 (layering) pour lighting / set dress dans une barre au-dessus du time slider, sur le modèle
 visuel d'un « Per-Object Undo History » (timeline de crans). Propositions faites en chat,
@@ -27,11 +22,48 @@ attendre son choix. Barre = `workspaceControl` docké au TimeSlider. Pistes :
 5. **Historique par objet** (nos propres snapshots, pas l'undo Maya) ; 6. **Render layers** en puces.
 Stockage dans un noeud network de la scène + export JSON. Recommandé pour commencer : 1 + 2.
 
-**Entonnoir des anciens scripts : liste FINALE écrite (v0.6)** dans `docs/INVENTAIRE.md` § 4.
+**Entonnoir VALIDÉ (v0.7) : faits Path Mapper et StandIn Tools ; suivant Decal Painter, puis greffes P2.**
+**Liste FINALE écrite (v0.6)** dans `docs/INVENTAIRE.md` § 4.
 En attente de validation de Jérémie avant de coder. Ordre conseillé : Path Mapper -> StandIn Tools
 -> Decal Painter -> greffes P2 (Combiner, Brancher la sélection, renommage des file nodes,
 namespaces / objets cachés). Labo : tension.osl, nb_camOverscan. Écartés : vertex_move,
 jj_bottomPivot, jj_unparent. Absorbé : jj_convert_FBX_ABC (Ingest par lot).
+
+---
+
+## 2026-11-30 (suite 8) - v0.7.0 : Path Mapper, StandIn Tools, micro-gains, cohérence design
+
+### Demandes
+- « Ok, valide l'entonnoir, attaque Path Mapper puis StandIn Tools. »
+- « Et les idées de micro-gains également. »
+- « Recheck l'UI/UX ; j'ai besoin d'une cohérence design approfondie. » (Jérémie réinstalle ensuite.)
+
+### Décisions
+- **Path Mapper devient un outil** (et non une greffe du Texture Manager) : il couvre 8 familles
+  de chemins + les références. Le Texture Manager et le Scene Doctor y renvoient. Aucun chemin
+  écrit dans l'outil (dépôt public) : tout est dans la table de l'artiste, en JSON.
+- **« Deviner »** : un fichier introuvable + l'endroit où il est vraiment = la règle (dossiers
+  communs en fin de chemin). On vote sur tous les introuvables, la règle la plus utile d'abord.
+- **StandIn Tools** : masque d'export « asset » par défaut (géométrie + shaders + overrides +
+  color manager + operators), « tout exporter » en option (comportement de nb_assExporter).
+  Recentrage à l'origine pendant l'export, le StandIn reprend la matrice de l'objet.
+- **Cohérence design** : charte écrite (`docs/DESIGN.md`) et vérifiée par `check.py` pour ne
+  pas régresser. Les 13 outils encore en fenêtres cmds sont **habillés** à l'ouverture (même
+  en-tête, mêmes couleurs) plutôt que réécrits : réécrire ~13 000 lignes d'interface sans
+  pouvoir les tester dans Maya aurait été plus risqué que bénéfique. Leur passage en Qt est au
+  backlog, les petits d'abord.
+- L'en-tête des fenêtres cmds passe par `setMenuWidget` : l'arbre des contrôles Maya n'est pas
+  touché, donc les noms de contrôles que ces outils utilisent restent valides.
+
+### Testé (hors Maya)
+- `dev/check.py` OK : Path Mapper (règles, casse, UNC, séparateurs, devinette, jetons), StandIn
+  (versions sur un vrai dossier, nom, boucle), même taille, région de rendu, liens Scene Doctor /
+  cartes -> étapes, **lint de charte** sur toutes les fenêtres ; construction de toutes les fenêtres.
+- Audit visuel des 19 fenêtres Qt + en-tête cmds, corrections relues en captures.
+
+### Pas testé (🧪 : Maya 2022, docs/TESTS.md § 10)
+- Export .ass réel, remplacement par StandIns, boucles ; remap réel (dont références) ;
+  orientation de la région du Render View ; habillage des fenêtres cmds (rien de coupé ?).
 
 ---
 

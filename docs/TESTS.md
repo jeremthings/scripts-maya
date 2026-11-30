@@ -65,9 +65,9 @@ si possible, une capture. Un outil qui passe tous ses scénarios peut perdre son
 
 | # | Fais | Tu dois voir | Piège à vérifier |
 |---|---|---|---|
-| 5.1 | UV Straighten : sélectionne `UV_CurvedStrip`, UV Editor, **STRAIGHT UVs** (Horizontal) | L'arc devient une bande droite horizontale | Vertical : la bande se met debout ; un seul Ctrl+Z |
-| 5.2 | Sélectionne une rangée d'arêtes de la bande > **Rectify Selected** | Seule cette île est redressée, sur cette rangée | Sélection vide : message, pas d'erreur |
-| 5.3 | **Rotate 90 / 180**, **Arrange**, **Sort** | Rotation par île ; rangé dans 0-1 ; alignées en ligne | Sans plugin Unfold3D : Arrange passe par le layout de secours |
+| 5.1 | UV Straighten : sélectionne `UV_CurvedStrip`, UV Editor, **REDRESSER LES UV** (Horizontal) | L'arc devient une bande droite horizontale | Vertical : la bande se met debout ; un seul Ctrl+Z |
+| 5.2 | Sélectionne une rangée d'arêtes de la bande > **Redresser la rangée** | Seule cette île est redressée, sur cette rangée | Sélection vide : message, pas d'erreur |
+| 5.3 | **Tourner 90° / 180°**, **Ranger (0-1)**, **Aligner en ligne** | Rotation par île ; rangé dans 0-1 ; alignées en ligne | Sans plugin Unfold3D : Arrange passe par le layout de secours |
 | 5.4 | Damier : Appliquer, Suivant x3, Répétition 8, Retirer | Le damier change, se répète, puis les shaders d'origine reviennent | `Building_A` (shader par face) retrouve exactement ses shaders |
 | 5.4b | Coche « Poser le damier à l'ouverture » et « Retirer en fermant », ferme, sélectionne un mesh, rouvre | Le damier se pose tout seul (motif et répétition retenus), puis part à la fermeture | Rien de sélectionné à l'ouverture : rien ne se passe |
 | 5.5 | Transfert : sélectionne la bande (pilote) + un duplicata | Les UV copiés | Topologie différente : choisir « Monde » |
@@ -99,7 +99,7 @@ si possible, une capture. Un outil qui passe tous ses scénarios peut perdre son
 | 6.1 | Texture Manager | 2 textures introuvables, 1 colorspace suspect | Repath vers un dossier vide : rien de cassé |
 | 6.2 | Texture Manager > **Suffixes...** : ajoute `alb` -> couleur, Enregistrer | La table est gardée à la réouverture | Défauts : la table d'origine revient |
 | 6.3 | Smart Assign, onglet **Par nom** : crée un mesh `Facade_MESH` | Facade_MAT trouvé, « à assigner » | Assigner puis Ctrl+Z |
-| 6.4 | Smart Assign, onglet **Par tuile UDIM** : dossier avec `X_BaseColor.1001.png`, `X_BaseColor.1002.png`, `X_Roughness.1001.png` ; un plan dont les UV couvrent 0-2 en U | 2 shaders `X_1001_MAT`, `X_1002_MAT`, faces réparties | Roughness en Raw, BaseColor en sRGB ; **Reset** remet le shader d'avant |
+| 6.4 | Smart Assign, onglet **Par tuile UDIM** : dossier avec `X_BaseColor.1001.png`, `X_BaseColor.1002.png`, `X_Roughness.1001.png` ; un plan dont les UV couvrent 0-2 en U | 2 shaders `X_1001_MAT`, `X_1002_MAT`, faces réparties | Roughness en Raw, BaseColor en sRGB ; **Remettre les shaders d'avant** remet le shader d'avant |
 | 6.5 | Wetness sur `Building_A` : preset **Averse**, Mouiller | Façade mouillée + coulures (IPR) | Sécher la sélection = shaders d'origine exacts |
 | 6.6 | Wetness : Sauver un preset « Test », fermer, rouvrir | « Test » dans la liste | Suppr. sur « Averse » (fourni) : refusé gentiment |
 | 6.7 | Shader Library : enregistrer `Facade_MAT` avec vignette « Rendu Arnold » | Vignette de sphère | Sans `kick` trouvé : bascule sur la capture viewport |
@@ -140,6 +140,24 @@ si possible, une capture. Un outil qui passe tous ses scénarios peut perdre son
 | 9.5 | [+ Nouveau] : Sélection par nom `Crate*` -> Pivot en bas -> Pause -> Grouper ; Enregistrer ; LANCER | La pause demande « Continuer / Arrêter » ; Arrêter stoppe tout | Glisser les étapes pour les réordonner |
 | 9.6 | [Ajouter à l'étagère] puis clique le bouton ▶ sur l'étagère | L'enchaînement tourne sans fenêtre, message de fin | - |
 | 9.7 | [Exporter...] puis [Importer...] le JSON (ou celui d'un collègue) | Réimporté à l'identique | Un JSON modifié avec une étape inconnue : étape ignorée et signalée |
+
+## 10. Path Mapper, StandIn Tools, micro-gains (6 min)
+
+| # | Fais | Tu dois voir | Piège à vérifier |
+|---|---|---|---|
+| 10.1 | Path Mapper sur la scène de test : [✨ Deviner depuis un dossier...] vers un dossier où tu as copié `Facade_BaseColor.png` | Une règle `/missing/textures/` -> ton dossier ; l'aperçu montre ✔ trouvé | Sans « Seulement si le nouveau fichier existe », les introuvables changent aussi |
+| 10.2 | [REMAPPER], puis Ctrl+Z | Les chemins changent, puis reviennent | Coche Références : confirmation demandée |
+| 10.3 | [Exporter...] la table, vide-la, [Importer...] | La table revient | Un JSON d'un autre outil : refusé |
+| 10.4 | StandIn Tools > Exporter : sélectionne 2 `Crate_copy`, « Remplacer par des StandIns », [EXPORTER EN .ASS] | 2 fichiers `_v001.ass`, 2 StandIns sous `STANDINS_grp` aux bonnes positions, originaux cachés | Ctrl+Z : StandIns retirés, originaux visibles (fichiers restés sur le disque) |
+| 10.5 | Copie un `.ass` en `_v002`, onglet « StandIns de la scène » | « ↑ v002 disponible » ; [↑ TOUT METTRE À LA DERNIÈRE VERSION] | Une source + un StandIn sélectionnés : [Nouvelle version] écrit `_v003` |
+| 10.6 | Onglet Boucle sur les StandIns (séquence) | Expressions `frame % N`, décalées | [Retirer la boucle] |
+| 10.7 | Plus > Sélectionner > Même taille / Tout le caché ; Plus > Rendre la sélection | Sélections justes ; le Render View rend la zone de l'objet | Objet hors caméra : message |
+| 10.8 | Scene Doctor, ligne N-gons > [→ NGon Fixer] ; ligne Textures introuvables > [→ Path Mapper] | L'outil s'ouvre avec les objets sélectionnés | - |
+| 10.9 | Checklist : clic droit sur un point > Lancer un enchaînement | Le point se coche si tout passe | - |
+| 10.10 | Clic droit sur la carte **Model Check** > Ajouter comme étape d'enchaînement | Enchaînements s'ouvre avec l'étape ajoutée | - |
+| 10.11 | Grid Fill : + / - / [ ] / R / Entrée au clavier | Les réglages bougent sans viser les champs | Échap sans remplissage en cours : ferme la fenêtre |
+| 10.12 | ▾ à côté des dossiers (Ingest, StandIn, UDIM) | Les derniers dossiers utilisés | - |
+| 10.13 | Ouvre Export par Asset, Texture Builder, Thumb Cam (fenêtres Maya d'origine) | Même en-tête que les autres (icône, Quand, pastille, ?), mêmes couleurs | Aucun bouton coupé ; si oui, le noter (fenêtre + bouton) |
 
 ## Après les tests
 

@@ -115,20 +115,20 @@ def show():
 
         def build(self, layout):
             layout.addWidget(label(u"Sélection vide = toutes les lights de la scène.", "faint"))
-            layout.addWidget(label(u"Exposure", "h2"))
+            layout.addWidget(label(u"Exposition", "section"))
             layout.addLayout(row(button(u"-1 stop", lambda: exposure_step(-1)),
                                  button(u"-1/3", lambda: exposure_step(-1.0 / 3)),
                                  button(u"+1/3", lambda: exposure_step(1.0 / 3)),
-                                 button(u"+1 stop", lambda: exposure_step(1), kind="primary")))
+                                 button(u"+1 stop", lambda: exposure_step(1))))
             layout.addLayout(row(button(u"Intensité /2", lambda: intensity_mult(0.5)),
                                  button(u"Intensité x2", lambda: intensity_mult(2.0))))
-            layout.addWidget(label(u"Light groups (AOV Arnold)", "h2"))
+            layout.addWidget(label(u"Light groups (AOV Arnold)", "section"))
             self.aov = QtWidgets.QLineEdit()
             self.aov.setPlaceholderText(u"ex : KEY, FILL, PRACTICALS")
             layout.addLayout(row(self.aov, button(u"Appliquer", lambda: aov_set(self.aov.text().strip()))))
             layout.addWidget(button(u"Nom du groupe parent -> light group", aov_from_parent_group,
                                     tip=u"KEY_grp/areaLight1 -> aiAov = KEY"))
-            layout.addWidget(label(u"Divers", "h2"))
+            layout.addWidget(label(u"Divers", "section"))
             layout.addLayout(row(button(u"Sélectionner toutes les lights", select_all_lights),
                                  button(u"Area lights -> planes", area_to_planes,
                                         tip=u"Crée un plane calqué sur chaque area light sélectionnée "

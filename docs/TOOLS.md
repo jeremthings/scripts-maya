@@ -1,4 +1,4 @@
-# Jerem Toolbox - les outils (v0.6.0)
+# Jerem Toolbox - les outils (v0.7.0)
 
 > Fichier généré par `dev/gen_docs.py` depuis `jerem_toolbox/registry.py`. Ne pas éditer à la main.
 
@@ -263,7 +263,7 @@ Assigne les shaders tout seul : par nom de mesh (Facade_MAT -> Facade_MESH) ou u
   Onglet « Par tuile UDIM » :  
   1. Choisis le dossier des textures (Nom_BaseColor.1001.png...) : les tuiles s'affichent.  
   2. Sélectionne le mesh, [ASSIGNER PAR TUILE] : un aiStandardSurface par tuile, assigné aux faces dont les UV tombent dans la tuile.  
-  3. [Reset] remet les shaders d'avant. Un seul Ctrl+Z dans tous les cas.  
+  3. [Remettre les shaders d'avant]. Un seul Ctrl+Z dans tous les cas.  
 
 > **À savoir** : Par nom : le nom de base du shader ignore namespace et suffixes _MAT, _SH, _SG, _mtl, _shader. UDIM : BaseColor / Emissive en sRGB, Roughness / Metal / Normal / Opacity en Raw (noms lus dans la config OCIO), normal via aiNormalMap. Une tuile utilisée par des faces mais sans texture est signalée et laissée telle quelle.
 
@@ -426,9 +426,9 @@ Redresse les îles UV en un clic (bandes droites, courbes, en arc), range, trie,
 - **Comment** :
 
   1. Sélectionne un mesh (ou des faces / UV), choisis Horizontal ou Vertical.  
-  2. [STRAIGHT UVs] : l'outil trouve le grand côté de chaque île et la redresse.  
-  3. Une île particulière : sélectionne UNE rangée d'arêtes > [Rectify Selected].  
-  4. [Arrange] range dans 0-1, [Sort] aligne sur une ligne, [Rotate 90/180].  
+  2. [REDRESSER LES UV] : l'outil trouve le grand côté de chaque île et la redresse.  
+  3. Une île particulière : sélectionne UNE rangée d'arêtes > [Redresser la rangée].  
+  4. [Ranger (0-1)], [Aligner en ligne], [Tourner 90° / 180°].  
   5. Damier : 8 motifs, [Suivant] pour en changer, [Retirer] remet les shaders.  
   6. Transfert : objet pilote en premier, puis les cibles.  
 
@@ -546,7 +546,7 @@ Importe n'importe quel asset (FBX, OBJ, ABC, USD, zip Sketchfab, dossier) et le 
 
   1. Glisse le fichier (ou le zip, ou le dossier) dans la fenêtre.  
   2. Vérifie les étapes cochées et l'échelle (Auto détecte les sources en mètres).  
-  3. [Ingest]. L'asset arrive sous <Asset>_grp, posé à l'origine, avec des aiStandardSurface (couleur sRGB, données Raw).  
+  3. [IMPORTER PROPRE]. L'asset arrive sous <Asset>_grp, posé à l'origine, avec des aiStandardSurface (couleur sRGB, données Raw).  
   4. Lis le rapport : textures retrouvées, matériaux convertis, ce qui manque.  
   5. Un seul Ctrl+Z annule tout l'ingest.  
 

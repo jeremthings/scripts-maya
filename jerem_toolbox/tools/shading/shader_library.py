@@ -355,7 +355,7 @@ def import_entry(entry, assign=False):
 def show():
     from jerem_toolbox.core.qt import QtCore, QtGui, QtWidgets, qexec
     from jerem_toolbox.ui import style
-    from jerem_toolbox.ui.widgets import ToolDialog, button, label, row
+    from jerem_toolbox.ui.widgets import ToolDialog, big_button, button, label, row
 
     class SaveDialog(QtWidgets.QDialog):
         def __init__(self, parent):
@@ -424,11 +424,12 @@ def show():
             self.info = QtWidgets.QTextBrowser()
             self.info.setStyleSheet("QTextBrowser{background:#262626;border:none;padding:6px;}")
             rv.addWidget(self.info, 1)
-            rv.addLayout(row(button(u"Importer", lambda: self._import(False), kind="primary",
-                                    tip=u"Double-clic sur un shader = importer."),
+            rv.addWidget(big_button(u"IMPORTER", lambda: self._import(False),
+                                    tip=u"Double-clic sur un shader = importer."))
+            rv.addLayout(row(
                              button(u"Importer + assigner", lambda: self._import(True),
                                     tip=u"Assigne le shader importé aux objets sélectionnés.")))
-            rv.addWidget(button(u"⇄  Remplacer le shader de la sélection", lambda: self._import("replace"),
+            rv.addWidget(button(u"⇄ Remplacer le shader de la sélection", lambda: self._import("replace"),
                                 tip=u"Le shader de l'objet sélectionné est remplacé PARTOUT où il est "
                                     u"utilisé, assignations par face comprises. Un seul Ctrl+Z."))
             split.addWidget(right)

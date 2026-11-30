@@ -152,7 +152,7 @@ def collect(include_children, whole_scene_if_empty=True):
 def show():
     from jerem_toolbox.core.qt import QtGui, QtWidgets
     from jerem_toolbox.ui import style
-    from jerem_toolbox.ui.widgets import ToolDialog, button, label, row
+    from jerem_toolbox.ui.widgets import ToolDialog, big_button, button, label, row
 
     class Renamer(ToolDialog):
         TOOL_ID = "renamer"
@@ -245,9 +245,8 @@ def show():
             self.table.setAlternatingRowColors(True)
             layout.addWidget(self.table, 1)
 
-            layout.addLayout(row(button(u"Tout remettre à zéro", self.reset, kind="flat"), None,
-                                 button(u"Appliquer", self.apply, kind="primary",
-                                        tip=u"Un seul Ctrl+Z annule tout.")))
+            layout.addWidget(big_button(u"RENOMMER", self.apply, tip=u"Un seul Ctrl+Z annule tout."))
+            layout.addLayout(row(button(u"Tout remettre à zéro", self.reset, kind="flat"), None))
             self.load()
 
         def options(self):

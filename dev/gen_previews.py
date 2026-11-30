@@ -387,11 +387,50 @@ def chains():
     save("chains", frames)
 
 
+def path_mapper():
+    rows = [(u"D:/proj/tex/wood.png", u"/mnt/proj/tex/wood.png"),
+            (u"D:/proj/ass/tree_v003.ass", u"/mnt/proj/ass/tree_v003.ass"),
+            (u"D:/proj/tex/rock.<UDIM>.exr", u"/mnt/proj/tex/rock.<UDIM>.exr")]
+    frames = []
+    for f in range(40):
+        im, d = frame()
+        title(d, u"Path Mapper : D:/proj/  ->  /mnt/proj/")
+        t = ease((f - 8) / 14.0)
+        for i, (a, b) in enumerate(rows):
+            y = 40 + i * 34
+            d.rectangle([10, y, 310, y + 26], fill=PANEL)
+            done = t > (i + 1) / 4.0
+            d.text((16, y + 2), b if done else a, fill=TEXT if done else RED, font=FS)
+            d.text((16, y + 13), u"✔ trouvé" if done else u"✖ introuvable", fill=GREEN if done else RED, font=FS)
+        d.text((10, H - 18), u"une table De -> Vers pour toute la scène · aperçu avant", fill=DIM, font=FS)
+        frames.append(im)
+    save("path_mapper", frames)
+
+
+def standin_tools():
+    frames = []
+    for f in range(40):
+        im, d = frame()
+        title(d, u"StandIn Tools : exporter + remplacer")
+        t = ease((f - 6) / 16.0)
+        for i in range(4):
+            x = 30 + i * 70
+            if t < 0.5:
+                d.polygon([(x, 130), (x + 20, 60), (x + 40, 130)], fill=(60, 120, 70), outline=(140, 200, 140))
+            else:
+                d.rectangle([x, 60, x + 40, 130], outline=(229, 165, 75))
+                d.line([(x, 60), (x + 40, 130)], fill=(120, 100, 70))
+        lab = u"meshes lourds" if t < 0.5 else u"StandIns .ass : viewport léger, v002 -> v003 en un clic"
+        d.text((10, H - 18), lab, fill=DIM if t < 0.5 else ORANGE, font=FS)
+        frames.append(im)
+    save("standin_tools", frames)
+
+
 def main():
     if not os.path.isdir(OUT):
         os.makedirs(OUT)
     for fn in (scene_doctor, renamer, transform_tools, wetness, texture_manager,
-               light_scatter, assign_by_name, uv_tools, ngon_fixer, grid_fill, model_check, chains):
+               light_scatter, assign_by_name, uv_tools, ngon_fixer, grid_fill, model_check, chains, path_mapper, standin_tools):
         fn()
 
 

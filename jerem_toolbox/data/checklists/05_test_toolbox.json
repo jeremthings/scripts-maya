@@ -97,6 +97,18 @@
     {
       "text": "Shader Library : remplacer le shader de la sélection",
       "check": ""
+    },
+    {
+      "text": "Path Mapper : deviner, aperçu, remapper, Ctrl+Z",
+      "check": "missing_textures"
+    },
+    {
+      "text": "StandIn Tools : exporter + remplacer, dernière version, boucle",
+      "check": ""
+    },
+    {
+      "text": "Fenêtres Maya d'origine : même en-tête, rien de coupé",
+      "check": ""
     }
   ]
 }

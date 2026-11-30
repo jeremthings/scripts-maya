@@ -61,3 +61,21 @@ def close_existing(object_name):
                 w.deleteLater()
         except RuntimeError:
             pass
+
+
+def maya_ui_pointer(window_name):
+    """Pointeur (int) d'une fenetre Maya cmds, ou None."""
+    try:
+        import maya.OpenMayaUI as omui
+    except ImportError:
+        return None
+    ptr = omui.MQtUtil.findWindow(window_name)
+    return int(ptr) if ptr is not None else None
+
+
+def wrap(ptr, cls):
+    """wrapInstance protege (None si le pointeur n'est plus valide)."""
+    try:
+        return wrapInstance(int(ptr), cls) if ptr else None
+    except (TypeError, RuntimeError, OverflowError):
+        return None

@@ -98,7 +98,7 @@ def open_folder(path):
 
 def show():
     from jerem_toolbox.core.qt import QtGui, QtWidgets
-    from jerem_toolbox.ui.widgets import ToolDialog, button, label, row
+    from jerem_toolbox.ui.widgets import ToolDialog, big_button, button, label, row
 
     class SceneSetup(ToolDialog):
         TOOL_ID = "scene_setup"
@@ -110,7 +110,7 @@ def show():
             self.desc = label("", "dim")
             self.tree = QtWidgets.QTreeWidget()
             self.tree.setHeaderHidden(True)
-            layout.addWidget(label(u"Preset", "h2"))
+            layout.addWidget(label(u"Preset", "section"))
             layout.addWidget(self.combo)
             layout.addWidget(self.desc)
             layout.addWidget(self.tree, 1)
@@ -118,8 +118,9 @@ def show():
                 button(u"Éditer / ajouter des presets", self._open_user, kind="flat",
                        tip=u"Copie un JSON livré dans ce dossier puis modifie-le : "
                            u"il remplacera celui du même nom."),
-                button(u"Recharger", self._load, kind="flat"), None,
-                button(u"Créer la hiérarchie", self._build, kind="primary")))
+                button(u"Recharger", self._load, kind="flat"), None))
+            layout.addWidget(big_button(u"CRÉER LA HIÉRARCHIE", self._build,
+                                        tip=u"Crée les groupes manquants (rien n'est supprimé)."))
             self._load()
 
         def _load(self):

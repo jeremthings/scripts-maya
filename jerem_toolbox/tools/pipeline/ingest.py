@@ -838,7 +838,7 @@ def show():
                                                     tip=u"Choisir le dossier d'export")), 7, 0, 1, 2)
             layout.addWidget(box)
             from jerem_toolbox.ui.widgets import big_button
-            layout.addWidget(big_button(u"INGEST", self._run,
+            layout.addWidget(big_button(u"IMPORTER PROPRE", self._run,
                                         tip=u"Un seul Ctrl+Z annule tout l'import."))
             self.report = QtWidgets.QTextBrowser()
             self.report.setStyleSheet("QTextBrowser{background:#262626;border:1px solid #4A4A4A;"

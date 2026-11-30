@@ -183,7 +183,7 @@ def show():
             v.addStretch(1)
             v.addWidget(big_button(u"ASSIGNER PAR TUILE", self._udim_assign,
                                    tip=u"Sélectionne le(s) mesh(es) d'abord. Un seul Ctrl+Z."))
-            v.addLayout(row(None, button(u"Reset (shaders d'avant)", self._udim_reset, kind="flat",
+            v.addLayout(row(None, button(u"Remettre les shaders d'avant", self._udim_reset, kind="flat",
                                          tip=u"Remet les shaders d'origine et supprime les "
                                              u"shaders de tuile devenus inutiles.")))
             self._scan()

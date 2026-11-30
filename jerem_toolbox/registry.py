@@ -213,7 +213,7 @@ TOOLS = [
              u"1. Choisis le dossier des textures (Nom_BaseColor.1001.png...) : les tuiles s'affichent.\n"
              u"2. Sélectionne le mesh, [ASSIGNER PAR TUILE] : un aiStandardSurface par tuile, "
              u"assigné aux faces dont les UV tombent dans la tuile.\n"
-             u"3. [Reset] remet les shaders d'avant. Un seul Ctrl+Z dans tous les cas.",
+             u"3. [Remettre les shaders d'avant]. Un seul Ctrl+Z dans tous les cas.",
          level="edit",
          notes=u"Par nom : le nom de base du shader ignore namespace et suffixes _MAT, _SH, _SG, "
                u"_mtl, _shader. UDIM : BaseColor / Emissive en sRGB, Roughness / Metal / Normal / "
@@ -326,9 +326,9 @@ TOOLS = [
          when=u"Bandes de corniches, trottoirs, câbles, ourlets, tuyaux qui arrivent tordus dans "
               u"l'UV Editor ; avant de texturer ; pour vérifier l'étirement.",
          how=u"1. Sélectionne un mesh (ou des faces / UV), choisis Horizontal ou Vertical.\n"
-             u"2. [STRAIGHT UVs] : l'outil trouve le grand côté de chaque île et la redresse.\n"
-             u"3. Une île particulière : sélectionne UNE rangée d'arêtes > [Rectify Selected].\n"
-             u"4. [Arrange] range dans 0-1, [Sort] aligne sur une ligne, [Rotate 90/180].\n"
+             u"2. [REDRESSER LES UV] : l'outil trouve le grand côté de chaque île et la redresse.\n"
+             u"3. Une île particulière : sélectionne UNE rangée d'arêtes > [Redresser la rangée].\n"
+             u"4. [Ranger (0-1)], [Aligner en ligne], [Tourner 90° / 180°].\n"
              u"5. Damier : 8 motifs, [Suivant] pour en changer, [Retirer] remet les shaders.\n"
              u"6. Transfert : objet pilote en premier, puis les cibles.",
          level="edit",
@@ -447,7 +447,7 @@ TOOLS = [
               u"gratuits, autre logiciel. Remplace File > Import.",
          how=u"1. Glisse le fichier (ou le zip, ou le dossier) dans la fenêtre.\n"
              u"2. Vérifie les étapes cochées et l'échelle (Auto détecte les sources en mètres).\n"
-             u"3. [Ingest]. L'asset arrive sous <Asset>_grp, posé à l'origine, avec des "
+             u"3. [IMPORTER PROPRE]. L'asset arrive sous <Asset>_grp, posé à l'origine, avec des "
              u"aiStandardSurface (couleur sRGB, données Raw).\n"
              u"4. Lis le rapport : textures retrouvées, matériaux convertis, ce qui manque.\n"
              u"5. Un seul Ctrl+Z annule tout l'ingest.",
