@@ -48,7 +48,7 @@ Légende : ✅ intégré tel quel (auto-lancement retiré, chemins studio neutra
 
 **Assignation par nom de mesh** : les builders Substance de `hello.txt` assignaient le
 shader au mesh `<Matériau>_MESH`. Arnold Texture Builder remplace les matériaux FBX par
-correspondance de nom. Depuis la v0.2.0, l'outil **Assign by Mesh Name** couvre le cas
+correspondance de nom. Depuis la v0.2.0, l'outil **Smart Assign** (ex Assign by Mesh Name) couvre le cas
 « un mesh = un jeu de textures » (à lancer après le builder).
 
 ## 2. Ancienne toolbox MyToolbox v0.8.5 (78 boutons)
@@ -92,18 +92,23 @@ correspondance de nom. Depuis la v0.2.0, l'outil **Assign by Mesh Name** couvre 
 
 | Outil | Pourquoi |
 |---|---|
-| **Scene Doctor** | Un seul endroit pour diagnostiquer et réparer : 20 contrôles, dont les virus Maya (script nodes) et les colorspaces suspects. |
+| **Scene Doctor** | Un seul endroit pour diagnostiquer et réparer : 24 contrôles, dont les virus Maya (script nodes) et les colorspaces suspects. |
 | **Renamer** | Fusion de 3 anciens scripts, avec un aperçu AVANT -> APRÈS. |
 | **Texture & Colorspace Manager** | Fusion de 5 anciens scripts : toutes les textures dans un tableau, colorspace AUTO, repath, retrouver les manquants. |
 | **Transform Tools** | Une quinzaine de petits scripts réunis par onglets. |
 | **Checklists** | Demande : « des listes de trucs à checker dans Maya ». |
 | **Wetness (pluie)** | Demande : « rajouter une pluie / wetness automatiquement sur les shaders ». |
+| **UV Straighten** (v0.5) | Demande : fonctions de « Straight UVs Maya », réécrites en code original pour Maya 2022. |
+| **NGon Fixer** (v0.5) | Demande « NGon Fixer » ; le Scene Doctor signale aussi les n-gons et y renvoie. |
+| **Grid Fill** (v0.5) | Demande « Grid Fill » ; partage ses briques de topologie avec NGon Fixer. |
+| **Smart Assign UDIM** (v0.5) | Demande « UDIM Texture Assigner » : traité comme une **upgrade** d'Assign by Mesh Name (2e onglet), pas un outil de plus. |
+| **Crash Test** (v0.5) | Scène de test pour éprouver la toolbox (docs/TESTS.md). |
 
 ## Bilan
 
 | | Avant | Après |
 |---|---|---|
-| Outils / boutons | 78 + 26 scripts en vrac | **27 outils + 11 actions rapides + 8 bascules de vue** (v0.4.0) |
+| Outils / boutons | 78 + 26 scripts en vrac | **31 outils + 13 actions rapides + 9 bascules de vue** (v0.5.0) |
 | Doublons de builder de shaders | 9 versions | 2 outils, aux rôles distincts (Texture Builder, Material Unifier) |
 | Chemins studio en dur | 5+ | 0 |
 | Doc par outil | description d'une ligne | fiche « quoi / quand / comment / à savoir » dans Maya et sur GitHub |

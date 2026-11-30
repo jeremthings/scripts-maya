@@ -140,7 +140,7 @@ def show():
         def build(self, layout):
             for t in (u"1. Sélectionne une arête du bord du trou (mode Edge)",
                       u"2. AUTO FILL, Quad ou Triangle",
-                      u"3. Règle les curseurs, puis VALIDER"):
+                      u"3. Règle (aperçu en direct), puis VALIDER"):
                 layout.addWidget(label(t, "faint"))
             layout.addWidget(big_button(u"AUTO FILL", lambda: self._fill("quad", auto=True),
                                         tip=u"Quads, nombre d'anneaux choisi selon la taille du trou."))
@@ -149,7 +149,6 @@ def show():
             g = QtWidgets.QGridLayout()
             self.sl = {}
             for r, (key, txt, lo, hi, dec, tip) in enumerate((
-                    ("rotation", u"Rotation", 0, 1, 0, u"Décale le motif central d'un cran."),
                     ("segments", u"Segments", 0, 10, 0, u"Nombre d'anneaux de quads autour du centre."),
                     ("offset", u"Offset", -1.0, 1.0, 2, u"Bombe (+) ou creuse (-) le centre."),
                     ("relax", u"Relax", 0, 10, 0, u"Lisse les nouveaux sommets."))):
@@ -165,15 +164,23 @@ def show():
                 g.addWidget(lb, r, 0)
                 g.addWidget(sp, r, 1)
                 self.sl[key] = sp
+            g.setColumnStretch(1, 1)
             layout.addLayout(g)
+            self.rot = QtWidgets.QCheckBox(u"Tourner le motif d'un cran")
+            self.rot.setToolTip(u"Si les quads du centre ne suivent pas le flux des arêtes voisines.")
+            self.rot.toggled.connect(lambda *_: self._live())
+            layout.addWidget(self.rot)
             self.mode = "quad"
-            layout.addWidget(big_button(u"VALIDER (MERGE VERTEX)", self._commit))
+            ok = button(u"✔  VALIDER (MERGE VERTEX)", self._commit, kind="primary",
+                        tip=u"Fusionne les sommets du bord et termine l'aperçu.")
+            ok.setMinimumHeight(36)
+            layout.addWidget(ok)
             layout.addLayout(row(button(u"Annuler le remplissage", self._cancel, kind="flat"), None))
             layout.addStretch(1)
             self._busy = False
 
         def _params(self):
-            return dict(rotation=int(self.sl["rotation"].value()), segments=int(self.sl["segments"].value()),
+            return dict(rotation=1 if self.rot.isChecked() else 0, segments=int(self.sl["segments"].value()),
                         offset=float(self.sl["offset"].value()), relax=int(self.sl["relax"].value()))
 
         def _fill(self, mode, auto=False):

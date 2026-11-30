@@ -1,0 +1,86 @@
+{
+  "name": "Test de la toolbox",
+  "description": "Scénarios de docs/TESTS.md, sur la scène Crash Test (Pipeline > Crash Test).",
+  "items": [
+    {
+      "text": "Installer (glisser-déposer) : 2 boutons sur l'étagère, la toolbox s'ouvre",
+      "check": ""
+    },
+    {
+      "text": "Crash Test : la scène de test se crée sans erreur",
+      "check": ""
+    },
+    {
+      "text": "Scene Doctor : tous les problèmes volontaires listés, dont les N-gons",
+      "check": "ngons"
+    },
+    {
+      "text": "Scene Doctor : Tout réparer (sûr), puis un seul Ctrl+Z remet tout",
+      "check": ""
+    },
+    {
+      "text": "Renamer : aperçu exact, confirmation sans sélection",
+      "check": ""
+    },
+    {
+      "text": "Set dress : poser au sol, instances, grouper, pivots",
+      "check": ""
+    },
+    {
+      "text": "Copier ⇄ / Coller ⇄ entre deux scènes, sans pasted__",
+      "check": "pasted"
+    },
+    {
+      "text": "UV Straighten : arc redressé, rotate, arrange, sort, damier posé puis retiré",
+      "check": ""
+    },
+    {
+      "text": "NGon Fixer : capuchons et forme en L convertis, UV et shaders gardés",
+      "check": ""
+    },
+    {
+      "text": "Grid Fill : trou rempli, aperçu en direct, ton geste jamais annulé",
+      "check": ""
+    },
+    {
+      "text": "Texture Manager : textures manquantes, suffixes éditables",
+      "check": "missing_textures"
+    },
+    {
+      "text": "Colorspaces : roughness / normal en Raw, couleur en sRGB",
+      "check": "bad_colorspace"
+    },
+    {
+      "text": "Smart Assign : par nom et par tuile UDIM, Reset",
+      "check": ""
+    },
+    {
+      "text": "Wetness : presets, mouiller, sécher à l'identique",
+      "check": ""
+    },
+    {
+      "text": "Shader Library : vignette Arnold, import sans toucher OCIO / résolution",
+      "check": ""
+    },
+    {
+      "text": "Ingest : tableau de correspondance, export .ma + vignette",
+      "check": ""
+    },
+    {
+      "text": "Lighting : Light Tools et Light Scatter",
+      "check": ""
+    },
+    {
+      "text": "Save +1, Export par Asset, Checklists gardées après redémarrage",
+      "check": ""
+    },
+    {
+      "text": "Réglages : export puis import JSON",
+      "check": ""
+    },
+    {
+      "text": "Mode Présentation : tout revient comme avant",
+      "check": ""
+    }
+  ]
+}

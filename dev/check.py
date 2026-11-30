@@ -174,6 +174,45 @@ check(_side is not None and len(_side) == 12, "uv longest side vertical")
 check(UVT.pick_longest_side([], {}) is None, "uv bord vide")
 check(abs(UVT._norm180(270.0) - 90.0) < 1e-6 or abs(UVT._norm180(270.0) + 90.0) < 1e-6, "norm180")
 
+# 4e. Topologie (NGon Fixer / Grid Fill)
+from jerem_toolbox.tools.modeling import grid_fill as GF, topo as TOPO  # noqa: E402
+_sq = [(0, 0, 0), (1, 0, 0), (1, 1, 0), (0, 1, 0)]
+check(TOPO.is_convex(_sq, (0, 0, 1)), "carre convexe")
+check(not TOPO.is_convex([(0, 0, 0), (2, 0, 0), (2, 1, 0), (1, 1, 0), (1, 2, 0), (0, 2, 0)], (0, 0, 1)),
+      "L concave")
+for _n in (5, 6, 7, 8, 16):
+    _d = TOPO.spokes_to_delete(list(range(_n)), 0)
+    _d1 = TOPO.spokes_to_delete(list(range(_n)), 1)
+    check(len(_d) == _n // 2 and len(_d1) == _n // 2, "rayons supprimes n=%d" % _n)
+    check(all((b - a) % _n not in (1, _n - 1) for a in _d for b in _d if a != b), "rayons voisins n=%d" % _n)
+_flat = TOPO.curved_center(_sq, [(0, 0, 1)] * 4, (0, 0, 1))
+check(abs(_flat[2]) < 1e-9 and abs(_flat[0] - 0.5) < 1e-9, "centre plat")
+_bump = TOPO.curved_center(_sq, [TOPO._norm((p[0] - .5, p[1] - .5, 1)) for p in _sq], (0, 0, 1))
+check(_bump[2] > 0, "centre bombe vers l'exterieur")
+check(GF.auto_segments(8) == 0 and GF.auto_segments(32) == 3, "grid fill segments auto")
+check(abs(GF.hole_radius([(1, 0, 0), (-1, 0, 0), (0, 1, 0), (0, -1, 0)]) - 1) < 1e-9, "rayon du trou")
+
+# 4f. Smart Assign UDIM + reglages JSON
+from jerem_toolbox.tools.shading import udim_assign as UA  # noqa: E402
+check(UA.tile_of(0.5, 0.5) == 1001 and UA.tile_of(1.2, 0.1) == 1002 and UA.tile_of(0.3, 1.7) == 1011,
+      "tuile UDIM")
+for _name, _kind in (("Rock_BaseColor.1001.png", "basecolor"), ("Rock_Roughness.1002.exr", "roughness"),
+                     ("rock_n.1001.tif", "normal"), ("Rock_Metalness_1003.png", "metalness"),
+                     ("Rock_height.1001.png", None)):
+    check(UA.map_type(os.path.splitext(_name)[0]) == _kind, "map_type %s" % _name)
+_tiles, _base = UA.scan_names(["Rock_BaseColor.1001.png", "Rock_BaseColor.1001.tx", "Rock_Normal.1002.png",
+                               "notes.txt", "Rock_BaseColor.png"])
+check(sorted(_tiles) == [1001, 1002] and _base == "Rock", "scan UDIM %r %r" % (_tiles, _base))
+check(_tiles[1001]["basecolor"].endswith(".png"), "UDIM garde la source plutot que le .tx")
+from jerem_toolbox.core import settings_io as SIO  # noqa: E402
+_doc = SIO.pack({"favorites": ["renamer"], "recents": ["x"]}, "0.5.0")
+check(SIO.unpack(_doc) == {"favorites": ["renamer"]}, "settings pack/unpack")
+try:
+    SIO.unpack({"prefs": {}})
+    check(False, "settings : un JSON etranger doit etre refuse")
+except ValueError:
+    pass
+
 # 5. depot public : aucun chemin studio / donnee perso
 import re  # noqa: E402
 FORBIDDEN = re.compile(r"(/s/prods|[A-Z]:[\\/]+VFXBOX|vfxbox/tmp|Dams_joe|sgtk|@gmail\.com)", re.I)

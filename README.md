@@ -2,7 +2,7 @@
 
 <h1 align="center">Jerem Toolbox</h1>
 <p align="center"><b>La boîte à outils Maya du set dress, du nettoyage de scène et des shaders Arnold.</b><br>
-Maya 2022 (Python 3.7 / PySide2), compatible 2023-2025 · Arnold (MtoA) · v0.4.0</p>
+Maya 2022 (Python 3.7 / PySide2), compatible 2023-2025 · Arnold (MtoA) · v0.5.0</p>
 
 ---
 
@@ -12,12 +12,14 @@ Maya 2022 (Python 3.7 / PySide2), compatible 2023-2025 · Arnold (MtoA) · v0.4.
 
 Des dizaines de scripts accumulés en production (nettoyage, builders de shaders,
 set dress...) étaient éparpillés dans des fichiers texte et une ancienne toolbox de
-80 boutons. Cette version les **réunit en 27 outils clairs**, pensés pour l'artiste et pour **gagner du temps** :
+80 boutons. Cette version les **réunit en 31 outils clairs**, pensés pour l'artiste et pour **gagner du temps** :
 
 - **une fenêtre** dockable, une recherche, des favoris, les outils récents ;
 - des **aperçus animés** (GIF) qui montrent ce que fait l'outil ;
 - des barres **MAYA** (Hypershade, Render Settings, Layers, Références, UV Editor...) et
   **VUE** (textures, x-ray, gris, polys...) en un clic ;
+- **Modeling & UV** : UV redressées, n-gons convertis, trous bouchés en quads (2e bouton d'étagère) ;
+- tes **réglages en JSON** (export / import), presets Wetness à partager ;
 - **Ingest** : n'importe quel asset (Sketchfab, Blender...) importé propre, shaders compris ;
 - clic droit sur un outil : **étagère** ou **raccourci clavier** ;
 - chaque outil dit **quand l'utiliser** (survol) et **comment** (bouton **?**) ;
@@ -30,7 +32,8 @@ set dress...) étaient éparpillés dans des fichiers texte et une ancienne tool
 1. Télécharge ou clone ce dépôt **où tu veux** (disque local, autre disque, réseau), ex : `D:/tools/scripts-maya`.
    Ne le déplace plus ensuite (sinon refais l'étape 2).
 2. **Glisse-dépose `INSTALL_DRAG_DROP.py` dans le viewport de Maya.**
-3. Une étagère **JeremToolbox** apparaît avec le bouton logo, et la toolbox s'ouvre.
+3. Une étagère **JeremToolbox** apparaît avec deux boutons (logo = toolbox, cube vert = Modeling & UV), et la toolbox s'ouvre.
+4. Pour tester : Pipeline > **Crash Test**, puis [docs/TESTS.md](docs/TESTS.md).
 
 Mise à jour : `git pull` (ou recopie le dossier), puis le bouton **⟳ Recharger** en
 haut de la toolbox. Détails et installation studio : [docs/INSTALL.md](docs/INSTALL.md).
@@ -41,7 +44,7 @@ haut de la toolbox. Détails et installation studio : [docs/INSTALL.md](docs/INS
 
 | | Scène & Clean | | Set Dress |
 |---|---|---|---|
-| <img src="jerem_toolbox/resources/icons/scene_doctor.png" width="24"> | **Scene Doctor** : 20 contrôles, réparation en un clic | <img src="jerem_toolbox/resources/icons/setdress_organizer.png" width="24"> | **SetDress Organizer** : range un set (noms, hiérarchie, tri, lights) |
+| <img src="jerem_toolbox/resources/icons/scene_doctor.png" width="24"> | **Scene Doctor** : 24 contrôles, réparation en un clic | <img src="jerem_toolbox/resources/icons/setdress_organizer.png" width="24"> | **SetDress Organizer** : range un set (noms, hiérarchie, tri, lights) |
 | <img src="jerem_toolbox/resources/icons/renamer.png" width="24"> | **Renamer** : renommage en lot avec aperçu | <img src="jerem_toolbox/resources/icons/group_per_asset.png" width="24"> | **Group per Asset** : un groupe par mesh sous une racine |
 | <img src="jerem_toolbox/resources/icons/scene_setup.png" width="24"> | **Scene Setup** : hiérarchies de groupes (presets JSON) | <img src="jerem_toolbox/resources/icons/transform_tools.png" width="24"> | **Transform Tools** : pivots, poser au sol / sur surface, random, instances, sélection |
 | | | <img src="jerem_toolbox/resources/icons/asset_layout.png" width="24"> | **Asset Layout** : aligner les assets pour la review |
@@ -53,9 +56,14 @@ haut de la toolbox. Détails et installation studio : [docs/INSTALL.md](docs/INS
 | <img src="jerem_toolbox/resources/icons/material_unifier.png" width="24"> | **Material Unifier** : fusion des doublons FBX | <img src="jerem_toolbox/resources/icons/light_tools.png" width="24"> | **Light Tools** : exposure en stops, AOV, area -> plane |
 | <img src="jerem_toolbox/resources/icons/texture_manager.png" width="24"> | **Texture & Colorspace Manager** : colorspaces, manquants, repath, UDIM | <img src="jerem_toolbox/resources/icons/checklist.png" width="24"> | **Checklists** : listes cochables, sauvées dans la scène |
 | <img src="jerem_toolbox/resources/icons/wetness.png" width="24"> | **Wetness** : taches, flaques et coulures sur les shaders, réversible | <img src="jerem_toolbox/resources/icons/save_incremental.png" width="24"> | **Save +1** · **Export par Asset** · **Thumb Cam** · **Clipboard** |
-| <img src="jerem_toolbox/resources/icons/assign_by_name.png" width="24"> | **Assign by Mesh Name** : shader -> mesh du même nom | <img src="jerem_toolbox/resources/icons/ingest.png" width="24"> | **Ingest** : importer n'importe quel asset, propre |
+| <img src="jerem_toolbox/resources/icons/assign_by_name.png" width="24"> | **Smart Assign** : shader -> mesh du même nom, ou un shader par tuile UDIM | <img src="jerem_toolbox/resources/icons/ingest.png" width="24"> | **Ingest** : importer n'importe quel asset, propre |
 | <img src="jerem_toolbox/resources/icons/anti_tiling.png" width="24"> | **Anti-tiling & OSL** : casser la répétition des textures | <img src="jerem_toolbox/resources/icons/shader_library.png" width="24"> | **Shader Library** : tes shaders préférés, rangés, en un clic |
-| <img src="jerem_toolbox/resources/icons/roughness_gamma.png" width="24"> | **Roughness Gamma** · **Shader Split Preview** · **TX Converter** | | |
+| <img src="jerem_toolbox/resources/icons/roughness_gamma.png" width="24"> | **Roughness Gamma** · **Shader Split Preview** · **TX Converter** | <img src="jerem_toolbox/resources/icons/crash_test.png" width="24"> | **Crash Test** : scène de test pleine de pièges |
+
+| | Modeling & UV | | |
+|---|---|---|---|
+| <img src="jerem_toolbox/resources/icons/uv_tools.png" width="24"> | **UV Straighten** : îles redressées, rangées, damier, transfert | <img src="jerem_toolbox/resources/icons/ngon_fixer.png" width="24"> | **NGon Fixer** : n-gons -> quads, un clic |
+| <img src="jerem_toolbox/resources/icons/grid_fill.png" width="24"> | **Grid Fill** : boucher un trou en quads, aperçu en direct | | |
 
 ➡️ **Fiche complète de chaque outil : [docs/TOOLS.md](docs/TOOLS.md)** (même texte que le bouton **?** dans Maya).
 
@@ -67,6 +75,7 @@ haut de la toolbox. Détails et installation studio : [docs/INSTALL.md](docs/INS
 | [docs/INSTALL.md](docs/INSTALL.md) | Installation perso, studio, dépannage |
 | [docs/CONVENTIONS.md](docs/CONVENTIONS.md) | Conventions de noms, versionnement, ajouter un outil |
 | [docs/INVENTAIRE.md](docs/INVENTAIRE.md) | D'où vient chaque outil : script d'origine -> outil actuel, ou pourquoi il a été écarté |
+| [docs/TESTS.md](docs/TESTS.md) | **Scénarios de test rapides** sur la scène Crash Test |
 | [docs/RECETTES.md](docs/RECETTES.md) | **Workflows complets** : asset externe, kit FBX, scène reçue, set dress, pluie, rendu, livraison |
 | [docs/OSL.md](docs/OSL.md) | Analyse des shaders OSL : lesquels valent le coup |
 | [docs/AMELIORATIONS.md](docs/AMELIORATIONS.md) | Améliorations par itération (UI/UX, outils, code, installation, doc), risques repérés, backlog |

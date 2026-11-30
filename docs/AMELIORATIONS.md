@@ -29,6 +29,67 @@ Il complète les autres fichiers sans les répéter :
 
 ---
 
+## Itération 0.5.0 - 2026-11-30 : Modeling & UV, UDIM, réglages JSON, tests
+
+### Corrélation avec l'existant (décidé avant d'écrire)
+
+| Demande | Upgrade ou nouveau ? | Décision |
+|---|---|---|
+| Straight UVs (redresser, ranger, damier, transfert) | Nouveau (aucun outil UV) | **UV Straighten**, déplacé dans une nouvelle catégorie Modeling & UV |
+| NGon Fixer | Nouveau, mais **recoupe Scene Doctor** | Outil Modeling + contrôle « N-gons » dans Scene Doctor qui y renvoie |
+| UDIM Texture Assigner | **Upgrade** d'Assign by Mesh Name (même geste : assigner automatiquement) | Renommé **Smart Assign**, 2e onglet « Par tuile UDIM ». L'onglet d'origine est intact |
+| Grid Fill | Nouveau | Outil Modeling, briques partagées avec NGon Fixer (`tools/modeling/topo.py`) |
+| JSON import / export | Transversal | `core/settings_io.py` : tous les réglages + presets nommés par outil (Wetness en premier) |
+| 2e icône d'étagère | Oui : 3 outils modeling, utilisés à part du set dress | Bouton « JTB Modeling » : la toolbox ouverte sur Modeling & UV |
+
+### Améliorations faites
+
+| Domaine | Amélioration | Statut |
+|---|---|---|
+| OUT | **UV Straighten** : STRAIGHT UVs (H/V), Rectify Selected, Rotate 90/180, Arrange, Sort, damier 8 motifs + perso + répétition, transfert d'UV multiple | ✅ 🧪 |
+| OUT | **NGon Fixer** : trouver / convertir, compteurs, courbure suivie, motif tournable, un seul Ctrl+Z | ✅ 🧪 |
+| OUT | **Grid Fill** : Auto / Quad / Triangle, Segments, Offset, Relax, rotation, aperçu en direct, Valider = merge | ✅ 🧪 |
+| OUT | **Smart Assign UDIM** : un aiStandardSurface par tuile, faces assignées par centre UV, colorspaces OCIO, normal via aiNormalMap, Reset vers les shaders d'avant | ✅ 🧪 |
+| OUT | Scene Doctor : contrôle « N-gons » | ✅ 🧪 |
+| OUT | **Crash Test** : scène neuve pleine de problèmes volontaires (7 groupes de test) | ✅ 🧪 |
+| OUT | P2 livrés : suffixes éditables (Texture Manager), vignette Arnold sphère (Shader Library), revue matériau <-> textures + export .ma/vignette (Ingest) | ✅ 🧪 |
+| UI | Copier ⇄ / Coller ⇄ (Maya Clipboard) dans la barre d'actions, mode **Présentation** dans la barre VUE | ✅ 🧪 |
+| UI | Nouveaux widgets communs : `big_button` (un seul bouton principal en dégradé par fenêtre), `stat_box` (compteurs) | ✅ |
+| UI | Presets Wetness : Bruine, Averse, Après la pluie + Sauver / Supprimer les siens | ✅ 🧪 |
+| UI | Icônes : NGon Fixer, Grid Fill, Crash Test, catégorie Modeling, étagère Modeling, réglages. GIF : NGon Fixer, Grid Fill, UV | ✅ |
+| CODE | `tools/modeling/topo.py` partagé ; `core/thumbnail.py` ; `core/settings_io.py` ; `tools/shading/udim_assign.py` | ✅ |
+| CODE | `check.py` : tests purs topologie (convexité, rayons, centre courbe), segments auto, tuiles UDIM, types de maps, réglages JSON | ✅ |
+| INST | 2e bouton d'étagère créé par le même glisser-déposer | ✅ 🧪 |
+| INST | Commit intermédiaire poussé en cours d'itération (sauvegarde en cas de coupure) + note de reprise dans le JOURNAL | ✅ |
+| DOC | `docs/TESTS.md` : scénarios rapides par outil sur la scène Crash Test ; checklist « Test de la toolbox » | ✅ |
+
+### Passe UI / UX (captures `dev/ui_preview.py`) : critique et corrections
+
+| Constat | Correction |
+|---|---|
+| Grid Fill avait **deux** gros boutons dégradés (AUTO FILL et VALIDER) : on ne sait plus lequel est l'action principale | AUTO FILL reste le bouton principal ; VALIDER devient un bouton vert secondaire avec ✔ |
+| Rotation de Grid Fill = compteur 0/1, alors que c'est un oui / non | Case « Tourner le motif d'un cran », comme dans NGon Fixer (même mot, même geste) |
+| UDIM : risque de nommer les shaders au hasard | Nom deviné depuis les textures (Rock_...), modifiable |
+| NGon Fixer : l'artiste ne sait pas sur quoi il agit | Ligne vivante « 3 objet(s) mesh sélectionné(s) » rafraîchie toute seule |
+| Smart Assign : la ligne de statut du bas montre le résultat de l'onglet « Par nom » même sur l'onglet UDIM | Accepté pour l'instant (le statut affiche toujours le dernier clic). P3 : statut par onglet |
+| Barre d'actions : 11 boutons + Plus, limite atteinte à 600 px | Plus de bouton ajouté dans la barre ; les nouveautés vont dans Plus ou dans les catégories |
+
+### Problèmes potentiels repérés
+
+| Domaine | Risque | Problème possible | Prévention / parade |
+|---|---|---|---|
+| OUT | 🔴 | Aperçu en direct de Grid Fill = annuler puis refaire : pourrait annuler un geste de l'artiste | On n'annule que si la dernière entrée d'undo est NOTRE bloc nommé `jtbGridFill`, sinon l'aperçu s'arrête et le dit |
+| OUT | 🟠 | NGon Fixer sur un n-gon non plan ou dégénéré : quads tordus | Concave -> triangulation + Quadrangulate ; boucle protégée (arrêt si aucun progrès) ; un seul Ctrl+Z |
+| OUT | 🟠 | Grid Fill : l'index de la face créée par Fill Hole est supposé être le dernier | Vérifié (face count avant / après) ; erreur claire si aucune face n'a été créée |
+| OUT | 🟠 | UDIM : face à cheval sur deux tuiles | Tuile du **centre** UV de la face ; signalé dans la fiche |
+| OUT | 🟠 | UDIM : une tuile utilisée sans texture | Laissée telle quelle et listée dans le message |
+| OUT | 🟢 | Presets Wetness d'un collègue avec des clés inconnues | Clés inconnues ignorées, clés absentes = valeur actuelle |
+| CODE | 🟠 | Import de réglages JSON d'une autre version | Fichier signé (`format`), refusé sinon ; fusion par défaut (rien n'est effacé) |
+| CODE | 🟠 | `polyCloseBorder` / `polyExtrudeFacet` : options qui diffèrent selon la version de Maya | 🧪 à tester en 2022 et 2025 ; fallback à prévoir si un flag manque |
+| INST | 🟢 | Le bouton « JTB Modeling » doublé si on réinstalle | L'installeur supprime les boutons de même nom avant de les recréer |
+
+---
+
 ## Itération 0.4.0 - 2026-11-30 : bibliothèque de shaders
 
 ### Améliorations faites
@@ -229,24 +290,28 @@ Repris et réordonné à chaque itération. Un point fait passe dans l'itératio
 | Prio | Amélioration |
 |---|---|
 | P1 | Retours du premier test Maya (tous les outils marqués 🧪) |
-| P2 | Ingest : tableau de correspondance matériau <-> textures modifiable avant conversion |
 | P2 | Ingest : choix du modèle quand le zip en contient plusieurs ; ingest par lot (un dossier = N assets) |
-| P2 | Ingest : export automatique en .ma + vignette (enchaîne Export par Asset / Thumb Cam) |
-| P2 | Shader Library : vignette par rendu Arnold d'une sphère (plutôt que capture viewport) |
 | P2 | Shader Library : « Remplacer le shader de la sélection » (swap en gardant les assignations) |
 | P3 | Shader Library : option « retirer les AOV du SG » à l'import |
 | P2 | Anti-tiling : rotation par quarts de tour (briques, planches) |
-| P2 | Texture Manager : table de suffixes éditable (`_D`, `_N`, `_R`...) |
 | P3 | Empreinte d'instance avec hash des UV |
 | P3 | Place Decals / Cables (ancienne toolbox) si le besoin revient |
+| P1 | Entonnoir des anciens scripts : liste finale quand Jérémie a tout envoyé (voir JOURNAL) |
+| P2 | Calques lighting / set dress dans une barre au-dessus du time slider (propositions faites, en attente de choix) |
+| P2 | Grid Fill : remplir plusieurs trous d'un coup (une arête par trou) |
+| P2 | NGon Fixer : aperçu avant conversion (faces colorées) |
+| P2 | Smart Assign UDIM : option « un seul shader UDIM <UDIM> » en plus d'un shader par tuile |
+| P3 | Presets JSON pour Anti-tiling, Light Scatter, Thumb Cam (même système que Wetness) |
 
 ### Idées de micro-gains (règle « gagner du temps »)
 | Prio | Idée |
 |---|---|
 | P2 | Sélection : « même matériau », « même taille », « tout ce qui est caché » depuis la barre |
 | P2 | Bouton « Rendu de la région sélectionnée » (Arnold RV cadré sur la sélection) |
-| P2 | « Envoyer à la scène voisine » : Maya Clipboard en un clic depuis la barre d'actions |
-| P3 | Mode présentation : cacher grille, HUD, manipulateurs en un clic |
+| P2 | Scene Doctor -> « Ouvrir NGon Fixer sur ces objets » directement depuis la ligne N-gons |
+| P2 | Grid Fill : touche + / - sur la fenêtre pour Segments sans viser le champ |
+| P2 | Smart Assign UDIM : glisser-déposer le dossier de textures sur la fenêtre |
+| P3 | UV Straighten : damier appliqué automatiquement à l'ouverture si l'option est cochée |
 | P3 | Historique des dossiers de textures / d'ingest récents |
 
 ### Scripts / code
@@ -256,7 +321,7 @@ Repris et réordonné à chaque itération. Un point fait passe dans l'itératio
 | P2 | Outils intégrés : helpers dupliqués -> `core/` |
 | P2 | Thumb Cam : fusion des patchs v1.5 dans le code |
 | P2 | Recharger ferme aussi les fenêtres `cmds` des outils intégrés |
-| P3 | Tests automatiques dans `mayapy` sur une scène de test versionnée |
+| P2 | Tests automatiques dans `mayapy` sur la scène Crash Test (build + chaque outil en mode script) |
 
 ### Installation & pipeline
 | Prio | Amélioration |

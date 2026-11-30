@@ -278,11 +278,62 @@ def uv_tools():
     save("uv_tools", frames)
 
 
+def ngon_fixer():
+    n, cx, cy, r = 8, W / 2, 102, 62
+    pts = [(cx + r * math.cos(2 * math.pi * k / n + math.pi / 8),
+            cy + r * math.sin(2 * math.pi * k / n + math.pi / 8)) for k in range(n)]
+    frames = []
+    for f in range(36):
+        t = ease((f - 8) / 14.0)
+        im, d = frame()
+        title(d, u"NGon Fixer : 1 n-gon -> 4 quads")
+        fill = (int(150 + (40 - 150) * t), int(60 + (70 - 60) * t), int(60 + (150 - 60) * t))
+        d.polygon(pts, fill=fill, outline=(220, 220, 220))
+        for k in range(n):
+            a = pts[k]
+            mid = (cx + (a[0] - cx) * (1 - t * 0), cy + (a[1] - cy))
+            if k % 2 == 0 and t > 0:
+                end = (cx + (a[0] - cx) * t, cy + (a[1] - cy) * t)
+                d.line([end, (cx, cy)] if t < 1 else [mid, (cx, cy)], fill=(140, 170, 255), width=2)
+        if t > 0:
+            d.ellipse([cx - 3, cy - 3, cx + 3, cy + 3], fill=(255, 220, 90))
+        lab = u"n-gon (8 côtés)" if t < 0.5 else u"4 quads, 1 Ctrl+Z"
+        d.text((10, H - 20), lab, fill=RED if t < 0.5 else GREEN, font=F)
+        frames.append(im)
+    save("ngon_fixer", frames)
+
+
+def grid_fill():
+    cx, cy, r = W / 2, 96, 56
+    frames = []
+    for f in range(40):
+        t = ease((f - 6) / 18.0)
+        im, d = frame()
+        title(d, u"Grid Fill : boucher un trou en quads")
+        d.rectangle([cx - r - 30, cy - r - 8, cx + r + 30, cy + r + 8], fill=PANEL)
+        d.ellipse([cx - r, cy - r, cx + r, cy + r], fill=BG, outline=(110, 255, 120), width=3)
+        if t > 0:
+            inner = Image.new("L", (W, H), 0)
+            ImageDraw.Draw(inner).ellipse([cx - r, cy - r, cx + r, cy + r], fill=255)
+            grid = Image.new("RGB", (W, H), (40, 70, 150))
+            gd = ImageDraw.Draw(grid)
+            step = 22
+            for k in range(-4, 5):
+                gd.line([(cx + k * step, cy - r), (cx + k * step, cy + r)], fill=(140, 170, 255), width=1)
+                gd.line([(cx - r, cy + k * step), (cx + r, cy + k * step)], fill=(140, 170, 255), width=1)
+            mask = inner.point(lambda v: int(v * t))
+            im.paste(grid, (0, 0), mask)
+            d.ellipse([cx - r, cy - r, cx + r, cy + r], outline=(110, 255, 120), width=3)
+        d.text((10, H - 20), u"Segments / Rotation / Offset / Relax en direct", fill=DIM, font=FS)
+        frames.append(im)
+    save("grid_fill", frames)
+
+
 def main():
     if not os.path.isdir(OUT):
         os.makedirs(OUT)
     for fn in (scene_doctor, renamer, transform_tools, wetness, texture_manager,
-               light_scatter, assign_by_name, uv_tools):
+               light_scatter, assign_by_name, uv_tools, ngon_fixer, grid_fill):
         fn()
 
 

@@ -3,17 +3,44 @@
 Format : [version] - date. Sections : Ajouté / Modifié / Corrigé / Retiré.
 Versionnement : voir docs/CONVENTIONS.md.
 
-## [0.5.0] - en cours (commit intermédiaire, pas encore une release)
+## [0.5.0] - 2026-11-30
+
+Rien de cette version n'a encore tourné dans Maya : tout est 🧪 (scénarios : docs/TESTS.md).
 
 ### Ajouté
-- Catégorie **Modeling & UV** et 2e bouton d'étagère « JTB Modeling ».
-- **UV Straighten** (déplacé dans Modeling), **NGon Fixer**, **Grid Fill** (🧪, non testés dans Maya).
-- **Smart Assign** : Assign by Mesh Name + onglet « Par tuile UDIM » (un shader par tuile).
-- **Crash Test** : scène de test pleine de problèmes volontaires.
+- Catégorie **Modeling & UV** et 2e bouton d'étagère « JTB Modeling » (la toolbox ouverte
+  directement sur cette catégorie ; `jerem_toolbox.show(category="modeling")`).
+- **UV Straighten** : STRAIGHT UVs horizontal / vertical (grand côté de chaque île détecté),
+  Rectify Selected, Rotate 90 / 180, Arrange (Unfold3D, sinon layout natif), Sort, damier UV
+  (8 motifs générés + texture perso + répétition, shaders d'origine remis à l'identique),
+  transfert d'UV vers plusieurs cibles. Code original.
+- **NGon Fixer** : trouver / convertir les faces de 5 côtés et plus, compteurs, centre posé sur
+  la courbure, motif tournable, formes creuses triangulées puis regroupées. Un seul Ctrl+Z.
+- **Grid Fill** : boucher un trou en quads (Auto / Quad / Triangle), Segments, Offset, Relax,
+  rotation, aperçu en direct, Valider = fusion des sommets du bord.
+- **Smart Assign**, onglet « Par tuile UDIM » : un aiStandardSurface par tuile, assigné aux
+  faces de la tuile, colorspaces lus dans l'OCIO, normal via aiNormalMap, Reset.
+- **Crash Test** : scène neuve pleine de problèmes volontaires + `docs/TESTS.md` (scénarios
+  rapides) + checklist « Test de la toolbox ».
 - Scene Doctor : contrôle « N-gons ».
-- Réglages en JSON (Plus > Exporter / Importer mes réglages), presets Wetness (fournis + perso).
-- P2 : table de suffixes éditable, vignette Arnold sphère, revue matériau <-> textures et export
-  .ma + vignette dans Ingest, Copier / Coller ⇄ dans la barre, mode Présentation.
+- **Réglages en JSON** : Plus > Exporter / Importer mes réglages ; presets Wetness (Bruine,
+  Averse, Après la pluie + les tiens, dans un JSON partageable).
+- Texture Manager : **table de suffixes éditable** (`_D`, `_N`, `_R`...), utilisée partout où
+  le rôle d'une texture est deviné.
+- Shader Library : **vignette par rendu Arnold** d'une sphère (repli : capture viewport).
+- Ingest : **tableau matériau <-> textures modifiable** avant conversion ; **export .ma +
+  vignette** automatique.
+- Barre d'actions : **Copier ⇄ / Coller ⇄** (Maya Clipboard en un clic). Barre VUE :
+  **mode Présentation** (grille, HUD, manipulateurs cachés puis remis à l'identique).
+- Icônes : NGon Fixer, Grid Fill, Crash Test, Modeling, étagère Modeling, réglages, UV,
+  copier / coller, présentation. GIF : UV Straighten, NGon Fixer, Grid Fill.
+
+### Modifié
+- **Assign by Mesh Name devient Smart Assign** (même outil, même onglet d'origine, + UDIM).
+- UV Straighten passe de Shading à Modeling & UV (`tools/modeling/`).
+- Widgets communs : `big_button` (un seul bouton principal par fenêtre) et `stat_box`.
+- `check.py` : tests purs topologie, tuiles UDIM, types de maps, réglages JSON ; captures UI
+  de la catégorie Modeling et des onglets.
 
 ## [0.4.0] - 2026-11-30
 

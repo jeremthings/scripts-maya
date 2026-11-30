@@ -15,6 +15,12 @@ Cible : **Maya 2022, Python 3.7, PySide2** (compatible PySide6). Dépôt **publi
 5. `python dev/gen_docs.py`, puis **`python dev/check.py` doit afficher OK** avant le commit
    (il construit aussi toutes les fenêtres Qt : installer PySide6 hors Maya).
 
+## Mémoire entre sessions
+- **Au début de chaque session**, relire la section « EN ATTENTE » en haut de `JOURNAL.md`
+  (idées en attente de validation, entonnoir des anciens scripts) et la mettre à jour.
+- Pendant une longue itération : **commit intermédiaire poussé** dès que `dev/check.py` est OK,
+  pour ne rien perdre si la session est coupée.
+
 ## Philosophie : faire gagner du temps
 Le but de la toolbox est de faire gagner du temps à l'artiste à chaque instant. À chaque
 itération, proposer aussi des **micro-gains** (un clic qui en évite cinq, un menu en moins,

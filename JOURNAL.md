@@ -8,28 +8,19 @@ Format : une entrée par session, la plus récente en haut.
 
 ---
 
-## EN COURS - v0.5.0 (note de reprise, à relire après une coupure)
+## EN ATTENTE (à relire en premier après une coupure)
 
-> Cette section sert de sauvegarde de mémoire : si la session est coupée ou compactée,
-> repartir d'ici. Elle sera remplacée par l'entrée définitive de la 0.5.0.
-
-**Fait (dans le dépôt)** : P2 (suffixes éditables Texture Manager, vignette Arnold sphère
-`core/thumbnail.py`, revue matériau <-> textures et export .ma + vignette dans Ingest,
-Copier/Coller ⇄ dans la barre, mode Présentation) ; UV Straighten (`tools/modeling/uv_tools.py`,
-damiers `resources/uv_checkers/`) ; `tools/modeling/topo.py` + NGon Fixer + Grid Fill ;
-Smart Assign = Assign by Mesh Name + onglet UDIM (`tools/shading/udim_assign.py`) ;
-scène Crash Test (`tools/pipeline/crash_test.py`) ; `big_button` / `stat_box` dans widgets.
-
-**Reste à faire** : catégorie `modeling` dans le registre (uv_tools, ngon_fixer, grid_fill)
-+ crash_test + renommage Smart Assign ; check N-gons dans Scene Doctor ; 2e icône d'étagère
-(`show(category="modeling")`) ; JSON : export/import des préférences + presets Wetness ;
-icônes + GIF ; passe UI/UX critiquée ; tests check.py (topo, udim) ; docs/TESTS.md +
-checklist 05 ; CHANGELOG / AMÉLIORATIONS / VERSION 0.5.0 ; gen_docs, check OK, push, zip.
+> Mémoire de travail qui survit aux coupures de session. Mise à jour à chaque itération.
 
 **Idée en réflexion (Jérémie, ne rien coder avant validation)** : système de calques
 (layering) pour lighting / set dress dans une barre au-dessus du time slider, sur le modèle
-visuel d'un « Per-Object Undo History » (timeline de crans). Propositions faites en chat ;
-attendre son choix.
+visuel d'un « Per-Object Undo History » (timeline de crans). Propositions faites en chat,
+attendre son choix. Barre = `workspaceControl` docké au TimeSlider. Pistes :
+1. **États** (snapshots lights / visibilité) en crans, clic = rappel, maintien = A/B ;
+2. **Puces de groupes** (Key / Fill / Rim, Props / Végétation) : afficher, solo, molette = intensité ;
+3. **Variantes de set dress** A / B / C ; 4. **Contextes de travail** (visibilité + caméra + sélection) ;
+5. **Historique par objet** (nos propres snapshots, pas l'undo Maya) ; 6. **Render layers** en puces.
+Stockage dans un noeud network de la scène + export JSON. Recommandé pour commencer : 1 + 2.
 
 **Entonnoir des anciens scripts (en attente de la fin de l'envoi de Jérémie, ne rien coder
 avant)** :
@@ -41,6 +32,56 @@ avant)** :
   fusion de tous les namespaces + suppression des objets cachés (nb_cleanup).
 - 🧪 Labo (dossier `labo/` proposé) : tension.osl, nb_camOverscan (Maya Clipboard déjà intégré).
 - ❌ écartés (déjà couverts) : vertex_move, jj_bottomPivot, jj_unparent.
+
+---
+
+## 2026-11-30 (suite 6) - v0.5.0 : Modeling & UV, UDIM, réglages JSON, tests
+
+### Demandes
+- Scénarios de test rapides pour éprouver la toolbox.
+- Les P2 : suffixes éditables, vignette Arnold sphère, revue et export dans Ingest,
+  « envoyer à la scène voisine », mode présentation.
+- Une interface UV inspirée de « Straight UVs Maya » (fonctions seulement, code original).
+- NGon Fixer, UDIM Texture Assigner, Grid Fill : « tout doit être corrélé, questionne si
+  c'est une upgrade ; si oui on ajoute sans détruire ».
+- JSON partout où c'est utile ; plusieurs icônes ; un 2e bouton d'étagère si ça allège.
+
+### Décisions
+- **Corrélation** (détail dans `docs/AMELIORATIONS.md`) : UDIM Texture Assigner = upgrade
+  d'Assign by Mesh Name -> **Smart Assign** avec 2 onglets, l'onglet d'origine est intact.
+  NGon Fixer = nouvel outil, mais Scene Doctor gagne le contrôle « N-gons » qui y renvoie.
+  Grid Fill = nouvel outil ; NGon Fixer et Grid Fill partagent `tools/modeling/topo.py`.
+- **Nouvelle catégorie Modeling & UV** plutôt que de charger Shading : UV Straighten y migre.
+  Le 2e bouton d'étagère ouvre la toolbox directement dessus (`show(category="modeling")`).
+- **Grid Fill, aperçu en direct** : chaque réglage annule puis refait le remplissage. Garde-fou :
+  on n'annule que si la dernière entrée d'undo est notre bloc nommé `jtbGridFill`. Sinon,
+  l'aperçu s'arrête et le dit, plutôt que d'annuler un geste de l'artiste.
+- **NGon Fixer** : un n-gon convexe reçoit un sommet central posé sur la courbure (formule de
+  la flèche d'une calotte, d'après les normales du bord), puis un rayon sur deux est supprimé
+  (jamais deux voisins : n impair = un triangle). Un n-gon concave est triangulé puis
+  regroupé (Quadrangulate de Maya).
+- **UDIM** : la tuile d'une face = la tuile du centre de ses UV. Chaque tuile est lue telle
+  quelle (wrap actif), sans place2d décalé.
+- **JSON** : un seul format signé (`jerem_toolbox_settings`) pour tous les réglages ; les
+  presets d'outil vivent dans `Documents/maya/jerem_toolbox/presets/<outil>.json`.
+- **Sauvegarde en cours d'itération** : à la question « tu fais des backups du journal ? »,
+  la réponse honnête était « pas assez » (rien n'était poussé depuis la 0.4). Désormais :
+  note de reprise en haut de ce journal + commit intermédiaire poussé dès que `check.py` est vert.
+
+### Testé (hors Maya)
+- `dev/check.py` OK : imports, registre, tests purs (topologie : convexité, rayons à supprimer
+  pour n = 5 à 16, centre plat / bombé ; segments auto ; tuiles UDIM ; types de maps ; scan
+  UDIM qui préfère la source au .tx ; réglages JSON pack / unpack / refus d'un JSON étranger),
+  scan des chemins studio, construction de toutes les fenêtres Qt (PySide6 offscreen).
+- Captures `dev/ui_preview.py` : fenêtre principale sur Modeling, NGon Fixer, Grid Fill, Smart
+  Assign (2 onglets), UV Straighten, Wetness. Critique et corrections dans AMÉLIORATIONS.
+
+### Pas testé (🧪 : à faire dans Maya 2022 avec docs/TESTS.md)
+- Tout ce qui touche la géométrie et Arnold : UV Straighten, NGon Fixer, Grid Fill, Smart Assign
+  UDIM, Crash Test, vignette Arnold (kick), export d'Ingest, bouton d'étagère Modeling.
+- Points précis à surveiller : flags de `polyCloseBorder` / `polyExtrudeFacet` selon la version,
+  sens de rotation de `polyEditUV` (vérifié par le code, à confirmer), indices des faces de la
+  sphère trouée du Crash Test.
 
 ---
 

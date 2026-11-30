@@ -37,6 +37,8 @@ def main():
     grab(w, "main_window", (600, 760))
     w.sidebar.setCurrentRow(3)
     grab(w, "main_window_shading", (600, 760))
+    w.select_category("modeling")
+    grab(w, "main_window_modeling", (600, 760))
     w.search.setText("colorspace")
     grab(w, "main_window_search", (600, 760))
     w.search.setText("")
@@ -58,6 +60,10 @@ def main():
         dlg = getattr(mod, t.entry)()
         if dlg is not None:
             grab(dlg, "tool_" + tid)
+            tabs = dlg.findChildren(QtWidgets.QTabWidget)
+            for i in range(1, tabs[0].count() if tabs else 0):
+                tabs[0].setCurrentIndex(i)
+                grab(dlg, "tool_%s_tab%d" % (tid, i))
 
 
 if __name__ == "__main__":
