@@ -928,32 +928,76 @@ def delete_mask_if_unused():
 
 
 # =========================================================================== apercu du masque
+PREVIEW_PLUGS = ("surfaceShader", "aiSurfaceShader")   # Arnold lit aiSurfaceShader en priorité
+
+
+def preview_sgs():
+    """Shading groups à basculer en aperçu : ceux des shaders mouillés (même via un mix /
+    aiSurfaceShader), ceux de la sélection, et ceux déjà en aperçu."""
+    sgs = set(sg for sg in cmds.ls(type="shadingEngine") or []
+              if cmds.attributeQuery(PREVIEW_ORIG, node=sg, exists=True))
+    for sh in wet_shaders():
+        sgs.update(cmds.listHistory(sh, future=True, type="shadingEngine") or [])
+    shapes = cmds.ls(selection=True, dagObjects=True, shapes=True, noIntermediate=True, long=True) or []
+    if shapes:
+        sgs.update(cmds.listConnections(shapes, type="shadingEngine") or [])
+    return sorted(sg for sg in sgs if sg not in ("initialParticleSE",))
+
+
+def _preview_store(sg):
+    """Mémorise les branchements d'origine du SG (JSON {plug: source})."""
+    if cmds.attributeQuery(PREVIEW_ORIG, node=sg, exists=True):
+        return
+    data = {}
+    for a in PREVIEW_PLUGS:
+        if cmds.attributeQuery(a, node=sg, exists=True):
+            data[a] = _source(sg + "." + a) or ""
+    cmds.addAttr(sg, longName=PREVIEW_ORIG, dataType="string")
+    cmds.setAttr(sg + "." + PREVIEW_ORIG, json.dumps(data), type="string")
+
+
+def _preview_restore(sg):
+    raw = cmds.getAttr(sg + "." + PREVIEW_ORIG) or ""
+    try:
+        data = json.loads(raw)
+    except ValueError:
+        data = {"surfaceShader": raw}                    # apercu d'une version < 0.12.2
+    for a, src in data.items():
+        if not cmds.attributeQuery(a, node=sg, exists=True):
+            continue
+        if src and cmds.objExists(src.split(".")[0]):
+            cmds.connectAttr(src, sg + "." + a, force=True)
+        else:
+            for cur in cmds.listConnections(sg + "." + a, source=True, destination=False, plugs=True) or []:
+                cmds.disconnectAttr(cur, sg + "." + a)
+    cmds.deleteAttr(sg + "." + PREVIEW_ORIG)
+
+
 def preview_mask(component="final"):
     """Affiche une etape du masque au rendu (IPR) a la place des shaders mouilles.
 
     component : 'final', 'blotches', 'puddles', 'leaks' ; None = retour aux shaders.
+    Retourne le nombre de shading groups basculés (0 = rien à montrer, message expliqué).
     """
-    sgs = set()
-    for sh in wet_shaders():
-        sgs.update(cmds.listConnections(sh + ".outColor", type="shadingEngine") or [])
-    sgs.update(sg for sg in cmds.ls(type="shadingEngine") or []
-               if cmds.attributeQuery(PREVIEW_ORIG, node=sg, exists=True))
     flat = PREFIX + "preview"
     with undo_chunk("wetPreview"), keep_selection():
         if component is None:
-            for sg in sgs:
+            n = 0
+            for sg in cmds.ls(type="shadingEngine") or []:
                 if cmds.attributeQuery(PREVIEW_ORIG, node=sg, exists=True):
-                    orig = cmds.getAttr(sg + "." + PREVIEW_ORIG)
-                    if orig and cmds.objExists(orig.split(".")[0]):
-                        cmds.connectAttr(orig, sg + ".surfaceShader", force=True)
-                    cmds.deleteAttr(sg + "." + PREVIEW_ORIG)
+                    _preview_restore(sg)
+                    n += 1
             if cmds.objExists(flat):
                 cmds.delete(flat)
-            return 0
+            return n
         refresh_leak_sources()
         plug = component_plugs().get(component)
         if not plug or not cmds.objExists(plug.split(".")[0]):
             warn(u"Cette étape du masque n'existe pas encore (mouille d'abord un asset).", TOOL)
+            return 0
+        sgs = preview_sgs()
+        if not sgs:
+            warn(u"Aucun shading group trouvé : mouille un asset, ou sélectionne-le avant l'aperçu.", TOOL)
             return 0
         if not cmds.objExists(flat):
             flat = cmds.shadingNode("aiFlat", asShader=True, name=flat)
@@ -961,11 +1005,12 @@ def preview_mask(component="final"):
         for ch in "RGB":
             cmds.connectAttr(plug, "%s.color%s" % (flat, ch), force=True)
         for sg in sgs:
-            if not cmds.attributeQuery(PREVIEW_ORIG, node=sg, exists=True):
-                cmds.addAttr(sg, longName=PREVIEW_ORIG, dataType="string")
-                cmds.setAttr(sg + "." + PREVIEW_ORIG, _source(sg + ".surfaceShader") or "",
-                             type="string")
+            _preview_store(sg)
             cmds.connectAttr(flat + ".outColor", sg + ".surfaceShader", force=True)
+            if cmds.attributeQuery("aiSurfaceShader", node=sg, exists=True) and _source(sg + ".aiSurfaceShader"):
+                cmds.connectAttr(flat + ".outColor", sg + ".aiSurfaceShader", force=True)
+        info(u"Aperçu '%s' (%s) sur %d shading group(s) : %s" % (component, plug, len(sgs),
+                                                                 ", ".join(sgs[:6])), TOOL)
     return len(sgs)
 
 
@@ -1458,11 +1503,15 @@ def show():
 
         def _preview(self, comp):
             n = preview_mask(comp)
-            if comp:
-                self.status(u"Aperçu '%s' sur %d shading group(s). Lance l'IPR Arnold. "
-                            u"[Retour shaders] pour revenir." % (comp, n), "warn")
+            if comp and not n:
+                self.status(u"Rien à montrer : mouille un asset, ou sélectionne-le, puis réessaie "
+                            u"(détail dans le Script Editor).", "error")
+            elif comp:
+                self.status(u"Aperçu '%s' sur %d shading group(s). Lance l'IPR Arnold "
+                            u"(s'il ne bouge pas : Refresh dans l'IPR). [Retour aux shaders] pour revenir."
+                            % (comp, n), "warn")
             else:
-                self.status(u"Shaders d'origine rebranchés.", "ok")
+                self.status(u"Shaders d'origine rebranchés (%d)." % n, "ok")
 
         def _resource(self):
             if cmds.ls(selection=True, type="transform"):

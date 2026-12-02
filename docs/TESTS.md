@@ -235,6 +235,7 @@ si possible, une capture. Un outil qui passe tous ses scénarios peut perdre son
 | 16.2 | Calques > + Texture, choisis une image, bouge Échelle et Opacité pendant l'IPR | Le rendu suit, la sélection reste | Aucune fatal error |
 | 16.3 | Clique les boutons de valeur conseillée | La valeur s'applique | Un Ctrl+Z par clic |
 | 16.4 | Ajoute / retire / réordonne un calque pendant l'IPR | Le masque se reconstruit | Si crash : le noter (conseil : pause IPR) |
+| 16.6 | Sélectionne l'asset mouillé, [Final] puis [Taches] puis [Retour aux shaders] | Le masque en noir et blanc, puis les shaders d'origine | Si rien : lire la barre d'état et le Script Editor |
 | 16.5 | Coche « Réglages avancés » | Les autres réglages apparaissent | - |
 
 ## Après les tests

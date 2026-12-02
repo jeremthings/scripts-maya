@@ -11,10 +11,10 @@ Format : une entrée par session, la plus récente en haut.
 ## EN ATTENTE (à relire en premier après une coupure)
 
 > Mémoire de travail qui survit aux coupures de session. Mise à jour à chaque itération.
-> Dernière mise à jour : v0.12.1 (pluie stable et allégée), 2026-12-02.
+> Dernière mise à jour : v0.12.2 (aperçu du masque), 2026-12-02.
 
 ### État
-- Version **0.12.1** sur `main` (Jérémie crée les tags / releases ; la session ne peut pas pousser de tags).
+- Version **0.12.2** sur `main` (Jérémie crée les tags / releases ; la session ne peut pas pousser de tags).
 - **39 outils + 20 actions rapides + 9 bascules de vue**, barre SETS (Quick Sets), 9 catégories : Scène & Clean, Set Dress,
   Shading, Modeling & UV, Lighting, Pipeline, Labo 🧪 (+ Favoris, Récents).
 - **Rien n'a encore tourné dans Maya** : Jérémie commence ses tests (docs/TESTS.md, sections 1 à 13,
@@ -55,7 +55,8 @@ Format : une entrée par session, la plus récente en haut.
   maintien = A/B ; 2. Puces de groupes (afficher, solo, molette = intensité) ; 3. Variantes de set
   dress A / B / C ; 4. Contextes de travail ; 5. Historique par objet ; 6. Render layers en puces.
   Stockage : noeud network + JSON. Recommandé : 1 + 2.
-- **Pluie 0.12.1** : confirmer qu'il n'y a plus de fatal error en IPR et que la sélection reste.
+- **Pluie 0.12.1/0.12.2** : confirmer : plus de fatal error en IPR, sélection gardée, et l'aperçu du
+  masque visible (sinon : ce que dit la barre d'état / le Script Editor).
 
 ### Entonnoir des anciens scripts (VALIDÉ, docs/INVENTAIRE.md § 4)
 - Faits : Path Mapper (0.7), StandIn Tools (0.7), Brancher la sélection / Connect_textures (0.10,
@@ -73,6 +74,16 @@ Format : une entrée par session, la plus récente en haut.
 - P2 : tests automatiques dans mayapy sur la scène Crash Test.
 
 ---
+
+## 2026-12-02 - v0.12.2 : aperçu du masque
+
+- Retour : « j'arrive plus à voir le masque au rendu, tu as fait quoi dessus ? ».
+- Constat : en 0.12.1, `preview_mask` n'avait changé que par `keep_selection()` ; la recherche des SG
+  (`listConnections(shader.outColor, type=shadingEngine)`) ne voyait ni les SG branchés via un mix
+  ni `aiSurfaceShader` (qu'Arnold lit avant surfaceShader). Cause exacte non reproduite hors Maya.
+- Décision : aperçu robuste (SG via listHistory aval + sélection, aiSurfaceShader aussi), message
+  clair s'il n'y a rien, détail dans le Script Editor.
+- Testé : graphe simulé dans check.py. PAS testé dans Maya (🧪).
 
 ## 2026-12-02 - v0.12.1 : pluie stable et allégée
 

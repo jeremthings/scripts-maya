@@ -29,6 +29,25 @@ Il complète les autres fichiers sans les répéter :
 
 ---
 
+## Itération 0.12.2 - 2026-12-02 : aperçu du masque
+
+Retour de Jérémie : « j'arrive plus à voir le masque au rendu ».
+
+- **OUT** : `preview_sgs()` (shaders mouillés via `listHistory` vers l'aval, sélection, SG déjà en
+  aperçu) ; `aiSurfaceShader` basculé et restauré ; originaux en JSON (lit encore l'ancien format).
+- **UI** : message rouge si rien à montrer ; rappel « Refresh dans l'IPR ».
+- **CODE** : test sur un graphe Maya simulé dans check.py (2 SG, dont un en aiSurfaceShader ; retour
+  exact aux branchements d'origine).
+
+### Problèmes potentiels repérés
+| Risque | Prévention |
+|---|---|
+| Cause exacte non reproduite hors Maya | Le message du Script Editor dit quoi est basculé ; demander à Jérémie ce qu'il voit |
+| Sélection d'un objet non mouillé = il passe aussi en aperçu | Voulu (voir le masque partout) ; « Retour aux shaders » le restaure |
+| Brancher le SG pendant l'IPR = changement de structure | Une seule fois par clic ; tester avec la section 16 |
+
+---
+
 ## Itération 0.12.1 - 2026-12-02 : pluie stable et allégée
 
 Demande : « la rain me fait des fatal error… lighten le tool… limite-toi à 2-3 paramètres avec des

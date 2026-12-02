@@ -3,6 +3,17 @@
 Format : [version] - date. Sections : Ajouté / Modifié / Corrigé / Retiré.
 Versionnement : voir docs/CONVENTIONS.md.
 
+## [0.12.2] - 2026-12-02
+
+### Corrigé
+- **Pluie : « Voir le masque au rendu » plus robuste.**
+  - Trouve aussi les shading groups de la **sélection**, et ceux où le shader mouillé passe par un
+    mix ou par `aiSurfaceShader`.
+  - Bascule aussi `aiSurfaceShader`, qu'Arnold lit en priorité : avant, l'aperçu n'y changeait rien.
+  - Retour aux shaders : remet exactement les branchements d'origine des deux entrées.
+  - Si rien ne peut être montré, l'outil le dit en rouge au lieu d'afficher « 0 shading group ».
+    Le Script Editor liste les SG basculés et l'étape affichée.
+
 ## [0.12.1] - 2026-12-02
 
 ### Corrigé
