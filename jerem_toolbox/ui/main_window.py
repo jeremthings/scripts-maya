@@ -201,6 +201,86 @@ class ToolCard(QtWidgets.QFrame):
         super(ToolCard, self).mouseReleaseEvent(event)
 
 
+# =========================================================================== barre SETS
+from jerem_toolbox.tools.scene import quick_sets as _qs  # noqa: E402
+
+
+class SetsBar(_qs.SetsMixin, QtWidgets.QWidget):
+    """Barre « SETS » : pastilles des sélections mémorisées, toujours sous la main."""
+
+    def __init__(self, parent=None):
+        super(SetsBar, self).__init__(parent)
+        self.setObjectName("winBar")
+        self.setAttribute(QtCore.Qt.WA_StyledBackground, True)     # sinon fond clair (widget perso)
+        h = QtWidgets.QHBoxLayout(self)
+        h.setContentsMargins(10, 4, 10, 5)
+        h.setSpacing(5)
+        lb = QtWidgets.QLabel(u"SETS")
+        lb.setObjectName("winBarLabel")
+        lb.setToolTip(u"Sélections mémorisées : clic = sélectionner, Shift = ajouter, Ctrl = retirer")
+        h.addWidget(lb)
+        add = QtWidgets.QToolButton()
+        add.setText(u"+")
+        add.setToolTip(u"Nouveau set depuis la sélection (objets ou faces). Nom deviné, couleur auto.")
+        add.setCursor(QtCore.Qt.PointingHandCursor)
+        add.setStyleSheet("QToolButton{background:#2F6F60;border:1px solid #3E8C7A;border-radius:11px;"
+                          "color:white;font-weight:700;padding:2px 9px;}QToolButton:hover{background:#378270;}")
+        add.clicked.connect(lambda *_: self.create_set())
+        h.addWidget(add)
+        from jerem_toolbox.ui.widgets import FlowLayout
+        self.host = QtWidgets.QWidget()
+        self.host.setStyleSheet("background: transparent;")
+        self.row = FlowLayout(self.host, spacing=5)                # passe à la ligne, jamais de défilement
+        h.addWidget(self.host, 1)
+        self.msg = QtWidgets.QLabel(u"")
+        self.msg.setStyleSheet("color:%s;font-size:10px;" % style.C["safe"])
+        h.addWidget(self.msg)
+        more = QtWidgets.QToolButton()
+        more.setText(u"⋯")
+        more.setToolTip(u"Fenêtre Quick Sets : tous les sets en grand, recherche")
+        more.clicked.connect(lambda *_: launcher.run_tool("quick_sets"))
+        h.addWidget(more)
+        self._sig = None
+        self._clear_msg = QtCore.QTimer(self)
+        self._clear_msg.setSingleShot(True)
+        self._clear_msg.timeout.connect(lambda: self.msg.setText(u""))
+        self._timer = QtCore.QTimer(self)
+        self._timer.timeout.connect(self._poll)
+        self._timer.start(1500)
+        self.refresh()
+
+    def flash(self, text):
+        """Retour visuel immédiat dans la barre (et le viewport garde la sélection en surbrillance)."""
+        self.msg.setText(u"✔ " + text)
+        self._clear_msg.start(2500)
+
+    def _poll(self):
+        try:
+            sig = [(d["name"], d["count"], d["color"]) for d in _qs.list_sets()]
+        except Exception:
+            return
+        if sig != self._sig:
+            self.refresh()
+
+    def refresh(self):
+        while self.row.count():
+            it = self.row.takeAt(0)
+            if it.widget():
+                it.widget().deleteLater()
+        try:
+            sets = _qs.list_sets()
+        except Exception:
+            sets = []
+        self._sig = [(d["name"], d["count"], d["color"]) for d in sets]
+        if not sets:
+            hint = QtWidgets.QLabel(u"sélectionne des objets ou des faces, puis +")
+            hint.setStyleSheet("color:#6F6F6F;font-size:10px;")
+            self.row.addWidget(hint)
+        for d in sets:
+            self.row.addWidget(_qs.chip(d, self))
+        self.host.updateGeometry()
+
+
 # =========================================================================== fenetre
 class MainWindow(MayaQWidgetDockableMixin, QtWidgets.QWidget):
 
@@ -219,6 +299,8 @@ class MainWindow(MayaQWidgetDockableMixin, QtWidgets.QWidget):
         root.addWidget(self._quick_bar())
         root.addWidget(self._windows_bar())
         root.addWidget(self._view_bar())
+        self.sets_bar = SetsBar()
+        root.addWidget(self.sets_bar)
 
         body = QtWidgets.QHBoxLayout()
         body.setContentsMargins(0, 0, 0, 0)

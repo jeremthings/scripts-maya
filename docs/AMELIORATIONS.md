@@ -29,6 +29,23 @@ Il complète les autres fichiers sans les répéter :
 
 ---
 
+## Itération 0.12.0 - 2026-12-02 : Quick Sets
+
+| Domaine | Amélioration / risque | Statut / prévention |
+|---|---|---|
+| OUT | Quick Sets : création en un clic, rappel / ajout / retrait, couleurs, isoler, cacher, renommer | ✅ 🧪 |
+| UI | Barre SETS toujours visible, pastilles qui passent à la ligne, retour ✔ immédiat ; fenêtre avec filtre | ✅ |
+| UI | Leçons de la capture : fond clair d'un widget perso (WA_StyledBackground), `#RRGGBBAA` lu par Qt comme `#AARRGGBB` (couleurs criardes) -> `rgba()` | ✅ |
+| OUT 🟠 | Rafraîchissement par sondage (1,5 s) : un set créé ailleurs apparaît avec un petit délai | Léger (liste de sets) ; P3 : scriptJob |
+| OUT 🟢 | Composants d'un mesh dont la topologie change : le set garde des indices | Normal pour Maya ; recréer le set après une modif de topologie |
+
+### Idées de micro-gains
+- Quick Sets : raccourcis Alt+1..9 proposés à la création (jerem_toolbox.run_set).
+- Quick Sets : glisser une pastille sur une autre = fusionner les deux sets.
+- Quick Sets : pastille « dernière sélection » (rappelle ce qui était sélectionné avant).
+
+---
+
 ## Itération 0.11.1 - 2026-12-02 : contour (falloff) du blanc
 
 | Domaine | Amélioration / risque | Statut / prévention |

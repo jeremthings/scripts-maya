@@ -3,6 +3,18 @@
 Format : [version] - date. Sections : Ajouté / Modifié / Corrigé / Retiré.
 Versionnement : voir docs/CONVENTIONS.md.
 
+## [0.12.0] - 2026-12-02
+
+### Ajouté
+- **Quick Sets** : sélections mémorisées (objets, groupes ou faces / arêtes / sommets), rappelées en
+  un clic. **Barre « SETS »** toujours visible dans la toolbox : [+] crée un set depuis la sélection
+  (nom deviné, couleur auto), pastilles colorées avec le nombre d'éléments, clic = sélectionner,
+  Shift = ajouter, Ctrl = retirer, double-clic = renommer, clic droit = ajouter / retirer la
+  sélection, couleur, isoler, cacher / montrer, supprimer le set (jamais son contenu). Retour
+  visuel immédiat (✔ dans la barre). Fenêtre Quick Sets (grandes pastilles, filtre). Action
+  rapide « Nouveau set » ; `jerem_toolbox.run_set(1)` pour des raccourcis clavier.
+- `ui/widgets.FlowLayout` (pastilles qui passent à la ligne) et `rgba()`.
+
 ## [0.11.1] - 2026-12-02
 
 ### Ajouté

@@ -1,4 +1,4 @@
-# Jerem Toolbox - les outils (v0.11.1)
+# Jerem Toolbox - les outils (v0.12.0)
 
 > Fichier généré par `dev/gen_docs.py` depuis `jerem_toolbox/registry.py`. Ne pas éditer à la main.
 
@@ -15,6 +15,7 @@ Chaque fiche répond à trois questions : **ce que ça fait**, **quand l'utilise
 - **Scène & Clean** - Diagnostiquer et nettoyer une scène, renommer proprement.
   - [Scene Doctor](#scene-doctor) - Scanne la scène, liste les problèmes et les répare en un clic.
   - [Renamer](#renamer) - Renommer en lot avec aperçu : préfixe, suffixe, chercher/remplacer, numérotation, nettoyage des noms FBX.
+  - [Quick Sets](#quick-sets) - Sélections mémorisées (objets ou faces) rappelées en un clic : barre SETS toujours visible.
   - [Scene Setup](#scene-setup) - Crée la hiérarchie de groupes standard (presets JSON éditables).
 - **Set Dress** - Ranger, grouper, poser, disperser et aligner les assets.
   - [SetDress Organizer](#setdress-organizer) - Range un set automatiquement : groupes vides, historique, noms, hiérarchie, meshes isolés, tri. Onglet Lighting pour les lights.
@@ -76,6 +77,7 @@ Chaque fiche répond à trois questions : **ce que ça fait**, **quand l'utilise
   - Même taille - Sélectionne les objets de même taille (±5 %, même tournés).
   - Tout le caché - Sélectionne tout ce qui est caché (visibility off).
   - Assign+ - Assigne la sélection (shader / SG / textures + objets / faces), en forçant si Maya refuse.
+  - Nouveau set - Mémorise la sélection dans un set (pastille dans la barre SETS).
   - Dossier des snapshots - Ouvre le dossier _snapshots de la scène courante.
 - **Barre VUE** (bascules du viewport)
   - Textures - Affiche / cache les textures dans le viewport (touche 6).
@@ -130,6 +132,25 @@ Renommer en lot avec aperçu : préfixe, suffixe, chercher/remplacer, numérotat
 > **À savoir** : Les noeuds référencés et les noeuds par défaut de Maya ne sont jamais touchés.
 
 <sub>Module `jerem_toolbox.tools.scene.renamer.show` · origine : prefix_suffix.py, remove_doubles.py, fix_shape_names.py, nettoyage FBXASC du BMS builder</sub>
+
+<a id="quick-sets"></a>
+
+### <img src="../jerem_toolbox/resources/icons/quick_sets.png" width="22"> Quick Sets
+
+Sélections mémorisées (objets ou faces) rappelées en un clic : barre SETS toujours visible.
+
+- **Niveau** : 🟢 Sûr - ne détruit rien
+- **Quand l'utiliser** : Dès que tu resélectionnes souvent les mêmes choses : les vitres d'une façade, les faces d'un matériau, les props d'une zone, les lights d'une ambiance.
+- **Comment** :
+
+  1. Sélectionne (objets, groupes ou faces), clic sur [+] dans la barre SETS de la toolbox.  
+  2. Clic sur une pastille = sélection ; Shift = ajouter ; Ctrl = retirer ; double-clic = renommer.  
+  3. Clic droit : ajouter / retirer la sélection, couleur, isoler, cacher, supprimer le set.  
+  Cette fenêtre : tous les sets en grand, avec un filtre.  
+
+> **À savoir** : Ce sont de vrais sets Maya (Outliner), sauvés dans la scène. Supprimer un set ne supprime jamais son contenu. Raccourcis clavier : jerem_toolbox.run_set(1) sélectionne le 1er set.
+
+<sub>Module `jerem_toolbox.tools.scene.quick_sets.show` · origine : Demande Jérémie (v0.12)</sub>
 
 <a id="scene-setup"></a>
 
@@ -816,6 +837,7 @@ Boutons de la barre du haut : un clic, sur la sélection, un seul Ctrl+Z.
 | **Même taille** | Sélectionne les objets de même taille (±5 %, même tournés). | Retrouver toutes les caisses, chaises, lampadaires du même modèle. |
 | **Tout le caché** | Sélectionne tout ce qui est caché (visibility off). | Avant livraison : supprimer ou assumer les objets cachés. |
 | **Assign+** | Assigne la sélection (shader / SG / textures + objets / faces), en forçant si Maya refuse. | Assigner à la main sans ouvrir l'Hypershade d'assignation ni rater sur un mesh cassé. |
+| **Nouveau set** | Mémorise la sélection dans un set (pastille dans la barre SETS). | Sauver une sélection pour la rappeler en un clic. |
 | **Dossier des snapshots** | Ouvre le dossier _snapshots de la scène courante. | Pour récupérer une version d'avant un nettoyage. |
 
 ## Barre VUE

@@ -658,6 +658,16 @@ check(TBX.detect_type_and_material("Wall_AORM")[0] == "packed", "Texture Builder
 check(UA.map_type("Rock_arm.1001") == "packed" and UA.map_type("Rock_BaseColor.1001") == "basecolor", "UDIM : ARM")
 check(SH.texture_kind("/t/Wall_ORM.png") == "packed", "Assign+ : ORM")
 
+# 4s. Quick Sets (v0.12)
+from jerem_toolbox.tools.scene import quick_sets as QS  # noqa: E402
+check(QS.guess_name(["|SET_grp|Facade_A_mesh", "|SET_grp|Facade_B_mesh"]) == "Facade", "set : nom commun %r" % (
+    QS.guess_name(["|SET_grp|Facade_A_mesh", "|SET_grp|Facade_B_mesh"]),))
+check(QS.guess_name(["|Building_mesh.f[0:12]"]) == "Building_faces", "set : faces %r" % QS.guess_name(["|Building_mesh.f[0:12]"]))
+check(QS.guess_name(["|Lamp_01_grp", "|Lamp_02_grp"]) == "Lamp", "set : numeros retires")
+check(QS.guess_name([]) == "Set", "set : selection vide")
+check(QS.next_color([QS.PALETTE[0]]) == QS.PALETTE[1] and QS.next_color([]) == QS.PALETTE[0], "set : couleur suivante")
+check(QS.short("ns:Vitres_set") == "Vitres", "set : libelle")
+
 # 5. depot public : aucun chemin studio / donnee perso
 import re  # noqa: E402
 FORBIDDEN = re.compile(r"(/s/prods|[A-Z]:[\\/]+VFXBOX|vfxbox/tmp|Dams_joe|sgtk|@gmail\.com)", re.I)

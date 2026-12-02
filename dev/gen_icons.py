@@ -134,6 +134,8 @@ GLYPHS = {
     "assign_plus": '<circle cx="9" cy="10" r="5.5"/><path d="M5.5 10c1.5 1.3 5.5 1.3 7 0" opacity=".6"/><path d="M15 15l5 5M20 15v5h-5"/><path d="M17 5v4M15 7h4"/>',
     "qa_assign_plus": '<circle cx="9" cy="10" r="5.5"/><path d="M15 15l5 5M20 15v5h-5"/><path d="M17 5v4M15 7h4"/>',
     "qa_to_origin": '<path d="M4 20h16" opacity=".6"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3" opacity=".6"/><rect x="8" y="9" width="8" height="8" rx="1"/><circle cx="12" cy="17" r="1.6"/>',
+    "quick_sets": '<rect x="3" y="5" width="8" height="6" rx="3"/><rect x="13" y="5" width="8" height="6" rx="3" opacity=".7"/><rect x="3" y="13" width="8" height="6" rx="3" opacity=".7"/><path d="M17 13v6M14 16h6"/>',
+    "qa_new_set": '<rect x="3" y="8" width="11" height="8" rx="4"/><path d="M18 9v6M15 12h6"/>',
     "settings_io": '<path d="M12 3v11M8 10l4 4 4-4"/><path d="M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/>',
 }
 

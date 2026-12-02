@@ -124,6 +124,69 @@ def recent_button(edit, key, on_pick=None):
     return b
 
 
+class FlowLayout(QtWidgets.QLayout):
+    """Disposition qui passe à la ligne (pastilles, tags) : jamais de défilement horizontal."""
+
+    def __init__(self, parent=None, spacing=5):
+        super(FlowLayout, self).__init__(parent)
+        self._items = []
+        self._space = spacing
+        self.setContentsMargins(0, 0, 0, 0)
+
+    def addItem(self, item):
+        self._items.append(item)
+
+    def count(self):
+        return len(self._items)
+
+    def itemAt(self, i):
+        return self._items[i] if 0 <= i < len(self._items) else None
+
+    def takeAt(self, i):
+        return self._items.pop(i) if 0 <= i < len(self._items) else None
+
+    def expandingDirections(self):
+        return QtCore.Qt.Orientations(0)
+
+    def hasHeightForWidth(self):
+        return True
+
+    def heightForWidth(self, width):
+        return self._layout(QtCore.QRect(0, 0, width, 0), True)
+
+    def setGeometry(self, rect):
+        super(FlowLayout, self).setGeometry(rect)
+        self._layout(rect, False)
+
+    def sizeHint(self):
+        return self.minimumSize()
+
+    def minimumSize(self):
+        size = QtCore.QSize()
+        for it in self._items:
+            size = size.expandedTo(it.minimumSize())
+        return size
+
+    def _layout(self, rect, test):
+        x, y, line = rect.x(), rect.y(), 0
+        for it in self._items:
+            hint = it.sizeHint()
+            nx = x + hint.width() + self._space
+            if nx - self._space > rect.right() and line > 0:
+                x, y = rect.x(), y + line + self._space
+                nx, line = x + hint.width() + self._space, 0
+            if not test:
+                it.setGeometry(QtCore.QRect(QtCore.QPoint(x, y), hint))
+            x, line = nx, max(line, hint.height())
+        return y + line - rect.y()
+
+
+def rgba(hex_color, alpha):
+    """'#61AFEF', 0.2 -> 'rgba(97,175,239,0.2)' (Qt lit #RRGGBBAA comme #AARRGGBB : à éviter)."""
+    h = hex_color.lstrip("#")
+    return "rgba(%d,%d,%d,%s)" % (int(h[0:2], 16), int(h[2:4], 16), int(h[4:6], 16), alpha)
+
+
 def hline():
     f = QtWidgets.QFrame()
     f.setFrameShape(QtWidgets.QFrame.HLine)

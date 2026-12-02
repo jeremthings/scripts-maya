@@ -35,6 +35,12 @@ def show(category=None):
     return launcher.show(category=category)
 
 
+def run_set(index):
+    """Sélectionne le N-ième Quick Set (1 = le premier) : pour un raccourci clavier."""
+    from jerem_toolbox.tools.scene import quick_sets
+    return quick_sets.select_by_index(int(index))
+
+
 def run_labo(name):
     """Lance un script du Labo par son nom de fichier (étagère, raccourci)."""
     from jerem_toolbox.tools.labo import labo

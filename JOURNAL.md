@@ -11,11 +11,11 @@ Format : une entrée par session, la plus récente en haut.
 ## EN ATTENTE (à relire en premier après une coupure)
 
 > Mémoire de travail qui survit aux coupures de session. Mise à jour à chaque itération.
-> Dernière mise à jour : v0.11.1 (calques de pluie + falloff, ORM, Origine), 2026-12-02.
+> Dernière mise à jour : v0.12.0 (Quick Sets), 2026-12-02.
 
 ### État
-- Version **0.11.1** sur `main` (Jérémie crée les tags / releases ; la session ne peut pas pousser de tags).
-- **38 outils + 19 actions rapides + 9 bascules de vue**, 9 catégories : Scène & Clean, Set Dress,
+- Version **0.12.0** sur `main` (Jérémie crée les tags / releases ; la session ne peut pas pousser de tags).
+- **39 outils + 20 actions rapides + 9 bascules de vue**, barre SETS (Quick Sets), 9 catégories : Scène & Clean, Set Dress,
   Shading, Modeling & UV, Lighting, Pipeline, Labo 🧪 (+ Favoris, Récents).
 - **Rien n'a encore tourné dans Maya** : Jérémie commence ses tests (docs/TESTS.md, sections 1 à 13,
   scène Pipeline > Crash Test, checklist « Test de la toolbox »). Tout reste 🧪 jusqu'à ses retours.
@@ -70,6 +70,18 @@ Format : une entrée par session, la plus récente en haut.
 - P2 : paramètres par projet (JSON à côté de la scène) ; préfixes de nomenclature.
 - P2 : Assign+ glisser des textures de l'explorateur, pipette de shader ; Labo : compteur de lancements.
 - P2 : tests automatiques dans mayapy sur la scène Crash Test.
+
+---
+
+## 2026-12-02 - v0.12.0 : Quick Sets
+
+- Demande : des selection sets « rapides à sélectionner et à créer, interface ultra rapide et neat,
+  facile d'accès », et « montre-moi un visuel quand c'est fait ».
+- Décision : une BARRE « SETS » dans la toolbox (comme MAYA / VUE) plutôt qu'une fenêtre de plus :
+  zéro clic pour y accéder. Vrais objectSets Maya marqués jtbQuickSet (+ Quick Select Sets de Maya).
+- Visuel : capture avec des sets d'exemple (`JTB_DEMO_SETS=1 python dev/ui_preview.py`), relue et
+  corrigée (fond clair, couleurs criardes, débordement -> FlowLayout) ; `docs/img/quick_sets.png`.
+- Testé hors Maya : nom deviné, couleurs, libellés ; construction des fenêtres. Dans Maya : TESTS § 15.
 
 ---
 

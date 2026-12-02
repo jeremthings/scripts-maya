@@ -212,6 +212,19 @@ si possible, une capture. Un outil qui passe tous ses scénarios peut perdre son
 | 14.6 | Preset « Pied de mur mouillé (calques) », Sauver un preset perso, le recharger | Les calques reviennent avec le preset | - |
 | 14.7 | Dossier de textures `X_BaseColor`, `X_ORM` (ou `_ARM`, `_AORM`), `X_Normal` dans Texture Builder / Assign+ / Smart Assign UDIM / Ingest | Roughness = canal vert, Metalness = canal bleu, en Raw ; occlusion ignorée | `_RMA` / `_MRA` : canaux dans leur ordre |
 
+## 15. Quick Sets (3 min)
+
+![Quick Sets](img/quick_sets.png)
+
+| # | Fais | Tu dois voir | Piège à vérifier |
+|---|---|---|---|
+| 15.1 | Sélectionne 3 objets, barre SETS > [+] | Une pastille colorée « Nom  3 » ; message ✔ dans la barre | Nom deviné (préfixe commun) |
+| 15.2 | Mode face, sélectionne des faces, [+] | Pastille « …_faces  N » ; un clic resélectionne les faces en mode composant | - |
+| 15.3 | Clic / Shift+clic / Ctrl+clic sur des pastilles | Remplacer / ajouter / retirer de la sélection | - |
+| 15.4 | Double-clic : renommer ; clic droit : couleur, isoler, cacher / montrer, ajouter / retirer la sélection | Chaque geste immédiat, un Ctrl+Z | Supprimer le set ne supprime pas les objets |
+| 15.5 | 12 sets | Les pastilles passent à la ligne, rien n'est coupé | ⋯ ouvre la fenêtre Quick Sets (filtre) |
+| 15.6 | Sauve, rouvre la scène | Les sets sont là (vrais sets Maya, Outliner) | Un Quick Select Set créé avec Maya apparaît aussi |
+
 ## Après les tests
 
 - Note les retours dans une issue GitHub ou envoie-les directement : ils deviennent la P1

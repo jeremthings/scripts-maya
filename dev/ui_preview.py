@@ -32,6 +32,13 @@ def main():
         os.makedirs(OUT)
     app = QtWidgets.QApplication.instance() or QtWidgets.QApplication(sys.argv)
     app.setStyle("Fusion")
+    from jerem_toolbox.tools.scene import quick_sets as _qs
+    if os.environ.get("JTB_DEMO_SETS"):
+        _demo = [("Vitres_set", "#61AFEF", 24, False), ("Facade_faces_set", "#E5A54B", 312, True),
+                 ("Lights_rue_set", "#F0C060", 8, False), ("Props_zone_A_set", "#4FC1A6", 41, False),
+                 ("Vegetation_set", "#98C379", 126, False), ("Sol_faces_set", "#C678DD", 1840, True)]
+        _qs.list_sets = lambda: [{"name": n, "label": _qs.short(n), "color": c, "count": k, "components": f}
+                                 for n, c, k, f in _demo]
     from jerem_toolbox.ui import main_window
     w = main_window.MainWindow()
     grab(w, "main_window", (600, 760))

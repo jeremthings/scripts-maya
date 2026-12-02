@@ -108,6 +108,20 @@ TOOLS = [
          notes=u"Les noeuds référencés et les noeuds par défaut de Maya ne sont jamais touchés.",
          origin=u"prefix_suffix.py, remove_doubles.py, fix_shape_names.py, nettoyage FBXASC du BMS builder",
          keywords="rename prefix suffix numero shape fbxasc pasted"),
+    Tool("quick_sets", "Quick Sets", "scene",
+         T + "scene.quick_sets", "show", "quick_sets",
+         short=u"Sélections mémorisées (objets ou faces) rappelées en un clic : barre SETS toujours visible.",
+         when=u"Dès que tu resélectionnes souvent les mêmes choses : les vitres d'une façade, les faces d'un "
+              u"matériau, les props d'une zone, les lights d'une ambiance.",
+         how=u"1. Sélectionne (objets, groupes ou faces), clic sur [+] dans la barre SETS de la toolbox.\n"
+             u"2. Clic sur une pastille = sélection ; Shift = ajouter ; Ctrl = retirer ; double-clic = renommer.\n"
+             u"3. Clic droit : ajouter / retirer la sélection, couleur, isoler, cacher, supprimer le set.\n"
+             u"Cette fenêtre : tous les sets en grand, avec un filtre.",
+         level="safe",
+         notes=u"Ce sont de vrais sets Maya (Outliner), sauvés dans la scène. Supprimer un set ne supprime "
+               u"jamais son contenu. Raccourcis clavier : jerem_toolbox.run_set(1) sélectionne le 1er set.",
+         origin=u"Demande Jérémie (v0.12)",
+         keywords="set sets selection memoriser quick select faces rappel isoler sets rapides"),
     Tool("scene_setup", "Scene Setup", "scene",
          T + "scene.scene_setup", "show", "scene_setup",
          short=u"Crée la hiérarchie de groupes standard (presets JSON éditables).",
@@ -734,6 +748,10 @@ QUICK_ACTIONS += [
          when=u"Assigner à la main sans ouvrir l'Hypershade d'assignation ni rater sur un mesh cassé.",
          how=u"Sélectionne le shader (ou les textures) puis les objets / faces, clic.",
          level="edit", origin=u"Micro-gain v0.10", keywords="assign force shader rapide"),
+    Tool("qa_new_set", "Nouveau set", "scene", T + "scene.quick_sets", "new_from_selection", "qa_new_set",
+         short=u"Mémorise la sélection dans un set (pastille dans la barre SETS).",
+         when=u"Sauver une sélection pour la rappeler en un clic.", how=u"Sélectionne, clic (ou raccourci clavier).",
+         level="safe", origin=u"Demande Jérémie (v0.12)", keywords="set selection memoriser nouveau"),
     Tool("qa_open_snapshots", "Dossier des snapshots", "scene",
          T + "scene.quick_actions", "open_snapshots_folder", "open_scene_folder",
          short=u"Ouvre le dossier _snapshots de la scène courante.",
