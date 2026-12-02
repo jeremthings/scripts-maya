@@ -941,6 +941,32 @@ try:
 finally:
     WT.cmds, _MU.cmds = _saved
 
+# v0.13.3 : orientation d'un batiment autour de la verticale (pour que ses etirements le suivent)
+import math  # noqa: E402
+
+
+def _yaw_m(deg, lie=False):
+    """Matrice monde (xform -m) d'un objet tourne de deg autour de Y ; lie = couche (Z-up, X a -90)."""
+    c, s_ = math.cos(math.radians(deg)), math.sin(math.radians(deg))
+    if lie:   # axe X local = ciel ; axe Z local = horizontal
+        return [0, 1, 0, 0, -s_, 0, c, 0, c, 0, s_, 0, 0, 0, 0, 1]
+    return [c, 0, -s_, 0, 0, 1, 0, 0, s_, 0, c, 0, 0, 0, 0, 1]
+
+
+def _close(a, b):
+    return all(abs(x - y) < 1e-6 for x, y in zip(a, b))
+
+
+check(_close(WT.yaw_cs(_yaw_m(0)), (1, 0)), "batiment non tourne : identite")
+_c90 = WT.yaw_cs(_yaw_m(90))
+check(_close(_c90, (0, -1)), "batiment tourne de 90 : %r" % (_c90,))
+# un point sur l'axe X local du batiment tourne doit retomber sur x' (meme rendu que non tourne)
+_px, _pz = _yaw_m(90)[0] * 5, _yaw_m(90)[2] * 5
+check(_close((_c90[0] * _px + _c90[1] * _pz, _c90[0] * _pz - _c90[1] * _px), (5, 0)),
+      "tourne de 90 : son axe X local redevient x' (les etirements suivent le batiment)")
+check(abs(math.hypot(*WT.yaw_cs(_yaw_m(37, lie=True))) - 1) < 1e-6, "asset couche (X vers le ciel) : repli sur son axe Z")
+check(_close(WT.yaw_cs([0, 1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1]), (1, 0)), "matrice degeneree : identite")
+
 # v0.13.2 : bascule Monde <-> Objet sur la scene simulee
 _sc = _Scene()
 _sc.nodes.update({"JTB_Wet_position": {"t": "aiStateVector", "a": {"outValue": None, "outValueY": None}},
@@ -951,7 +977,11 @@ _saved = WT.cmds, _MU.cmds
 try:
     WT.cmds = _MU.cmds = _sc
     WT.set_space("object")
-    check(_sc.con.get("JTB_Wet_blotchNoise.P") == "JTB_Wet_localPos.output3D", "objet : le bruit lit P - ancre")
+    check(_sc.con.get("JTB_Wet_blotchNoise.P") == "JTB_Wet_rotPos.output",
+          "objet : le bruit lit (P - ancre) tourne comme le batiment")
+    check(_sc.con.get("JTB_Wet_rotA.input2Z") == "JTB_Wet_yawSin.outValue"
+          and _sc.con.get("JTB_Wet_rotPos.input1Y") == "JTB_Wet_localPos.output3Dy",
+          "objet : rotation autour de la verticale seulement (Y = hauteur du monde)")
     check(_sc.con.get("JTB_Wet_leakDist.input1D[1]") == "JTB_Wet_localPos.output3Dy", "objet : les coulures lisent la hauteur locale")
     check(_sc.con.get("JTB_Wet_localPos.input3D[0]") == "JTB_Wet_position.outValue"
           and _sc.con.get("JTB_Wet_localPos.input3D[1].input3Dy") == "JTB_Wet_pivotY.outValue",

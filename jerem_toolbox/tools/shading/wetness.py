@@ -60,7 +60,7 @@ SCALE_PRESETS = [
 SCALE_ATTR = "jtbWorldScale"
 SPACE_ATTR = "jtbSpace"        # sur JTB_Wet_amount : repère de la pluie (v0.13)
 SPACES = [("world", u"Monde : la pluie tombe du ciel (conseillé)"),
-          ("object", u"Objet : un motif propre à chaque objet (taille et sens comme en Monde)")]
+          ("object", u"Objet : suit chaque bâtiment (motif, orientation) ; haut et taille du monde")]
 DEFAULT_SPACE = "world"
 # Conversion unite de travail Maya -> cm (unite interne, celle que voit Arnold)
 UNIT_TO_CM = {"mm": 0.1, "cm": 1.0, "m": 100.0, "km": 100000.0,
@@ -345,8 +345,9 @@ def space_plan(space):
     """Ce que le repère impose aux noeuds (pur, testé).
 
     Monde : position P du monde, motif continu d'un objet à l'autre.
-    Objet (v0.13.2) : P MOINS l'ancre de l'asset (bas-centre de sa boîte, posée par l'outil sur
-    chaque shape) : chaque objet a son propre motif, mais la TAILLE reste celle du monde (agrandir
+    Objet (v0.13.2, rotation v0.13.3) : P MOINS l'ancre de l'asset, tourné autour de la verticale
+    comme l'asset (ses étirements X / Y le suivent) ; ancre = bas-centre de sa boîte,
+    posée par l'outil sur chaque shape : chaque objet a son propre motif, mais la TAILLE reste celle du monde (agrandir
     l'objet n'agrandit pas les taches) et le SENS reste haut -> bas (tourner l'objet ne fait pas
     couler la pluie de côté). Avant : coordonnées propres à l'objet (Po), qui suivaient l'échelle
     et la rotation."""
@@ -372,6 +373,54 @@ def _local_pos():
     return lp
 
 
+def yaw_cs(m):
+    """Orientation d'un objet autour de la verticale, depuis sa matrice monde (16 floats, xform).
+    Retourne (cos, sin) tels que x' = c.x + s.z suive l'axe X de l'objet projeté au sol.
+    Asset couché (son X pointe vers le ciel) : on prend son axe Z. Pur, testé."""
+    import math
+    ax, az = m[0], m[2]
+    n = math.hypot(ax, az)
+    if n > 1e-3:
+        return ax / n, az / n
+    wx, wz = m[8], m[10]
+    n = math.hypot(wx, wz)
+    if n > 1e-3:
+        return wz / n, -wx / n
+    return 1.0, 0.0
+
+
+def _rot_pos():
+    """(P - ancre) tourné autour de la verticale selon l'orientation de l'asset (v0.13.3) :
+    les étirements X / Y suivent le bâtiment, le haut reste le ciel, l'échelle reste le monde."""
+    rp = PREFIX + "rotPos"
+    if cmds.objExists(rp):
+        return rp
+    lp = _local_pos()
+    c = _first_plug(_user_float("yawCos", "jtbCos", 1.0), ["outValue", "outFloat", "outColorR"])
+    sn = _first_plug(_user_float("yawSin", "jtbSin", 0.0), ["outValue", "outFloat", "outColorR"])
+    a = _node("multiplyDivide", PREFIX + "rotA")                 # (c.x, c.z, s.z)
+    for src, dst in ((lp + ".output3Dx", "input1X"), (lp + ".output3Dz", "input1Y"), (lp + ".output3Dz", "input1Z"),
+                     (c, "input2X"), (c, "input2Y"), (sn, "input2Z")):
+        _link(src, a + "." + dst)
+    b = _node("multiplyDivide", PREFIX + "rotB")                 # s.x
+    _link(lp + ".output3Dx", b + ".input1X")
+    _link(sn, b + ".input2X")
+    px = _node("plusMinusAverage", PREFIX + "rotX")              # x' = c.x + s.z
+    _set(px + ".operation", 1)
+    _link(a + ".outputX", px + ".input1D[0]")
+    _link(a + ".outputZ", px + ".input1D[1]")
+    pz = _node("plusMinusAverage", PREFIX + "rotZ")              # z' = c.z - s.x
+    _set(pz + ".operation", 2)
+    _link(a + ".outputY", pz + ".input1D[0]")
+    _link(b + ".outputX", pz + ".input1D[1]")
+    rp = _node("multiplyDivide", rp)                             # (x', y, z')
+    _set(rp + ".input2", 1, 1, 1, type="double3")
+    _link(px + ".output1D", rp + ".input1X")
+    _link(lp + ".output3Dy", rp + ".input1Y")
+    _link(pz + ".output1D", rp + ".input1Z")
+    return rp
+
+
 def pos_y_plug(space=None):
     """La hauteur lue par les coulures et le calque Hauteur, selon le repère."""
     if space_plan(space or get_space())["local"]:
@@ -391,13 +440,13 @@ def _space_nodes(space):
         if src and src != y and cmds.objExists(src.split(".")[0]):
             for dst in cmds.listConnections(src, source=False, destination=True, plugs=True) or []:
                 cmds.connectAttr(y, dst, force=True)
-    vec = _local_pos() + ".output3D" if plan["local"] else None
+    vec = _rot_pos() + ".output" if plan["local"] else None
     for n in cmds.ls(PREFIX + "*", type="aiNoise") or []:
         _enum(n, "coordSpace", plan["coordSpace"])
         if not cmds.attributeQuery("P", node=n, exists=True):
             continue
         if vec:
-            _link(vec, n + ".P")                                  # le bruit lit P - ancre
+            _link(vec, n + ".P")                    # le bruit lit (P - ancre) tourné comme l'asset
         else:
             for cur in cmds.listConnections(n + ".P", source=True, destination=False, plugs=True) or []:
                 cmds.disconnectAttr(cur, n + ".P")
@@ -943,6 +992,11 @@ def _write_leak_attrs(shape, root, leaks=True):
         top_y -= anchor[1]
     vals = [(TOP_ATTR, top_y), (HEIGHT_ATTR, height)] if leaks else []
     vals += [("mtoa_constant_jtbPivot" + ax, v) for ax, v in zip(PIVOT_AXES, anchor)]
+    try:
+        cs = yaw_cs(cmds.xform(root, query=True, worldSpace=True, matrix=True))
+    except (RuntimeError, TypeError, IndexError):
+        cs = (1.0, 0.0)
+    vals += [("mtoa_constant_jtbCos", cs[0]), ("mtoa_constant_jtbSin", cs[1])]
     for attr, val in vals:
         if not cmds.attributeQuery(attr, node=shape, exists=True):
             cmds.addAttr(shape, longName=attr, attributeType="double")
@@ -1356,9 +1410,10 @@ def show():
             self.space.setCurrentIndex(max(0, self.space.findData(s.get("space", DEFAULT_SPACE))))
             self.space.setToolTip(u"Monde : un seul motif continu sur toute la scène, la pluie coule vers le "
                                   u"sol (conseillé pour le set dress).\n"
-                                  u"Objet : chaque objet a SON motif. La taille et le sens restent ceux du "
-                                  u"monde : agrandir ou tourner l'objet ne change ni la taille des taches ni "
-                                  u"le sens haut -> bas.\nAprès avoir déplacé un objet : [Coulures : recalculer].")
+                                  u"Objet : chaque bâtiment a SON motif, et les étirements tournent avec lui "
+                                  u"(deux bâtiments tournés à 90° ont le même rendu). Le haut reste le ciel et "
+                                  u"la taille reste celle du monde : agrandir ou coucher l'objet ne change rien."
+                                  u"\nAprès avoir déplacé ou tourné un objet : [Coulures : recalculer].")
             self.space.currentIndexChanged.connect(lambda *_: self._live())
             layout.addLayout(row(label(u"Repère de la pluie", "dim", False), self.space))
             self.preset = QtWidgets.QComboBox()

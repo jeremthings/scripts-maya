@@ -11,10 +11,10 @@ Format : une entrée par session, la plus récente en haut.
 ## EN ATTENTE (à relire en premier après une coupure)
 
 > Mémoire de travail qui survit aux coupures de session. Mise à jour à chaque itération.
-> Dernière mise à jour : v0.13.2 (repère Objet à l'échelle du monde), 2026-12-02.
+> Dernière mise à jour : v0.13.3 (la pluie suit l'orientation du bâtiment), 2026-12-02.
 
 ### État
-- Version **0.13.2** sur `main` (Jérémie crée les tags / releases ; la session ne peut pas pousser de tags).
+- Version **0.13.3** sur `main` (Jérémie crée les tags / releases ; la session ne peut pas pousser de tags).
 - **39 outils + 20 actions rapides + 9 bascules de vue**, barre SETS (Quick Sets), 9 catégories : Scène & Clean, Set Dress,
   Shading, Modeling & UV, Lighting, Pipeline, Labo 🧪 (+ Favoris, Récents).
 - **Rien n'a encore tourné dans Maya** : Jérémie commence ses tests (docs/TESTS.md, sections 1 à 13,
@@ -74,6 +74,16 @@ Format : une entrée par session, la plus récente en haut.
 - P2 : tests automatiques dans mayapy sur la scène Crash Test.
 
 ---
+
+## 2026-12-02 - v0.13.3 : la pluie suit l'orientation du bâtiment
+
+- Retour avec capture : un toit montre des traînées de gauche à droite, même en Monde.
+  Explication donnée : le « bas » n'est jamais cassé par une rotation autour de Y ; ce sont les
+  étirements X (axe du monde) qui changent de sens d'un bâtiment tourné à l'autre. Autre piste non
+  confirmée : flaques sur les toits (seuil sol permissif) -> demandé de vérifier l'aperçu Flaques.
+- Décision (« go ») : mode Objet = P - ancre, tourné par l'orientation de l'asset autour de Y.
+- Testé : check.py (pur + scène simulée). PAS testé dans Maya (🧪).
+- En attente : quel aperçu montre les traînées du toit (Flaques ? Coulures ? texture ?).
 
 ## 2026-12-02 - v0.13.2 : repère Objet à l'échelle du monde
 

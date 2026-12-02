@@ -29,6 +29,25 @@ Il complète les autres fichiers sans les répéter :
 
 ---
 
+## Itération 0.13.3 - 2026-12-02 : la pluie suit l'orientation du bâtiment
+
+Retour : « le toit du fond va de gauche à droite au lieu de haut en bas, même en world » puis
+« donc si un bâtiment est rotate à 90 ça casse ? » -> oui pour les étirements X (axe du monde).
+
+- **OUT** : mode Objet = `(P - ancre)` tourné autour de Y par l'orientation de l'asset
+  (`yaw_cs` depuis sa matrice monde, user data `jtbCos` / `jtbSin` par shape, noeuds
+  `JTB_Wet_rotA/rotB/rotX/rotZ/rotPos`). Y reste la hauteur du monde.
+- **CODE** : tests purs (90°, asset couché, matrice dégénérée) + scène simulée (le bruit lit rotPos).
+
+### Problèmes potentiels repérés
+| Risque | Prévention |
+|---|---|
+| Bâtiment tourné après coup : orientation périmée | Recalcul à chaque Mouiller / aperçu / repère ; [Coulures : recalculer] ; infobulle |
+| Calques texture en triplanaire : ne tournent pas (aiTriplanar sans entrée de position) | Noté ; piste : projection « gravité » maison si besoin |
+| Toits en pente comptés comme « sol » (flaques sur les toits) | À confirmer avec l'aperçu Flaques ; piste : seuil sol conseillé plus strict (0.85) |
+
+---
+
 ## Itération 0.13.2 - 2026-12-02 : repère Objet à l'échelle du monde
 
 Demande : « si on scale en mode objet, ça doit scaler comme en world ; l'effet est cool ; je veux

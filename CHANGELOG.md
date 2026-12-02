@@ -3,6 +3,18 @@
 Format : [version] - date. Sections : Ajouté / Modifié / Corrigé / Retiré.
 Versionnement : voir docs/CONVENTIONS.md.
 
+## [0.13.3] - 2026-12-02
+
+### Modifié
+- **Pluie, repère Objet : la pluie suit l'orientation de chaque bâtiment.** Les étirements X et Y
+  (taches, flaques, calques bruit) tournent avec le bâtiment autour de la verticale. Deux
+  bâtiments identiques tournés à 90° ont maintenant le même rendu : avant, une flaque étirée
+  suivait le faîtage d'un toit et traversait l'autre.
+  - Le haut reste le ciel et la taille reste celle du monde (inchangé depuis la 0.13.2).
+  - Asset couché (Z-up) : l'outil prend son axe horizontal.
+  - Après avoir tourné un bâtiment : [Coulures : recalculer]. C'est automatique à chaque Mouiller,
+    aperçu ou changement de repère.
+
 ## [0.13.2] - 2026-12-02
 
 ### Modifié
