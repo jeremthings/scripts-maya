@@ -11,10 +11,10 @@ Format : une entrée par session, la plus récente en haut.
 ## EN ATTENTE (à relire en premier après une coupure)
 
 > Mémoire de travail qui survit aux coupures de session. Mise à jour à chaque itération.
-> Dernière mise à jour : v0.13.0 (repère de la pluie, calque AO), 2026-12-02.
+> Dernière mise à jour : v0.13.1 (fatal error calques texture), 2026-12-02.
 
 ### État
-- Version **0.13.0** sur `main` (Jérémie crée les tags / releases ; la session ne peut pas pousser de tags).
+- Version **0.13.1** sur `main` (Jérémie crée les tags / releases ; la session ne peut pas pousser de tags).
 - **39 outils + 20 actions rapides + 9 bascules de vue**, barre SETS (Quick Sets), 9 catégories : Scène & Clean, Set Dress,
   Shading, Modeling & UV, Lighting, Pipeline, Labo 🧪 (+ Favoris, Récents).
 - **Rien n'a encore tourné dans Maya** : Jérémie commence ses tests (docs/TESTS.md, sections 1 à 13,
@@ -74,6 +74,19 @@ Format : une entrée par session, la plus récente en haut.
 - P2 : tests automatiques dans mayapy sur la scène Crash Test.
 
 ---
+
+## 2026-12-02 - v0.13.1 : fatal error en ajoutant un calque texture
+
+- Retour : fatal error en ajoutant des calques texture. Diagnostic d'abord, sans toucher au code
+  (demande de Jérémie), puis « go corrige ça ».
+- Cause : un ajout changeait la « structure » -> reconstruction complète : tous les noeuds des
+  calques supprimés et recréés sous les mêmes noms (nommage par index L00_, L01_...) pendant
+  l'IPR. En plus, `_set` réécrivait les chemins de texture à chaque réglage.
+- Décision : identité stable par calque (uid dans le JSON), mise à jour incrémentale, noms jamais
+  réutilisés, `_set` qui n'écrit que si ça change. Pas de pause automatique de l'IPR (commande
+  MtoA non vérifiée) : à ajouter si un crash persiste en retirant un calque.
+- Testé : scène simulée (check.py) ; le même scénario sur le code 0.13.0 : 5 noeuds supprimés et
+  recréés sous le même nom. PAS testé dans Maya (🧪).
 
 ## 2026-12-02 - v0.13.0 : repère de la pluie, calque AO
 

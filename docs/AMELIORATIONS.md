@@ -29,6 +29,30 @@ Il complète les autres fichiers sans les répéter :
 
 ---
 
+## Itération 0.13.1 - 2026-12-02 : fatal error en ajoutant une texture
+
+Retour : « ça me fatal error quand je rajoute des calques texture pour la pluie ».
+
+- **OUT** : `plan_layers()` donne un uid stable à chaque calque (neuf si nouveau, copié ou changé
+  de mode / type / projection / canal) ; `set_layers` construit seulement ce qui manque, rebranche,
+  puis supprime ce qui n'est plus utilisé (déjà débranché). Un nom supprimé n'est jamais réutilisé.
+- **OUT** : `_set` compare avant d'écrire (`same_value`, tolère l'arrondi float32).
+- **CODE** : scène simulée dans check.py : ajouter (0 suppression), régler (0 création, 0
+  rechargement de texture), réordonner, changer de mode (nom neuf), retirer, désactiver. Le même
+  scénario lancé sur le code 0.13.0 montre 5 noeuds supprimés puis recréés sous le même nom.
+
+### Problèmes potentiels repérés
+| Risque | Prévention |
+|---|---|
+| Retirer un calque supprime encore des noeuds pendant l'IPR | Débranchés d'abord, noms jamais réutilisés ; si crash : pause IPR (TESTS 18.4) |
+| Ctrl+Z après un ajout : l'UI garde l'uid d'un calque annulé | Le plan donne un uid neuf si l'uid n'est plus dans la scène |
+| Lecture getAttr avant chaque écriture (un peu plus lent) | Négligeable (quelques dizaines d'attributs par calque) |
+
+### Idées de micro-gains
+- Glisser-déposer des images de l'explorateur sur la liste des calques = un calque texture chacune.
+
+---
+
 ## Itération 0.13.0 - 2026-12-02 : repère de la pluie et occlusion
 
 Demande : « mixer avec l'ambient occlusion et gérer ses paramètres » et « choisir monde ou objet :

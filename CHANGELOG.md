@@ -3,6 +3,25 @@
 Format : [version] - date. Sections : Ajouté / Modifié / Corrigé / Retiré.
 Versionnement : voir docs/CONVENTIONS.md.
 
+## [0.13.1] - 2026-12-02
+
+### Corrigé
+- **Pluie : fatal error en ajoutant un calque texture pendant l'IPR.** Ajouter un calque
+  supprimait TOUS les noeuds des calques puis les recréait **sous les mêmes noms** dans la foulée
+  (5 noeuds pour un bruit + une texture). MtoA retrouve ses noeuds par leur nom : fatal error.
+  Désormais chaque calque a sa propre identité et ses noeuds `JTB_Wet_L<id>_*` :
+  - **ajouter** un calque crée seulement SES noeuds, sans rien supprimer ;
+  - **réordonner, activer ou désactiver** rebranche la pile, sans rien créer ni supprimer ;
+  - **retirer un calque ou changer son mode** supprime ses anciens noeuds après les avoir
+    débranchés. Les nouveaux portent un nom neuf, jamais celui d'un noeud supprimé.
+- **Pluie : les textures ne sont plus rechargées à chaque mouvement de slider.** Un attribut n'est
+  écrit que si sa valeur change. Avant, le chemin de chaque texture était réécrit à chaque
+  réglage, même pour un autre calque.
+
+### Modifié
+- Les scènes mouillées avant cette version : au premier réglage de calque, les anciens noeuds
+  `JTB_Wet_L00_*` sont remplacés une seule fois par le nouveau nommage.
+
 ## [0.13.0] - 2026-12-02
 
 ### Ajouté

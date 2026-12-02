@@ -250,6 +250,16 @@ si possible, une capture. Un outil qui passe tous ses scénarios peut perdre son
 | 17.4 | Bouge Distance (5, 50, 500) et Étalement pendant l'IPR | L'abri s'agrandit / se resserre, pas de fatal error | Scène en mètres : Distance à l'échelle ? |
 | 17.5 | + Calque > Occlusion : creux mouillés | Les recoins plus mouillés | - |
 
+## 18. Calques texture pendant l'IPR (3 min)
+
+| # | Fais | Tu dois voir | Piège à vérifier |
+|---|---|---|---|
+| 18.1 | IPR lancé, asset mouillé, + Calque > Texture perso (3 fois de suite) | Chaque texture s'ajoute, pas de fatal error | - |
+| 18.2 | Bouge l'opacité d'un calque | Le rendu suit, sans recharger les images | - |
+| 18.3 | ↑ / ↓, coche / décoche un calque | L'ordre et l'effet changent, pas de crash | - |
+| 18.4 | Retire un calque, change le mode d'un autre | Pas de crash | Si crash : le noter (piste : pause auto de l'IPR) |
+| 18.5 | Scène mouillée avec une ancienne version : règle un calque | Fonctionne ; les noeuds `JTB_Wet_L00_*` sont remplacés une fois | - |
+
 ## Après les tests
 
 - Note les retours dans une issue GitHub ou envoie-les directement : ils deviennent la P1

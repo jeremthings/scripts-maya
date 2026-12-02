@@ -115,7 +115,33 @@ PRESETS = {
 
 
 # =========================================================================== utils
+def same_value(cur, values):
+    """La valeur lue (getAttr) vaut-elle déjà values ? Tolère l'arrondi float32. Pur, testé."""
+    def close(a, b):
+        try:
+            return abs(float(a) - float(b)) <= 1e-6 * max(1.0, abs(float(b)))
+        except (TypeError, ValueError):
+            return a == b
+    if len(values) == 1:
+        v = values[0]
+        if isinstance(cur, (list, tuple)) or cur is None:
+            return False
+        if isinstance(v, (int, float)) and not isinstance(v, bool) and isinstance(cur, (int, float)):
+            return close(cur, v)
+        return cur == v
+    if isinstance(cur, list) and len(cur) == 1 and isinstance(cur[0], tuple) and len(cur[0]) == len(values):
+        return all(close(a, b) for a, b in zip(cur[0], values))
+    return False
+
+
 def _set(plug, *values, **kw):
+    """setAttr seulement si la valeur change (v0.13.1) : réécrire un chemin de texture à chaque
+    mouvement de slider faisait recharger l'image par l'IPR."""
+    try:
+        if same_value(cmds.getAttr(plug), values):
+            return True
+    except (RuntimeError, TypeError, ValueError):
+        pass
     try:
         cmds.setAttr(plug, *values, **kw)
         return True
@@ -362,14 +388,14 @@ LAYER_MENU = [(u"Texture perso", "texture", {}), (u"Bruit", "noise", {}), (u"Pen
 LAYER_MODES = [("add", u"Ajouter"), ("subtract", u"Soustraire"), ("multiply", u"Multiplier"),
                ("screen", u"Écran (ajout doux)")]
 LAYER_DEFAULTS = {
-    "common": {"name": u"Calque", "enabled": True, "mode": "add", "opacity": 1.0,
+    "common": {"name": u"Calque", "enabled": True, "mode": "add", "opacity": 1.0, "uid": u"",
                "low": 0.0, "high": 1.0, "invert": False, "bias": 0.5},
     "texture": {"path": u"", "projection": "triplanar", "scale": 1.0, "channel": "lum",
                 "stretch_x": 1.0, "stretch_y": 1.0},
     "noise": {"scale": 1.0, "octaves": 4, "distortion": 0.5, "stretch_x": 1.0, "stretch_y": 1.0},
     "slope": {"low": 0.4, "high": 0.9},
-    "height": {"low": 0.0, "high": 100.0},
-    "ao": {"distance": 50.0, "spread": 0.8, "samples": 3},      # v0.13 (aiAmbientOcclusion)     # = 0.11.1 (la 0.12.1 avait affaibli les calques)
+    "height": {"low": 0.0, "high": 100.0},     # = 0.11.1 (la 0.12.1 avait affaibli les calques)
+    "ao": {"distance": 50.0, "spread": 0.8, "samples": 3},      # v0.13 (aiAmbientOcclusion)
 }
 
 
@@ -447,9 +473,19 @@ def get_layers():
         return []
 
 
-def _layer_source(i, lay):
-    """Plug float 0-1 du calque i (avant mode / opacité)."""
-    p = "%sL%02d_" % (PREFIX, i)
+def layer_prefix(uid):
+    """Noms des noeuds d'un calque : JTB_Wet_L<uid>_* (identité stable, jamais l'index)."""
+    return "%sL%s_" % (PREFIX, uid)
+
+
+def node_uid(node):
+    """'JTB_Wet_Lu1a2b3_file' -> 'u1a2b3' ; ancien nommage 'JTB_Wet_L00_file' -> '00'."""
+    return node.split("|")[-1][len(PREFIX) + 1:].split("_")[0]
+
+
+def _layer_source(lay):
+    """Plug float 0-1 du calque (avant mode / opacité)."""
+    p = layer_prefix(lay["uid"])
     lo, hi = lay["low"], lay["high"]
     out_lo, out_hi = (1.0, 0.0) if lay["invert"] else (0.0, 1.0)
     kind = lay["type"]
@@ -536,9 +572,16 @@ def node_type_ok(t):
         return False
 
 
-def _layer_blend(i, prev, src, lay):
+def _prev_plug(lay):
+    """Entrée « calque précédent » du mélange (pour rebrancher sans reconstruire)."""
+    p = layer_prefix(lay["uid"])
+    return {"multiply": p + "blend.input1X", "screen": p + "blend.color2R"}.get(
+        lay["mode"], p + "blend.input1D[0]")
+
+
+def _layer_blend(prev, src, lay):
     """prev (plug) combiné à src selon le mode et l'opacité ; borné 0-1. Retourne le plug."""
-    p = "%sL%02d_" % (PREFIX, i)
+    p = layer_prefix(lay["uid"])
     o = lay["opacity"]
     mode = lay["mode"]
     if mode == "multiply":
@@ -573,16 +616,45 @@ def _layer_blend(i, prev, src, lay):
     return c + ".outputR"
 
 
-def structure(layers):
-    """Ce qui oblige à RECONSTRUIRE les noeuds (ordre, type, mode, actif, projection, canal).
-    Tout le reste (échelle, opacité, seuils, chemin...) se règle SUR PLACE. Pur, testé."""
-    return [(l["type"], l["mode"], l["enabled"], l.get("projection"), l.get("channel")) for l in
-            (normalize_layer(x) for x in layers or [])]
+def layer_signature(lay):
+    """Ce qui impose de NOUVEAUX noeuds pour un calque (type, mode, projection, canal). Tout le
+    reste (échelle, opacité, seuils, chemin, ordre, actif) se règle ou se rebranche SUR PLACE."""
+    lay = normalize_layer(lay)
+    return (lay["type"], lay["mode"], lay.get("projection"), lay.get("channel"))
 
 
-def _layer_values(i, lay):
+def plan_layers(old_layers, layers, new_uid):
+    """Donne à chaque calque son identité (uid). Pur, testé.
+
+    Garde l'uid si le calque existait avec la même signature ; sinon (nouveau calque, copie,
+    changement de mode / type...) un uid NEUF : on ne recrée jamais un noeud sous le nom d'un noeud
+    qu'on vient de supprimer (MtoA retrouve ses noeuds par leur nom : fatal error en IPR).
+    Retourne (calques avec uid, uids à garder)."""
+    old = dict((l.get("uid"), normalize_layer(l)) for l in old_layers or [] if l.get("uid"))
+    seen = set()
+    out = []
+    for lay in layers or []:
+        lay = normalize_layer(lay)
+        u = lay.get("uid") or u""
+        if not u or u in seen or u not in old or layer_signature(old[u]) != layer_signature(lay):
+            u = new_uid(seen)
+        lay["uid"] = u
+        seen.add(u)
+        out.append(lay)
+    return out, seen
+
+
+def _new_uid(taken):
+    import uuid
+    while True:
+        u = u"u" + uuid.uuid4().hex[:6]
+        if u not in taken and not cmds.ls(layer_prefix(u) + "*"):
+            return u
+
+
+def _layer_values(lay):
     """Règle les valeurs d'un calque déjà construit (setAttr seulement : sans danger pour l'IPR)."""
-    p = "%sL%02d_" % (PREFIX, i)
+    p = layer_prefix(lay["uid"])
     out_lo, out_hi = (1.0, 0.0) if lay["invert"] else (0.0, 1.0)
     if lay["type"] == "texture":
         _set(p + "file.fileTextureName", lay["path"] or "", type="string")
@@ -611,40 +683,47 @@ def _layer_values(i, lay):
 
 
 def set_layers(layers):
-    """Applique la pile de calques. Les shaders ne bougent jamais (sortie stable JTB_Wet_mask).
+    """Applique la pile de calques, SANS jamais tout reconstruire (v0.13.1).
 
-    - même structure -> valeurs réglées SUR PLACE (aucun noeud supprimé : sûr pendant l'IPR) ;
-    - structure changée -> reconstruction prudente : la sortie est d'abord rebranchée sur la base,
-      puis les anciens noeuds supprimés, puis la nouvelle pile branchée.
-    La sélection de l'artiste n'est jamais touchée (créer un noeud le sélectionne dans Maya)."""
-    layers = [normalize_layer(l) for l in (layers or [])]
+    Les shaders ne bougent jamais (sortie stable JTB_Wet_mask). Chaque calque a une identité
+    (uid) et ses propres noeuds JTB_Wet_L<uid>_* :
+      - régler un calque       -> setAttr sur ses noeuds (seulement si la valeur change) ;
+      - ajouter un calque      -> seuls SES noeuds sont créés ;
+      - réordonner / (dés)activer -> on rebranche, rien n'est créé ni supprimé ;
+      - retirer / changer de mode -> ses anciens noeuds sont supprimés APRÈS avoir été débranchés,
+        les nouveaux ont un nom neuf (jamais celui d'un noeud supprimé).
+    Les uid sont réécrits dans les dicts reçus (l'UI les garde). La sélection n'est pas touchée."""
+    src_list = layers if isinstance(layers, list) else list(layers or [])
     with undo_chunk("wetLayers"), keep_selection():
         if not cmds.objExists(base_plug().split(".")[0]):
             ensure_mask()
         out = _ensure_output()
-        old_layers = get_layers()
-        old_nodes = [n for n in cmds.ls(PREFIX + "L*") or []
-                     if cmds.attributeQuery(TAG, node=n, exists=True) and cmds.getAttr(n + "." + TAG) == "layer"]
-        if structure(old_layers) == structure(layers) and (old_nodes or not any(l["enabled"] for l in layers)):
-            for i, lay in enumerate(layers):
-                if lay["enabled"]:
-                    _layer_values(i, lay)
-        else:
-            cmds.connectAttr(base_plug(), out + ".inputR", force=True)   # débrancher AVANT de supprimer
-            if old_nodes:
-                cmds.delete(old_nodes)
-            prev = base_plug()
-            for i, lay in enumerate(layers):
-                if not lay["enabled"]:
+        planned, keep = plan_layers(get_layers(), src_list, _new_uid)
+        for src, lay in zip(src_list, planned):
+            if isinstance(src, dict):
+                src["uid"] = lay["uid"]
+        prev = base_plug()
+        for lay in planned:
+            if not lay["enabled"]:
+                continue
+            p = layer_prefix(lay["uid"])
+            if cmds.objExists(p + "clamp"):
+                _link(prev, _prev_plug(lay))                      # déjà construit : rebrancher
+            else:
+                src = _layer_source(lay)
+                if not src:
                     continue
-                src = _layer_source(i, lay)
-                if src:
-                    prev = _layer_blend(i, prev, src, lay)
-                    _layer_values(i, lay)
-            if prev != base_plug():
-                cmds.connectAttr(prev, out + ".inputR", force=True)
-        cmds.setAttr(out + "." + LAYERS_ATTR, json.dumps(layers), type="string")
-    return len([l for l in layers if l["enabled"]])
+                _layer_blend(prev, src, lay)
+            _layer_values(lay)
+            prev = p + "clamp.outputR"
+        _link(prev, out + ".inputR")
+        stale = [n for n in cmds.ls(PREFIX + "L*") or []
+                 if cmds.attributeQuery(TAG, node=n, exists=True) and cmds.getAttr(n + "." + TAG) == "layer"
+                 and node_uid(n) not in keep]
+        if stale:
+            cmds.delete(stale)                                    # déjà débranchés de la sortie
+        cmds.setAttr(out + "." + LAYERS_ATTR, json.dumps(planned), type="string")
+    return len([l for l in planned if l["enabled"]])
 
 
 def _user_float(name, attribute, default):

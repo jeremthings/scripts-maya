@@ -632,9 +632,35 @@ check(WT.normalize_layer({"bias": 5})["bias"] == 0.99, "forme du contour bornee"
 # v0.12.1 (fatal errors) : régler une valeur ne doit JAMAIS reconstruire les noeuds (IPR)
 _a = [{"type": "texture", "path": "a.png", "scale": 1.0}, {"type": "noise", "mode": "multiply"}]
 _b = [dict(_a[0], scale=7.0, path="b.png", opacity=0.2, stretch_x=3.0), dict(_a[1], low=0.1, high=0.9, bias=0.8)]
-check(WT.structure(_a) == WT.structure(_b), "regler echelle / opacite / seuils = mise a jour SUR PLACE")
-check(WT.structure(_a) != WT.structure([_a[1], _a[0]]), "reordonner = reconstruction")
-check(WT.structure(_a) != WT.structure([_a[0], dict(_a[1], mode="add")]), "changer de mode = reconstruction")
+# v0.13.1 : identite stable par calque (uid) ; un nom de noeud supprime n'est JAMAIS reutilise
+_cnt = [0]
+
+
+def _uid(taken):
+    _cnt[0] += 1
+    return "u%06d" % _cnt[0]
+
+
+_p1, _k1 = WT.plan_layers([], _a, _uid)
+check([l["uid"] for l in _p1] == ["u000001", "u000002"], "calques neufs : uid neufs")
+_p2, _k2 = WT.plan_layers(_p1, [dict(_p1[0], scale=7.0, path="b.png", opacity=0.2), dict(_p1[1], low=0.1)], _uid)
+check([l["uid"] for l in _p2] == ["u000001", "u000002"], "regler echelle / opacite / chemin = memes noeuds (SUR PLACE)")
+_p3, _ = WT.plan_layers(_p1, [_p1[1], _p1[0]], _uid)
+check([l["uid"] for l in _p3] == ["u000002", "u000001"], "reordonner = memes noeuds, juste rebranches")
+_p4, _ = WT.plan_layers(_p1, [_p1[0], dict(_p1[1], mode="add")], _uid)
+check(_p4[0]["uid"] == "u000001" and _p4[1]["uid"] not in ("u000001", "u000002"),
+      "changer de mode = noeuds NEUFS sous un nom neuf (jamais l'ancien)")
+_p5, _ = WT.plan_layers(_p1, [_p1[0], _p1[1], dict(_p1[0])], _uid)
+check(len({l["uid"] for l in _p5}) == 3, "dupliquer un calque = uid neuf pour la copie")
+_p6, _ = WT.plan_layers([{"type": "noise"}], [{"type": "noise"}], _uid)
+check(_p6[0]["uid"].startswith("u"), "scene d'avant 0.13.1 (sans uid) : uid neuf, anciens noeuds L00_ supprimes")
+check(WT.node_uid("JTB_Wet_Lu1a2b3c_file") == "u1a2b3c" and WT.node_uid("JTB_Wet_L00_file") == "00", "uid lu dans un nom")
+# _set n'ecrit que si la valeur change (sinon l'IPR recharge les textures a chaque slider)
+check(WT.same_value(0.6000000238418579, (0.6,)), "float32 arrondi = meme valeur")
+check(not WT.same_value(0.5, (0.6,)), "valeur differente")
+check(WT.same_value("a.png", ("a.png",)) and not WT.same_value("a.png", ("b.png",)), "chemin de texture")
+check(WT.same_value([(1.0, 1.0, 1.0)], (1, 1, 1)) and not WT.same_value([(1.0, 0.5, 1.0)], (1, 1, 1)), "double3")
+check(not WT.same_value(None, ("",)), "attribut vide : on ecrit")
 _lay = lambda mode, o=1.0, on=True: {"type": "noise", "mode": mode, "opacity": o, "enabled": on}  # noqa: E731
 check(abs(WT.combine(0.3, [0.5], [_lay("add")]) - 0.8) < 1e-9, "calque : ajouter")
 check(abs(WT.combine(0.3, [0.5], [_lay("subtract")]) - 0.0) < 1e-9, "calque : soustraire borne a 0")
@@ -757,12 +783,157 @@ check(WT.leak_top_world([0, -10, 0, 1, 190, 1], 1.0) == (190, 200), "coulures mo
 check(WT.leak_top_world([0, 0, 0, 1, 2, 1], 100.0) == (200.0, 200.0), "coulures monde : metres -> cm")
 _ao = WT.normalize_layer({"type": "ao"})
 check(_ao["type"] == "ao" and _ao["distance"] == 50.0 and _ao["spread"] == 0.8, "calque AO : defauts %r" % _ao)
-check(WT.structure([_ao]) == WT.structure([dict(_ao, distance=5.0, spread=0.2, samples=6)]),
+check(WT.layer_signature(_ao) == WT.layer_signature(dict(_ao, distance=5.0, spread=0.2, samples=6)),
       "calque AO : distance / etalement / echantillons = reglage SUR PLACE")
 _menu = [(k, e) for _t, k, e in WT.LAYER_MENU if k == "ao"]
 check(len(_menu) == 2 and {e["mode"] for _k, e in _menu} == {"add", "multiply"},
       "menu + Calque : AO creux mouilles (ajout) et abri au sec (multiplier)")
 check(all(k in dict(WT.LAYER_TYPES) for _t, k, _e in WT.LAYER_MENU), "menu + Calque : types connus")
+
+# v0.13.1 : set_layers sur une scene simulee (cause des fatal errors en ajoutant des textures)
+import fnmatch  # noqa: E402
+
+
+class _Scene(object):
+    def __init__(self):
+        self.nodes = {"JTB_Wet_amount": {"t": "multiplyDivide", "a": {}},
+                      "JTB_Wet_mask": {"t": "clamp", "a": {"jtbLayers": "[]", "jtbWetRole": "mask"}}}
+        self.con = {"JTB_Wet_mask.inputR": "JTB_Wet_amount.outputX"}
+        self.created, self.deleted, self.writes = [], [], {}
+
+    def objExists(self, n):
+        return n.split(".")[0] in self.nodes
+
+    def ls(self, *pats, **k):
+        if k.get("selection"):
+            return []
+        names = sorted(self.nodes)
+        if pats:
+            names = [n for n in names if any(fnmatch.fnmatchcase(n, p) for p in pats)]
+        if k.get("type"):
+            ty = k["type"] if isinstance(k["type"], (list, tuple)) else [k["type"]]
+            names = [n for n in names if self.nodes[n]["t"] in ty]
+        return names
+
+    def shadingNode(self, t, name=None, **k):
+        assert name not in self.nodes, "nom deja pris : " + name
+        self.nodes[name] = {"t": t, "a": {}}
+        self.created.append(name)
+        return name
+
+    def attributeQuery(self, attr, node=None, exists=False, listEnum=False):
+        if listEnum:
+            raise RuntimeError("enum")
+        return attr in self.nodes.get(node, {"a": {}})["a"]
+
+    def addAttr(self, node, longName=None, **k):
+        self.nodes[node]["a"][longName] = None
+
+    def getAttr(self, plug):
+        n, a = plug.split(".", 1)
+        if n not in self.nodes:
+            raise ValueError("No object matches name: " + plug)      # comme Maya
+        if a not in self.nodes[n]["a"]:
+            raise RuntimeError("pas de valeur")
+        return self.nodes[n]["a"][a]
+
+    def setAttr(self, plug, *v, **k):
+        n, a = plug.split(".", 1)
+        if n not in self.nodes:
+            raise RuntimeError("noeud absent " + n)
+        self.nodes[n]["a"][a] = v[0] if len(v) == 1 else [tuple(v)]
+        self.writes[plug] = self.writes.get(plug, 0) + 1
+
+    def connectAttr(self, src, dst, force=False):
+        assert self.objExists(src) and self.objExists(dst), (src, dst)
+        self.con[dst] = src
+
+    def disconnectAttr(self, src, dst):
+        self.con.pop(dst, None)
+
+    def listConnections(self, plug, source=True, destination=True, plugs=False, **k):
+        res = []
+        if source and plug in self.con:
+            res.append(self.con[plug])
+        if destination:
+            res += [d for d, s_ in self.con.items() if s_ == plug]
+        if not plugs:
+            res = [r.split(".")[0] for r in res]
+        return res or None
+
+    def delete(self, nodes):
+        for n in nodes if isinstance(nodes, list) else [nodes]:
+            self.nodes.pop(n, None)
+            self.deleted.append(n)
+            for d in [d for d, s_ in self.con.items() if d.startswith(n + ".") or s_.startswith(n + ".")]:
+                del self.con[d]
+
+    def allNodeTypes(self):
+        return ["aiTriplanar"]
+
+    def select(self, *a, **k):
+        pass
+
+    def undoInfo(self, *a, **k):
+        pass
+
+    def step(self, layers):
+        self.created, self.deleted = [], []
+        WT.set_layers(layers)
+        return list(self.created), list(self.deleted)
+
+
+_sc = _Scene()
+_saved = WT.cmds, _MU.cmds
+_gone = set()
+try:
+    WT.cmds = _MU.cmds = _sc
+    _tex_writes = lambda: sum(c for p_, c in _sc.writes.items() if p_.endswith("fileTextureName"))  # noqa: E731
+    L = [WT.normalize_layer({"type": "noise", "name": "A"})]
+    _c, _d = _sc.step(L)
+    _A = L[0]["uid"]
+    check(_A and _sc.con["JTB_Wet_mask.inputR"] == WT.layer_prefix(_A) + "clamp.outputR",
+          "calque 1 branche sur la sortie (%r)" % _sc.con.get("JTB_Wet_mask.inputR"))
+    L.append(WT.normalize_layer({"type": "texture", "path": "pluie.png", "name": "T"}))
+    _c, _d = _sc.step(L)
+    _T = L[1]["uid"]
+    check(not _d, "AJOUTER une texture ne supprime AUCUN noeud (cause des fatal errors) : %r" % _d)
+    check(_c and all(WT.layer_prefix(_T) in n for n in _c), "ajouter : seuls les noeuds du nouveau calque sont crees")
+    check(_sc.con["JTB_Wet_mask.inputR"] == WT.layer_prefix(_T) + "clamp.outputR"
+          and _sc.con[WT.layer_prefix(_T) + "blend.input1D[0]"] == WT.layer_prefix(_A) + "clamp.outputR",
+          "ajouter : base -> A -> T -> sortie")
+    _w = _tex_writes()
+    L[0]["opacity"] = 0.3
+    _c, _d = _sc.step(L)
+    check(not _c and not _d, "regler une opacite : rien de cree ni supprime")
+    check(_tex_writes() == _w, "regler un AUTRE calque ne reecrit pas le chemin de la texture (pas de rechargement)")
+    check(_sc.nodes[WT.layer_prefix(_A) + "weight"]["a"]["input2X"] == 0.3, "opacite appliquee sur place")
+    L.reverse()
+    _c, _d = _sc.step(L)
+    check(not _c and not _d, "reordonner : rien de cree ni supprime, juste rebranche")
+    check(_sc.con["JTB_Wet_mask.inputR"] == WT.layer_prefix(_A) + "clamp.outputR"
+          and _sc.con[WT.layer_prefix(_A) + "blend.input1D[0]"] == WT.layer_prefix(_T) + "clamp.outputR"
+          and _sc.con[WT.layer_prefix(_T) + "blend.input1D[0]"] == "JTB_Wet_amount.outputX",
+          "reordonner : base -> T -> A -> sortie")
+    L[1]["mode"] = "multiply"
+    _c, _d = _sc.step(L)
+    _gone.update(_d)
+    check(_d and all(WT.layer_prefix(_A) in n for n in _d) and L[1]["uid"] != _A,
+          "changer de mode : anciens noeuds de A supprimes, A recree sous un nom NEUF")
+    check(not (set(_c) & _gone), "aucun nom de noeud supprime n'est reutilise")
+    check(not any(_sc.con[k_].split(".")[0] in _gone for k_ in _sc.con), "plus rien ne lit un noeud supprime")
+    del L[0]
+    _c, _d = _sc.step(L)
+    check(not _c and _d and all(WT.layer_prefix(_T) in n for n in _d), "retirer : seuls les noeuds de ce calque partent")
+    check(_sc.con["JTB_Wet_mask.inputR"] == WT.layer_prefix(L[0]["uid"]) + "clamp.outputR"
+          and _sc.con[WT.layer_prefix(L[0]["uid"]) + "blend.input1X"] == "JTB_Wet_amount.outputX",
+          "retirer : base -> A -> sortie")
+    L[0]["enabled"] = False
+    _c, _d = _sc.step(L)
+    check(not _c and not _d and _sc.con["JTB_Wet_mask.inputR"] == "JTB_Wet_amount.outputX",
+          "desactiver : sortie = base, rien de supprime")
+finally:
+    WT.cmds, _MU.cmds = _saved
 
 # 4r. Maps packées ORM / ARM / AORM (v0.11) : une définition, tous les outils
 from jerem_toolbox.core import texmaps as TXM  # noqa: E402
