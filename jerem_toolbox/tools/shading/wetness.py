@@ -21,8 +21,9 @@ LE MASQUE (apercu hors Maya : dev/preview_wetness.py -> docs/img/wetness_masks.p
         coulures             = fondu x stries, + bande saturee sous le sommet, x grain
      jtbTop / jtbHeight sont des attributs mtoa_constant_* poses sur les shapes par
      l'outil, lus par aiUserDataFloat : chaque objet a ses propres coulures.
-     Repere au choix (v0.13) : MONDE (P, la pluie tombe du ciel, defaut) ou OBJET (Po, collee
-     a l'objet). Taches, stries, coulures et calques suivent TOUS le meme repere.
+     Repere au choix (v0.13) : MONDE (P, motif continu, defaut) ou OBJET (v0.13.2 : P - ancre de
+     l'asset : un motif par objet, mais taille et sens haut -> bas du monde). Taches, stries,
+     coulures et calques suivent TOUS le meme repere.
      Recalcul automatique a chaque Mouiller / apercu / changement de repere.
   4b. FLAQUES PLATES          le relief (normal / bump) est attenue dans les flaques
   5. FINAL = intensite x ecran(murs + flaques, coulures)
@@ -59,7 +60,7 @@ SCALE_PRESETS = [
 SCALE_ATTR = "jtbWorldScale"
 SPACE_ATTR = "jtbSpace"        # sur JTB_Wet_amount : repère de la pluie (v0.13)
 SPACES = [("world", u"Monde : la pluie tombe du ciel (conseillé)"),
-          ("object", u"Objet : collée à l'objet (son axe Y = le haut)")]
+          ("object", u"Objet : un motif propre à chaque objet (taille et sens comme en Monde)")]
 DEFAULT_SPACE = "world"
 # Conversion unite de travail Maya -> cm (unite interne, celle que voit Arnold)
 UNIT_TO_CM = {"mm": 0.1, "cm": 1.0, "m": 100.0, "km": 100000.0,
@@ -199,7 +200,7 @@ def _link(src, dst):
 
 def _noise(name, octaves=4, distortion=0.0):
     n = _node("aiNoise", PREFIX + name)
-    _enum(n, "coordSpace", get_space())
+    _enum(n, "coordSpace", space_plan(get_space())["coordSpace"])
     _set(n + ".octaves", octaves)
     _set(n + ".distortion", distortion)
     return n
@@ -264,10 +265,10 @@ def ensure_mask(s=None, leak_texture=""):
     # --- vecteurs d'etat : normale (toujours monde : le ciel est en haut) et position
     nrm = _node("aiStateVector", PREFIX + "normal")
     _enum(nrm, "variable", "N")
-    pos = _node("aiStateVector", PREFIX + "position")
+    _node("aiStateVector", PREFIX + "position")
     _space_nodes(space)
     n_y = _first_plug(nrm, ["outValueY"])
-    p_y = _first_plug(pos, ["outValueY"])
+    p_y = pos_y_plug(space)
     if not n_y or not p_y:
         warn(u"aiStateVector sans sortie Y : flaques et coulures désactivées.", TOOL)
 
@@ -341,24 +342,72 @@ def get_space():
 
 
 def space_plan(space):
-    """Ce que le repère impose aux noeuds (pur, testé) : variable de position, coordSpace."""
+    """Ce que le repère impose aux noeuds (pur, testé).
+
+    Monde : position P du monde, motif continu d'un objet à l'autre.
+    Objet (v0.13.2) : P MOINS l'ancre de l'asset (bas-centre de sa boîte, posée par l'outil sur
+    chaque shape) : chaque objet a son propre motif, mais la TAILLE reste celle du monde (agrandir
+    l'objet n'agrandit pas les taches) et le SENS reste haut -> bas (tourner l'objet ne fait pas
+    couler la pluie de côté). Avant : coordonnées propres à l'objet (Po), qui suivaient l'échelle
+    et la rotation."""
     space = space if space in dict(SPACES) else DEFAULT_SPACE
-    return {"position": "P" if space == "world" else "Po", "coordSpace": space}
+    return {"position": "P", "local": space == "object", "coordSpace": "world", "space": space}
+
+
+PIVOT_AXES = "XYZ"          # mtoa_constant_jtbPivotX/Y/Z sur chaque shape (cm)
+PIVOT_ATTR = "mtoa_constant_jtbPivotX"
+
+
+def _local_pos():
+    """Noeud P - ancre de l'asset (lu par shape via aiUserDataFloat)."""
+    lp = PREFIX + "localPos"
+    if cmds.objExists(lp):
+        return lp
+    lp = _node("plusMinusAverage", lp)
+    _set(lp + ".operation", 2)                                    # soustraction
+    _link(_first_plug(PREFIX + "position", ["outValue"]), lp + ".input3D[0]")
+    for ax in PIVOT_AXES:
+        u = _user_float("pivot" + ax, "jtbPivot" + ax, 0.0)
+        _link(_first_plug(u, ["outValue", "outFloat", "outColorR"]), "%s.input3D[1].input3D%s" % (lp, ax.lower()))
+    return lp
+
+
+def pos_y_plug(space=None):
+    """La hauteur lue par les coulures et le calque Hauteur, selon le repère."""
+    if space_plan(space or get_space())["local"]:
+        return _local_pos() + ".output3Dy"
+    return _first_plug(PREFIX + "position", ["outValueY"])
 
 
 def _space_nodes(space):
     plan = space_plan(space)
     pos = PREFIX + "position"
-    if cmds.objExists(pos) and not _enum(pos, "variable", plan["position"]):
-        _enum(pos, "variable", "P")
-    for t in ("aiNoise", "aiTriplanar"):
-        for n in cmds.ls(PREFIX + "*", type=t) or []:
-            _enum(n, "coordSpace", plan["coordSpace"])
+    if not cmds.objExists(pos):
+        return
+    _enum(pos, "variable", plan["position"])
+    world_y = _first_plug(pos, ["outValueY"])
+    y = pos_y_plug(plan["space"])
+    for src in (world_y, PREFIX + "localPos.output3Dy"):          # rebrancher ce qui lit la hauteur
+        if src and src != y and cmds.objExists(src.split(".")[0]):
+            for dst in cmds.listConnections(src, source=False, destination=True, plugs=True) or []:
+                cmds.connectAttr(y, dst, force=True)
+    vec = _local_pos() + ".output3D" if plan["local"] else None
+    for n in cmds.ls(PREFIX + "*", type="aiNoise") or []:
+        _enum(n, "coordSpace", plan["coordSpace"])
+        if not cmds.attributeQuery("P", node=n, exists=True):
+            continue
+        if vec:
+            _link(vec, n + ".P")                                  # le bruit lit P - ancre
+        else:
+            for cur in cmds.listConnections(n + ".P", source=True, destination=False, plugs=True) or []:
+                cmds.disconnectAttr(cur, n + ".P")
+    for n in cmds.ls(PREFIX + "*", type="aiTriplanar") or []:
+        _enum(n, "coordSpace", plan["coordSpace"])
 
 
 def set_space(space):
     """Change le repère de TOUTE la pluie (taches, flaques, coulures, calques). Un Ctrl+Z."""
-    space = space_plan(space)["coordSpace"]
+    space = space_plan(space)["space"]
     amount = PREFIX + "amount"
     with undo_chunk("wetSpace"), keep_selection():
         if cmds.objExists(amount):
@@ -506,7 +555,7 @@ def _layer_source(lay):
             fq = 0.01 / max(float(lay["scale"]), 1e-4)             # 1 = une image tous les 100 unités
             _set(tri + ".scale", fq / max(lay["stretch_x"], 0.01), fq, fq / max(lay["stretch_y"], 0.01),
                  type="double3")
-            _enum(tri, "coordSpace", get_space())
+            _enum(tri, "coordSpace", space_plan(get_space())["coordSpace"])
             col = tri + ".outColor"
             chans = {"r": tri + ".outColorR", "g": tri + ".outColorG", "b": tri + ".outColorB"}
         else:
@@ -525,7 +574,7 @@ def _layer_source(lay):
             src = chans[lay["channel"]]
     elif kind == "noise":
         n = _node("aiNoise", p + "noise", "layer")
-        _enum(n, "coordSpace", get_space())
+        _enum(n, "coordSpace", space_plan(get_space())["coordSpace"])
         _set(n + ".octaves", int(lay["octaves"]))
         _set(n + ".distortion", float(lay["distortion"]))
         sc = 0.01 / max(float(lay["scale"]), 1e-4)                # 1 = taches de ~100 unités
@@ -538,7 +587,7 @@ def _layer_source(lay):
     elif kind == "slope":
         src = _first_plug(PREFIX + "normal", ["outValueY"]) if cmds.objExists(PREFIX + "normal") else None
     else:
-        src = _first_plug(PREFIX + "position", ["outValueY"]) if cmds.objExists(PREFIX + "position") else None
+        src = pos_y_plug() if cmds.objExists(PREFIX + "position") else None
     if not src:
         return None
     r = _node("aiRange", p + "range", "layer")
@@ -749,7 +798,7 @@ def _leak_streaks(s, leak_texture=""):
         if raw:
             _set(f + ".colorSpace", raw, type="string")
         tri = _node("aiTriplanar", PREFIX + "leakTriplanar")
-        _enum(tri, "coordSpace", get_space())
+        _enum(tri, "coordSpace", space_plan(get_space())["coordSpace"])
         _link(f + ".outColor", tri + ".input")
         # texture : sombre = coulure -> on inverse
         return _range("leakTexRange", tri + ".outColor", 0.0, 1.0, 1.0, 0.0, smooth=False)
@@ -869,36 +918,32 @@ def read_settings():
 ROOT_ATTR = "jtbLeakRoot"      # sur la shape : l'element dont on prend le sommet
 
 
-def _dag_path(node):
-    import maya.api.OpenMaya as om
-    sl = om.MSelectionList()
-    sl.add(node)
-    return sl.getDagPath(0)
-
-
 def leak_top_world(bb, to_cm=1.0):
     """Repère monde : sommet et hauteur de la boîte (en cm). Pur, testé."""
     return bb[4] * to_cm, max((bb[4] - bb[1]) * to_cm, 1e-3)
 
 
-def _write_leak_attrs(shape, root):
-    """Sommet et hauteur de root, exprimes dans l'espace OBJET de shape (en cm).
+def leak_anchor(bb, to_cm=1.0):
+    """Ancre de l'asset pour le repère Objet : bas-centre de sa boîte monde (cm). Pur, testé."""
+    return ((bb[0] + bb[3]) * 0.5 * to_cm, bb[1] * to_cm, (bb[2] + bb[5]) * 0.5 * to_cm)
 
-    Espace objet (v0.3) : deplacer, tourner autour de Y ou mettre a l'echelle l'objet
-    ne fausse plus les coulures, plus besoin de recalculer.
+
+def _write_leak_attrs(shape, root, leaks=True):
+    """Sommet, hauteur et ancre de root (en cm), dans le repère choisi.
+
+    Monde : sommet en Y monde. Objet : tout est relatif à l'ancre (bas-centre de l'asset), le sens
+    et l'échelle restent ceux du monde. Recalcul : Mouiller, aperçu, changement de repère,
+    [Coulures : recalculer] (à refaire si l'asset a été déplacé en mode Objet).
     """
     to_cm = UNIT_TO_CM.get(cmds.currentUnit(query=True, linear=True), 1.0)
     bb = cmds.exactWorldBoundingBox(root)
-    if get_space() == "world":                       # v0.13 : le haut = le ciel
-        top_y, height = leak_top_world(bb, to_cm)
-    else:
-        import maya.api.OpenMaya as om
-        cx, cz = (bb[0] + bb[3]) * 0.5 * to_cm, (bb[2] + bb[5]) * 0.5 * to_cm
-        inv = _dag_path(shape).inclusiveMatrixInverse()
-        top = om.MPoint(cx, bb[4] * to_cm, cz) * inv
-        bot = om.MPoint(cx, bb[1] * to_cm, cz) * inv
-        top_y, height = top.y, max(abs(top.y - bot.y), 1e-3)
-    for attr, val in ((TOP_ATTR, top_y), (HEIGHT_ATTR, height)):
+    top_y, height = leak_top_world(bb, to_cm)
+    anchor = leak_anchor(bb, to_cm)
+    if space_plan(get_space())["local"]:
+        top_y -= anchor[1]
+    vals = [(TOP_ATTR, top_y), (HEIGHT_ATTR, height)] if leaks else []
+    vals += [("mtoa_constant_jtbPivot" + ax, v) for ax, v in zip(PIVOT_AXES, anchor)]
+    for attr, val in vals:
         if not cmds.attributeQuery(attr, node=shape, exists=True):
             cmds.addAttr(shape, longName=attr, attributeType="double")
         cmds.setAttr(shape + "." + attr, val)
@@ -928,7 +973,8 @@ def refresh_leak_sources():
     """Recalcule les coulures de TOUTE la scene, avec l'element d'origine memorise."""
     n = 0
     for sh in cmds.ls(type="mesh", long=True) or []:
-        if not cmds.attributeQuery(TOP_ATTR, node=sh, exists=True):
+        leaks = cmds.attributeQuery(TOP_ATTR, node=sh, exists=True)
+        if not leaks and not cmds.attributeQuery(PIVOT_ATTR, node=sh, exists=True):
             continue
         root = ""
         if cmds.attributeQuery(ROOT_ATTR, node=sh, exists=True):
@@ -936,7 +982,7 @@ def refresh_leak_sources():
         if not root or not cmds.objExists(root):
             root = cmds.listRelatives(sh, parent=True, fullPath=True)[0]
         try:
-            _write_leak_attrs(sh, root)
+            _write_leak_attrs(sh, root, leaks)        # sans coulures : seulement l'ancre
             n += 1
         except RuntimeError:
             pass
@@ -1194,6 +1240,10 @@ def wet_selection(settings=None, leak_texture="", leaks_per="group"):
                 print("[%s] %s : %s" % (TOOL, sh, e))
         if leaks_per and roots:
             set_leak_source(roots, leaks_per)
+        else:                                   # sans coulures : l'ancre du repère Objet seulement
+            for root in roots:
+                for sh in mesh_shapes(root):
+                    _write_leak_attrs(sh, root, leaks=False)
         refresh_leak_sources()      # garde-fou : toute la scene a jour (ex : reseau v0.2)
     info(u"Pluie ajoutée sur %d shader(s) (%d déjà mouillé(s))." % (n, len(shaders) - n), TOOL)
     return n
@@ -1304,10 +1354,11 @@ def show():
             for k, t in SPACES:
                 self.space.addItem(t, k)
             self.space.setCurrentIndex(max(0, self.space.findData(s.get("space", DEFAULT_SPACE))))
-            self.space.setToolTip(u"Monde : la pluie coule toujours vers le sol, même sur un objet tourné "
-                                  u"ou importé en Z-up (conseillé pour le set dress).\n"
-                                  u"Objet : la pluie reste collée à l'objet s'il bouge (animation) ; "
-                                  u"le haut est alors l'axe Y de l'objet.")
+            self.space.setToolTip(u"Monde : un seul motif continu sur toute la scène, la pluie coule vers le "
+                                  u"sol (conseillé pour le set dress).\n"
+                                  u"Objet : chaque objet a SON motif. La taille et le sens restent ceux du "
+                                  u"monde : agrandir ou tourner l'objet ne change ni la taille des taches ni "
+                                  u"le sens haut -> bas.\nAprès avoir déplacé un objet : [Coulures : recalculer].")
             self.space.currentIndexChanged.connect(lambda *_: self._live())
             layout.addLayout(row(label(u"Repère de la pluie", "dim", False), self.space))
             self.preset = QtWidgets.QComboBox()

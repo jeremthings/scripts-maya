@@ -3,6 +3,19 @@
 Format : [version] - date. Sections : Ajouté / Modifié / Corrigé / Retiré.
 Versionnement : voir docs/CONVENTIONS.md.
 
+## [0.13.2] - 2026-12-02
+
+### Modifié
+- **Pluie, repère Objet** : chaque objet garde son propre motif, mais la **taille** et le **sens**
+  sont ceux du monde.
+  - Agrandir un objet n'agrandit plus les taches ni les coulures.
+  - Le tourner ne fait plus couler la pluie de côté : elle va toujours de haut en bas.
+  - Technique : position du monde moins une « ancre » de l'asset (bas-centre de sa boîte), posée
+    sur chaque shape. Avant, l'outil utilisait les coordonnées propres à l'objet, qui suivaient
+    son échelle et sa rotation.
+  - Après avoir **déplacé** un objet en mode Objet : [Coulures : recalculer]. C'est automatique à
+    chaque Mouiller, aperçu ou changement de repère.
+
 ## [0.13.1] - 2026-12-02
 
 ### Corrigé

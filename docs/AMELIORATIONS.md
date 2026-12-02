@@ -29,6 +29,27 @@ Il complète les autres fichiers sans les répéter :
 
 ---
 
+## Itération 0.13.2 - 2026-12-02 : repère Objet à l'échelle du monde
+
+Demande : « si on scale en mode objet, ça doit scaler comme en world ; l'effet est cool ; je veux
+que la position soit haut bas ».
+
+- **OUT** : mode Objet = `P - ancre` (`JTB_Wet_localPos`, ancre lue par aiUserDataFloat
+  `jtbPivotX/Y/Z`), branché sur l'entrée P de tous les aiNoise et sur la hauteur des coulures /
+  calques Hauteur ; Monde = P. Plus de Po nulle part.
+- **OUT** : l'ancre est posée même sans coulures ; `refresh_leak_sources` la met à jour.
+- **CODE** : tests purs (plan, ancre) + bascule Monde <-> Objet sur la scène simulée.
+
+### Problèmes potentiels repérés
+| Risque | Prévention |
+|---|---|
+| Objet déplacé après coup : l'ancre est périmée, le motif glisse | Recalcul à chaque Mouiller / aperçu / repère ; bouton [Coulures : recalculer] ; infobulle |
+| Objet ANIMÉ en mode Objet : le motif glisse pendant l'animation | Noté ; piste : recalcul par image (callback) si besoin |
+| Entrée `P` absente de aiNoise selon la version de MtoA | Testé par attributeQuery : sans P, le mode Objet se comporte comme Monde |
+| Calques texture en triplanaire : restent en monde (pas d'entrée P) | Noté ; le motif des textures est continu dans les deux modes |
+
+---
+
 ## Itération 0.13.1 - 2026-12-02 : fatal error en ajoutant une texture
 
 Retour : « ça me fatal error quand je rajoute des calques texture pour la pluie ».

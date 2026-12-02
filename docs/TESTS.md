@@ -245,7 +245,7 @@ si possible, une capture. Un outil qui passe tous ses scénarios peut perdre son
 | # | Fais | Tu dois voir | Piège à vérifier |
 |---|---|---|---|
 | 17.1 | Un asset tourné (ou importé Z-up), Repère = Monde, Mouiller, aperçu [Coulures] | Les coulures descendent vers le sol, une seule direction | Plus de stries « de gauche à droite » |
-| 17.2 | Repère = Objet | La pluie suit l'axe Y de l'objet ; tourne l'objet : elle tourne avec | Un Ctrl+Z revient en Monde |
+| 17.2 | Repère = Objet, puis scale x3 et rotation de l'objet, [Coulures : recalculer] | Motif propre à l'objet ; taches de même taille qu'avant ; coulures toujours de haut en bas | Un Ctrl+Z revient en Monde |
 | 17.3 | Calques > + Calque > Occlusion : abri au sec, sous un balcon | Plus de pluie sous l'avancée | Temps de rendu raisonnable |
 | 17.4 | Bouge Distance (5, 50, 500) et Étalement pendant l'IPR | L'abri s'agrandit / se resserre, pas de fatal error | Scène en mètres : Distance à l'échelle ? |
 | 17.5 | + Calque > Occlusion : creux mouillés | Les recoins plus mouillés | - |

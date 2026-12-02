@@ -11,10 +11,10 @@ Format : une entrée par session, la plus récente en haut.
 ## EN ATTENTE (à relire en premier après une coupure)
 
 > Mémoire de travail qui survit aux coupures de session. Mise à jour à chaque itération.
-> Dernière mise à jour : v0.13.1 (fatal error calques texture), 2026-12-02.
+> Dernière mise à jour : v0.13.2 (repère Objet à l'échelle du monde), 2026-12-02.
 
 ### État
-- Version **0.13.1** sur `main` (Jérémie crée les tags / releases ; la session ne peut pas pousser de tags).
+- Version **0.13.2** sur `main` (Jérémie crée les tags / releases ; la session ne peut pas pousser de tags).
 - **39 outils + 20 actions rapides + 9 bascules de vue**, barre SETS (Quick Sets), 9 catégories : Scène & Clean, Set Dress,
   Shading, Modeling & UV, Lighting, Pipeline, Labo 🧪 (+ Favoris, Récents).
 - **Rien n'a encore tourné dans Maya** : Jérémie commence ses tests (docs/TESTS.md, sections 1 à 13,
@@ -74,6 +74,16 @@ Format : une entrée par session, la plus récente en haut.
 - P2 : tests automatiques dans mayapy sur la scène Crash Test.
 
 ---
+
+## 2026-12-02 - v0.13.2 : repère Objet à l'échelle du monde
+
+- Demande : en mode Objet, scaler l'objet doit se comporter comme en Monde ; garder l'effet (un
+  motif par objet) ; la pluie toujours de haut en bas.
+- Décision : Objet = P monde - ancre de l'asset (bas-centre de sa boîte), ancre en user data par
+  shape. Donne : motif propre à chaque objet, échelle et sens du monde. Contrepartie : l'ancre est
+  calculée par l'outil, il faut recalculer après un déplacement (automatique à chaque action).
+- Triplanaires (textures) laissés en monde : aiTriplanar n'a pas d'entrée de position.
+- Testé : check.py (pur + scène simulée). PAS testé dans Maya : entrée `P` de aiNoise, rendu (🧪).
 
 ## 2026-12-02 - v0.13.1 : fatal error en ajoutant un calque texture
 

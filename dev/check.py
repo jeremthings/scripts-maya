@@ -775,8 +775,12 @@ check((WT.normalize_layer({"type": "noise"})["low"], WT.normalize_layer({"type":
       "calque bruit : plage complete 0-1 (comme 0.11.1)")
 
 # v0.13 : repère de la pluie (monde / objet) et calque Occlusion
-check(WT.space_plan("world") == {"position": "P", "coordSpace": "world"}, "repere monde : P + noises monde")
-check(WT.space_plan("object") == {"position": "Po", "coordSpace": "object"}, "repere objet : Po + noises objet")
+check(not WT.space_plan("world")["local"] and WT.space_plan("world")["position"] == "P", "repere monde : P du monde")
+_po = WT.space_plan("object")
+check(_po["local"] and _po["position"] == "P" and _po["coordSpace"] == "world",
+      "repere objet (0.13.2) : P monde - ancre ; JAMAIS Po (sinon l'echelle / la rotation de l'objet deforment la pluie)")
+check(WT.leak_anchor([-1, 10, -3, 1, 50, 5], 1.0) == (0.0, 10, 1.0), "ancre : bas-centre de la boite")
+check(WT.leak_anchor([0, 1, 0, 2, 3, 2], 100.0) == (100.0, 100.0, 100.0), "ancre : metres -> cm")
 check(WT.space_plan("bogus") == WT.space_plan(WT.DEFAULT_SPACE), "repere inconnu = defaut")
 check(WT.DEFAULT_SPACE == "world", "defaut : monde (la pluie tombe du ciel, meme sur un asset Z-up)")
 check(WT.leak_top_world([0, -10, 0, 1, 190, 1], 1.0) == (190, 200), "coulures monde : sommet / hauteur de la boite")
@@ -795,6 +799,8 @@ import fnmatch  # noqa: E402
 
 
 class _Scene(object):
+    OUTS = {"aiUserDataFloat": ("outValue",), "aiNoise": ("P",)}
+
     def __init__(self):
         self.nodes = {"JTB_Wet_amount": {"t": "multiplyDivide", "a": {}},
                       "JTB_Wet_mask": {"t": "clamp", "a": {"jtbLayers": "[]", "jtbWetRole": "mask"}}}
@@ -817,7 +823,7 @@ class _Scene(object):
 
     def shadingNode(self, t, name=None, **k):
         assert name not in self.nodes, "nom deja pris : " + name
-        self.nodes[name] = {"t": t, "a": {}}
+        self.nodes[name] = {"t": t, "a": {k_: None for k_ in self.OUTS.get(t, ())}}
         self.created.append(name)
         return name
 
@@ -932,6 +938,27 @@ try:
     _c, _d = _sc.step(L)
     check(not _c and not _d and _sc.con["JTB_Wet_mask.inputR"] == "JTB_Wet_amount.outputX",
           "desactiver : sortie = base, rien de supprime")
+finally:
+    WT.cmds, _MU.cmds = _saved
+
+# v0.13.2 : bascule Monde <-> Objet sur la scene simulee
+_sc = _Scene()
+_sc.nodes.update({"JTB_Wet_position": {"t": "aiStateVector", "a": {"outValue": None, "outValueY": None}},
+                  "JTB_Wet_blotchNoise": {"t": "aiNoise", "a": {"P": None}},
+                  "JTB_Wet_leakDist": {"t": "plusMinusAverage", "a": {}}})
+_sc.con["JTB_Wet_leakDist.input1D[1]"] = "JTB_Wet_position.outValueY"
+_saved = WT.cmds, _MU.cmds
+try:
+    WT.cmds = _MU.cmds = _sc
+    WT.set_space("object")
+    check(_sc.con.get("JTB_Wet_blotchNoise.P") == "JTB_Wet_localPos.output3D", "objet : le bruit lit P - ancre")
+    check(_sc.con.get("JTB_Wet_leakDist.input1D[1]") == "JTB_Wet_localPos.output3Dy", "objet : les coulures lisent la hauteur locale")
+    check(_sc.con.get("JTB_Wet_localPos.input3D[0]") == "JTB_Wet_position.outValue"
+          and _sc.con.get("JTB_Wet_localPos.input3D[1].input3Dy") == "JTB_Wet_pivotY.outValue",
+          "objet : P du monde - ancre (user data par shape)")
+    WT.set_space("world")
+    check("JTB_Wet_blotchNoise.P" not in _sc.con, "monde : le bruit ne lit plus l'ancre")
+    check(_sc.con.get("JTB_Wet_leakDist.input1D[1]") == "JTB_Wet_position.outValueY", "monde : coulures en Y monde")
 finally:
     WT.cmds, _MU.cmds = _saved
 
