@@ -636,6 +636,23 @@ for _pn, _pv in WT.PRESETS.items():
     for _l in _pv.get("layers", []):
         check(WT.normalize_layer(_l)["type"] == _l["type"], "preset %s : calque invalide" % _pn)
 
+# 4r. Maps packées ORM / ARM / AORM (v0.11) : une définition, tous les outils
+from jerem_toolbox.core import texmaps as TXM  # noqa: E402
+for _f, _want in (("Rock_ORM.png", {"G": "roughness", "B": "metalness"}),
+                  ("Rock_arm.1001.exr", {"G": "roughness", "B": "metalness"}),
+                  ("wall_AORM_4k.tif", {"G": "roughness", "B": "metalness"}),
+                  ("x_RMA.png", {"R": "roughness", "G": "metalness"}),
+                  ("x_mra.png", {"R": "metalness", "G": "roughness"}),
+                  ("helmet_metallicRoughness.png", {"G": "roughness", "B": "metalness"}),
+                  ("Rock_Roughness.png", None), ("Charm_BaseColor.png", None), ("Farm_D.png", None)):
+    check(TXM.packed_layout(_f) == _want, "map packee %s -> %r" % (_f, TXM.packed_layout(_f)))
+from jerem_toolbox.tools.shading import texture_builder as TBX  # noqa: E402
+check(TBX.detect_type_and_material("Rock_ORM")[:2] == ("packed", "Rock"), "Texture Builder : ORM %r" % (
+    TBX.detect_type_and_material("Rock_ORM"),))
+check(TBX.detect_type_and_material("Wall_AORM")[0] == "packed", "Texture Builder : AORM")
+check(UA.map_type("Rock_arm.1001") == "packed" and UA.map_type("Rock_BaseColor.1001") == "basecolor", "UDIM : ARM")
+check(SH.texture_kind("/t/Wall_ORM.png") == "packed", "Assign+ : ORM")
+
 # 5. depot public : aucun chemin studio / donnee perso
 import re  # noqa: E402
 FORBIDDEN = re.compile(r"(/s/prods|[A-Z]:[\\/]+VFXBOX|vfxbox/tmp|Dams_joe|sgtk|@gmail\.com)", re.I)

@@ -37,6 +37,8 @@ SLOTS = {
     "opacity": ("opacity", "data", "outColor"),
 }
 TYPE_WORDS = (
+    ("packed", ("aorm", "orm", "arm", "rma", "mra", "occlusionroughnessmetallic", "metallicroughness",
+                "metalroughness", "roughnessmetallic")),
     ("basecolor", ("basecolor", "base_color", "albedo", "diffuse", "diff", "color", "col", "d", "bc", "c")),
     ("roughness", ("roughness", "rough", "rgh", "r")),
     ("metalness", ("metalness", "metallic", "metal", "mtl", "m")),
@@ -170,6 +172,15 @@ def build_material(name, tile, maps):
     # la tuile est une image seule, mais ses faces ont des UV dans [n, n+1] :
     # wrap actif = l'image se repete, elle tombe donc juste sur la tuile.
     for kind, path in sorted(maps.items()):
+        if kind == "packed":
+            from jerem_toolbox.core import texmaps
+            f, _p = _file("%s_%d_ORM" % (name, tile), path, "data")
+            for ch, k in (texmaps.packed_layout(path) or {"G": "roughness", "B": "metalness"}).items():
+                if k == "roughness" and "roughness" not in maps:
+                    cmds.connectAttr("%s.outColor%s" % (f, ch), mat + ".specularRoughness", force=True)
+                elif k == "metalness" and "metalness" not in maps:
+                    cmds.connectAttr("%s.outColor%s" % (f, ch), mat + ".metalness", force=True)
+            continue
         attr, role, out = SLOTS[kind]
         f, _p = _file("%s_%d_%s" % (name, tile, kind), path, role)
         if kind == "normal":

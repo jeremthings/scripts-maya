@@ -55,7 +55,7 @@ MAX_TEXTURE_FILES = 5000
 
 # type de map -> mots (tokens). Les lettres seules ne comptent qu'en DERNIER token.
 MAP_TOKENS = {
-    "orm": ("orm", "arm", "occlusionroughnessmetallic"),
+    "orm": ("orm", "arm", "aorm", "rma", "mra", "occlusionroughnessmetallic"),
     "metalrough": ("metallicroughness", "metalroughness", "roughnessmetallic"),
     "basecolor": ("basecolor", "basecolour", "albedo", "diffuse", "diff", "color", "colour",
                   "col"),
@@ -534,9 +534,12 @@ def convert_material(mat, sg, sets, report, keep_old=False, forced_key=False):
     if "metalrough" in texset or "orm" in texset:
         kind = "metalrough" if "metalrough" in texset else "orm"
         pf = _new_file(texset[kind], base + "_" + ("MetalRough" if kind == "metalrough" else "ORM"), True)
-        cmds.connectAttr(pf + ".outColorG", ai + ".specularRoughness", force=True)
-        cmds.connectAttr(pf + ".outColorB", ai + ".metalness", force=True)
-        used.append(kind + " (G=rough, B=metal)")
+        from jerem_toolbox.core import texmaps
+        layout = texmaps.packed_layout(texset[kind]) or {"G": "roughness", "B": "metalness"}
+        for ch, k in layout.items():
+            cmds.connectAttr("%s.outColor%s" % (pf, ch),
+                             ai + (".specularRoughness" if k == "roughness" else ".metalness"), force=True)
+        used.append(kind + " (" + ", ".join("%s=%s" % (c, k) for c, k in sorted(layout.items())) + ")")
     else:
         if "roughness" in texset:
             rf = _new_file(texset["roughness"], base + "_Roughness", True)

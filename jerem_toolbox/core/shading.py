@@ -157,6 +157,25 @@ def connect_textures(material, file_nodes, report=None):
         attr = "fileTextureName" if cmds.nodeType(f) == "file" else "filename"
         path = cmds.getAttr("%s.%s" % (f, attr)) or ""
         kind = texture_kind(path)
+        if kind == "packed":
+            from jerem_toolbox.core import texmaps
+            layout = texmaps.packed_layout(path) or {"G": "roughness", "B": "metalness"}
+            cs = colorspace.find("raw")
+            try:
+                if cs and cmds.attributeQuery("colorSpace", node=f, exists=True):
+                    cmds.setAttr(f + ".ignoreColorSpaceFileRules", 1)
+                    cmds.setAttr(f + ".colorSpace", cs, type="string")
+                for ch, k in layout.items():
+                    if k in used:
+                        continue
+                    used.add(k)
+                    dst = "specularRoughness" if k == "roughness" else "metalness"
+                    cmds.connectAttr("%s.outColor%s" % (f, ch), "%s.%s" % (material, dst), force=True)
+                report.append(u"%s -> map packée : %s (Raw)" % (os.path.basename(path), u", ".join(
+                    u"%s=%s" % (c, k) for c, k in sorted(layout.items()))))
+            except RuntimeError as e:
+                report.append(u"%s : %s" % (f, e))
+            continue
         if kind in used:
             report.append(u"%s : %s déjà branché, ignoré" % (os.path.basename(path), kind))
             continue

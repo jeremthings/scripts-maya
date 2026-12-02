@@ -282,6 +282,9 @@ MAKETX_PATH = ""
 # =========================================================================
 
 TEXTURE_PATTERNS = {
+    # map packee (core/texmaps.py) : ORM / ARM / AORM = R occlusion, V roughness, B metallic
+    "packed":   [r"aorm", r"orm", r"arm", r"rma", r"mra", r"occlusionroughnessmetallic",
+                 r"metallicroughness", r"metalroughness", r"roughnessmetallic"],
     "refraction": [r"refraction", r"refract", r"refr", r"transmission",
                    r"transmittance"],
     "normal":   [r"normal", r"nrml", r"nrm", r"nml", r"norm"],
@@ -294,7 +297,7 @@ TEXTURE_PATTERNS = {
 }
 
 # Ordre de priorite si deux tokens sont a la meme position (rare)
-TYPE_PRIORITY = ["refraction", "normal", "metallic", "roughness", "opacity",
+TYPE_PRIORITY = ["packed", "refraction", "normal", "metallic", "roughness", "opacity",
                  "emissive", "basecolor"]
 
 # Detectes puis ignores, sans polluer le rapport
@@ -303,7 +306,7 @@ IGNORED_PATTERNS = [r"height", r"displacement", r"disp", r"ao",
                     r"cavity", r"bump", r"thickness"]
 
 # Maps interpretees comme donnees (Raw) plutot que comme couleur
-DATA_MAPS = {"roughness", "metallic", "normal", "opacity", "refraction"}
+DATA_MAPS = {"roughness", "metallic", "normal", "opacity", "refraction", "packed"}
 
 INVERTED_RE = re.compile(r"[._-]invert(?:ed)?$", re.IGNORECASE)
 
@@ -1228,6 +1231,18 @@ def build_shader(material, maps, cs_color, cs_raw, udim):
     else:
         clear_plug(shader + ".baseColor")
 
+    # --- map packee (ORM / ARM / AORM...) : roughness + metallic dans les canaux -----
+    packed = {}
+    if "packed" in maps:
+        from jerem_toolbox.core import texmaps
+        packed = texmaps.packed_layout(maps["packed"]) or {"G": "roughness", "B": "metalness"}
+        ptex = ensure_file_node(base + "_ORM", maps["packed"], cs_raw, udim)
+        for ch, kind in packed.items():
+            if kind == "roughness" and "roughness" not in maps:
+                safe_connect("%s.outColor%s" % (ptex, ch), shader + ".specularRoughness")
+            elif kind == "metalness" and "metallic" not in maps:
+                safe_connect("%s.outColor%s" % (ptex, ch), shader + ".metalness")
+
     # --- roughness ------------------------------------------------------
     rough_tex = None
     if "roughness" in maps:
@@ -1240,7 +1255,7 @@ def build_shader(material, maps, cs_color, cs_raw, udim):
         else:
             safe_connect(rough_tex + ".outColorR",
                          shader + ".specularRoughness")
-    else:
+    elif "roughness" not in packed.values():
         clear_plug(shader + ".specularRoughness")
 
     # --- metallic -------------------------------------------------------
@@ -1253,7 +1268,7 @@ def build_shader(material, maps, cs_color, cs_raw, udim):
             safe_connect(rng + ".outColorR", shader + ".metalness")
         else:
             safe_connect(tex + ".outColorR", shader + ".metalness")
-    else:
+    elif "metalness" not in packed.values():
         clear_plug(shader + ".metalness")
 
     # --- normal ---------------------------------------------------------
