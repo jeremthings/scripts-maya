@@ -741,6 +741,13 @@ finally:
         setattr(WT, _k, _v)
     _MU.cmds = _saved_mu
 
+# NON-REGRESSION 0.12.3 : un calque neuf a la meme force qu'en 0.11.1 (sinon masque terne)
+check(WT.normalize_layer({"type": "noise"})["opacity"] == 1.0, "calque neuf : opacite 1 (comme 0.11.1)")
+check([WT.normalize_layer({"type": t})[k] for t, k in (("height", "low"), ("height", "high"), ("height", "invert"))]
+      == [0.0, 100.0, False], "calque hauteur : defauts 0.11.1")
+check((WT.normalize_layer({"type": "noise"})["low"], WT.normalize_layer({"type": "noise"})["high"]) == (0.0, 1.0),
+      "calque bruit : plage complete 0-1 (comme 0.11.1)")
+
 # 4r. Maps packées ORM / ARM / AORM (v0.11) : une définition, tous les outils
 from jerem_toolbox.core import texmaps as TXM  # noqa: E402
 for _f, _want in (("Rock_ORM.png", {"G": "roughness", "B": "metalness"}),

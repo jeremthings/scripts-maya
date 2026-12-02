@@ -303,14 +303,13 @@ LAYER_TYPES = [("texture", u"Texture perso"), ("noise", u"Bruit"), ("slope", u"P
 LAYER_MODES = [("add", u"Ajouter"), ("subtract", u"Soustraire"), ("multiply", u"Multiplier"),
                ("screen", u"Écran (ajout doux)")]
 LAYER_DEFAULTS = {
-    "common": {"name": u"Calque", "enabled": True, "mode": "add", "opacity": 0.6,
+    "common": {"name": u"Calque", "enabled": True, "mode": "add", "opacity": 1.0,
                "low": 0.0, "high": 1.0, "invert": False, "bias": 0.5},
     "texture": {"path": u"", "projection": "triplanar", "scale": 1.0, "channel": "lum",
                 "stretch_x": 1.0, "stretch_y": 1.0},
-    "noise": {"scale": 0.5, "octaves": 4, "distortion": 0.5, "stretch_x": 1.0, "stretch_y": 1.0,
-              "low": 0.35, "high": 0.65},
-    "slope": {"low": 0.5, "high": 0.8},
-    "height": {"low": 10.0, "high": 50.0, "invert": True},
+    "noise": {"scale": 1.0, "octaves": 4, "distortion": 0.5, "stretch_x": 1.0, "stretch_y": 1.0},
+    "slope": {"low": 0.4, "high": 0.9},
+    "height": {"low": 0.0, "high": 100.0},     # = 0.11.1 (la 0.12.1 avait affaibli les calques)
 }
 
 
@@ -1360,7 +1359,7 @@ def show():
             mode.activated.connect(lambda *_: setter("mode", refill=True)(mode.currentData()))
             self.lform.addRow(u"Mode", mode)
             op = self._num(lay["opacity"], 0, 1, 0.05, setter("opacity", float, True))
-            self.lform.addRow(u"Opacité", rec(op, 0.6))
+            self.lform.addRow(u"Opacité", rec(op, 1.0))
             kind = lay["type"]
             if kind == "texture":
                 path = QtWidgets.QLineEdit(lay["path"])
@@ -1371,7 +1370,7 @@ def show():
                 self.lform.addRow(u"Échelle (x 100 unités)", rec(sc, 1.0))
             elif kind == "noise":
                 sc = self._num(lay["scale"], 0.01, 100, 0.1, setter("scale", float))
-                self.lform.addRow(u"Taille (x 100 unités)", rec(sc, 0.5))
+                self.lform.addRow(u"Taille (x 100 unités)", rec(sc, 1.0))
             thr, fall = range_to_edge(lay["low"], lay["high"])
             unit = kind == "height"
             big = 100000 if unit else 1

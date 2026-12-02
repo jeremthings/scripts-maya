@@ -3,6 +3,14 @@
 Format : [version] - date. Sections : Ajouté / Modifié / Corrigé / Retiré.
 Versionnement : voir docs/CONVENTIONS.md.
 
+## [0.12.3] - 2026-12-02
+
+### Corrigé
+- **Pluie : l'aperçu « Final » du masque était devenu terne** depuis la 0.12.1. Les valeurs par
+  défaut des calques avaient été affaiblies : opacité 0.6 au lieu de 1, bruit resserré, calque
+  Hauteur inversé à 10-50. Elles reviennent à celles de la 0.11.1 (opacité 1, bruit 0-1, pente
+  0.4-0.9, hauteur 0-100 non inversée). Valeurs conseillées alignées. Test de non-régression.
+
 ## [0.12.2] - 2026-12-02
 
 ### Corrigé

@@ -29,6 +29,22 @@ Il complète les autres fichiers sans les répéter :
 
 ---
 
+## Itération 0.12.3 - 2026-12-02 : masque terne
+
+Retour : « je voyais en 0.11.1… c'est la preview mask le problème ».
+
+- **OUT** : la fonction d'aperçu était identique ; c'est le masque qui avait changé (défauts des
+  calques affaiblis en 0.12.1). Retour aux défauts 0.11.1.
+- **CODE** : test de non-régression sur les défauts des calques.
+
+### Problèmes potentiels repérés
+| Risque | Prévention |
+|---|---|
+| Changer un défaut change le rendu de tout calque créé ensuite | Règle : ne plus toucher aux défauts sans le noter en « Modifié » et sans test |
+| Les calques créés en 0.12.1/0.12.2 gardent leurs valeurs faibles | Bouton conseillé « 1 » sur l'opacité ; ou recréer le calque |
+
+---
+
 ## Itération 0.12.2 - 2026-12-02 : aperçu du masque
 
 Retour de Jérémie : « j'arrive plus à voir le masque au rendu ».

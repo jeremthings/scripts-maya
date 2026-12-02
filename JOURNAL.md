@@ -11,10 +11,10 @@ Format : une entrée par session, la plus récente en haut.
 ## EN ATTENTE (à relire en premier après une coupure)
 
 > Mémoire de travail qui survit aux coupures de session. Mise à jour à chaque itération.
-> Dernière mise à jour : v0.12.2 (aperçu du masque), 2026-12-02.
+> Dernière mise à jour : v0.12.3 (masque terne), 2026-12-02.
 
 ### État
-- Version **0.12.2** sur `main` (Jérémie crée les tags / releases ; la session ne peut pas pousser de tags).
+- Version **0.12.3** sur `main` (Jérémie crée les tags / releases ; la session ne peut pas pousser de tags).
 - **39 outils + 20 actions rapides + 9 bascules de vue**, barre SETS (Quick Sets), 9 catégories : Scène & Clean, Set Dress,
   Shading, Modeling & UV, Lighting, Pipeline, Labo 🧪 (+ Favoris, Récents).
 - **Rien n'a encore tourné dans Maya** : Jérémie commence ses tests (docs/TESTS.md, sections 1 à 13,
@@ -74,6 +74,15 @@ Format : une entrée par session, la plus récente en haut.
 - P2 : tests automatiques dans mayapy sur la scène Crash Test.
 
 ---
+
+## 2026-12-02 - v0.12.3 : masque terne
+
+- Retour : « je voyais en 0.11.1, pourquoi je vois plus bien… c'est la preview mask le problème ».
+- Comparaison ligne à ligne de `preview_mask` entre 0.11.1 et 0.12.1 : identique (seul ajout :
+  `keep_selection`). Ce qui avait changé : les défauts des calques (opacité 0.6, bruit 0.35-0.65,
+  hauteur 10-50 inversée), donc un masque final plus faible. Décision : retour aux défauts 0.11.1.
+- Leçon : un « conseil » ne doit pas modifier silencieusement un défaut existant.
+- Testé : check.py. PAS testé dans Maya (🧪).
 
 ## 2026-12-02 - v0.12.2 : aperçu du masque
 
