@@ -21,8 +21,9 @@ LE MASQUE (apercu hors Maya : dev/preview_wetness.py -> docs/img/wetness_masks.p
         coulures             = fondu x stries, + bande saturee sous le sommet, x grain
      jtbTop / jtbHeight sont des attributs mtoa_constant_* poses sur les shapes par
      l'outil, lus par aiUserDataFloat : chaque objet a ses propres coulures.
-     Depuis la v0.3 ils sont en ESPACE OBJET (aiStateVector Po) : deplacer ou tourner
-     un objet ne fausse plus ses coulures. Recalcul automatique a chaque Mouiller / apercu.
+     Repere au choix (v0.13) : MONDE (P, la pluie tombe du ciel, defaut) ou OBJET (Po, collee
+     a l'objet). Taches, stries, coulures et calques suivent TOUS le meme repere.
+     Recalcul automatique a chaque Mouiller / apercu / changement de repere.
   4b. FLAQUES PLATES          le relief (normal / bump) est attenue dans les flaques
   5. FINAL = intensite x ecran(murs + flaques, coulures)
 
@@ -56,6 +57,10 @@ SCALE_PRESETS = [
     (u"Importée en millimètres : 1 unité = 1 mm", 10.0),
 ]
 SCALE_ATTR = "jtbWorldScale"
+SPACE_ATTR = "jtbSpace"        # sur JTB_Wet_amount : repère de la pluie (v0.13)
+SPACES = [("world", u"Monde : la pluie tombe du ciel (conseillé)"),
+          ("object", u"Objet : collée à l'objet (son axe Y = le haut)")]
+DEFAULT_SPACE = "world"
 # Conversion unite de travail Maya -> cm (unite interne, celle que voit Arnold)
 UNIT_TO_CM = {"mm": 0.1, "cm": 1.0, "m": 100.0, "km": 100000.0,
               "in": 2.54, "ft": 30.48, "yd": 91.44, "mi": 160934.4}
@@ -168,7 +173,7 @@ def _link(src, dst):
 
 def _noise(name, octaves=4, distortion=0.0):
     n = _node("aiNoise", PREFIX + name)
-    _enum(n, "coordSpace", "world")
+    _enum(n, "coordSpace", get_space())
     _set(n + ".octaves", octaves)
     _set(n + ".distortion", distortion)
     return n
@@ -227,14 +232,14 @@ def component_plugs():
 
 def ensure_mask(s=None, leak_texture=""):
     """Cree (ou complete) le reseau de masque partage. Retourne le plug du masque final."""
+    space = (s or {}).get("space") or get_space()
     s = dict(DEFAULTS, **(s or {}))
 
-    # --- vecteurs d'etat : normale et position monde
+    # --- vecteurs d'etat : normale (toujours monde : le ciel est en haut) et position
     nrm = _node("aiStateVector", PREFIX + "normal")
     _enum(nrm, "variable", "N")
     pos = _node("aiStateVector", PREFIX + "position")
-    if not _enum(pos, "variable", "Po"):      # espace objet (v0.3) ; repli : monde
-        _enum(pos, "variable", "P")
+    _space_nodes(space)
     n_y = _first_plug(nrm, ["outValueY"])
     p_y = _first_plug(pos, ["outValueY"])
     if not n_y or not p_y:
@@ -288,8 +293,55 @@ def ensure_mask(s=None, leak_texture=""):
     final = _screen("finalBlend", wet, leaks) if isinstance(leaks, str) else wet
     _mult("amount", final, s["amount"])
     _ensure_output()
+    set_space(space)
     update_mask(s)
     return mask_plug()
+
+
+# =========================================================================== repère (v0.13)
+# Avant la v0.13 : fondu des coulures en espace OBJET, stries et taches en espace MONDE. Sur un
+# objet tourné (asset Z-up, objet couché), les deux axes se croisaient : pluie « de gauche à
+# droite ET de haut en bas ». Désormais TOUT suit le même repère, au choix.
+def get_space():
+    amount = PREFIX + "amount"
+    try:
+        if cmds.objExists(amount) and cmds.attributeQuery(SPACE_ATTR, node=amount, exists=True):
+            v = cmds.getAttr(amount + "." + SPACE_ATTR)
+            if v in dict(SPACES):
+                return v
+    except (RuntimeError, ValueError):
+        pass
+    return DEFAULT_SPACE
+
+
+def space_plan(space):
+    """Ce que le repère impose aux noeuds (pur, testé) : variable de position, coordSpace."""
+    space = space if space in dict(SPACES) else DEFAULT_SPACE
+    return {"position": "P" if space == "world" else "Po", "coordSpace": space}
+
+
+def _space_nodes(space):
+    plan = space_plan(space)
+    pos = PREFIX + "position"
+    if cmds.objExists(pos) and not _enum(pos, "variable", plan["position"]):
+        _enum(pos, "variable", "P")
+    for t in ("aiNoise", "aiTriplanar"):
+        for n in cmds.ls(PREFIX + "*", type=t) or []:
+            _enum(n, "coordSpace", plan["coordSpace"])
+
+
+def set_space(space):
+    """Change le repère de TOUTE la pluie (taches, flaques, coulures, calques). Un Ctrl+Z."""
+    space = space_plan(space)["coordSpace"]
+    amount = PREFIX + "amount"
+    with undo_chunk("wetSpace"), keep_selection():
+        if cmds.objExists(amount):
+            if not cmds.attributeQuery(SPACE_ATTR, node=amount, exists=True):
+                cmds.addAttr(amount, longName=SPACE_ATTR, dataType="string")
+            cmds.setAttr(amount + "." + SPACE_ATTR, space, type="string")
+        _space_nodes(space)
+        refresh_leak_sources()                 # sommets des coulures dans le nouveau repère
+    return space
 
 
 # =========================================================================== calques (v0.11)
@@ -299,7 +351,14 @@ def ensure_mask(s=None, leak_texture=""):
 # Stockée en JSON sur le noeud JTB_Wet_mask (dans la scène) et dans les presets.
 LAYERS_ATTR = "jtbLayers"
 LAYER_TYPES = [("texture", u"Texture perso"), ("noise", u"Bruit"), ("slope", u"Pente (sol / murs)"),
-               ("height", u"Hauteur (bas / haut)")]
+               ("height", u"Hauteur (bas / haut)"), ("ao", u"Occlusion (AO)")]
+# Entrées du menu [+ Calque] : (texte, type, réglages imposés)
+LAYER_MENU = [(u"Texture perso", "texture", {}), (u"Bruit", "noise", {}), (u"Pente", "slope", {}),
+              (u"Hauteur (bas / haut)", "height", {}),
+              (u"Occlusion : creux mouillés (l'eau stagne)", "ao", {"mode": "add", "invert": True,
+                                                                    "name": u"Creux mouillés"}),
+              (u"Occlusion : abri au sec (sous les avancées)", "ao", {"mode": "multiply",
+                                                                       "name": u"Abri au sec"})]
 LAYER_MODES = [("add", u"Ajouter"), ("subtract", u"Soustraire"), ("multiply", u"Multiplier"),
                ("screen", u"Écran (ajout doux)")]
 LAYER_DEFAULTS = {
@@ -309,7 +368,8 @@ LAYER_DEFAULTS = {
                 "stretch_x": 1.0, "stretch_y": 1.0},
     "noise": {"scale": 1.0, "octaves": 4, "distortion": 0.5, "stretch_x": 1.0, "stretch_y": 1.0},
     "slope": {"low": 0.4, "high": 0.9},
-    "height": {"low": 0.0, "high": 100.0},     # = 0.11.1 (la 0.12.1 avait affaibli les calques)
+    "height": {"low": 0.0, "high": 100.0},
+    "ao": {"distance": 50.0, "spread": 0.8, "samples": 3},      # v0.13 (aiAmbientOcclusion)     # = 0.11.1 (la 0.12.1 avait affaibli les calques)
 }
 
 
@@ -410,7 +470,7 @@ def _layer_source(i, lay):
             fq = 0.01 / max(float(lay["scale"]), 1e-4)             # 1 = une image tous les 100 unités
             _set(tri + ".scale", fq / max(lay["stretch_x"], 0.01), fq, fq / max(lay["stretch_y"], 0.01),
                  type="double3")
-            _enum(tri, "coordSpace", "object")
+            _enum(tri, "coordSpace", get_space())
             col = tri + ".outColor"
             chans = {"r": tri + ".outColorR", "g": tri + ".outColorG", "b": tri + ".outColorB"}
         else:
@@ -429,13 +489,16 @@ def _layer_source(i, lay):
             src = chans[lay["channel"]]
     elif kind == "noise":
         n = _node("aiNoise", p + "noise", "layer")
-        _enum(n, "coordSpace", "world")
+        _enum(n, "coordSpace", get_space())
         _set(n + ".octaves", int(lay["octaves"]))
         _set(n + ".distortion", float(lay["distortion"]))
         sc = 0.01 / max(float(lay["scale"]), 1e-4)                # 1 = taches de ~100 unités
         _set(n + ".scale", sc / max(lay["stretch_x"], 0.01), sc, sc / max(lay["stretch_y"], 0.01),
              type="double3")
         src = n + ".outColor"
+    elif kind == "ao":
+        a = _node("aiAmbientOcclusion", p + "ao", "layer")     # blanc = à l'air libre, noir = creux
+        src = a + ".outColor"
     elif kind == "slope":
         src = _first_plug(PREFIX + "normal", ["outValueY"]) if cmds.objExists(PREFIX + "normal") else None
     else:
@@ -534,6 +597,10 @@ def _layer_values(i, lay):
              type="double3")
         _set(p + "noise.octaves", int(lay["octaves"]))
         _set(p + "noise.distortion", float(lay["distortion"]))
+    elif lay["type"] == "ao":
+        _set(p + "ao.farClip", max(float(lay["distance"]), 0.01))
+        _set(p + "ao.spread", max(0.0, min(1.0, float(lay["spread"]))))
+        _set(p + "ao.samples", int(max(1, min(10, lay["samples"]))))
     _set(p + "range.inputMin", lay["low"])
     _set(p + "range.inputMax", max(lay["high"], lay["low"] + 1e-4))
     _set(p + "range.outputMin", out_lo)
@@ -603,7 +670,7 @@ def _leak_streaks(s, leak_texture=""):
         if raw:
             _set(f + ".colorSpace", raw, type="string")
         tri = _node("aiTriplanar", PREFIX + "leakTriplanar")
-        _enum(tri, "coordSpace", "world")
+        _enum(tri, "coordSpace", get_space())
         _link(f + ".outColor", tri + ".input")
         # texture : sombre = coulure -> on inverse
         return _range("leakTexRange", tri + ".outColor", 0.0, 1.0, 1.0, 0.0, smooth=False)
@@ -616,6 +683,8 @@ def _leak_streaks(s, leak_texture=""):
 
 def update_mask(s):
     """Reglages globaux -> noeuds partages (en direct depuis l'UI)."""
+    if s.get("space") and s["space"] != get_space():
+        set_space(s["space"])
     s = dict(DEFAULTS, **s)
     P = PREFIX
     w = max(s["world_scale"], 1e-6)                    # frequences / echelle du monde
@@ -713,6 +782,7 @@ def read_settings():
         g(base + "_wetDarken.input2X", "darken")
         g(base + "_wetRough.color1R", "wet_rough")
         g(base + "_wetCoat.input2X", "coat")
+    s["space"] = get_space()
     return s
 
 
@@ -727,20 +797,29 @@ def _dag_path(node):
     return sl.getDagPath(0)
 
 
+def leak_top_world(bb, to_cm=1.0):
+    """Repère monde : sommet et hauteur de la boîte (en cm). Pur, testé."""
+    return bb[4] * to_cm, max((bb[4] - bb[1]) * to_cm, 1e-3)
+
+
 def _write_leak_attrs(shape, root):
     """Sommet et hauteur de root, exprimes dans l'espace OBJET de shape (en cm).
 
     Espace objet (v0.3) : deplacer, tourner autour de Y ou mettre a l'echelle l'objet
     ne fausse plus les coulures, plus besoin de recalculer.
     """
-    import maya.api.OpenMaya as om
     to_cm = UNIT_TO_CM.get(cmds.currentUnit(query=True, linear=True), 1.0)
     bb = cmds.exactWorldBoundingBox(root)
-    cx, cz = (bb[0] + bb[3]) * 0.5 * to_cm, (bb[2] + bb[5]) * 0.5 * to_cm
-    inv = _dag_path(shape).inclusiveMatrixInverse()
-    top = om.MPoint(cx, bb[4] * to_cm, cz) * inv
-    bot = om.MPoint(cx, bb[1] * to_cm, cz) * inv
-    for attr, val in ((TOP_ATTR, top.y), (HEIGHT_ATTR, max(abs(top.y - bot.y), 1e-3))):
+    if get_space() == "world":                       # v0.13 : le haut = le ciel
+        top_y, height = leak_top_world(bb, to_cm)
+    else:
+        import maya.api.OpenMaya as om
+        cx, cz = (bb[0] + bb[3]) * 0.5 * to_cm, (bb[2] + bb[5]) * 0.5 * to_cm
+        inv = _dag_path(shape).inclusiveMatrixInverse()
+        top = om.MPoint(cx, bb[4] * to_cm, cz) * inv
+        bot = om.MPoint(cx, bb[1] * to_cm, cz) * inv
+        top_y, height = top.y, max(abs(top.y - bot.y), 1e-3)
+    for attr, val in ((TOP_ATTR, top_y), (HEIGHT_ATTR, height)):
         if not cmds.attributeQuery(attr, node=shape, exists=True):
             cmds.addAttr(shape, longName=attr, attributeType="double")
         cmds.setAttr(shape + "." + attr, val)
@@ -1142,6 +1221,16 @@ def show():
                                   u"à une autre échelle (Blender, Houdini, Unreal : mètres).")
             self.scale.currentIndexChanged.connect(lambda *_: self._live())
             layout.addLayout(row(label(u"Échelle de la scène", "dim", False), self.scale))
+            self.space = QtWidgets.QComboBox()
+            for k, t in SPACES:
+                self.space.addItem(t, k)
+            self.space.setCurrentIndex(max(0, self.space.findData(s.get("space", DEFAULT_SPACE))))
+            self.space.setToolTip(u"Monde : la pluie coule toujours vers le sol, même sur un objet tourné "
+                                  u"ou importé en Z-up (conseillé pour le set dress).\n"
+                                  u"Objet : la pluie reste collée à l'objet s'il bouge (animation) ; "
+                                  u"le haut est alors l'axe Y de l'objet.")
+            self.space.currentIndexChanged.connect(lambda *_: self._live())
+            layout.addLayout(row(label(u"Repère de la pluie", "dim", False), self.space))
             self.preset = QtWidgets.QComboBox()
             self.preset.setToolTip(u"Ambiances prêtes. Les tiennes sont dans un JSON, à partager.")
             self._fill_presets()
@@ -1226,7 +1315,7 @@ def show():
             w = QtWidgets.QWidget()
             v = QtWidgets.QVBoxLayout(w)
             v.addWidget(label(u"Par-dessus la base, dans l'ordre de la liste : textures perso, bruits, pente, "
-                              u"hauteur. Chacun ajoute, soustrait, multiplie ou s'ajoute en douceur (écran), "
+                              u"hauteur, occlusion (AO). Chacun ajoute, soustrait, multiplie ou s'ajoute en douceur (écran), "
                               u"avec son opacité. Autant de calques que tu veux.", "faint"))
             self.layers = get_layers()
             self.layer_list = QtWidgets.QListWidget()
@@ -1236,8 +1325,8 @@ def show():
             v.addWidget(self.layer_list)
             add = button(u"+ Calque", None, kind="primary", tip=u"Choisis le type de calque.")
             menu = QtWidgets.QMenu(add)
-            for key, txt in LAYER_TYPES:
-                menu.addAction(txt).triggered.connect(lambda *_, k=key: self._layer_add(k))
+            for txt, key, extra in LAYER_MENU:
+                menu.addAction(txt).triggered.connect(lambda *_, k=key, e=extra: self._layer_add(k, e))
             add.setMenu(menu)
             v.addLayout(row(add, button(u"Dupliquer", self._layer_dup, kind="flat"),
                             button(u"↑", lambda: self._layer_move(-1), kind="flat"),
@@ -1291,8 +1380,9 @@ def show():
             except Exception as e:  # noqa - ne jamais casser la fenêtre
                 self.status(u"Calques : %s" % e, "error")
 
-        def _layer_add(self, kind):
-            lay = normalize_layer({"type": kind, "name": u"%s %d" % (dict(LAYER_TYPES)[kind], len(self.layers) + 1)})
+        def _layer_add(self, kind, extra=None):
+            lay = normalize_layer(dict({"type": kind, "name": u"%s %d" % (dict(LAYER_TYPES)[kind], len(self.layers) + 1)},
+                                       **(extra or {})))
             if kind == "texture":
                 p = cmds.fileDialog2(fileMode=1, caption=u"Texture du calque (blanc = mouillé)",
                                      fileFilter="Images (*.png *.jpg *.jpeg *.exr *.tif *.tiff *.tx *.tga)")
@@ -1371,6 +1461,14 @@ def show():
             elif kind == "noise":
                 sc = self._num(lay["scale"], 0.01, 100, 0.1, setter("scale", float))
                 self.lform.addRow(u"Taille (x 100 unités)", rec(sc, 1.0))
+            elif kind == "ao":
+                di = self._num(lay["distance"], 0.1, 100000, 5.0, setter("distance", float))
+                di.setToolTip(u"Jusqu'où l'occlusion cherche un obstacle (unités de scène). "
+                              u"Petit = seulement les creux serrés ; grand = tout l'abri d'un balcon.")
+                self.lform.addRow(u"Distance (unités)", rec(di, 50.0))
+                spr = self._num(lay["spread"], 0.0, 1.0, 0.05, setter("spread", float))
+                spr.setToolTip(u"Ouverture du cône : 1 = toute la demi-sphère, plus bas = plus serré.")
+                self.lform.addRow(u"Étalement", rec(spr, 0.8))
             thr, fall = range_to_edge(lay["low"], lay["high"])
             unit = kind == "height"
             big = 100000 if unit else 1
@@ -1413,6 +1511,8 @@ def show():
                 ch.setCurrentIndex(max(0, ch.findData(lay["channel"])))
                 ch.activated.connect(lambda *_: setter("channel")(ch.currentData()))
                 add(u"Canal", ch)
+            if kind == "ao":
+                add(u"Échantillons", self._num(lay["samples"], 1, 10, 1, setter("samples", int), dec=0))
             if kind == "noise":
                 add(u"Octaves", self._num(lay["octaves"], 1, 8, 1, setter("octaves", int), dec=0))
                 add(u"Distorsion", self._num(lay["distortion"], 0, 5, 0.1, setter("distortion", float)))
@@ -1475,6 +1575,7 @@ def show():
         def settings(self):
             s = {k: sp.value() for k, sp in self.controls.items()}
             s["world_scale"] = self.scale.currentData()
+            s["space"] = self.space.currentData()
             return s
 
         def _live(self):
@@ -1552,6 +1653,8 @@ def show():
                 if "world_scale" in values:
                     self.scale.setCurrentIndex(min(range(len(SCALE_PRESETS)), key=lambda i: abs(
                         SCALE_PRESETS[i][1] - values["world_scale"])))
+                if values.get("space") in dict(SPACES):
+                    self.space.setCurrentIndex(self.space.findData(values["space"]))
             finally:
                 self._loading = False
             self._live()
@@ -1580,6 +1683,7 @@ def show():
             for k, sp in self.controls.items():
                 sp.setValue(DEFAULTS[k])
             self.scale.setCurrentIndex(0)
+            self.space.setCurrentIndex(self.space.findData(DEFAULT_SPACE))
 
         def _refresh_status(self):
             n = len(wet_shaders())

@@ -238,6 +238,18 @@ si possible, une capture. Un outil qui passe tous ses scénarios peut perdre son
 | 16.6 | Sélectionne l'asset mouillé, [Final] puis [Taches] puis [Retour aux shaders] | Le masque en noir et blanc, puis les shaders d'origine | Si rien : lire la barre d'état et le Script Editor |
 | 16.5 | Coche « Réglages avancés » | Les autres réglages apparaissent | - |
 
+## 17. Repère de la pluie et occlusion (4 min)
+
+![Repère et AO](img/wetness_ao_space.png)
+
+| # | Fais | Tu dois voir | Piège à vérifier |
+|---|---|---|---|
+| 17.1 | Un asset tourné (ou importé Z-up), Repère = Monde, Mouiller, aperçu [Coulures] | Les coulures descendent vers le sol, une seule direction | Plus de stries « de gauche à droite » |
+| 17.2 | Repère = Objet | La pluie suit l'axe Y de l'objet ; tourne l'objet : elle tourne avec | Un Ctrl+Z revient en Monde |
+| 17.3 | Calques > + Calque > Occlusion : abri au sec, sous un balcon | Plus de pluie sous l'avancée | Temps de rendu raisonnable |
+| 17.4 | Bouge Distance (5, 50, 500) et Étalement pendant l'IPR | L'abri s'agrandit / se resserre, pas de fatal error | Scène en mètres : Distance à l'échelle ? |
+| 17.5 | + Calque > Occlusion : creux mouillés | Les recoins plus mouillés | - |
+
 ## Après les tests
 
 - Note les retours dans une issue GitHub ou envoie-les directement : ils deviennent la P1

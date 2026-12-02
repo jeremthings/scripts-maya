@@ -11,10 +11,10 @@ Format : une entrée par session, la plus récente en haut.
 ## EN ATTENTE (à relire en premier après une coupure)
 
 > Mémoire de travail qui survit aux coupures de session. Mise à jour à chaque itération.
-> Dernière mise à jour : v0.12.3 (masque terne), 2026-12-02.
+> Dernière mise à jour : v0.13.0 (repère de la pluie, calque AO), 2026-12-02.
 
 ### État
-- Version **0.12.3** sur `main` (Jérémie crée les tags / releases ; la session ne peut pas pousser de tags).
+- Version **0.13.0** sur `main` (Jérémie crée les tags / releases ; la session ne peut pas pousser de tags).
 - **39 outils + 20 actions rapides + 9 bascules de vue**, barre SETS (Quick Sets), 9 catégories : Scène & Clean, Set Dress,
   Shading, Modeling & UV, Lighting, Pipeline, Labo 🧪 (+ Favoris, Récents).
 - **Rien n'a encore tourné dans Maya** : Jérémie commence ses tests (docs/TESTS.md, sections 1 à 13,
@@ -74,6 +74,19 @@ Format : une entrée par session, la plus récente en haut.
 - P2 : tests automatiques dans mayapy sur la scène Crash Test.
 
 ---
+
+## 2026-12-02 - v0.13.0 : repère de la pluie, calque AO
+
+- Demande : mixer avec l'AO et régler ses paramètres ; choisir le repère monde / objet, car la pluie
+  part « de gauche à droite et de haut en bas ».
+- Cause trouvée : depuis la v0.3, fondu des coulures en espace OBJET (Po + sommets en objet) mais
+  bruits des stries / taches en MONDE. Sur un objet tourné, les deux directions se croisent.
+- Décision : un seul repère pour tout, au choix ; défaut Monde (le cas du set dress, et le cas
+  d'un asset Z-up). Stocké sur JTB_Wet_amount (jtbSpace), dans les presets.
+- AO : un type de calque (pas un réglage de base) pour rester léger ; deux entrées prêtes
+  (creux mouillés / abri au sec) au lieu de faire régler mode + inversion.
+- Testé : check.py (tests purs), capture Qt (docs/img/wetness_ao_space.png). PAS testé dans Maya :
+  noms d'attributs aiAmbientOcclusion (farClip, spread, samples) et unités de farClip (🧪).
 
 ## 2026-12-02 - v0.12.3 : masque terne
 

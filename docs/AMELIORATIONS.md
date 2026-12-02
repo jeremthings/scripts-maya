@@ -29,6 +29,32 @@ Il complète les autres fichiers sans les répéter :
 
 ---
 
+## Itération 0.13.0 - 2026-12-02 : repère de la pluie et occlusion
+
+Demande : « mixer avec l'ambient occlusion et gérer ses paramètres » et « choisir monde ou objet :
+j'ai de la pluie qui va de gauche à droite et de haut en bas, je veux de haut en bas ».
+
+- **OUT** : `set_space()` / `space_plan()` : position P ou Po, `coordSpace` de TOUS les aiNoise et
+  aiTriplanar `JTB_Wet_*` (calques compris), sommets des coulures recalculés (`leak_top_world`).
+- **OUT** : calque `ao` (aiAmbientOcclusion : farClip, spread, samples), 2 entrées de menu prêtes.
+- **UI** : combo « Repère de la pluie » (infobulle : quand choisir quoi) ; réglages AO avec
+  valeurs conseillées.
+- **CODE** : tests purs (repère, sommet monde en cm, AO sur place, menu).
+
+### Problèmes potentiels repérés
+| Risque | Prévention |
+|---|---|
+| L'AO dans un shader coûte des rayons (temps de rendu) | Échantillons à 3 par défaut, dans « Avancé » ; noté dans l'infobulle et les TESTS |
+| `farClip` en unités Arnold (cm) alors que la scène est en mètres | À vérifier en test 17.4 ; sinon multiplier par l'échelle de scène |
+| Repère Monde + objet animé = la pluie « glisse » sur l'objet | Infobulle : choisir Objet pour l'animation |
+| Scènes mouillées avant 0.13 : pas d'attribut de repère -> Monde | Les coulures sont recalculées au prochain Mouiller / aperçu |
+
+### Idées de micro-gains
+- Détection automatique : si un asset a une rotation X de ±90° (Z-up), proposer Monde d'office.
+- Bouton « Abri au sec » directement sur la base (sans passer par les calques).
+
+---
+
 ## Itération 0.12.3 - 2026-12-02 : masque terne
 
 Retour : « je voyais en 0.11.1… c'est la preview mask le problème ».

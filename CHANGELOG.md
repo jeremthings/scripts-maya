@@ -3,6 +3,28 @@
 Format : [version] - date. Sections : Ajouté / Modifié / Corrigé / Retiré.
 Versionnement : voir docs/CONVENTIONS.md.
 
+## [0.13.0] - 2026-12-02
+
+### Ajouté
+- **Pluie : repère au choix**, en haut de la fenêtre : **Monde** (la pluie tombe du ciel, même sur
+  un objet tourné ou importé en Z-up ; conseillé pour le set dress) ou **Objet** (la pluie reste
+  collée à l'objet qui bouge ; le haut est son axe Y). Le choix est enregistré dans la scène et dans
+  les presets.
+- **Pluie : calque Occlusion (AO)** (aiAmbientOcclusion), deux entrées dans [+ Calque] :
+  - **creux mouillés** : l'eau stagne dans les recoins (Ajouter, inversé) ;
+  - **abri au sec** : pas de pluie sous les balcons et les corniches (Multiplier).
+  Réglages : **Distance** (conseillé 50) et **Étalement** (conseillé 0.8), plus le Falloff
+  habituel. Échantillons dans « Avancé ». Tous se règlent sur place, sans reconstruire.
+
+### Corrigé
+- **Pluie « de gauche à droite ET de haut en bas »** sur les objets tournés : le fondu des
+  coulures était calculé dans le repère de l'objet, mais les stries et les taches dans celui du
+  monde. Les deux axes se croisaient. Tout suit maintenant le même repère.
+
+### Modifié
+- Par défaut, la pluie est désormais en repère **Monde**. Avant, le résultat était un mélange des
+  deux repères. Pour l'ancien comportement « collé à l'objet », choisis **Objet**.
+
 ## [0.12.3] - 2026-12-02
 
 ### Corrigé

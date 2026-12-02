@@ -748,6 +748,22 @@ check([WT.normalize_layer({"type": t})[k] for t, k in (("height", "low"), ("heig
 check((WT.normalize_layer({"type": "noise"})["low"], WT.normalize_layer({"type": "noise"})["high"]) == (0.0, 1.0),
       "calque bruit : plage complete 0-1 (comme 0.11.1)")
 
+# v0.13 : repère de la pluie (monde / objet) et calque Occlusion
+check(WT.space_plan("world") == {"position": "P", "coordSpace": "world"}, "repere monde : P + noises monde")
+check(WT.space_plan("object") == {"position": "Po", "coordSpace": "object"}, "repere objet : Po + noises objet")
+check(WT.space_plan("bogus") == WT.space_plan(WT.DEFAULT_SPACE), "repere inconnu = defaut")
+check(WT.DEFAULT_SPACE == "world", "defaut : monde (la pluie tombe du ciel, meme sur un asset Z-up)")
+check(WT.leak_top_world([0, -10, 0, 1, 190, 1], 1.0) == (190, 200), "coulures monde : sommet / hauteur de la boite")
+check(WT.leak_top_world([0, 0, 0, 1, 2, 1], 100.0) == (200.0, 200.0), "coulures monde : metres -> cm")
+_ao = WT.normalize_layer({"type": "ao"})
+check(_ao["type"] == "ao" and _ao["distance"] == 50.0 and _ao["spread"] == 0.8, "calque AO : defauts %r" % _ao)
+check(WT.structure([_ao]) == WT.structure([dict(_ao, distance=5.0, spread=0.2, samples=6)]),
+      "calque AO : distance / etalement / echantillons = reglage SUR PLACE")
+_menu = [(k, e) for _t, k, e in WT.LAYER_MENU if k == "ao"]
+check(len(_menu) == 2 and {e["mode"] for _k, e in _menu} == {"add", "multiply"},
+      "menu + Calque : AO creux mouilles (ajout) et abri au sec (multiplier)")
+check(all(k in dict(WT.LAYER_TYPES) for _t, k, _e in WT.LAYER_MENU), "menu + Calque : types connus")
+
 # 4r. Maps packées ORM / ARM / AORM (v0.11) : une définition, tous les outils
 from jerem_toolbox.core import texmaps as TXM  # noqa: E402
 for _f, _want in (("Rock_ORM.png", {"G": "roughness", "B": "metalness"}),
