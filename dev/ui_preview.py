@@ -74,6 +74,13 @@ def main():
                 for i in range(1, dlg.nav.count()):
                     dlg.nav.setCurrentRow(i)
                     grab(dlg, "tool_settings_%d" % i)
+            if tid == "wetness":
+                dlg.layers = [{"name": u"Pied de mur", "type": "height", "mode": "add", "opacity": 0.9},
+                              {"name": u"Taches perso", "type": "texture", "mode": "multiply", "opacity": 0.6,
+                               "path": "taches.png"}]
+                dlg.layers = [__import__("jerem_toolbox.tools.shading.wetness", fromlist=["x"]).normalize_layer(l)
+                              for l in dlg.layers]
+                dlg._layers_fill(1)
             tabs = dlg.findChildren(QtWidgets.QTabWidget)
             for i in range(1, tabs[0].count() if tabs else 0):
                 tabs[0].setCurrentIndex(i)

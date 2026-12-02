@@ -11,11 +11,11 @@ Format : une entrée par session, la plus récente en haut.
 ## EN ATTENTE (à relire en premier après une coupure)
 
 > Mémoire de travail qui survit aux coupures de session. Mise à jour à chaque itération.
-> Dernière mise à jour : v0.10.1 (Assign+ coûte que coûte), 2026-11-30.
+> Dernière mise à jour : v0.11.0 (calques de pluie, ORM, Origine), 2026-12-02.
 
 ### État
-- Version **0.10.1** sur `main` (Jérémie crée les tags / releases ; la session ne peut pas pousser de tags).
-- **38 outils + 18 actions rapides + 9 bascules de vue**, 9 catégories : Scène & Clean, Set Dress,
+- Version **0.11.0** sur `main` (Jérémie crée les tags / releases ; la session ne peut pas pousser de tags).
+- **38 outils + 19 actions rapides + 9 bascules de vue**, 9 catégories : Scène & Clean, Set Dress,
   Shading, Modeling & UV, Lighting, Pipeline, Labo 🧪 (+ Favoris, Récents).
 - **Rien n'a encore tourné dans Maya** : Jérémie commence ses tests (docs/TESTS.md, sections 1 à 13,
   scène Pipeline > Crash Test, checklist « Test de la toolbox »). Tout reste 🧪 jusqu'à ses retours.
@@ -70,6 +70,30 @@ Format : une entrée par session, la plus récente en haut.
 - P2 : paramètres par projet (JSON à côté de la scène) ; préfixes de nomenclature.
 - P2 : Assign+ glisser des textures de l'explorateur, pipette de shader ; Labo : compteur de lancements.
 - P2 : tests automatiques dans mayapy sur la scène Crash Test.
+
+---
+
+## 2026-12-02 - v0.11.0 : calques de pluie, ORM, Origine, respirer
+
+### Demandes
+- « Origine » dans la barre du haut (pivot en bas + centre du monde) ; pluie : calques custom
+  (textures), add / subtract / multiply, illimités (« je ne peux pas en avoir plus de 3 ») ;
+  étirement X / Y surtout des flaques ; maps _ORM / _ARM / _AORM (R = AO, V = rough, B = metal) ;
+  « respirer » ; barre de recherche ; titre de fenêtre bloqué sur 0.4.0 alors que l'UI dit 0.10.1.
+
+### Décisions
+- Calques PAR-DESSUS la base existante, reconstruits à chaque modification depuis un JSON stocké sur
+  `JTB_Wet_mask` (sortie stable : les shaders ne sont jamais rebranchés). Mélanges en noeuds Maya
+  traduits par Arnold (plusMinusAverage, multiplyDivide, blendColors, clamp). `combine()` = le même
+  calcul en Python, testé.
+- Flaques : leur propre bruit, pour les étirer sans déformer les taches des murs.
+- ORM : `core/texmaps.py` partagé ; l'occlusion est ignorée (pas d'entrée AO dans aiStandardSurface).
+- Titre 0.4.0 : l'état du workspaceControl mémorisé par Maya ; on le supprime et on force le label.
+- La barre de recherche existait (en-tête) : rendue plus visible (Ctrl+F, Entrée ouvre).
+
+### Testé (hors Maya)
+- check.py OK : calques (normalisation, 4 modes, bornes, 12 calques, désactivé, presets), maps
+  packées (9 noms, 4 outils), captures de la fenêtre principale et de la pluie. Dans Maya : TESTS § 14.
 
 ---
 

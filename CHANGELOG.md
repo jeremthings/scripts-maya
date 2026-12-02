@@ -3,6 +3,31 @@
 Format : [version] - date. Sections : Ajouté / Modifié / Corrigé / Retiré.
 Versionnement : voir docs/CONVENTIONS.md.
 
+## [0.11.0] - 2026-12-02
+
+### Ajouté
+- **Barre du haut : « Origine »** : pivot en bas au centre ET asset posé au centre du monde (0, 0, 0).
+- **Pluie en CALQUES illimités** (Wetness > onglet Calques) : textures perso (triplanaire ou UV, canal,
+  échelle), bruit, pente, hauteur ; modes Ajouter / Soustraire / Multiplier / Écran ; opacité,
+  seuils, inversion ; ordre, dupliquer, désactiver ; enregistrés dans la scène et dans les presets.
+  Preset « Pied de mur mouillé (calques) ».
+- **Étirement X / Y** : des flaques (leur propre bruit, sans déformer les murs), des taches, et de
+  chaque calque bruit / texture.
+- **Maps packées ORM / ARM / AORM** (R = occlusion, V = roughness, B = metallic), RMA, MRA, glTF
+  MetallicRoughness : une définition (`core/texmaps.py`) utilisée par Texture Builder, Ingest, Smart
+  Assign UDIM et Assign+.
+- Recherche : Ctrl+F, Entrée = ouvre le premier résultat, texte d'aide plus clair.
+
+### Modifié
+- Barre du haut aérée (Copier / Coller ⇄ passent dans Plus) ; barres MAYA / VUE plus espacées ;
+  fenêtre principale un peu plus large.
+- Calques texture en triplanaire : échelle 1 = une image tous les 100 unités (était 1 unité).
+
+### Corrigé
+- **Titre de la fenêtre figé sur « 0.4.0 »** : Maya gardait l'état (et le titre) de l'ancien
+  panneau ; l'état est oublié et le titre forcé à la version chargée.
+- Raccourci clavier compatible PySide6 (QShortcut). Création des file nodes de la pluie (asTexture).
+
 ## [0.10.1] - 2026-11-30
 
 ### Corrigé

@@ -199,6 +199,18 @@ si possible, une capture. Un outil qui passe tous ses scénarios peut perdre son
 | 13.2b | Scene Doctor : « Shading groups hors renderPartition » trouve `HDRI_Orphan_SHSG` ; NE répare PAS, assigne-le d'abord à `Orphan_Target` avec Assign+ | Assigné ; le rapport dit « shading group réparé » (rattaché au renderPartition) | C'est TON cas « cannot make assignment to 'HDRI2_SG' shader » |
 | 13.8 | Mesh référencé + shader | Message « référencé : corrige dans le fichier source » | - |
 
+## 14. Version 0.11 (6 min)
+
+| # | Fais | Tu dois voir | Piège à vérifier |
+|---|---|---|---|
+| 14.1 | Sélectionne un asset déplacé / tourné, barre du haut > **Origine** | Pivot en bas au centre, asset posé en 0,0,0 | Un seul Ctrl+Z |
+| 14.2 | Titre de la fenêtre (panneau flottant ou docké) | « Jerem Toolbox 0.11.0 » (plus jamais 0.4.0) | - |
+| 14.3 | Ctrl+F, tape `orm` puis Entrée | Le premier outil trouvé s'ouvre | Échap vide la recherche |
+| 14.4 | Wetness > Calques > + Calque > Hauteur, mode Ajouter ; + Calque > Texture perso (ton image), Multiplier 60 % | La pluie change en direct (IPR) ; 5, 10, 20 calques possibles | Décocher un calque = ignoré ; ↑ ↓ change l'ordre |
+| 14.5 | Base > Flaques : Étirement X = 4 | Flaques allongées dans un sens, les taches des murs ne bougent pas | Étirement Y (profondeur) dans l'autre sens |
+| 14.6 | Preset « Pied de mur mouillé (calques) », Sauver un preset perso, le recharger | Les calques reviennent avec le preset | - |
+| 14.7 | Dossier de textures `X_BaseColor`, `X_ORM` (ou `_ARM`, `_AORM`), `X_Normal` dans Texture Builder / Assign+ / Smart Assign UDIM / Ingest | Roughness = canal vert, Metalness = canal bleu, en Raw ; occlusion ignorée | `_RMA` / `_MRA` : canaux dans leur ordre |
+
 ## Après les tests
 
 - Note les retours dans une issue GitHub ou envoie-les directement : ils deviennent la P1

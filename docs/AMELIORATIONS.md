@@ -29,6 +29,43 @@ Il complète les autres fichiers sans les répéter :
 
 ---
 
+## Itération 0.11.0 - 2026-12-02 : calques de pluie, ORM, Origine, respirer
+
+### Corrélation
+| Demande | Décision |
+|---|---|
+| Asset pivot en bas + centre du monde dans la barre | Action rapide « Origine » (la Transform Tools « à l'origine » ne posait pas le pivot) |
+| Pluie : plus de 3 couches, layers custom add / subtract / multiply | Pile de calques illimitée PAR-DESSUS la base existante (aucune régression) ; sortie stable `JTB_Wet_mask` + migration des shaders déjà mouillés |
+| Étirer X / Y, surtout les flaques | Flaques séparées des taches (leur bruit), étirement X / Y partout |
+| ORM / ARM / AORM mal assignés | Une définition partagée, 4 outils branchés (Ingest le faisait déjà pour ORM / ARM seulement) |
+| Respirer + recherche + titre 0.4.0 | Barre allégée, espacements, Ctrl+F / Entrée ; état du panneau Maya oublié |
+
+### Améliorations faites
+| Domaine | Amélioration | Statut |
+|---|---|---|
+| OUT | Calques de pluie illimités, 4 types, 4 modes, presets | ✅ 🧪 |
+| OUT | Étirement X / Y flaques, taches, calques | ✅ 🧪 |
+| OUT | Maps packées dans 4 outils | ✅ 🧪 |
+| OUT | Origine (pivot bas + 0,0,0) | ✅ 🧪 |
+| UI | Barre aérée, MAYA / VUE espacées, recherche Ctrl+F / Entrée, titre corrigé | ✅ 🧪 |
+| CODE | `core/texmaps.py`, `wetness.combine` (calcul des calques en Python, testé) | ✅ |
+
+### Problèmes potentiels repérés
+| Domaine | Risque | Problème possible | Prévention / parade |
+|---|---|---|---|
+| OUT | 🟠 | Scène mouillée avant 0.11 : les shaders lisaient l'ancien plug | `_ensure_output` rebranche automatiquement sur la sortie stable |
+| OUT | 🟠 | Beaucoup de calques texture = beaucoup de textures au rendu | Calques désactivables ; textures en Raw ; conseil .tx |
+| OUT | 🟠 | Étirement des taches X / Y = axes du MONDE (un mur orienté en Z ne s'étire pas en X) | Dit dans l'infobulle ; P2 : étirement dans l'espace objet |
+| OUT | 🟢 | Occlusion de l'ORM ignorée | Arnold calcule l'occlusion ; dit dans la doc |
+| UI | 🟢 | Oublier l'état du panneau perd sa position mémorisée | Taille par défaut 640 x 780, flottant |
+
+### Idées de micro-gains
+- Calques de pluie : glisser une image de l'explorateur sur l'onglet = calque texture créé.
+- Calque « peinture » : peindre un masque de vertex color comme calque.
+- Origine : option « garder Y » (recentrer seulement X / Z).
+
+---
+
 ## Itération 0.10.1 - 2026-11-30 : Assign+ coûte que coûte
 
 | Domaine | Amélioration / risque | Statut / prévention |

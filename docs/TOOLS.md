@@ -1,4 +1,4 @@
-# Jerem Toolbox - les outils (v0.10.1)
+# Jerem Toolbox - les outils (v0.11.0)
 
 > Fichier généré par `dev/gen_docs.py` depuis `jerem_toolbox/registry.py`. Ne pas éditer à la main.
 
@@ -62,6 +62,7 @@ Chaque fiche répond à trois questions : **ce que ça fait**, **quand l'utilise
   - Freeze - Gèle translate / rotate / scale de la sélection.
   - Pivot centre - Pivot au centre de la bounding box.
   - Pivot bas - Pivot en bas au centre de la bounding box (props posés au sol).
+  - Origine - Pivot en bas au centre, et l'asset posé au centre du monde (0, 0, 0).
   - Noms propres - Retire pasted__, décode FBXASC, renomme les shapes comme leur transform.
   - Isoler - Isole / désisole la sélection dans le viewport actif.
   - Snapshot - Copie de secours de la scène dans _snapshots/, sans changer de fichier.
@@ -801,6 +802,7 @@ Boutons de la barre du haut : un clic, sur la sélection, un seul Ctrl+Z.
 | **Freeze** | Gèle translate / rotate / scale de la sélection. | Assets à remettre à zéro avant export. |
 | **Pivot centre** | Pivot au centre de la bounding box. | Avant de tourner / scaler un objet sur lui-même. |
 | **Pivot bas** | Pivot en bas au centre de la bounding box (props posés au sol). | Props et modules d'archi avant de les disperser au sol. |
+| **Origine** | Pivot en bas au centre, et l'asset posé au centre du monde (0, 0, 0). | Avant d'exporter, de publier ou de faire une vignette d'un asset : il repart de l'origine. |
 | **Noms propres** | Retire pasted__, décode FBXASC, renomme les shapes comme leur transform. | Juste après un import ou un copier-coller. |
 | **Isoler** | Isole / désisole la sélection dans le viewport actif. | Pour travailler sur un asset au milieu d'un gros set. |
 | **Snapshot** | Copie de secours de la scène dans _snapshots/, sans changer de fichier. | Juste avant une opération risquée (nettoyage, fusion, gros renommage). Proposé automatiquement avant les outils 'SAUVEGARDE AVANT'. |

@@ -18,6 +18,7 @@ except ImportError:  # Maya 2025+
 # Classes deplacees entre Qt5 (PySide2) et Qt6 (PySide6)
 QActionGroup = getattr(QtWidgets, "QActionGroup", None) or getattr(QtGui, "QActionGroup")
 QAction = getattr(QtWidgets, "QAction", None) or getattr(QtGui, "QAction")
+QShortcut = getattr(QtWidgets, "QShortcut", None) or getattr(QtGui, "QShortcut")
 
 
 def qexec(obj, *args):

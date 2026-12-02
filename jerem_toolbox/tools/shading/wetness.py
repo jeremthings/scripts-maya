@@ -70,6 +70,10 @@ DEFAULTS = {
     "softness": 0.6,      # douceur des taches (0 net, 1 tres doux)
     "size": 1.0,          # taille des taches (x 100 unites)
     "turbulence": 0.9,    # distorsion du bruit (look marbre)
+    "stretch_x": 1.0,     # etirement des taches en X (monde)
+    "stretch_y": 1.0,     # etirement des taches en Y (vertical : coulees sur les murs)
+    "puddle_stretch_x": 1.0,   # etirement des flaques en X
+    "puddle_stretch_y": 1.0,   # etirement des flaques en Y de la map (= profondeur Z au sol)
     # flaques
     "ground_min": 0.35,   # pente a partir de laquelle on parle de "sol"
     # coulures
@@ -237,9 +241,11 @@ def ensure_mask(s=None, leak_texture=""):
     # --- 1. taches
     blotch = _noise("blotchNoise", 6, s["turbulence"])
     blotches = _range("blotchRange", blotch + ".outColor")
-    # --- 2. flaques = sol x taches
+    # --- 2. flaques = sol x LEUR bruit (v0.11 : etirable en X / Y sans deformer les murs)
     ground = _range("groundRange", n_y) if n_y else 1.0
-    puddles = _mult("puddles", ground, blotches)
+    pnoise = _noise("puddleNoise", 6, s["turbulence"])
+    puddle_spots = _range("puddleRange", pnoise + ".outColor")
+    puddles = _mult("puddles", ground, puddle_spots)
     # --- 3. murs = taches x humidite de base
     walls = _mult("wallWet", blotches, s["base"])
     wet = _screen("wetBlend", walls, puddles)
@@ -297,8 +303,9 @@ LAYER_MODES = [("add", u"Ajouter"), ("subtract", u"Soustraire"), ("multiply", u"
 LAYER_DEFAULTS = {
     "common": {"name": u"Calque", "enabled": True, "mode": "add", "opacity": 1.0,
                "low": 0.0, "high": 1.0, "invert": False},
-    "texture": {"path": u"", "projection": "triplanar", "scale": 1.0, "channel": "lum"},
-    "noise": {"scale": 1.0, "octaves": 4, "distortion": 0.5},
+    "texture": {"path": u"", "projection": "triplanar", "scale": 1.0, "channel": "lum",
+                "stretch_x": 1.0, "stretch_y": 1.0},
+    "noise": {"scale": 1.0, "octaves": 4, "distortion": 0.5, "stretch_x": 1.0, "stretch_y": 1.0},
     "slope": {"low": 0.4, "high": 0.9},
     "height": {"low": 0.0, "high": 100.0},
 }
@@ -397,7 +404,9 @@ def _layer_source(i, lay):
         if lay["projection"] == "triplanar" and node_type_ok("aiTriplanar"):
             tri = _node("aiTriplanar", p + "triplanar", "layer")
             _link(f + ".outColor", tri + ".input")
-            _set(tri + ".scale", lay["scale"], lay["scale"], lay["scale"], type="double3")
+            fq = 0.01 / max(float(lay["scale"]), 1e-4)             # 1 = une image tous les 100 unités
+            _set(tri + ".scale", fq / max(lay["stretch_x"], 0.01), fq, fq / max(lay["stretch_y"], 0.01),
+                 type="double3")
             _enum(tri, "coordSpace", "object")
             col = tri + ".outColor"
             chans = {"r": tri + ".outColorR", "g": tri + ".outColorG", "b": tri + ".outColorB"}
@@ -405,8 +414,8 @@ def _layer_source(i, lay):
             p2 = _node("place2dTexture", p + "p2d", "layer")
             _link(p2 + ".outUV", f + ".uvCoord")
             _link(p2 + ".outUvFilterSize", f + ".uvFilterSize")
-            _set(p2 + ".repeatU", lay["scale"])
-            _set(p2 + ".repeatV", lay["scale"])
+            _set(p2 + ".repeatU", float(lay["scale"]) / max(lay["stretch_x"], 0.01))
+            _set(p2 + ".repeatV", float(lay["scale"]) / max(lay["stretch_y"], 0.01))
             col = f + ".outColor"
             chans = {"r": f + ".outColorR", "g": f + ".outColorG", "b": f + ".outColorB", "a": f + ".outAlpha"}
         if lay["channel"] == "lum" or lay["channel"] not in chans:
@@ -421,7 +430,8 @@ def _layer_source(i, lay):
         _set(n + ".octaves", int(lay["octaves"]))
         _set(n + ".distortion", float(lay["distortion"]))
         sc = 0.01 / max(float(lay["scale"]), 1e-4)                # 1 = taches de ~100 unités
-        _set(n + ".scale", sc, sc, sc, type="double3")
+        _set(n + ".scale", sc / max(lay["stretch_x"], 0.01), sc, sc / max(lay["stretch_y"], 0.01),
+             type="double3")
         src = n + ".outColor"
     elif kind == "slope":
         src = _first_plug(PREFIX + "normal", ["outValueY"]) if cmds.objExists(PREFIX + "normal") else None
@@ -551,12 +561,17 @@ def update_mask(s):
     w = max(s["world_scale"], 1e-6)                    # frequences / echelle du monde
     size = max(s["size"], 0.01)
     k = 0.012 / size / w                               # taches ~ 1 m pour size 1
-    _set(P + "blotchNoise.scale", k, k, k)
+    sx, sy = max(s["stretch_x"], 0.01), max(s["stretch_y"], 0.01)
+    _set(P + "blotchNoise.scale", k / sx, k / sy, k)          # etirer = frequence plus basse
     _set(P + "blotchNoise.distortion", s["turbulence"])
+    px, pz = max(s["puddle_stretch_x"], 0.01), max(s["puddle_stretch_y"], 0.01)
+    _set(P + "puddleNoise.scale", k / px, k, k / pz)          # au sol : X et profondeur Z
+    _set(P + "puddleNoise.distortion", s["turbulence"])
     lo = 1.0 - s["coverage"]
     soft = max(s["softness"], 0.02)
-    _set(P + "blotchRange.inputMin", lo - soft * 0.5)
-    _set(P + "blotchRange.inputMax", lo + soft * 0.5)
+    for rng in ("blotchRange", "puddleRange"):
+        _set(P + rng + ".inputMin", lo - soft * 0.5)
+        _set(P + rng + ".inputMax", lo + soft * 0.5)
     _set(P + "groundRange.inputMin", s["ground_min"])
     _set(P + "groundRange.inputMax", min(1.0, s["ground_min"] + 0.4))
     _set(P + "wallWet.input2X", s["base"])
@@ -601,8 +616,18 @@ def read_settings():
     g(P + "amount." + SCALE_ATTR, "world_scale")
     g(P + "wallWet.input2X", "base")
     g(P + "blotchNoise.distortion", "turbulence")
-    g(P + "blotchNoise.scaleX", "size",
+    g(P + "blotchNoise.scaleZ", "size",
       lambda v: 0.012 / max(v, 1e-6) / max(s.get("world_scale", 1.0), 1e-6))
+    try:
+        k = cmds.getAttr(P + "blotchNoise.scaleZ")
+        s["stretch_x"] = k / max(cmds.getAttr(P + "blotchNoise.scaleX"), 1e-9)
+        s["stretch_y"] = k / max(cmds.getAttr(P + "blotchNoise.scaleY"), 1e-9)
+        if cmds.objExists(P + "puddleNoise"):
+            k = cmds.getAttr(P + "puddleNoise.scaleY")
+            s["puddle_stretch_x"] = k / max(cmds.getAttr(P + "puddleNoise.scaleX"), 1e-9)
+            s["puddle_stretch_y"] = k / max(cmds.getAttr(P + "puddleNoise.scaleZ"), 1e-9)
+    except (RuntimeError, ValueError, TypeError):
+        pass
     g(P + "groundRange.inputMin", "ground_min")
     g(P + "leakLength.input2X", "leak_length")
     g(P + "leakBand.inputMax", "leak_band")
@@ -952,8 +977,16 @@ SECTIONS = [
         ("softness", u"Douceur", 0.0, 1.0, u"0 = bords nets, 1 = très diffus."),
         ("size", u"Taille", 0.1, 10.0, u"Taille des taches (x 100 unités de scène)."),
         ("turbulence", u"Turbulence", 0.0, 3.0, u"Distorsion du bruit : 0 = nuages, 1+ = marbre."),
-        ("ground_min", u"Seuil 'sol' (flaques)", 0.0, 1.0,
-         u"Pente à partir de laquelle les taches deviennent des flaques pleines."),
+        ("stretch_x", u"Étirement X", 0.1, 10.0, u"Allonge les taches en largeur (X)."),
+        ("stretch_y", u"Étirement Y (vertical)", 0.1, 10.0,
+         u"Allonge les taches en hauteur : traînées verticales sur les murs."),
+    ]),
+    (u"Flaques", [
+        ("ground_min", u"Seuil 'sol'", 0.0, 1.0,
+         u"Pente à partir de laquelle une surface reçoit des flaques pleines."),
+        ("puddle_stretch_x", u"Étirement X", 0.1, 10.0, u"Allonge les flaques en X (ex : le long d'un trottoir)."),
+        ("puddle_stretch_y", u"Étirement Y (profondeur)", 0.1, 10.0,
+         u"Allonge les flaques dans l'autre direction du sol (Z du monde)."),
     ]),
     (u"Coulures (depuis le haut de chaque objet)", [
         ("leak_amount", u"Force des coulures", 0.0, 1.0, u"0 = pas de coulures."),
@@ -1198,7 +1231,11 @@ def show():
                 ch.setCurrentIndex(max(0, ch.findData(lay["channel"])))
                 ch.activated.connect(lambda *_: setter("channel")(ch.currentData()))
                 self.lform.addRow(u"Canal", ch)
-            elif lay["type"] == "noise":
+            if lay["type"] in ("texture", "noise"):
+                self.lform.addRow(u"Étirement X", self._num(lay["stretch_x"], 0.05, 50, 0.1, setter("stretch_x", float)))
+                self.lform.addRow(u"Étirement Y (profondeur)", self._num(lay["stretch_y"], 0.05, 50, 0.1,
+                                                                        setter("stretch_y", float)))
+            if lay["type"] == "noise":
                 self.lform.addRow(u"Taille", self._num(lay["scale"], 0.01, 100, 0.1, setter("scale", float)))
                 self.lform.addRow(u"Octaves", self._num(lay["octaves"], 1, 8, 1, setter("octaves", int), dec=0))
                 self.lform.addRow(u"Distorsion", self._num(lay["distortion"], 0, 5, 0.1, setter("distortion", float)))

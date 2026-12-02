@@ -66,6 +66,20 @@ def bottom_pivot():
 
 
 @undoable
+def bottom_pivot_to_origin():
+    """Asset remis au CENTRE DU MONDE : pivot en bas au centre, puis ce pivot posé en 0,0,0."""
+    sel = selected_transforms()
+    if not sel:
+        return
+    for node in sel:
+        bb = cmds.exactWorldBoundingBox(node)
+        piv = ((bb[0] + bb[3]) * 0.5, bb[1], (bb[2] + bb[5]) * 0.5)
+        cmds.xform(node, worldSpace=True, pivots=piv)
+        cmds.move(-piv[0], -piv[1], -piv[2], node, relative=True, worldSpace=True)
+    info(u"Pivot en bas + au centre du monde : %d objet(s)." % len(sel), TOOL)
+
+
+@undoable
 def clean_import_names():
     """pasted__ / FBXASC / namespace casse / shapes : sur la selection ou toute la scene."""
     sel = cmds.ls(selection=True, long=True, type="transform") or []

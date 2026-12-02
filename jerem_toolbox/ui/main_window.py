@@ -27,7 +27,7 @@ import maya.cmds as cmds
 import jerem_toolbox
 from jerem_toolbox import launcher, registry
 from jerem_toolbox.core import prefs
-from jerem_toolbox.core.qt import QActionGroup, QtCore, QtGui, QtWidgets, qexec
+from jerem_toolbox.core.qt import QActionGroup, QShortcut, QtCore, QtGui, QtWidgets, qexec
 from jerem_toolbox.ui import style
 from jerem_toolbox.ui.widgets import level_badge, show_help
 
@@ -282,7 +282,12 @@ class MainWindow(MayaQWidgetDockableMixin, QtWidgets.QWidget):
         h.addSpacing(10)
         self.search = QtWidgets.QLineEdit()
         self.search.setObjectName("search")
-        self.search.setPlaceholderText(u"Rechercher un outil  (ex : pivot, colorspace, fbx...)")
+        self.search.setPlaceholderText(u"🔍  Rechercher un outil  (Ctrl+F)  : pivot, orm, pluie, assign...")
+        self.search.setToolTip(u"Cherche dans les noms, les descriptions et les mots-clés de TOUS les outils "
+                               u"(accents ignorés). Entrée = ouvre le premier résultat. Échap = vider.")
+        sc = QShortcut(QtGui.QKeySequence("Ctrl+F"), self)
+        sc.activated.connect(lambda: (self.search.setFocus(), self.search.selectAll()))
+        self.search.returnPressed.connect(self._open_first_result)
         self.search.setClearButtonEnabled(True)
         self.search.textChanged.connect(self._on_search)
         h.addWidget(self.search, 1)
@@ -305,14 +310,14 @@ class MainWindow(MayaQWidgetDockableMixin, QtWidgets.QWidget):
         w = QtWidgets.QWidget()
         w.setObjectName("quickBar")
         h = QtWidgets.QHBoxLayout(w)
-        h.setContentsMargins(6, 4, 6, 4)
-        h.setSpacing(2)
+        h.setContentsMargins(10, 6, 10, 6)
+        h.setSpacing(4)
         order = ["scene_doctor", "save_incremental", "qa_snapshot", "qa_delete_history",
-                 "qa_freeze", "qa_center_pivot", "qa_bottom_pivot", "qa_group_smart",
-                 "qa_clean_names", "qa_clip_copy", "qa_clip_paste"]
+                 "qa_freeze", "qa_center_pivot", "qa_bottom_pivot", "qa_to_origin", "qa_group_smart",
+                 "qa_clean_names"]
         labels = {"scene_doctor": "Doctor", "save_incremental": "Save +1",
                   "qa_center_pivot": "Piv. centre", "qa_bottom_pivot": "Piv. bas",
-                  "qa_clean_names": "Noms"}
+                  "qa_to_origin": "Origine", "qa_clean_names": "Noms"}
         for tid in order:
             t = registry.get_tool(tid)
             if t is None:
@@ -328,7 +333,7 @@ class MainWindow(MayaQWidgetDockableMixin, QtWidgets.QWidget):
             b.clicked.connect(lambda *_, i=tid: launcher.run_tool(i))
             h.addWidget(b)
         h.addWidget(self._more_button([
-            "qa_assign_plus", "qa_render_region", "open_scene_folder", "qa_open_snapshots", "qa_copy_names",
+            "qa_assign_plus", "qa_clip_copy", "qa_clip_paste", "qa_render_region", "open_scene_folder", "qa_open_snapshots", "qa_copy_names",
             "qa_copy_scene_path"], u"Autres actions rapides", extra=self._plus_extra))
         h.addStretch(1)
         return w
@@ -396,8 +401,8 @@ class MainWindow(MayaQWidgetDockableMixin, QtWidgets.QWidget):
         w = QtWidgets.QWidget()
         w.setObjectName("winBar")
         h = QtWidgets.QHBoxLayout(w)
-        h.setContentsMargins(6, 2, 6, 3)
-        h.setSpacing(1)
+        h.setContentsMargins(10, 3, 10, 4)
+        h.setSpacing(3)
         lb = QtWidgets.QLabel(u"VUE")
         lb.setObjectName("winBarLabel")
         lb.setToolTip(u"Bascules du viewport actif (ou de toutes les vues)")
@@ -422,8 +427,8 @@ class MainWindow(MayaQWidgetDockableMixin, QtWidgets.QWidget):
         w = QtWidgets.QWidget()
         w.setObjectName("winBar")
         h = QtWidgets.QHBoxLayout(w)
-        h.setContentsMargins(6, 2, 6, 3)
-        h.setSpacing(1)
+        h.setContentsMargins(10, 3, 10, 4)
+        h.setSpacing(3)
         lb = QtWidgets.QLabel(u"MAYA")
         lb.setObjectName("winBarLabel")
         lb.setToolTip(u"Raccourcis vers les fenêtres de Maya")
@@ -504,6 +509,18 @@ class MainWindow(MayaQWidgetDockableMixin, QtWidgets.QWidget):
         else:
             c = registry.get_category(cid)
             self._show_cards(c.name, c.tagline, c.color, registry.tools_in(cid))
+
+    def _open_first_result(self):
+        """Entrée dans la recherche : ouvre le premier outil trouvé."""
+        text = self.search.text().strip()
+        if not text:
+            return
+        q = _fold(text)
+        for t in registry.all_tools():
+            hay = _fold(u" ".join((t.name, t.short, t.keywords, t.id)))
+            if all(part in hay for part in q.split()):
+                launcher.run_tool(t.id)
+                return
 
     def _on_search(self, text):
         text = _fold(text.strip())
@@ -621,8 +638,23 @@ def show(dockable=True, category=None):
     _WINDOW["w"] = w
     if category:
         w.select_category(category)
+    title = u"Jerem Toolbox %s" % jerem_toolbox.__version__
     if not _DOCKABLE:
         w.show()
     else:
-        w.show(dockable=dockable, floating=True, width=600, height=760)
+        try:   # Maya garde l'état (et le TITRE) d'un ancien panneau : on l'oublie (titre « 0.4.0 » figé)
+            if cmds.workspaceControlState(CONTROL_NAME, exists=True):
+                cmds.workspaceControlState(CONTROL_NAME, remove=True)
+        except (RuntimeError, TypeError):
+            pass
+        w.show(dockable=dockable, floating=True, width=640, height=780)
+        try:
+            cmds.workspaceControl(CONTROL_NAME, edit=True, label=title)
+        except RuntimeError:
+            pass
+    w.setWindowTitle(title)
+    try:
+        w.window().setWindowTitle(title)
+    except RuntimeError:
+        pass
     return w
