@@ -29,6 +29,31 @@ Il complète les autres fichiers sans les répéter :
 
 ---
 
+## Itération 0.12.1 - 2026-12-02 : pluie stable et allégée
+
+Demande : « la rain me fait des fatal error… lighten le tool… limite-toi à 2-3 paramètres avec des
+recommandations… changer la scale de la texture ne doit pas désélectionner ».
+
+- **OUT** : réglages de calque mis à jour sur place (`structure()` compare la structure ; seules les
+  valeurs changent -> `setAttr`). Reconstruction sûre : masque rebranché sur la base, puis delete.
+- **OUT** : `keep_selection()` autour de toutes les opérations de pluie.
+- **UI** : 2-3 réglages par bloc + bouton « valeur conseillée » ; « Réglages avancés » / « Avancé »
+  cachent le reste ; panneau du calque dans une zone défilante ; boutons conseillés élargis (52 px).
+- **CODE** : tests purs dans check.py (régler = sur place ; réordonner / changer de mode = reconstruction).
+
+### Problèmes potentiels repérés
+| Risque | Prévention |
+|---|---|
+| Arnold peut encore planter si l'on supprime un calque pendant l'IPR (reconstruction) | Débrancher avant delete ; TESTS 16.4 : noter tout crash (conseil : pause IPR) |
+| Un réglage avancé caché reste actif (ancien preset) | « Défauts » remet tout ; la case Avancé montre tout |
+| Valeur conseillée pas adaptée à l'échelle de la scène | Les réglages en unités (hauteur) passent par l'échelle de scène ; à confirmer en test |
+
+### Idées de micro-gains
+- Bouton conseillé = un clic au lieu de chercher la bonne valeur au slider.
+- (Idée) « Tout conseillé » : remettre toutes les valeurs visibles aux conseils d'un coup.
+
+---
+
 ## Itération 0.12.0 - 2026-12-02 : Quick Sets
 
 | Domaine | Amélioration / risque | Statut / prévention |

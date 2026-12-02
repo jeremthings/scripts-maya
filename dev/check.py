@@ -629,6 +629,12 @@ check(abs(_e[0] - 0.4) < 1e-9 and abs(_e[1] - 0.6) < 1e-9, "contour : seuil + fa
 _t, _f = WT.range_to_edge(0.4, 0.6)
 check(abs(_t - 0.5) < 1e-9 and abs(_f - 0.2) < 1e-9, "contour : bas / haut -> seuil + falloff")
 check(WT.normalize_layer({"bias": 5})["bias"] == 0.99, "forme du contour bornee")
+# v0.12.1 (fatal errors) : régler une valeur ne doit JAMAIS reconstruire les noeuds (IPR)
+_a = [{"type": "texture", "path": "a.png", "scale": 1.0}, {"type": "noise", "mode": "multiply"}]
+_b = [dict(_a[0], scale=7.0, path="b.png", opacity=0.2, stretch_x=3.0), dict(_a[1], low=0.1, high=0.9, bias=0.8)]
+check(WT.structure(_a) == WT.structure(_b), "regler echelle / opacite / seuils = mise a jour SUR PLACE")
+check(WT.structure(_a) != WT.structure([_a[1], _a[0]]), "reordonner = reconstruction")
+check(WT.structure(_a) != WT.structure([_a[0], dict(_a[1], mode="add")]), "changer de mode = reconstruction")
 _lay = lambda mode, o=1.0, on=True: {"type": "noise", "mode": mode, "opacity": o, "enabled": on}  # noqa: E731
 check(abs(WT.combine(0.3, [0.5], [_lay("add")]) - 0.8) < 1e-9, "calque : ajouter")
 check(abs(WT.combine(0.3, [0.5], [_lay("subtract")]) - 0.0) < 1e-9, "calque : soustraire borne a 0")

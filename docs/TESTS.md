@@ -225,6 +225,18 @@ si possible, une capture. Un outil qui passe tous ses scénarios peut perdre son
 | 15.5 | 12 sets | Les pastilles passent à la ligne, rien n'est coupé | ⋯ ouvre la fenêtre Quick Sets (filtre) |
 | 15.6 | Sauve, rouvre la scène | Les sets sont là (vrais sets Maya, Outliner) | Un Quick Select Set créé avec Maya apparaît aussi |
 
+## 16. Pluie stable (3 min)
+
+![Pluie allégée](img/wetness_light.png)
+
+| # | Fais | Tu dois voir | Piège à vérifier |
+|---|---|---|---|
+| 16.1 | IPR Arnold lancé, Wetness > Mouiller la sélection | Shaders mouillés, la sélection reste | Pas de fatal error |
+| 16.2 | Calques > + Texture, choisis une image, bouge Échelle et Opacité pendant l'IPR | Le rendu suit, la sélection reste | Aucune fatal error |
+| 16.3 | Clique les boutons de valeur conseillée | La valeur s'applique | Un Ctrl+Z par clic |
+| 16.4 | Ajoute / retire / réordonne un calque pendant l'IPR | Le masque se reconstruit | Si crash : le noter (conseil : pause IPR) |
+| 16.5 | Coche « Réglages avancés » | Les autres réglages apparaissent | - |
+
 ## Après les tests
 
 - Note les retours dans une issue GitHub ou envoie-les directement : ils deviennent la P1

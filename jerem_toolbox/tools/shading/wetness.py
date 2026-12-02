@@ -34,7 +34,7 @@ import json
 
 import maya.cmds as cmds
 
-from jerem_toolbox.core.maya_utils import (ensure_arnold, info, mesh_shapes, short_name,
+from jerem_toolbox.core.maya_utils import (ensure_arnold, info, keep_selection, mesh_shapes, short_name,
                                            undo_chunk, warn)
 
 TOOL = "Wetness"
@@ -303,13 +303,14 @@ LAYER_TYPES = [("texture", u"Texture perso"), ("noise", u"Bruit"), ("slope", u"P
 LAYER_MODES = [("add", u"Ajouter"), ("subtract", u"Soustraire"), ("multiply", u"Multiplier"),
                ("screen", u"Écran (ajout doux)")]
 LAYER_DEFAULTS = {
-    "common": {"name": u"Calque", "enabled": True, "mode": "add", "opacity": 1.0,
+    "common": {"name": u"Calque", "enabled": True, "mode": "add", "opacity": 0.6,
                "low": 0.0, "high": 1.0, "invert": False, "bias": 0.5},
     "texture": {"path": u"", "projection": "triplanar", "scale": 1.0, "channel": "lum",
                 "stretch_x": 1.0, "stretch_y": 1.0},
-    "noise": {"scale": 1.0, "octaves": 4, "distortion": 0.5, "stretch_x": 1.0, "stretch_y": 1.0},
-    "slope": {"low": 0.4, "high": 0.9},
-    "height": {"low": 0.0, "high": 100.0},
+    "noise": {"scale": 0.5, "octaves": 4, "distortion": 0.5, "stretch_x": 1.0, "stretch_y": 1.0,
+              "low": 0.35, "high": 0.65},
+    "slope": {"low": 0.5, "high": 0.8},
+    "height": {"low": 10.0, "high": 50.0, "invert": True},
 }
 
 
@@ -510,26 +511,72 @@ def _layer_blend(i, prev, src, lay):
     return c + ".outputR"
 
 
+def structure(layers):
+    """Ce qui oblige à RECONSTRUIRE les noeuds (ordre, type, mode, actif, projection, canal).
+    Tout le reste (échelle, opacité, seuils, chemin...) se règle SUR PLACE. Pur, testé."""
+    return [(l["type"], l["mode"], l["enabled"], l.get("projection"), l.get("channel")) for l in
+            (normalize_layer(x) for x in layers or [])]
+
+
+def _layer_values(i, lay):
+    """Règle les valeurs d'un calque déjà construit (setAttr seulement : sans danger pour l'IPR)."""
+    p = "%sL%02d_" % (PREFIX, i)
+    out_lo, out_hi = (1.0, 0.0) if lay["invert"] else (0.0, 1.0)
+    if lay["type"] == "texture":
+        _set(p + "file.fileTextureName", lay["path"] or "", type="string")
+        fq = 0.01 / max(float(lay["scale"]), 1e-4)
+        _set(p + "triplanar.scale", fq / max(lay["stretch_x"], 0.01), fq, fq / max(lay["stretch_y"], 0.01),
+             type="double3")
+        _set(p + "p2d.repeatU", float(lay["scale"]) / max(lay["stretch_x"], 0.01))
+        _set(p + "p2d.repeatV", float(lay["scale"]) / max(lay["stretch_y"], 0.01))
+    elif lay["type"] == "noise":
+        sc = 0.01 / max(float(lay["scale"]), 1e-4)
+        _set(p + "noise.scale", sc / max(lay["stretch_x"], 0.01), sc, sc / max(lay["stretch_y"], 0.01),
+             type="double3")
+        _set(p + "noise.octaves", int(lay["octaves"]))
+        _set(p + "noise.distortion", float(lay["distortion"]))
+    _set(p + "range.inputMin", lay["low"])
+    _set(p + "range.inputMax", max(lay["high"], lay["low"] + 1e-4))
+    _set(p + "range.outputMin", out_lo)
+    _set(p + "range.outputMax", out_hi)
+    _set(p + "range.bias", lay["bias"])
+    _set(p + "weight.input2X", lay["opacity"])
+    _set(p + "factor.blender", lay["opacity"])
+
+
 def set_layers(layers):
-    """Reconstruit la pile de calques (un Ctrl+Z). Les shaders ne bougent pas : ils lisent la
-    sortie stable JTB_Wet_mask."""
+    """Applique la pile de calques. Les shaders ne bougent jamais (sortie stable JTB_Wet_mask).
+
+    - même structure -> valeurs réglées SUR PLACE (aucun noeud supprimé : sûr pendant l'IPR) ;
+    - structure changée -> reconstruction prudente : la sortie est d'abord rebranchée sur la base,
+      puis les anciens noeuds supprimés, puis la nouvelle pile branchée.
+    La sélection de l'artiste n'est jamais touchée (créer un noeud le sélectionne dans Maya)."""
     layers = [normalize_layer(l) for l in (layers or [])]
-    with undo_chunk("wetLayers"):
+    with undo_chunk("wetLayers"), keep_selection():
         if not cmds.objExists(base_plug().split(".")[0]):
             ensure_mask()
         out = _ensure_output()
-        old = [n for n in cmds.ls(PREFIX + "L*") or []
-               if cmds.attributeQuery(TAG, node=n, exists=True) and cmds.getAttr(n + "." + TAG) == "layer"]
-        if old:
-            cmds.delete(old)
-        prev = base_plug()
-        for i, lay in enumerate(layers):
-            if not lay["enabled"]:
-                continue
-            src = _layer_source(i, lay)
-            if src:
-                prev = _layer_blend(i, prev, src, lay)
-        cmds.connectAttr(prev, out + ".inputR", force=True)
+        old_layers = get_layers()
+        old_nodes = [n for n in cmds.ls(PREFIX + "L*") or []
+                     if cmds.attributeQuery(TAG, node=n, exists=True) and cmds.getAttr(n + "." + TAG) == "layer"]
+        if structure(old_layers) == structure(layers) and (old_nodes or not any(l["enabled"] for l in layers)):
+            for i, lay in enumerate(layers):
+                if lay["enabled"]:
+                    _layer_values(i, lay)
+        else:
+            cmds.connectAttr(base_plug(), out + ".inputR", force=True)   # débrancher AVANT de supprimer
+            if old_nodes:
+                cmds.delete(old_nodes)
+            prev = base_plug()
+            for i, lay in enumerate(layers):
+                if not lay["enabled"]:
+                    continue
+                src = _layer_source(i, lay)
+                if src:
+                    prev = _layer_blend(i, prev, src, lay)
+                    _layer_values(i, lay)
+            if prev != base_plug():
+                cmds.connectAttr(prev, out + ".inputR", force=True)
         cmds.setAttr(out + "." + LAYERS_ATTR, json.dumps(layers), type="string")
     return len([l for l in layers if l["enabled"]])
 
@@ -892,7 +939,7 @@ def preview_mask(component="final"):
     sgs.update(sg for sg in cmds.ls(type="shadingEngine") or []
                if cmds.attributeQuery(PREVIEW_ORIG, node=sg, exists=True))
     flat = PREFIX + "preview"
-    with undo_chunk("wetPreview"):
+    with undo_chunk("wetPreview"), keep_selection():
         if component is None:
             for sg in sgs:
                 if cmds.attributeQuery(PREVIEW_ORIG, node=sg, exists=True):
@@ -934,7 +981,7 @@ def wet_selection(settings=None, leak_texture="", leaks_per="group"):
         return 0
     s = dict(DEFAULTS, **(settings or {}))
     n = 0
-    with undo_chunk("wetness"):
+    with undo_chunk("wetness"), keep_selection():
         mask = ensure_mask(s, leak_texture)
         if "layers" in s:
             set_layers(s["layers"])
@@ -989,43 +1036,41 @@ def set_leak_texture(path):
 
 
 # =========================================================================== UI
+# (cle, libelle, min, max, aide, valeur CONSEILLEE, avance ?)
+# 2-3 reglages visibles par bloc ; le reste derriere « Réglages avancés ».
 SECTIONS = [
     (u"Pluie", [
-        ("amount", u"Intensité de la pluie", 0.0, 1.0, u"Le bouton principal : 0 = sec, 1 = trempé."),
+        ("amount", u"Intensité", 0.0, 1.0, u"0 = sec, 1 = trempé.", 0.8, False),
     ]),
-    (u"Taches d'humidité (look marbre)", [
-        ("base", u"Humidité des murs", 0.0, 1.0, u"Force des taches sur les surfaces verticales."),
-        ("coverage", u"Couverture", 0.0, 1.0, u"Part de la surface couverte par les taches."),
-        ("softness", u"Bord (falloff)", 0.0, 1.0, u"Contour des taches : 0 = bord net, 1 = fondu très large."),
-        ("size", u"Taille", 0.1, 10.0, u"Taille des taches (x 100 unités de scène)."),
-        ("turbulence", u"Turbulence", 0.0, 3.0, u"Distorsion du bruit : 0 = nuages, 1+ = marbre."),
-        ("stretch_x", u"Étirement X", 0.1, 10.0, u"Allonge les taches en largeur (X)."),
-        ("stretch_y", u"Étirement Y (vertical)", 0.1, 10.0,
-         u"Allonge les taches en hauteur : traînées verticales sur les murs."),
+    (u"Taches d'humidité", [
+        ("coverage", u"Couverture", 0.0, 1.0, u"Part de la surface couverte.", 0.5, False),
+        ("softness", u"Bord (falloff)", 0.0, 1.0, u"0 = bord net, 1 = fondu très large.", 0.6, False),
+        ("size", u"Taille", 0.1, 10.0, u"Taille des taches (x 100 unités).", 1.0, False),
+        ("base", u"Humidité des murs", 0.0, 1.0, u"Force sur les surfaces verticales.", 0.35, True),
+        ("turbulence", u"Turbulence", 0.0, 3.0, u"0 = nuages, 1+ = marbre.", 0.9, True),
+        ("stretch_x", u"Étirement X", 0.1, 10.0, u"Allonge les taches en largeur.", 1.0, True),
+        ("stretch_y", u"Étirement Y (vertical)", 0.1, 10.0, u"Traînées verticales sur les murs.", 1.0, True),
     ]),
     (u"Flaques", [
-        ("ground_min", u"Seuil 'sol'", 0.0, 1.0,
-         u"Pente à partir de laquelle une surface reçoit des flaques pleines."),
-        ("puddle_coverage", u"Couverture", 0.0, 1.0, u"Part du sol couverte par les flaques."),
-        ("puddle_softness", u"Bord (falloff)", 0.0, 1.0,
-         u"Contour des flaques : 0 = bord net, 1 = fondu très large."),
-        ("puddle_stretch_x", u"Étirement X", 0.1, 10.0, u"Allonge les flaques en X (ex : le long d'un trottoir)."),
-        ("puddle_stretch_y", u"Étirement Y (profondeur)", 0.1, 10.0,
-         u"Allonge les flaques dans l'autre direction du sol (Z du monde)."),
+        ("puddle_coverage", u"Couverture", 0.0, 1.0, u"Part du sol couverte.", 0.45, False),
+        ("puddle_softness", u"Bord (falloff)", 0.0, 1.0, u"0 = bord net, 1 = fondu large.", 0.5, False),
+        ("puddle_stretch_x", u"Étirement", 0.1, 10.0, u"Allonge les flaques (X) : trottoirs, ornières.", 1.0, False),
+        ("puddle_stretch_y", u"Étirement Y (profondeur)", 0.1, 10.0, u"L'autre direction du sol.", 1.0, True),
+        ("ground_min", u"Seuil 'sol'", 0.0, 1.0, u"Pente à partir de laquelle c'est un sol.", 0.35, True),
     ]),
-    (u"Coulures (depuis le haut de chaque objet)", [
-        ("leak_amount", u"Force des coulures", 0.0, 1.0, u"0 = pas de coulures."),
-        ("leak_length", u"Longueur", 0.02, 1.5, u"Longueur max, en fraction de la hauteur de l'objet."),
-        ("leak_density", u"Densité", 0.0, 1.0, u"Nombre de stries."),
-        ("leak_width", u"Largeur", 0.0, 2.0, u"Largeur des stries."),
-        ("leak_band", u"Bande sous le sommet", 0.0, 0.3, u"Zone saturée juste sous l'arête du haut."),
-        ("leak_grain", u"Grain", 0.0, 1.0, u"Bords rongés, aspect poreux."),
-        ("leak_tex_scale", u"Échelle texture", 0.1, 10.0, u"Taille de la texture de coulures (si utilisée)."),
+    (u"Coulures", [
+        ("leak_amount", u"Force", 0.0, 1.0, u"0 = pas de coulures.", 0.8, False),
+        ("leak_length", u"Longueur", 0.02, 1.5, u"En fraction de la hauteur de l'objet.", 0.5, False),
+        ("leak_width", u"Largeur", 0.0, 2.0, u"Largeur des stries.", 0.5, False),
+        ("leak_density", u"Densité", 0.0, 1.0, u"Nombre de stries.", 0.5, True),
+        ("leak_band", u"Bande sous le sommet", 0.0, 0.3, u"Zone saturée sous l'arête du haut.", 0.06, True),
+        ("leak_grain", u"Grain", 0.0, 1.0, u"Bords rongés.", 0.45, True),
+        ("leak_tex_scale", u"Échelle texture", 0.1, 10.0, u"Si une texture de coulures est utilisée.", 1.0, True),
     ]),
     (u"Matériau mouillé", [
-        ("darken", u"Couleur mouillée (x)", 0.1, 1.0, u"0.5 = deux fois plus sombre là où c'est mouillé."),
-        ("wet_rough", u"Roughness de l'eau", 0.0, 0.5, u"Roughness là où c'est mouillé."),
-        ("coat", u"Couche d'eau (coat)", 0.0, 1.0, u"Vernis d'eau par-dessus le matériau."),
+        ("darken", u"Assombrir", 0.1, 1.0, u"0.5 = deux fois plus sombre là où c'est mouillé.", 0.55, False),
+        ("wet_rough", u"Roughness de l'eau", 0.0, 0.5, u"Roughness là où c'est mouillé.", 0.06, False),
+        ("coat", u"Couche d'eau (coat)", 0.0, 1.0, u"Vernis d'eau par-dessus le matériau.", 1.0, True),
     ]),
 ]
 
@@ -1066,14 +1111,18 @@ def show():
             self.per.addItem(u"Coulures depuis le haut de chaque élément sélectionné", "group")
             self.per.addItem(u"Coulures depuis le haut de chaque mesh", "object")
             self.per.addItem(u"Pas de coulures", None)
-            layout.addWidget(self.per)
+            leak_src = QtWidgets.QWidget()                         # déplacé dans « Réglages avancés »
+            leak_v = QtWidgets.QVBoxLayout(leak_src)
+            leak_v.setContentsMargins(0, 0, 0, 0)
+            leak_v.addWidget(self.per)
             self.tex = QtWidgets.QLineEdit()
             self.tex.setPlaceholderText(u"Texture de coulures (optionnel) - vide = bruit procédural")
             if cmds.objExists(PREFIX + "leakTexture"):
                 self.tex.setText(cmds.getAttr(PREFIX + "leakTexture.fileTextureName") or "")
-            layout.addLayout(row(self.tex, button(u"...", self._pick_tex, kind="flat"),
+            leak_v.addLayout(row(self.tex, button(u"...", self._pick_tex, kind="flat"),
                                  button(u"Appliquer", self._apply_tex, kind="flat",
                                         tip=u"Change la source des stries sur le réseau existant.")))
+            self._leak_src = leak_src
             layout.addWidget(big_button(u"MOUILLER LA SÉLECTION", self._wet,
                                         tip=u"Ajoute la pluie aux shaders de l'asset sélectionné."))
             layout.addLayout(row(button(u"Sécher la sélection", lambda: self._dry(False),
@@ -1086,13 +1135,26 @@ def show():
             host = QtWidgets.QWidget()
             v = QtWidgets.QVBoxLayout(host)
             v.setContentsMargins(0, 0, 4, 0)
+            self.advanced_rows = []
+            adv = QtWidgets.QCheckBox(u"Réglages avancés")
+            adv.setToolTip(u"Affiche tous les réglages. Les valeurs conseillées sont à droite de chaque curseur.")
+            v.addWidget(adv)
             for title, sliders in SECTIONS:
                 box = QtWidgets.QGroupBox(title)
                 g = QtWidgets.QGridLayout(box)
                 g.setColumnStretch(1, 1)
-                for r, (key, text, lo, hi, tip) in enumerate(sliders):
-                    self._slider(g, r, key, text, lo, hi, tip, s)
+                for r, (key, text, lo, hi, tip, rec, is_adv) in enumerate(sliders):
+                    widgets = self._slider(g, r, key, text, lo, hi, tip, s, rec)
+                    if is_adv:
+                        self.advanced_rows.extend(widgets)
                 v.addWidget(box)
+            src_box = QtWidgets.QGroupBox(u"Coulures : source")
+            QtWidgets.QVBoxLayout(src_box).addWidget(self._leak_src)
+            v.addWidget(src_box)
+            self.advanced_rows.append(src_box)
+            for w_ in self.advanced_rows:
+                w_.setVisible(False)
+            adv.toggled.connect(lambda on: [w_.setVisible(on) for w_ in self.advanced_rows])
             scroll.setWidget(host)
             tabs = QtWidgets.QTabWidget()
             tabs.addTab(scroll, u"Base : taches, flaques, coulures")
@@ -1124,7 +1186,7 @@ def show():
                               u"avec son opacité. Autant de calques que tu veux.", "faint"))
             self.layers = get_layers()
             self.layer_list = QtWidgets.QListWidget()
-            self.layer_list.setMaximumHeight(150)
+            self.layer_list.setMaximumHeight(110)
             self.layer_list.currentRowChanged.connect(lambda *_: self._layer_pick())
             self.layer_list.itemChanged.connect(self._layer_toggled)
             v.addWidget(self.layer_list)
@@ -1139,7 +1201,13 @@ def show():
                             button(u"Retirer", self._layer_remove, kind="flat"), None))
             box = QtWidgets.QGroupBox(u"Réglages du calque")
             self.lform = QtWidgets.QFormLayout(box)
-            v.addWidget(box, 1)
+            self.lform.setVerticalSpacing(8)
+            self.lform.setFieldGrowthPolicy(QtWidgets.QFormLayout.AllNonFixedFieldsGrow)
+            lscroll = QtWidgets.QScrollArea()                     # jamais de champs écrasés
+            lscroll.setWidgetResizable(True)
+            lscroll.setFrameShape(QtWidgets.QFrame.NoFrame)
+            lscroll.setWidget(box)
+            v.addWidget(lscroll, 1)
             self._layer_timer = QtCore.QTimer(self)
             self._layer_timer.setSingleShot(True)
             self._layer_timer.timeout.connect(self._layers_apply)
@@ -1214,6 +1282,8 @@ def show():
                 self._layers_changed(refill=False)
 
         def _layer_pick(self):
+            """Réglages du calque : nom, mode, opacité, LE réglage principal du type, falloff.
+            Le reste (étirements, projection, canal, forme, inversion...) derrière « Avancé »."""
             while self.lform.rowCount():
                 self.lform.removeRow(0)
             r = self.layer_list.currentRow()
@@ -1228,6 +1298,13 @@ def show():
                     self._layers_changed(refill=refill)
                 return fn
 
+            def rec(widget, value, txt=None):
+                """Ajoute « conseillé » à droite d'un champ (clic = appliquer)."""
+                b_ = button(txt or (u"%g" % value), lambda: widget.setValue(value), kind="flat",
+                            tip=u"Valeur conseillée : clic pour l'appliquer.")
+                b_.setFixedWidth(52)
+                return row(widget, b_)
+
             name = QtWidgets.QLineEdit(lay["name"])
             name.editingFinished.connect(lambda: setter("name", refill=True)(name.text().strip() or u"Calque"))
             self.lform.addRow(u"Nom", name)
@@ -1237,36 +1314,21 @@ def show():
             mode.setCurrentIndex(max(0, mode.findData(lay["mode"])))
             mode.activated.connect(lambda *_: setter("mode", refill=True)(mode.currentData()))
             self.lform.addRow(u"Mode", mode)
-            self.lform.addRow(u"Opacité", self._num(lay["opacity"], 0, 1, 0.05, setter("opacity", float, True)))
-            if lay["type"] == "texture":
+            op = self._num(lay["opacity"], 0, 1, 0.05, setter("opacity", float, True))
+            self.lform.addRow(u"Opacité", rec(op, 0.6))
+            kind = lay["type"]
+            if kind == "texture":
                 path = QtWidgets.QLineEdit(lay["path"])
                 path.editingFinished.connect(lambda: setter("path")(path.text().strip()))
-                pick = button(u"...", lambda: self._pick_layer_tex(path, setter("path")), kind="flat")
-                self.lform.addRow(u"Texture", row(path, pick))
-                proj = QtWidgets.QComboBox()
-                proj.addItem(u"Triplanaire (sans UV, conseillé)", "triplanar")
-                proj.addItem(u"UV de l'objet", "uv")
-                proj.setCurrentIndex(max(0, proj.findData(lay["projection"])))
-                proj.activated.connect(lambda *_: setter("projection")(proj.currentData()))
-                self.lform.addRow(u"Projection", proj)
-                self.lform.addRow(u"Échelle", self._num(lay["scale"], 0.01, 1000, 0.1, setter("scale", float)))
-                ch = QtWidgets.QComboBox()
-                for k, t in (("lum", u"Luminance"), ("r", u"Rouge"), ("g", u"Vert"), ("b", u"Bleu"), ("a", u"Alpha (UV)")):
-                    ch.addItem(t, k)
-                ch.setCurrentIndex(max(0, ch.findData(lay["channel"])))
-                ch.activated.connect(lambda *_: setter("channel")(ch.currentData()))
-                self.lform.addRow(u"Canal", ch)
-            if lay["type"] in ("texture", "noise"):
-                self.lform.addRow(u"Étirement X", self._num(lay["stretch_x"], 0.05, 50, 0.1, setter("stretch_x", float)))
-                self.lform.addRow(u"Étirement Y (profondeur)", self._num(lay["stretch_y"], 0.05, 50, 0.1,
-                                                                        setter("stretch_y", float)))
-            if lay["type"] == "noise":
-                self.lform.addRow(u"Taille", self._num(lay["scale"], 0.01, 100, 0.1, setter("scale", float)))
-                self.lform.addRow(u"Octaves", self._num(lay["octaves"], 1, 8, 1, setter("octaves", int), dec=0))
-                self.lform.addRow(u"Distorsion", self._num(lay["distortion"], 0, 5, 0.1, setter("distortion", float)))
-            # contour du blanc : seuil (où) + falloff (largeur du dégradé) + forme
+                self.lform.addRow(u"Texture", row(path, button(u"...", lambda: self._pick_layer_tex(
+                    path, setter("path")), kind="flat")))
+                sc = self._num(lay["scale"], 0.01, 1000, 0.1, setter("scale", float))
+                self.lform.addRow(u"Échelle (x 100 unités)", rec(sc, 1.0))
+            elif kind == "noise":
+                sc = self._num(lay["scale"], 0.01, 100, 0.1, setter("scale", float))
+                self.lform.addRow(u"Taille (x 100 unités)", rec(sc, 0.5))
             thr, fall = range_to_edge(lay["low"], lay["high"])
-            unit = lay["type"] == "height"
+            unit = kind == "height"
             big = 100000 if unit else 1
 
             def set_edge(t=None, f=None):
@@ -1274,18 +1336,51 @@ def show():
                 lay["low"], lay["high"] = edge_to_range(t0 if t is None else t, f0 if f is None else f)
                 self._layers_changed(refill=False)
 
-            self.lform.addRow(u"Seuil du contour" + (u" (hauteur)" if unit else u""),
-                              self._num(thr, -big, big, 0.05 if not unit else 1.0, lambda v: set_edge(t=float(v))))
-            self.lform.addRow(u"Falloff (largeur du bord)" + (u" (unités)" if unit else u""),
-                              self._num(fall, 0.0, big * 2, 0.05 if not unit else 1.0, lambda v: set_edge(f=float(v))))
-            self.lform.addRow(u"Forme du contour", self._num(lay["bias"], 0.01, 0.99, 0.05, setter("bias", float)))
-            tip = label(u"Seuil = où passe le bord ; Falloff = 0 bord net, grand = fondu large ; Forme < 0.5 : "
-                        u"le blanc s'éteint vite, > 0.5 : il tient plus longtemps.", "faint")
-            self.lform.addRow(u"", tip)
+            if kind in ("height", "slope"):
+                th = self._num(thr, -big, big, 1.0 if unit else 0.05, lambda v: set_edge(t=float(v)))
+                self.lform.addRow(u"Hauteur du bord (unités)" if unit else u"Seuil de pente",
+                                  rec(th, 30.0 if unit else 0.65))
+            fa = self._num(fall, 0.0, big * 2, 1.0 if unit else 0.05, lambda v: set_edge(f=float(v)))
+            self.lform.addRow(u"Falloff (bord)" + (u" (unités)" if unit else u""), rec(fa, 40.0 if unit else 0.3))
+            # ------------------------------------------------ avancé
+            adv = QtWidgets.QCheckBox(u"Avancé")
+            self.lform.addRow(u"", adv)
+            rows = []
+
+            def add(lab, w):
+                self.lform.addRow(lab, w)
+                rows.append(w)
+                rows.append(self.lform.labelForField(w))
+
+            if kind in ("texture", "noise"):
+                add(u"Étirement X", self._num(lay["stretch_x"], 0.05, 50, 0.1, setter("stretch_x", float)))
+                add(u"Étirement Y", self._num(lay["stretch_y"], 0.05, 50, 0.1, setter("stretch_y", float)))
+                add(u"Seuil du contour", self._num(thr, 0, 1, 0.05, lambda v: set_edge(t=float(v))))
+            if kind == "texture":
+                proj = QtWidgets.QComboBox()
+                proj.addItem(u"Triplanaire (sans UV)", "triplanar")
+                proj.addItem(u"UV de l'objet", "uv")
+                proj.setCurrentIndex(max(0, proj.findData(lay["projection"])))
+                proj.activated.connect(lambda *_: setter("projection")(proj.currentData()))
+                add(u"Projection", proj)
+                ch = QtWidgets.QComboBox()
+                for k, t in (("lum", u"Luminance"), ("r", u"Rouge"), ("g", u"Vert"), ("b", u"Bleu"), ("a", u"Alpha (UV)")):
+                    ch.addItem(t, k)
+                ch.setCurrentIndex(max(0, ch.findData(lay["channel"])))
+                ch.activated.connect(lambda *_: setter("channel")(ch.currentData()))
+                add(u"Canal", ch)
+            if kind == "noise":
+                add(u"Octaves", self._num(lay["octaves"], 1, 8, 1, setter("octaves", int), dec=0))
+                add(u"Distorsion", self._num(lay["distortion"], 0, 5, 0.1, setter("distortion", float)))
+            add(u"Forme du contour", self._num(lay["bias"], 0.01, 0.99, 0.05, setter("bias", float)))
             inv = QtWidgets.QCheckBox(u"Inverser (blanc <-> noir)")
             inv.setChecked(lay["invert"])
             inv.toggled.connect(lambda v: setter("invert", bool)(v))
-            self.lform.addRow(u"", inv)
+            add(u"", inv)
+            for w_ in rows:
+                if w_ is not None:
+                    w_.setVisible(False)
+            adv.toggled.connect(lambda on: [w_.setVisible(on) for w_ in rows if w_ is not None])
 
         def _num(self, value, lo, hi, step, fn, dec=3):
             sp = QtWidgets.QDoubleSpinBox() if dec else QtWidgets.QSpinBox()
@@ -1304,7 +1399,7 @@ def show():
                 edit.setText(p[0])
                 fn(p[0])
 
-        def _slider(self, g, r, key, text, lo, hi, tip, s):
+        def _slider(self, g, r, key, text, lo, hi, tip, s, rec=None):
             lb = label(text, wrap=False)
             lb.setToolTip(tip)
             sl = QtWidgets.QSlider(QtCore.Qt.Horizontal)
@@ -1324,6 +1419,14 @@ def show():
             g.addWidget(sl, r, 1)
             g.addWidget(sp, r, 2)
             self.controls[key] = sp
+            widgets = [lb, sl, sp]
+            if rec is not None:
+                rb = button(u"%g" % rec, lambda sp=sp, rec=rec: sp.setValue(rec), kind="flat",
+                            tip=u"Valeur conseillée : clic pour l'appliquer.")
+                rb.setFixedWidth(52)
+                g.addWidget(rb, r, 3)
+                widgets.append(rb)
+            return widgets
 
         def settings(self):
             s = {k: sp.value() for k, sp in self.controls.items()}

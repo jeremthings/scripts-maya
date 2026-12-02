@@ -11,10 +11,10 @@ Format : une entrée par session, la plus récente en haut.
 ## EN ATTENTE (à relire en premier après une coupure)
 
 > Mémoire de travail qui survit aux coupures de session. Mise à jour à chaque itération.
-> Dernière mise à jour : v0.12.0 (Quick Sets), 2026-12-02.
+> Dernière mise à jour : v0.12.1 (pluie stable et allégée), 2026-12-02.
 
 ### État
-- Version **0.12.0** sur `main` (Jérémie crée les tags / releases ; la session ne peut pas pousser de tags).
+- Version **0.12.1** sur `main` (Jérémie crée les tags / releases ; la session ne peut pas pousser de tags).
 - **39 outils + 20 actions rapides + 9 bascules de vue**, barre SETS (Quick Sets), 9 catégories : Scène & Clean, Set Dress,
   Shading, Modeling & UV, Lighting, Pipeline, Labo 🧪 (+ Favoris, Récents).
 - **Rien n'a encore tourné dans Maya** : Jérémie commence ses tests (docs/TESTS.md, sections 1 à 13,
@@ -55,6 +55,7 @@ Format : une entrée par session, la plus récente en haut.
   maintien = A/B ; 2. Puces de groupes (afficher, solo, molette = intensité) ; 3. Variantes de set
   dress A / B / C ; 4. Contextes de travail ; 5. Historique par objet ; 6. Render layers en puces.
   Stockage : noeud network + JSON. Recommandé : 1 + 2.
+- **Pluie 0.12.1** : confirmer qu'il n'y a plus de fatal error en IPR et que la sélection reste.
 
 ### Entonnoir des anciens scripts (VALIDÉ, docs/INVENTAIRE.md § 4)
 - Faits : Path Mapper (0.7), StandIn Tools (0.7), Brancher la sélection / Connect_textures (0.10,
@@ -72,6 +73,18 @@ Format : une entrée par session, la plus récente en haut.
 - P2 : tests automatiques dans mayapy sur la scène Crash Test.
 
 ---
+
+## 2026-12-02 - v0.12.1 : pluie stable et allégée
+
+- Demande : fatal errors avec la pluie, désélection quand on change l'échelle d'une texture, trop
+  de paramètres (« 2-3 avec des recommandations »).
+- Cause probable des fatal errors : `set_layers` supprimait et recréait TOUS les noeuds des calques
+  à chaque mouvement de slider, pendant que l'IPR Arnold les lisait. Décision : mise à jour sur place
+  quand la structure (type, mode, actif, projection, canal) ne change pas ; sinon débrancher le
+  masque avant de supprimer. Désélection : createNode sélectionne le noeud -> `keep_selection()`.
+- UI : SECTIONS en 7-uplets (… conseillé, avancé) ; case « Réglages avancés » ; calque : « Avancé ».
+- Testé : check.py (tests purs de `structure()`), captures Qt hors Maya (docs/img/wetness_light.png).
+  PAS testé dans Maya : stabilité IPR réelle (🧪).
 
 ## 2026-12-02 - v0.12.0 : Quick Sets
 

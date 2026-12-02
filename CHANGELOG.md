@@ -3,6 +3,25 @@
 Format : [version] - date. Sections : Ajouté / Modifié / Corrigé / Retiré.
 Versionnement : voir docs/CONVENTIONS.md.
 
+## [0.12.1] - 2026-12-02
+
+### Corrigé
+- **Pluie : fatal errors** pendant l'IPR Arnold. Chaque réglage d'un calque reconstruisait (supprimait
+  puis recréait) les noeuds pendant que le rendu les lisait. Désormais les réglages (échelle,
+  opacité, seuils, taille du bruit) sont mis à jour **sur place** ; la reconstruction n'a lieu que si
+  l'on ajoute / retire / réordonne un calque ou change son mode, et elle débranche le masque AVANT
+  de supprimer les anciens noeuds.
+- **Pluie : la sélection n'est plus perdue** (création de noeuds = Maya sélectionnait le nouveau
+  noeud) : mouiller, calques et aperçu du masque gardent ta sélection.
+
+### Modifié
+- **Pluie allégée** : 2 à 3 réglages visibles par bloc (Intensité ; Taches : couverture, bord,
+  taille ; Flaques : couverture, bord, étirement ; Coulures : force, longueur, largeur ; Matériau),
+  chacun avec un bouton **valeur conseillée** à côté (un clic l'applique). Le reste passe dans
+  « Réglages avancés ». Calques : Nom, Mode, Opacité, échelle / taille / seuil, Falloff ; le reste
+  derrière « Avancé ». Panneau du calque défilant (plus de champs écrasés).
+- Valeurs par défaut des calques plus sages (opacité 0.6, bruit taille 0.5, seuils centrés).
+
 ## [0.12.0] - 2026-12-02
 
 ### Ajouté
