@@ -208,6 +208,7 @@ si possible, une capture. Un outil qui passe tous ses scénarios peut perdre son
 | 14.3 | Ctrl+F, tape `orm` puis Entrée | Le premier outil trouvé s'ouvre | Échap vide la recherche |
 | 14.4 | Wetness > Calques > + Calque > Hauteur, mode Ajouter ; + Calque > Texture perso (ton image), Multiplier 60 % | La pluie change en direct (IPR) ; 5, 10, 20 calques possibles | Décocher un calque = ignoré ; ↑ ↓ change l'ordre |
 | 14.5 | Base > Flaques : Étirement X = 4 | Flaques allongées dans un sens, les taches des murs ne bougent pas | Étirement Y (profondeur) dans l'autre sens |
+| 14.5b | Flaques : Bord (falloff) de 0 à 1 ; un calque : Falloff 0 puis 0.5, Forme 0.2 puis 0.8 | Bord net -> fondu large ; le blanc s'éteint vite / tient plus longtemps | Les taches des murs ne bougent pas quand on règle les flaques |
 | 14.6 | Preset « Pied de mur mouillé (calques) », Sauver un preset perso, le recharger | Les calques reviennent avec le preset | - |
 | 14.7 | Dossier de textures `X_BaseColor`, `X_ORM` (ou `_ARM`, `_AORM`), `X_Normal` dans Texture Builder / Assign+ / Smart Assign UDIM / Ingest | Roughness = canal vert, Metalness = canal bleu, en Raw ; occlusion ignorée | `_RMA` / `_MRA` : canaux dans leur ordre |
 

@@ -11,10 +11,10 @@ Format : une entrée par session, la plus récente en haut.
 ## EN ATTENTE (à relire en premier après une coupure)
 
 > Mémoire de travail qui survit aux coupures de session. Mise à jour à chaque itération.
-> Dernière mise à jour : v0.11.0 (calques de pluie, ORM, Origine), 2026-12-02.
+> Dernière mise à jour : v0.11.1 (calques de pluie + falloff, ORM, Origine), 2026-12-02.
 
 ### État
-- Version **0.11.0** sur `main` (Jérémie crée les tags / releases ; la session ne peut pas pousser de tags).
+- Version **0.11.1** sur `main` (Jérémie crée les tags / releases ; la session ne peut pas pousser de tags).
 - **38 outils + 19 actions rapides + 9 bascules de vue**, 9 catégories : Scène & Clean, Set Dress,
   Shading, Modeling & UV, Lighting, Pipeline, Labo 🧪 (+ Favoris, Récents).
 - **Rien n'a encore tourné dans Maya** : Jérémie commence ses tests (docs/TESTS.md, sections 1 à 13,
@@ -70,6 +70,15 @@ Format : une entrée par session, la plus récente en haut.
 - P2 : paramètres par projet (JSON à côté de la scène) ; préfixes de nomenclature.
 - P2 : Assign+ glisser des textures de l'explorateur, pipette de shader ; Labo : compteur de lancements.
 - P2 : tests automatiques dans mayapy sur la scène Crash Test.
+
+---
+
+## 2026-12-02 - v0.11.1 : contour (falloff) du blanc
+
+- Demande : « ce qui gère le contour de ce qui est blanc pour avoir le falloff ». Existait mais caché
+  (une « Douceur » partagée ; seuils bas / haut dans les calques). Rendu explicite : flaques avec
+  couverture + bord propres ; calques : seuil + falloff + forme (bias de l'aiRange). Conversion
+  seuil / falloff <-> bas / haut testée.
 
 ---
 

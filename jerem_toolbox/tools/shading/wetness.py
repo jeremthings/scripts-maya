@@ -74,6 +74,8 @@ DEFAULTS = {
     "stretch_y": 1.0,     # etirement des taches en Y (vertical : coulees sur les murs)
     "puddle_stretch_x": 1.0,   # etirement des flaques en X
     "puddle_stretch_y": 1.0,   # etirement des flaques en Y de la map (= profondeur Z au sol)
+    "puddle_coverage": 0.5,    # part du sol couverte par les flaques
+    "puddle_softness": 0.6,    # falloff du bord des flaques (0 net, 1 tres doux)
     # flaques
     "ground_min": 0.35,   # pente a partir de laquelle on parle de "sol"
     # coulures
@@ -302,7 +304,7 @@ LAYER_MODES = [("add", u"Ajouter"), ("subtract", u"Soustraire"), ("multiply", u"
                ("screen", u"Écran (ajout doux)")]
 LAYER_DEFAULTS = {
     "common": {"name": u"Calque", "enabled": True, "mode": "add", "opacity": 1.0,
-               "low": 0.0, "high": 1.0, "invert": False},
+               "low": 0.0, "high": 1.0, "invert": False, "bias": 0.5},
     "texture": {"path": u"", "projection": "triplanar", "scale": 1.0, "channel": "lum",
                 "stretch_x": 1.0, "stretch_y": 1.0},
     "noise": {"scale": 1.0, "octaves": 4, "distortion": 0.5, "stretch_x": 1.0, "stretch_y": 1.0},
@@ -322,6 +324,7 @@ def normalize_layer(d):
     if out["mode"] not in dict(LAYER_MODES):
         out["mode"] = "add"
     out["opacity"] = max(0.0, min(1.0, float(out["opacity"])))
+    out["bias"] = max(0.01, min(0.99, float(out["bias"])))
     out["enabled"] = bool(out["enabled"])
     out["invert"] = bool(out["invert"])
     if kind == "texture":
@@ -449,7 +452,18 @@ def _layer_source(i, lay):
     _set(r + ".outputMin", out_lo)
     _set(r + ".outputMax", out_hi)
     _set(r + ".smoothstep", 1)
+    _set(r + ".bias", lay["bias"])                                # forme du contour
     return r + ".outColorR"
+
+
+def edge_to_range(threshold, falloff):
+    """Seuil + largeur du contour -> (bas, haut) du dégradé. Pur, testé."""
+    f = max(float(falloff), 1e-4)
+    return threshold - f * 0.5, threshold + f * 0.5
+
+
+def range_to_edge(low, high):
+    return (low + high) * 0.5, max(high - low, 0.0)
 
 
 def node_type_ok(t):
@@ -569,9 +583,12 @@ def update_mask(s):
     _set(P + "puddleNoise.distortion", s["turbulence"])
     lo = 1.0 - s["coverage"]
     soft = max(s["softness"], 0.02)
-    for rng in ("blotchRange", "puddleRange"):
-        _set(P + rng + ".inputMin", lo - soft * 0.5)
-        _set(P + rng + ".inputMax", lo + soft * 0.5)
+    _set(P + "blotchRange.inputMin", lo - soft * 0.5)
+    _set(P + "blotchRange.inputMax", lo + soft * 0.5)
+    plo = 1.0 - s["puddle_coverage"]                          # flaques : leur propre bord (falloff)
+    psoft = max(s["puddle_softness"], 0.02)
+    _set(P + "puddleRange.inputMin", plo - psoft * 0.5)
+    _set(P + "puddleRange.inputMax", plo + psoft * 0.5)
     _set(P + "groundRange.inputMin", s["ground_min"])
     _set(P + "groundRange.inputMax", min(1.0, s["ground_min"] + 0.4))
     _set(P + "wallWet.input2X", s["base"])
@@ -622,6 +639,11 @@ def read_settings():
         k = cmds.getAttr(P + "blotchNoise.scaleZ")
         s["stretch_x"] = k / max(cmds.getAttr(P + "blotchNoise.scaleX"), 1e-9)
         s["stretch_y"] = k / max(cmds.getAttr(P + "blotchNoise.scaleY"), 1e-9)
+        if cmds.objExists(P + "puddleRange"):
+            plo = cmds.getAttr(P + "puddleRange.inputMin")
+            phi = cmds.getAttr(P + "puddleRange.inputMax")
+            s["puddle_softness"] = phi - plo
+            s["puddle_coverage"] = 1.0 - (plo + phi) * 0.5
         if cmds.objExists(P + "puddleNoise"):
             k = cmds.getAttr(P + "puddleNoise.scaleY")
             s["puddle_stretch_x"] = k / max(cmds.getAttr(P + "puddleNoise.scaleX"), 1e-9)
@@ -974,7 +996,7 @@ SECTIONS = [
     (u"Taches d'humidité (look marbre)", [
         ("base", u"Humidité des murs", 0.0, 1.0, u"Force des taches sur les surfaces verticales."),
         ("coverage", u"Couverture", 0.0, 1.0, u"Part de la surface couverte par les taches."),
-        ("softness", u"Douceur", 0.0, 1.0, u"0 = bords nets, 1 = très diffus."),
+        ("softness", u"Bord (falloff)", 0.0, 1.0, u"Contour des taches : 0 = bord net, 1 = fondu très large."),
         ("size", u"Taille", 0.1, 10.0, u"Taille des taches (x 100 unités de scène)."),
         ("turbulence", u"Turbulence", 0.0, 3.0, u"Distorsion du bruit : 0 = nuages, 1+ = marbre."),
         ("stretch_x", u"Étirement X", 0.1, 10.0, u"Allonge les taches en largeur (X)."),
@@ -984,6 +1006,9 @@ SECTIONS = [
     (u"Flaques", [
         ("ground_min", u"Seuil 'sol'", 0.0, 1.0,
          u"Pente à partir de laquelle une surface reçoit des flaques pleines."),
+        ("puddle_coverage", u"Couverture", 0.0, 1.0, u"Part du sol couverte par les flaques."),
+        ("puddle_softness", u"Bord (falloff)", 0.0, 1.0,
+         u"Contour des flaques : 0 = bord net, 1 = fondu très large."),
         ("puddle_stretch_x", u"Étirement X", 0.1, 10.0, u"Allonge les flaques en X (ex : le long d'un trottoir)."),
         ("puddle_stretch_y", u"Étirement Y (profondeur)", 0.1, 10.0,
          u"Allonge les flaques dans l'autre direction du sol (Z du monde)."),
@@ -1239,12 +1264,24 @@ def show():
                 self.lform.addRow(u"Taille", self._num(lay["scale"], 0.01, 100, 0.1, setter("scale", float)))
                 self.lform.addRow(u"Octaves", self._num(lay["octaves"], 1, 8, 1, setter("octaves", int), dec=0))
                 self.lform.addRow(u"Distorsion", self._num(lay["distortion"], 0, 5, 0.1, setter("distortion", float)))
-            lo_txt, hi_txt = {"height": (u"De (hauteur, unités)", u"À (hauteur, unités)"),
-                              "slope": (u"Pente : début (0 = mur)", u"Pente : plein (1 = sol)")}.get(
-                lay["type"], (u"Seuil bas (noir)", u"Seuil haut (blanc)"))
-            big = 100000 if lay["type"] == "height" else 1
-            self.lform.addRow(lo_txt, self._num(lay["low"], -big, big, 0.05, setter("low", float)))
-            self.lform.addRow(hi_txt, self._num(lay["high"], -big, big, 0.05, setter("high", float)))
+            # contour du blanc : seuil (où) + falloff (largeur du dégradé) + forme
+            thr, fall = range_to_edge(lay["low"], lay["high"])
+            unit = lay["type"] == "height"
+            big = 100000 if unit else 1
+
+            def set_edge(t=None, f=None):
+                t0, f0 = range_to_edge(lay["low"], lay["high"])
+                lay["low"], lay["high"] = edge_to_range(t0 if t is None else t, f0 if f is None else f)
+                self._layers_changed(refill=False)
+
+            self.lform.addRow(u"Seuil du contour" + (u" (hauteur)" if unit else u""),
+                              self._num(thr, -big, big, 0.05 if not unit else 1.0, lambda v: set_edge(t=float(v))))
+            self.lform.addRow(u"Falloff (largeur du bord)" + (u" (unités)" if unit else u""),
+                              self._num(fall, 0.0, big * 2, 0.05 if not unit else 1.0, lambda v: set_edge(f=float(v))))
+            self.lform.addRow(u"Forme du contour", self._num(lay["bias"], 0.01, 0.99, 0.05, setter("bias", float)))
+            tip = label(u"Seuil = où passe le bord ; Falloff = 0 bord net, grand = fondu large ; Forme < 0.5 : "
+                        u"le blanc s'éteint vite, > 0.5 : il tient plus longtemps.", "faint")
+            self.lform.addRow(u"", tip)
             inv = QtWidgets.QCheckBox(u"Inverser (blanc <-> noir)")
             inv.setChecked(lay["invert"])
             inv.toggled.connect(lambda v: setter("invert", bool)(v))

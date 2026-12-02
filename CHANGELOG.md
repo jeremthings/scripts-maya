@@ -3,6 +3,15 @@
 Format : [version] - date. Sections : Ajouté / Modifié / Corrigé / Retiré.
 Versionnement : voir docs/CONVENTIONS.md.
 
+## [0.11.1] - 2026-12-02
+
+### Ajouté
+- **Contour (falloff) du blanc**, réglable partout dans la pluie :
+  - Flaques : leur propre **Couverture** et **Bord (falloff)**, séparés des taches des murs ;
+  - Taches : « Douceur » renommée **Bord (falloff)** ;
+  - chaque calque : **Seuil du contour** (où passe le bord), **Falloff** (largeur du dégradé, en
+    unités pour le calque Hauteur), **Forme du contour** (le blanc s'éteint vite ou tient longtemps).
+
 ## [0.11.0] - 2026-12-02
 
 ### Ajouté

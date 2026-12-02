@@ -624,6 +624,11 @@ from jerem_toolbox.tools.shading import wetness as WT  # noqa: E402
 _L = WT.normalize_layer({"type": "bogus", "mode": "x", "opacity": 3})
 check(_L["type"] == "noise" and _L["mode"] == "add" and _L["opacity"] == 1.0, "calque normalise %r" % _L)
 check(WT.normalize_layer({"type": "texture"})["projection"] == "triplanar", "calque texture : triplanaire par defaut")
+_e = WT.edge_to_range(0.5, 0.2)
+check(abs(_e[0] - 0.4) < 1e-9 and abs(_e[1] - 0.6) < 1e-9, "contour : seuil + falloff -> bas / haut")
+_t, _f = WT.range_to_edge(0.4, 0.6)
+check(abs(_t - 0.5) < 1e-9 and abs(_f - 0.2) < 1e-9, "contour : bas / haut -> seuil + falloff")
+check(WT.normalize_layer({"bias": 5})["bias"] == 0.99, "forme du contour bornee")
 _lay = lambda mode, o=1.0, on=True: {"type": "noise", "mode": mode, "opacity": o, "enabled": on}  # noqa: E731
 check(abs(WT.combine(0.3, [0.5], [_lay("add")]) - 0.8) < 1e-9, "calque : ajouter")
 check(abs(WT.combine(0.3, [0.5], [_lay("subtract")]) - 0.0) < 1e-9, "calque : soustraire borne a 0")

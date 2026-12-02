@@ -29,6 +29,16 @@ Il complète les autres fichiers sans les répéter :
 
 ---
 
+## Itération 0.11.1 - 2026-12-02 : contour (falloff) du blanc
+
+| Domaine | Amélioration / risque | Statut / prévention |
+|---|---|---|
+| OUT | Flaques : couverture + bord (falloff) propres ; calques : seuil, falloff, forme du contour | ✅ 🧪 |
+| UI | Le falloff se règle en « où + quelle largeur » au lieu de « seuil bas / seuil haut » | ✅ |
+| OUT 🟢 | Presets d'avant 0.11.1 (sans falloff des flaques) | Valeurs par défaut = l'ancien comportement (0.5 / 0.6) |
+
+---
+
 ## Itération 0.11.0 - 2026-12-02 : calques de pluie, ORM, Origine, respirer
 
 ### Corrélation
