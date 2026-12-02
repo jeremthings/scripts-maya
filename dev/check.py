@@ -619,6 +619,23 @@ check(not _fail and _ok + _fx == 2, "ASSIGN+ mesh emmêlé : doit réparer le me
 (_ok, _fx, _fail), _rep, _fk = _run_escalade()
 check(_ok == 2 and not _fx and not _fail, "ASSIGN+ cas normal : assigné du premier coup")
 
+# 4q. Pluie en calques (v0.11)
+from jerem_toolbox.tools.shading import wetness as WT  # noqa: E402
+_L = WT.normalize_layer({"type": "bogus", "mode": "x", "opacity": 3})
+check(_L["type"] == "noise" and _L["mode"] == "add" and _L["opacity"] == 1.0, "calque normalise %r" % _L)
+check(WT.normalize_layer({"type": "texture"})["projection"] == "triplanar", "calque texture : triplanaire par defaut")
+_lay = lambda mode, o=1.0, on=True: {"type": "noise", "mode": mode, "opacity": o, "enabled": on}  # noqa: E731
+check(abs(WT.combine(0.3, [0.5], [_lay("add")]) - 0.8) < 1e-9, "calque : ajouter")
+check(abs(WT.combine(0.3, [0.5], [_lay("subtract")]) - 0.0) < 1e-9, "calque : soustraire borne a 0")
+check(abs(WT.combine(0.8, [0.5], [_lay("multiply", 0.5)]) - 0.6) < 1e-9, "calque : multiplier avec opacite")
+check(abs(WT.combine(0.5, [0.5], [_lay("screen")]) - 0.75) < 1e-9, "calque : ecran")
+check(abs(WT.combine(0.9, [0.9], [_lay("add")]) - 1.0) < 1e-9, "calque : borne a 1")
+check(abs(WT.combine(0.3, [1.0] * 12, [_lay("add", 0.05)] * 12) - 0.9) < 1e-9, "calque : illimites (12)")
+check(abs(WT.combine(0.3, [0.5], [_lay("add", 1.0, False)]) - 0.3) < 1e-9, "calque desactive ignore")
+for _pn, _pv in WT.PRESETS.items():
+    for _l in _pv.get("layers", []):
+        check(WT.normalize_layer(_l)["type"] == _l["type"], "preset %s : calque invalide" % _pn)
+
 # 5. depot public : aucun chemin studio / donnee perso
 import re  # noqa: E402
 FORBIDDEN = re.compile(r"(/s/prods|[A-Z]:[\\/]+VFXBOX|vfxbox/tmp|Dams_joe|sgtk|@gmail\.com)", re.I)

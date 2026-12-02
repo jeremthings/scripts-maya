@@ -92,6 +92,11 @@ PRESETS = {
                     leak_length=0.3, darken=0.75, coat=0.5),
     u"Averse": dict(DEFAULTS, amount=1.0, base=0.55, coverage=0.75, softness=0.5, leak_amount=1.0,
                     leak_length=0.85, leak_density=0.7, darken=0.45, wet_rough=0.03, coat=1.0),
+    u"Pied de mur mouillé (calques)": dict(DEFAULTS, amount=0.8, base=0.2, coverage=0.4, layers=[
+        {"name": u"Remontée en pied de mur", "type": "height", "mode": "add", "opacity": 0.9,
+         "low": 0.0, "high": 60.0, "invert": True},
+        {"name": u"Casse le bord", "type": "noise", "mode": "multiply", "opacity": 0.6,
+         "scale": 0.3, "octaves": 5, "distortion": 1.0, "low": 0.3, "high": 0.7}]),
     u"Après la pluie": dict(DEFAULTS, amount=0.8, base=0.25, coverage=0.45, softness=0.7,
                             ground_min=0.3, leak_amount=0.7, leak_length=0.5, darken=0.6,
                             wet_rough=0.12, coat=0.7),
@@ -116,7 +121,10 @@ def _tag(node, role):
 def _node(ntype, name, role="mask", utility=True):
     if cmds.objExists(name):
         return name
-    n = cmds.shadingNode(ntype, asUtility=utility, name=name)
+    if utility:
+        n = cmds.shadingNode(ntype, asUtility=True, name=name)
+    else:
+        n = cmds.shadingNode(ntype, asTexture=True, name=name)
     _tag(n, role)
     return n
 
@@ -196,12 +204,18 @@ def _screen(name, a, b):
 
 # =========================================================================== masque partage
 def mask_plug():
+    """Sortie FINALE du masque (base + calques, bornée 0-1). Stable : les shaders s'y branchent."""
+    return PREFIX + "mask.outputR"
+
+
+def base_plug():
+    """Masque de base (taches + flaques + coulures, x intensité), avant les calques."""
     return PREFIX + "amount.outputX"
 
 
 def component_plugs():
     """Plugs des etapes du masque, pour l'apercu."""
-    return {"final": mask_plug(), "blotches": PREFIX + "blotchRange.outColorR",
+    return {"final": mask_plug(), "base": base_plug(), "blotches": PREFIX + "blotchRange.outColorR",
             "puddles": PREFIX + "puddles.outputX", "leaks": PREFIX + "leakAmount.outputX"}
 
 
@@ -265,8 +279,235 @@ def ensure_mask(s=None, leak_texture=""):
 
     final = _screen("finalBlend", wet, leaks) if isinstance(leaks, str) else wet
     _mult("amount", final, s["amount"])
+    _ensure_output()
     update_mask(s)
     return mask_plug()
+
+
+# =========================================================================== calques (v0.11)
+# Pile illimitée de calques par-dessus le masque de base. Chaque calque :
+#   {"name", "type": texture | noise | slope | height, "mode": add | subtract | multiply | screen,
+#    "opacity", "enabled", + réglages du type}
+# Stockée en JSON sur le noeud JTB_Wet_mask (dans la scène) et dans les presets.
+LAYERS_ATTR = "jtbLayers"
+LAYER_TYPES = [("texture", u"Texture perso"), ("noise", u"Bruit"), ("slope", u"Pente (sol / murs)"),
+               ("height", u"Hauteur (bas / haut)")]
+LAYER_MODES = [("add", u"Ajouter"), ("subtract", u"Soustraire"), ("multiply", u"Multiplier"),
+               ("screen", u"Écran (ajout doux)")]
+LAYER_DEFAULTS = {
+    "common": {"name": u"Calque", "enabled": True, "mode": "add", "opacity": 1.0,
+               "low": 0.0, "high": 1.0, "invert": False},
+    "texture": {"path": u"", "projection": "triplanar", "scale": 1.0, "channel": "lum"},
+    "noise": {"scale": 1.0, "octaves": 4, "distortion": 0.5},
+    "slope": {"low": 0.4, "high": 0.9},
+    "height": {"low": 0.0, "high": 100.0},
+}
+
+
+def normalize_layer(d):
+    """Calque complet et valide (champs manquants = défauts, valeurs bornées). Pur, testé."""
+    d = dict(d or {})
+    kind = d.get("type") if d.get("type") in dict(LAYER_TYPES) else "noise"
+    out = dict(LAYER_DEFAULTS["common"])
+    out.update(LAYER_DEFAULTS[kind])
+    out.update({k: v for k, v in d.items() if k in out or k == "type"})
+    out["type"] = kind
+    if out["mode"] not in dict(LAYER_MODES):
+        out["mode"] = "add"
+    out["opacity"] = max(0.0, min(1.0, float(out["opacity"])))
+    out["enabled"] = bool(out["enabled"])
+    out["invert"] = bool(out["invert"])
+    if kind == "texture":
+        out["projection"] = out["projection"] if out["projection"] in ("uv", "triplanar") else "triplanar"
+        out["channel"] = out["channel"] if out["channel"] in ("lum", "r", "g", "b", "a") else "lum"
+    return out
+
+
+def combine(base, values, layers):
+    """Ce que calcule le réseau, en Python (pour les tests et la doc) : base 0-1, puis chaque
+    calque actif dans l'ordre, borné 0-1 à chaque étape."""
+    v = max(0.0, min(1.0, base))
+    for x, lay in zip(values, layers):
+        lay = normalize_layer(lay)
+        if not lay["enabled"]:
+            continue
+        x = max(0.0, min(1.0, x))
+        o = lay["opacity"]
+        if lay["mode"] == "add":
+            v = v + x * o
+        elif lay["mode"] == "subtract":
+            v = v - x * o
+        elif lay["mode"] == "multiply":
+            v = v * (1.0 - o + x * o)
+        else:
+            v = 1.0 - (1.0 - v) * (1.0 - x * o)
+        v = max(0.0, min(1.0, v))
+    return v
+
+
+def _ensure_output():
+    """Noeud de sortie stable JTB_Wet_mask (clamp 0-1). Migration : ce qui lisait l'ancien plug
+    (amount.outputX) est rebranché sur la sortie, pour que les calques s'appliquent partout."""
+    out = _node("clamp", PREFIX + "mask")
+    _set(out + ".minR", 0.0)
+    _set(out + ".maxR", 1.0)
+    if not cmds.attributeQuery(LAYERS_ATTR, node=out, exists=True):
+        cmds.addAttr(out, longName=LAYERS_ATTR, dataType="string")
+        cmds.setAttr(out + "." + LAYERS_ATTR, "[]", type="string")
+    if not _source(out + ".inputR"):
+        _link(base_plug(), out + ".inputR")
+    for dst in cmds.listConnections(base_plug(), source=False, destination=True, plugs=True) or []:
+        node = dst.split(".")[0]
+        if node.startswith(PREFIX + "L") or node == out or node.startswith(PREFIX + "preview"):
+            continue
+        if cmds.attributeQuery(TAG, node=node, exists=True) and \
+                cmds.getAttr(node + "." + TAG) in ("mask", "layer"):
+            continue
+        cmds.connectAttr(mask_plug(), dst, force=True)          # shader mouillé d'une version < 0.11
+    return out
+
+
+def get_layers():
+    out = PREFIX + "mask"
+    if not cmds.objExists(out) or not cmds.attributeQuery(LAYERS_ATTR, node=out, exists=True):
+        return []
+    try:
+        return [normalize_layer(l) for l in json.loads(cmds.getAttr(out + "." + LAYERS_ATTR) or "[]")]
+    except ValueError:
+        return []
+
+
+def _layer_source(i, lay):
+    """Plug float 0-1 du calque i (avant mode / opacité)."""
+    p = "%sL%02d_" % (PREFIX, i)
+    lo, hi = lay["low"], lay["high"]
+    out_lo, out_hi = (1.0, 0.0) if lay["invert"] else (0.0, 1.0)
+    kind = lay["type"]
+    if kind == "texture":
+        f = _node("file", p + "file", "layer", utility=False)
+        _set(f + ".fileTextureName", lay["path"] or "", type="string")
+        try:
+            from jerem_toolbox.core import colorspace
+            cs = colorspace.find("raw")
+            if cs:
+                _set(f + ".ignoreColorSpaceFileRules", 1)
+                _set(f + ".colorSpace", cs, type="string")
+        except Exception:
+            pass
+        if lay["projection"] == "triplanar" and node_type_ok("aiTriplanar"):
+            tri = _node("aiTriplanar", p + "triplanar", "layer")
+            _link(f + ".outColor", tri + ".input")
+            _set(tri + ".scale", lay["scale"], lay["scale"], lay["scale"], type="double3")
+            _enum(tri, "coordSpace", "object")
+            col = tri + ".outColor"
+            chans = {"r": tri + ".outColorR", "g": tri + ".outColorG", "b": tri + ".outColorB"}
+        else:
+            p2 = _node("place2dTexture", p + "p2d", "layer")
+            _link(p2 + ".outUV", f + ".uvCoord")
+            _link(p2 + ".outUvFilterSize", f + ".uvFilterSize")
+            _set(p2 + ".repeatU", lay["scale"])
+            _set(p2 + ".repeatV", lay["scale"])
+            col = f + ".outColor"
+            chans = {"r": f + ".outColorR", "g": f + ".outColorG", "b": f + ".outColorB", "a": f + ".outAlpha"}
+        if lay["channel"] == "lum" or lay["channel"] not in chans:
+            lum = _node("luminance", p + "lum", "layer")
+            _link(col, lum + ".value")
+            src = lum + ".outValue"
+        else:
+            src = chans[lay["channel"]]
+    elif kind == "noise":
+        n = _node("aiNoise", p + "noise", "layer")
+        _enum(n, "coordSpace", "world")
+        _set(n + ".octaves", int(lay["octaves"]))
+        _set(n + ".distortion", float(lay["distortion"]))
+        sc = 0.01 / max(float(lay["scale"]), 1e-4)                # 1 = taches de ~100 unités
+        _set(n + ".scale", sc, sc, sc, type="double3")
+        src = n + ".outColor"
+    elif kind == "slope":
+        src = _first_plug(PREFIX + "normal", ["outValueY"]) if cmds.objExists(PREFIX + "normal") else None
+    else:
+        src = _first_plug(PREFIX + "position", ["outValueY"]) if cmds.objExists(PREFIX + "position") else None
+    if not src:
+        return None
+    r = _node("aiRange", p + "range", "layer")
+    if src.endswith("outColor"):
+        _link(src, r + ".input")
+    else:
+        _link(src, r + ".inputR")
+    _set(r + ".inputMin", lo)
+    _set(r + ".inputMax", max(hi, lo + 1e-4))
+    _set(r + ".outputMin", out_lo)
+    _set(r + ".outputMax", out_hi)
+    _set(r + ".smoothstep", 1)
+    return r + ".outColorR"
+
+
+def node_type_ok(t):
+    try:
+        return t in (cmds.allNodeTypes() or [])
+    except RuntimeError:
+        return False
+
+
+def _layer_blend(i, prev, src, lay):
+    """prev (plug) combiné à src selon le mode et l'opacité ; borné 0-1. Retourne le plug."""
+    p = "%sL%02d_" % (PREFIX, i)
+    o = lay["opacity"]
+    mode = lay["mode"]
+    if mode == "multiply":
+        f = _node("blendColors", p + "factor", "layer")           # o*src + (1-o)*1
+        _set(f + ".color2", 1, 1, 1, type="double3")
+        _link(src, f + ".color1R")
+        _set(f + ".blender", o)
+        m = _node("multiplyDivide", p + "blend", "layer")
+        _link(prev, m + ".input1X")
+        _link(f + ".outputR", m + ".input2X")
+        out = m + ".outputX"
+    else:
+        w = _node("multiplyDivide", p + "weight", "layer")         # src * opacité
+        _link(src, w + ".input1X")
+        _set(w + ".input2X", o)
+        if mode == "screen":
+            bc = _node("blendColors", p + "blend", "layer")
+            _set(bc + ".color1", 1, 1, 1, type="double3")
+            _link(prev, bc + ".color2R")
+            _link(w + ".outputX", bc + ".blender")
+            out = bc + ".outputR"
+        else:
+            pm = _node("plusMinusAverage", p + "blend", "layer")
+            _set(pm + ".operation", 1 if mode == "add" else 2)
+            _link(prev, pm + ".input1D[0]")
+            _link(w + ".outputX", pm + ".input1D[1]")
+            out = pm + ".output1D"
+    c = _node("clamp", p + "clamp", "layer")
+    _set(c + ".minR", 0.0)
+    _set(c + ".maxR", 1.0)
+    _link(out, c + ".inputR")
+    return c + ".outputR"
+
+
+def set_layers(layers):
+    """Reconstruit la pile de calques (un Ctrl+Z). Les shaders ne bougent pas : ils lisent la
+    sortie stable JTB_Wet_mask."""
+    layers = [normalize_layer(l) for l in (layers or [])]
+    with undo_chunk("wetLayers"):
+        if not cmds.objExists(base_plug().split(".")[0]):
+            ensure_mask()
+        out = _ensure_output()
+        old = [n for n in cmds.ls(PREFIX + "L*") or []
+               if cmds.attributeQuery(TAG, node=n, exists=True) and cmds.getAttr(n + "." + TAG) == "layer"]
+        if old:
+            cmds.delete(old)
+        prev = base_plug()
+        for i, lay in enumerate(layers):
+            if not lay["enabled"]:
+                continue
+            src = _layer_source(i, lay)
+            if src:
+                prev = _layer_blend(i, prev, src, lay)
+        cmds.connectAttr(prev, out + ".inputR", force=True)
+        cmds.setAttr(out + "." + LAYERS_ATTR, json.dumps(layers), type="string")
+    return len([l for l in layers if l["enabled"]])
 
 
 def _user_float(name, attribute, default):
@@ -648,6 +889,8 @@ def wet_selection(settings=None, leak_texture="", leaks_per="group"):
     n = 0
     with undo_chunk("wetness"):
         mask = ensure_mask(s, leak_texture)
+        if "layers" in s:
+            set_layers(s["layers"])
         for sh in shaders:
             try:
                 n += 1 if wet_shader(sh, mask, s) else 0
@@ -678,6 +921,8 @@ def apply_settings(s):
     s = dict(DEFAULTS, **s)
     if cmds.objExists(PREFIX + "amount"):
         update_mask(s)
+        if "layers" in s:
+            set_layers(s["layers"])
     for sh in wet_shaders():
         base = short_name(sh)
         _set(base + "_wetDarken.input2", s["darken"], s["darken"], s["darken"], type="double3")
@@ -791,7 +1036,10 @@ def show():
                     self._slider(g, r, key, text, lo, hi, tip, s)
                 v.addWidget(box)
             scroll.setWidget(host)
-            layout.addWidget(scroll, 1)
+            tabs = QtWidgets.QTabWidget()
+            tabs.addTab(scroll, u"Base : taches, flaques, coulures")
+            tabs.addTab(self._layers_tab(), u"Calques (illimités)")
+            layout.addWidget(tabs, 1)
 
             prev = QtWidgets.QGroupBox(u"Voir le masque au rendu (IPR Arnold)")
             ph = QtWidgets.QHBoxLayout(prev)
@@ -808,6 +1056,179 @@ def show():
                                  button(u"Coulures : retirer", self._clear_leaks, kind="flat"),
                                  button(u"Défauts", self._defaults, kind="flat")))
             self._refresh_status()
+
+        # ------------------------------------------------------ calques (v0.11)
+        def _layers_tab(self):
+            w = QtWidgets.QWidget()
+            v = QtWidgets.QVBoxLayout(w)
+            v.addWidget(label(u"Par-dessus la base, dans l'ordre de la liste : textures perso, bruits, pente, "
+                              u"hauteur. Chacun ajoute, soustrait, multiplie ou s'ajoute en douceur (écran), "
+                              u"avec son opacité. Autant de calques que tu veux.", "faint"))
+            self.layers = get_layers()
+            self.layer_list = QtWidgets.QListWidget()
+            self.layer_list.setMaximumHeight(150)
+            self.layer_list.currentRowChanged.connect(lambda *_: self._layer_pick())
+            self.layer_list.itemChanged.connect(self._layer_toggled)
+            v.addWidget(self.layer_list)
+            add = button(u"+ Calque", None, kind="primary", tip=u"Choisis le type de calque.")
+            menu = QtWidgets.QMenu(add)
+            for key, txt in LAYER_TYPES:
+                menu.addAction(txt).triggered.connect(lambda *_, k=key: self._layer_add(k))
+            add.setMenu(menu)
+            v.addLayout(row(add, button(u"Dupliquer", self._layer_dup, kind="flat"),
+                            button(u"↑", lambda: self._layer_move(-1), kind="flat"),
+                            button(u"↓", lambda: self._layer_move(1), kind="flat"),
+                            button(u"Retirer", self._layer_remove, kind="flat"), None))
+            box = QtWidgets.QGroupBox(u"Réglages du calque")
+            self.lform = QtWidgets.QFormLayout(box)
+            v.addWidget(box, 1)
+            self._layer_timer = QtCore.QTimer(self)
+            self._layer_timer.setSingleShot(True)
+            self._layer_timer.timeout.connect(self._layers_apply)
+            self._layers_fill()
+            return w
+
+        def _layers_fill(self, select=None):
+            self.layer_list.blockSignals(True)
+            self.layer_list.clear()
+            modes, types = dict(LAYER_MODES), dict(LAYER_TYPES)
+            for i, lay in enumerate(self.layers):
+                it = QtWidgets.QListWidgetItem(u"%d. %s  ·  %s  ·  %s  ·  %d %%" % (
+                    i + 1, lay["name"], types[lay["type"]], modes[lay["mode"]], round(lay["opacity"] * 100)))
+                it.setFlags(it.flags() | QtCore.Qt.ItemIsUserCheckable)
+                it.setCheckState(QtCore.Qt.Checked if lay["enabled"] else QtCore.Qt.Unchecked)
+                self.layer_list.addItem(it)
+            self.layer_list.blockSignals(False)
+            if self.layers:
+                self.layer_list.setCurrentRow(min(select if select is not None else 0, len(self.layers) - 1))
+            self._layer_pick()
+
+        def _layer_toggled(self, it):
+            r = self.layer_list.row(it)
+            if 0 <= r < len(self.layers):
+                self.layers[r]["enabled"] = it.checkState() == QtCore.Qt.Checked
+                self._layers_changed(refill=False)
+
+        def _layers_changed(self, refill=True):
+            if refill:
+                self._layers_fill(self.layer_list.currentRow())
+            self._layer_timer.start(300)
+
+        def _layers_apply(self):
+            try:
+                n = set_layers(self.layers)
+                self.status(u"%d calque(s) actif(s) sur la pluie. Ctrl+Z pour annuler." % n, "ok")
+            except Exception as e:  # noqa - ne jamais casser la fenêtre
+                self.status(u"Calques : %s" % e, "error")
+
+        def _layer_add(self, kind):
+            lay = normalize_layer({"type": kind, "name": u"%s %d" % (dict(LAYER_TYPES)[kind], len(self.layers) + 1)})
+            if kind == "texture":
+                p = cmds.fileDialog2(fileMode=1, caption=u"Texture du calque (blanc = mouillé)",
+                                     fileFilter="Images (*.png *.jpg *.jpeg *.exr *.tif *.tiff *.tx *.tga)")
+                if not p:
+                    return
+                lay["path"] = p[0]
+                lay["name"] = p[0].replace("\\", "/").split("/")[-1].rsplit(".", 1)[0]
+            self.layers.append(lay)
+            self._layers_fill(len(self.layers) - 1)
+            self._layers_changed(refill=False)
+
+        def _layer_dup(self):
+            r = self.layer_list.currentRow()
+            if 0 <= r < len(self.layers):
+                self.layers.insert(r + 1, dict(self.layers[r], name=self.layers[r]["name"] + u" copie"))
+                self._layers_fill(r + 1)
+                self._layers_changed(refill=False)
+
+        def _layer_move(self, d):
+            r = self.layer_list.currentRow()
+            if 0 <= r < len(self.layers) and 0 <= r + d < len(self.layers):
+                self.layers[r], self.layers[r + d] = self.layers[r + d], self.layers[r]
+                self._layers_fill(r + d)
+                self._layers_changed(refill=False)
+
+        def _layer_remove(self):
+            r = self.layer_list.currentRow()
+            if 0 <= r < len(self.layers):
+                del self.layers[r]
+                self._layers_fill(max(0, r - 1))
+                self._layers_changed(refill=False)
+
+        def _layer_pick(self):
+            while self.lform.rowCount():
+                self.lform.removeRow(0)
+            r = self.layer_list.currentRow()
+            if not (0 <= r < len(self.layers)):
+                self.lform.addRow(label(u"Ajoute un calque avec [+ Calque].", "faint"))
+                return
+            lay = self.layers[r]
+
+            def setter(key, cast=lambda x: x, refill=False):
+                def fn(val):
+                    lay[key] = cast(val)
+                    self._layers_changed(refill=refill)
+                return fn
+
+            name = QtWidgets.QLineEdit(lay["name"])
+            name.editingFinished.connect(lambda: setter("name", refill=True)(name.text().strip() or u"Calque"))
+            self.lform.addRow(u"Nom", name)
+            mode = QtWidgets.QComboBox()
+            for k, t in LAYER_MODES:
+                mode.addItem(t, k)
+            mode.setCurrentIndex(max(0, mode.findData(lay["mode"])))
+            mode.activated.connect(lambda *_: setter("mode", refill=True)(mode.currentData()))
+            self.lform.addRow(u"Mode", mode)
+            self.lform.addRow(u"Opacité", self._num(lay["opacity"], 0, 1, 0.05, setter("opacity", float, True)))
+            if lay["type"] == "texture":
+                path = QtWidgets.QLineEdit(lay["path"])
+                path.editingFinished.connect(lambda: setter("path")(path.text().strip()))
+                pick = button(u"...", lambda: self._pick_layer_tex(path, setter("path")), kind="flat")
+                self.lform.addRow(u"Texture", row(path, pick))
+                proj = QtWidgets.QComboBox()
+                proj.addItem(u"Triplanaire (sans UV, conseillé)", "triplanar")
+                proj.addItem(u"UV de l'objet", "uv")
+                proj.setCurrentIndex(max(0, proj.findData(lay["projection"])))
+                proj.activated.connect(lambda *_: setter("projection")(proj.currentData()))
+                self.lform.addRow(u"Projection", proj)
+                self.lform.addRow(u"Échelle", self._num(lay["scale"], 0.01, 1000, 0.1, setter("scale", float)))
+                ch = QtWidgets.QComboBox()
+                for k, t in (("lum", u"Luminance"), ("r", u"Rouge"), ("g", u"Vert"), ("b", u"Bleu"), ("a", u"Alpha (UV)")):
+                    ch.addItem(t, k)
+                ch.setCurrentIndex(max(0, ch.findData(lay["channel"])))
+                ch.activated.connect(lambda *_: setter("channel")(ch.currentData()))
+                self.lform.addRow(u"Canal", ch)
+            elif lay["type"] == "noise":
+                self.lform.addRow(u"Taille", self._num(lay["scale"], 0.01, 100, 0.1, setter("scale", float)))
+                self.lform.addRow(u"Octaves", self._num(lay["octaves"], 1, 8, 1, setter("octaves", int), dec=0))
+                self.lform.addRow(u"Distorsion", self._num(lay["distortion"], 0, 5, 0.1, setter("distortion", float)))
+            lo_txt, hi_txt = {"height": (u"De (hauteur, unités)", u"À (hauteur, unités)"),
+                              "slope": (u"Pente : début (0 = mur)", u"Pente : plein (1 = sol)")}.get(
+                lay["type"], (u"Seuil bas (noir)", u"Seuil haut (blanc)"))
+            big = 100000 if lay["type"] == "height" else 1
+            self.lform.addRow(lo_txt, self._num(lay["low"], -big, big, 0.05, setter("low", float)))
+            self.lform.addRow(hi_txt, self._num(lay["high"], -big, big, 0.05, setter("high", float)))
+            inv = QtWidgets.QCheckBox(u"Inverser (blanc <-> noir)")
+            inv.setChecked(lay["invert"])
+            inv.toggled.connect(lambda v: setter("invert", bool)(v))
+            self.lform.addRow(u"", inv)
+
+        def _num(self, value, lo, hi, step, fn, dec=3):
+            sp = QtWidgets.QDoubleSpinBox() if dec else QtWidgets.QSpinBox()
+            sp.setRange(lo, hi)
+            if dec:
+                sp.setDecimals(dec)
+                sp.setSingleStep(step)
+            sp.setValue(value)
+            sp.valueChanged.connect(fn)
+            return sp
+
+        def _pick_layer_tex(self, edit, fn):
+            p = cmds.fileDialog2(fileMode=1, caption=u"Texture du calque",
+                                 fileFilter="Images (*.png *.jpg *.jpeg *.exr *.tif *.tiff *.tx *.tga)")
+            if p:
+                edit.setText(p[0])
+                fn(p[0])
 
         def _slider(self, g, r, key, text, lo, hi, tip, s):
             lb = label(text, wrap=False)
@@ -894,6 +1315,10 @@ def show():
             if not name:
                 return
             values = settings_io.load_presets("wetness", PRESETS).get(name, {})
+            if "layers" in values:
+                self.layers = [normalize_layer(l) for l in values["layers"]]
+                self._layers_fill()
+                self._layers_changed(refill=False)
             self._loading = True                     # un seul recalcul a la fin
             try:
                 for k, sp in self.controls.items():
@@ -913,7 +1338,7 @@ def show():
             name = (name or u"").strip()
             if not ok or not name:
                 return
-            path = settings_io.save_preset("wetness", name, self.settings())
+            path = settings_io.save_preset("wetness", name, dict(self.settings(), layers=self.layers))
             self._fill_presets(name)
             self.status(u"Preset « %s » sauvé (%s)." % (name, path), "ok")
 
