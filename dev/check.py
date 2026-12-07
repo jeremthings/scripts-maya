@@ -1311,7 +1311,8 @@ try:
     _p2["states"]["|G"] = "catcher"
     _p2["states"]["|L"] = "on"
     check(any(u"attrape-ombres sans" in _t for _l, _t in _rp.validate(_m2)), "passes : attrape-ombres seul signalé")
-    check(_rp.cycle("shadow") == "catcher" and _rp.cycle("catcher") == "off", "passes : 5 états dans l'ordre")
+    check(_rp.cycle("shadow") == "catcher" and _rp.cycle("catcher") == "clay" and _rp.cycle("clay") == "off",
+          "passes : 6 états dans l'ordre")
     # v0.21 : passes de l'artiste (nom + départ), sélection dans un groupe, générateurs ; Exemples
     _m3 = _rp.new_model()
     _rp.add_items(_m3, _rp.EXAMPLE_ITEMS)
@@ -1333,6 +1334,72 @@ try:
         check(all(registry.get_tool(_t) for _t in _e["tools"]) and _e["steps"], "exemples : %s incomplet" % _e["id"])
         check(not _e["file"] or _exs.example_file(_e), "exemples : fichier absent pour %s" % _e["id"])
         check(_e["builder"] in (None, "render_passes", "brick_wall", "crash_test"), "exemples : constructeur inconnu")
+    # v0.22 : lire TES render layers (Render Setup fait main) et y écrire les changements du tableau
+    from jerem_toolbox.tools.lighting import render_layers_read as _rlr
+    _rd = _rlr.read(_rlr.demo_snapshot(), _rp.PALETTE)
+    _lab = dict((_i["label"], _i) for _i in _rd["items"])
+    check("blockers_wall ×8" in _lab and _lab["blockers_wall ×8"]["kind"] == "bundle"
+          and len(_lab["blockers_wall ×8"]["members"]) == 8, "layers : 8 murs identiques regroupés")
+    check("LIGHTS" not in _lab and "key_light" in _lab and "rim_light" in _lab, "layers : groupe de lumières détaillé")
+    _ps = dict((_q["name"], _q) for _q in _rd["passes"])
+    _st = lambda _l, _n: _ps[_l]["states"][_lab[_n]["node"]]
+    check(_st("Render_FG", "street") == "matte" and _st("Render_FG", "hero_house") == "on"
+          and _st("Render_FG", "fog_card") == "off", "layers : visible / matte (sous-collection shapes) / absent")
+    check("castsShadows = 0" in _ps["Render_FG"]["extras"][_lab["street"]["node"]], "layers : override en plus gardé")
+    check(_ps["Render_FG"]["atmosphere"] == "off" and _ps["Render_FogCard"]["atmosphere"] == "on"
+          and _ps["Render_FogCard"]["aovs"] == ["volume"], "layers : atmosphère et AOV lus")
+    check(_st("Render_BG", "hero_house") == "shadow" and _st("Render_Shadow", "mountains") == "catcher"
+          and _st("Render_ClayOverride", "street") == "clay", "layers : ombres seules / attrape-ombres / clay")
+    check(_st("Render_FogCard", "rim_light") == "off" and _st("Render_FogCard", "key_light") == "on"
+          and not _ps["Render_Shadow"]["enabled"], "layers : lumières par layer, layer non renderable")
+    check(_st("Render_ClayOverride", "fog_card") == "off", "layers : collection désactivée ignorée")
+    _snap = _rlr.demo_snapshot()
+    _snap["layers"][0]["collections"].append({"name": "JTB_matte", "enabled": True, "filter": "transforms",
+                                              "members": ["|ENV|FG|hero_house"], "overrides": [
+                                                  {"attr": "aiMatte", "value": 1, "kind": "abs"}], "children": []})
+    check(_rlr.read(_snap)["passes"][0]["states"]["|ENV|FG|hero_house"] == "on", "layers : collections JTB_ hors état de base")
+    _mm = _rp.new_model()
+    _rp.add_items(_mm, [{"node": "|MY_grp", "label": "MY_grp", "kind": "group"}])
+    _rp.new_custom_pass(_mm, "mine", "all")
+    _rp.merge_scene(_mm, _rd)
+    _fg = [_q for _q in _mm["passes"] if _q.get("layer") == "Render_FG"][0]
+    check(_rp.is_scene(_mm["passes"][0]) and not _rp.is_scene(_mm["passes"][-1]) and len(_mm["passes"]) == 7,
+          "layers : tes layers + tes passes dans un seul tableau")
+    check(_rp.plan(_mm) and all(_t["layer"].startswith("rp_") for _t in _rp.plan(_mm)), "layers : jamais refaits par plan()")
+    _rp.set_state(_mm, _fg, "|ENV|FX|nothing", "on")
+    _rp.set_state(_mm, _fg, _lab["mountains"]["node"], "matte")
+    _rp.set_state(_mm, _fg, _lab["hero_house"]["node"], "on")              # = état lu : pas de changement
+    _rp.set_feature(_fg, "atmosphere", "on")
+    check(_rp.pending(_fg) == 3, "layers : changements comptés (cases + atmosphère)")
+    _pe = [_e for _e in _rp.plan_scene_edits(_mm) if _e["layer"] == "Render_FG"][0]
+    _jm = [_c for _c in _pe["collections"] if _c["name"] == "JTB_matte"][0]
+    check(_jm["members"] == [_lab["mountains"]["node"]] and ("aiMatte", 1) in _jm["overrides"]
+          and (_rp.OPTIONS, "ignoreAtmosphere", 0) in _pe["settings"], "layers : écrit en collections JTB_ + réglage")
+    _st2 = _rp.stored(_mm)
+    check(not any(_rp.is_scene(_q) for _q in _st2["passes"]) and _st2["scene_edits"]["Render_FG"]["edits"],
+          "layers : enregistré sans les layers lus, avec tes changements")
+    _mm2 = _rp.new_model()
+    _mm2.update(json.loads(json.dumps(_st2)))
+    _rp.merge_scene(_mm2, _rlr.read(_rlr.demo_snapshot(), _rp.PALETTE))
+    _fg2 = [_q for _q in _mm2["passes"] if _q.get("layer") == "Render_FG"][0]
+    check(_fg2["states"][_lab["mountains"]["node"]] == "matte" and _fg2["atmosphere"] == "on",
+          "layers : changements retrouvés à la réouverture")
+    _rp.revert(_fg2)
+    check(_rp.pending(_fg2) == 0 and _fg2["states"][_lab["mountains"]["node"]] == "on", "layers : oublier mes changements")
+    _dup = _rp.duplicate_pass(_mm, 0)
+    check(not _rp.is_scene(_dup) and _dup["dropped"] and _rp.layer_name(_dup).startswith("rp_"),
+          "layers : dupliquer en pass toolbox (overrides non repris listés)")
+    _sm = _rp.pass_summary(_mm, _fg)
+    check(any(_s == "matte" for _s, _l in _sm["states"]) and _sm["lights_on"], "layers : résumé de la pass")
+    _mc = _rp.new_model()
+    _rp.add_items(_mc, [{"node": "|G", "label": "G", "kind": "group"}, {"node": "S", "label": "S", "kind": "set",
+                                                                         "members": ["|a", "|b"]}])
+    _pc = _rp.add_pass(_mc, "clay")
+    check(all(_v == "clay" for _v in _pc["states"].values()) and _pc["atmosphere"] == "off", "passes : préréglage Clay")
+    _cc = [_c for _t in _rp.plan(_mc) for _c in _t["collections"]][0]
+    check(_cc["shader"] == _rp.CLAY and set(["|G", "|a", "|b"]) == set(_cc["members"]), "passes : clay + membres d'un set")
+    _pk = _rp.add_pass(_mc, "catcher", selected=["|G"])
+    check(_pk["states"]["|G"] == "catcher" and _pk["states"]["S"] == "on", "passes : préréglage Shadow catcher")
     import gen_exemple_ma as _gem
     _txt_ma, _mod = _gem.build()
     check(not _gem.lint(_txt_ma), "exemple .ma : forme valide (%s)" % _gem.lint(_txt_ma)[:2])

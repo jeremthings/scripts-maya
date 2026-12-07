@@ -36,8 +36,9 @@ ATTR = "jtbPasses"
 PREFIX = "rp_"
 OPTIONS = "defaultArnoldRenderOptions"
 CATCHER = "JTB_shadowCatcher_mat"
+CLAY = "JTB_clay_mat"
 
-STATES = ["on", "matte", "shadow", "catcher", "off"]
+STATES = ["on", "matte", "shadow", "catcher", "clay", "off"]
 STATE_INFO = {
     "on": (u"●", u"Visible", "#6CC17A", u"Rendu normalement."),
     "matte": (u"◐", u"Matte", "#C3A6FF",
@@ -46,6 +47,8 @@ STATE_INFO = {
                u"Invisible pour la caméra, mais projette ombres et reflets (primaryVisibility 0)."),
     "catcher": (u"▢", u"Attrape-ombres", "#E5C07B",
                 u"Ne montre QUE les ombres qu'il reçoit (shader aiShadowMatte) : le sol d'une passe d'ombres."),
+    "clay": (u"◆", u"Clay", "#B9A48A",
+             u"Shader gris (clay, aiStandardSurface) à la place des matériaux : la forme et la lumière seules."),
     "off": (u"·", u"Absent", "#7A7A7A", u"Pas dans la pass."),
 }
 SHORT = {"shadow": u"Ombres", "catcher": u"Attrape"}
@@ -55,7 +58,9 @@ SHAPE_OVERRIDES = {
     "matte": [("aiMatte", 1), ("overrideMatte", 1)],            # overrideMatte : seulement les aiStandIn
     "shadow": [("primaryVisibility", 0)],
     "catcher": [("overrideShaders", 1)],                         # StandIn : le shader passe au contenu .ass
+    "clay": [("overrideShaders", 1)],
 }
+SHADER_OF = {"catcher": CATCHER, "clay": CLAY}
 FEATURES = [("atmosphere", u"Atmosphère", "ignoreAtmosphere"),
             ("motion_blur", u"Motion blur", "ignoreMotionBlur")]
 FEATURE_CHOICES = [("scene", u"Comme la scène"), ("on", u"Oui"), ("off", u"Non")]
@@ -80,6 +85,10 @@ PRESETS = [
      {"atmosphere": "on", "aovs": []}),
     ("utility", u"Standards", u"Utilitaires : Z, N, P, crypto, sans atmosphère ni motion blur", "UTILITY", "on", "on",
      {"atmosphere": "off", "motion_blur": "off", "aovs": ["Z", "N", "P", "crypto_object", "crypto_material"]}),
+    ("catcher", u"Standards", u"Shadow catcher : la sélection (le sol) attrape les ombres, le reste visible",
+     "CATCHER", "on", "catcher", {}),
+    ("clay", u"Standards", u"Clay : tout en clay (shader gris), lumières allumées, sans atmosphère", "CLAY",
+     "clay", "clay", {"atmosphere": "off", "aovs": []}),
     ("lightsolo", u"Complexes", u"Lumière solo : les lumières sélectionnées seules, les autres éteintes", "LIGHT",
      "on", "on", {"lights": "selected", "aovs": ["diffuse", "specular"]}),
     ("fx", u"Complexes", u"FX : la sélection visible, le reste en matte, sans atmosphère", "FX", "matte", "on",
@@ -100,7 +109,18 @@ def safe_name(name):
 
 
 def layer_name(p):
+    if p.get("source") == "scene":               # layer de la scène : son vrai nom
+        return p.get("layer") or p["name"]
     return PREFIX + safe_name(p["name"])
+
+
+def is_scene(p):
+    return p.get("source") == "scene"
+
+
+def members_of(item):
+    """Noeuds Maya réels d'une ligne : un groupe, un objet, ou les membres d'un set / d'une ligne groupée."""
+    return list(item.get("members") or [item["node"]])
 
 
 def is_light(item):
@@ -161,6 +181,8 @@ START_MODES = [
     ("sel_matte", u"Sélection visible, reste en matte"),
     ("sel_off", u"Sélection visible, reste absent"),
     ("sel_shadow", u"Sélection en ombres seules, reste visible"),
+    ("sel_catcher", u"Sélection en attrape-ombres (sol), reste visible"),
+    ("clay_all", u"Tout en clay"),
     ("none", u"Tout absent (je coche ensuite)"),
     ("copy", u"Copie de la pass en focus"),
 ]
@@ -196,12 +218,14 @@ def new_custom_pass(model, name, mode="all", selected=(), copy_from=None):
     sel = set(selected or ())
     if mode == "copy" and copy_from is not None:
         p = json.loads(json.dumps(copy_from))
+        p["dropped"] = detach(p)
         p["name"] = unique_name(model, name or copy_from["name"])
         p["color"] = PALETTE[len(model["passes"]) % len(PALETTE)]
         model["passes"].append(p)
         return p
     rest, chosen = {"all": ("on", "on"), "sel_matte": ("matte", "on"), "sel_off": ("off", "on"),
-                    "sel_shadow": ("on", "shadow"), "none": ("off", "off")}.get(mode, ("on", "on"))
+                    "sel_shadow": ("on", "shadow"), "sel_catcher": ("on", "catcher"), "clay_all": ("clay", "clay"),
+                    "none": ("off", "off")}.get(mode, ("on", "on"))
     p = {"name": unique_name(model, name or "PASS"), "color": PALETTE[len(model["passes"]) % len(PALETTE)],
          "enabled": True, "default": "off", "states": {}, "atmosphere": "scene", "motion_blur": "scene",
          "aovs": None}
@@ -236,9 +260,27 @@ def passes_per_item(model):
     return [solo_pass(model, it["node"]) for it in list(model["items"]) if not is_light(it)]
 
 
+SCENE_KEYS = ("source", "layer", "extras", "shaders", "settings_extra")
+
+
+def detach(p):
+    """Copie d'une pass de la scène -> pass de la toolbox (modifiable). Retour : réglages non repris
+    (overrides que le tableau ne sait pas refaire : castsShadows, aiExposure...)."""
+    dropped = []
+    for node, ex in sorted((p.get("extras") or {}).items()):
+        dropped += [u"%s : %s" % (node.split("|")[-1], e) for e in ex]
+    dropped += list(p.get("settings_extra") or [])
+    for k in SCENE_KEYS + ("base_states", "base_settings", "edits", "settings_edits", "had_own"):
+        p.pop(k, None)
+    return dropped
+
+
 def duplicate_pass(model, index):
+    """Duplique une pass ; celle d'un layer de la scène devient une pass de la toolbox (son layer
+    rp_ sera créé à côté, l'original n'est jamais touché)."""
     src = model["passes"][index]
     p = json.loads(json.dumps(src))
+    p["dropped"] = detach(p)
     p["name"] = unique_name(model, src["name"])
     p["color"] = PALETTE[len(model["passes"]) % len(PALETTE)]
     model["passes"].insert(index + 1, p)
@@ -257,7 +299,8 @@ def add_items(model, items):
         known.add(it["node"])
         added.append(it)
         for p in model["passes"]:
-            p["states"][it["node"]] = "on" if is_light(it) else "off"
+            if not is_scene(p):                    # état déjà connu (rechargement) : gardé
+                p["states"].setdefault(it["node"], "on" if is_light(it) else "off")
     return added
 
 
@@ -268,7 +311,7 @@ def remove_item(model, node):
 
 
 def signature(model, p):
-    return (tuple(state_of(p, it) for it in model["items"]), p.get("atmosphere", "scene"),
+    return (is_scene(p), tuple(state_of(p, it) for it in model["items"]), p.get("atmosphere", "scene"),
             p.get("motion_blur", "scene"), tuple(p["aovs"]) if p.get("aovs") is not None else None)
 
 
@@ -312,7 +355,7 @@ def validate(model, existing=None, scene=None):
     elif (sc.get("cameras") or 0) > 1:
         out.append(("warn", u"%d caméras renderable : chaque pass sortira %d fois." % (sc["cameras"], sc["cameras"])))
     if existing is not None:
-        gone = [it["label"] for it in items if it["node"] not in existing]
+        gone = [it["label"] for it in items if it["node"] not in existing and not it.get("scene")]
         if gone:
             out.append(("error", u"Introuvable(s) dans la scène : %s (renommé ou supprimé ?)." % u", ".join(gone[:4])))
     for it in sc.get("standins_missing") or []:
@@ -324,14 +367,14 @@ def validate(model, existing=None, scene=None):
     has_lights = any(is_light(it) for it in items)
     for p in passes:
         sts = [state_of(p, it) for it in items if not is_light(it)]
-        vis = [s for s in sts if s in ("on", "shadow", "catcher")]
+        vis = [s for s in sts if s in ("on", "shadow", "catcher", "clay")]
         atmo_on = p.get("atmosphere") == "on" or (p.get("atmosphere", "scene") == "scene" and sc.get("atmosphere"))
         if not vis and not atmo_on:
             out.append(("warn", u"%s : rien de visible, la pass sortira vide." % p["name"]))
         lit = any(is_light(it) and state_of(p, it) == "on" for it in items)
         if has_lights and (vis or atmo_on) and not lit:
             out.append(("error", u"%s : aucune lumière allumée, le rendu sera noir." % p["name"]))
-        if "catcher" in sts and not any(s in ("on", "shadow") for s in sts):
+        if "catcher" in sts and not any(s in ("on", "shadow", "clay") for s in sts):
             out.append(("warn", u"%s : un attrape-ombres sans rien qui projette d'ombre (ni visible ni "
                                 u"ombres seules)." % p["name"]))
         if p.get("atmosphere") == "on" and sc.get("atmosphere") is False:
@@ -355,7 +398,7 @@ def validate(model, existing=None, scene=None):
             out.append(("warn", u"%s et %s sont identiques : une des deux est en trop ?" % (seen[sig], p["name"])))
         else:
             seen[sig] = p["name"]
-    names = [layer_name(p) for p in passes]
+    names = [layer_name(p) for p in model["passes"] if p.get("enabled", True) or is_scene(p)]
     dup = sorted(set(n for n in names if names.count(n) > 1))
     if dup:
         out.append(("error", u"Deux passes donnent le même nom de layer : %s." % u", ".join(dup)))
@@ -370,17 +413,20 @@ def plan(model, scene_aovs=None):
     out = []
     known = list(scene_aovs or [])
     for p in model["passes"]:
-        if not p.get("enabled", True):
+        if not p.get("enabled", True) or is_scene(p):    # les layers de la scène ne sont jamais refaits
             continue
         lname = layer_name(p)
         cols = []
-        for st in ("on", "shadow", "catcher", "matte"):
-            members = [it["node"] for it in model["items"] if state_of(p, it) == st]
+        for st in ("on", "shadow", "catcher", "clay", "matte"):
+            members = []
+            for it in model["items"]:
+                if state_of(p, it) == st:
+                    members += [m for m in members_of(it) if m not in members]
             if members:
                 cols.append({"name": "%s_%s" % (lname, {"on": "visible", "shadow": "ombres", "matte": "matte",
-                                                         "catcher": "attrape"}[st]),
+                                                         "catcher": "attrape", "clay": "clay"}[st]),
                              "state": st, "members": members, "overrides": list(SHAPE_OVERRIDES.get(st, [])),
-                             "shader": CATCHER if st == "catcher" else None})
+                             "shader": SHADER_OF.get(st)})
         settings = []
         for key, _txt, attr in FEATURES:
             v = feature_value(p.get(key, "scene"))
@@ -396,6 +442,156 @@ def plan(model, scene_aovs=None):
     return out
 
 
+# Tes layers à toi, modifiés depuis le tableau : on n'édite JAMAIS tes collections. Chaque changement
+# va dans une collection JTB_<état> ajoutée à la FIN du layer (dans Render Setup, la dernière gagne),
+# refaite à chaque APPLIQUER. Tes collections restent telles quelles.
+OWN = "JTB_"
+EDIT_OVERRIDES = {
+    "on": [("aiMatte", 0), ("primaryVisibility", 1), ("visibility", 1)],
+    "off": [("visibility", 0)],
+    "matte": [("aiMatte", 1), ("overrideMatte", 1), ("primaryVisibility", 1), ("visibility", 1)],
+    "shadow": [("primaryVisibility", 0), ("aiMatte", 0), ("visibility", 1)],
+    "catcher": [("overrideShaders", 1), ("aiMatte", 0), ("primaryVisibility", 1), ("visibility", 1)],
+    "clay": [("overrideShaders", 1), ("aiMatte", 0), ("primaryVisibility", 1), ("visibility", 1)],
+}
+EDIT_LIGHT_OVERRIDES = {"on": [("visibility", 1)], "off": [("visibility", 0)]}
+
+
+def set_state(model, p, node, st):
+    """Change une case. Sur un layer de la scène, le changement est noté (edits) : APPLIQUER l'écrit
+    dans le layer ; revenir à l'état lu efface la note."""
+    if is_scene(p):
+        base = (p.get("base_states") or {}).get(node, "off")
+        edits = p.setdefault("edits", {})
+        if st == base:
+            edits.pop(node, None)
+        else:
+            edits[node] = st
+    p["states"][node] = st
+
+
+def set_feature(p, key, value):
+    if is_scene(p):
+        base = (p.get("base_settings") or {}).get(key, "scene")
+        se = p.setdefault("settings_edits", {})
+        if value == base:
+            se.pop(key, None)
+        else:
+            se[key] = value
+    p[key] = value
+
+
+def pending(p):
+    """Nombre de changements pas encore écrits dans un layer de la scène."""
+    return len(p.get("edits") or {}) + len(p.get("settings_edits") or {})
+
+
+def revert(p):
+    """Oublie les changements faits depuis le tableau sur un layer de la scène."""
+    for node in list((p.get("edits") or {})):
+        p["states"][node] = (p.get("base_states") or {}).get(node, "off")
+    for key in list((p.get("settings_edits") or {})):
+        p[key] = (p.get("base_settings") or {}).get(key, "scene")
+    p["edits"], p["settings_edits"] = {}, {}
+
+
+def plan_scene_edits(model):
+    """Ce que [APPLIQUER] écrit dans TES layers (pur, testé) :
+    [{layer, collections: [{name, state, members, overrides, shader}], settings: [(noeud, attr, valeur)]}].
+    Une entrée par layer de la scène qui a des changements OU des collections JTB_ à retirer."""
+    out = []
+    for p in model["passes"]:
+        if not is_scene(p):
+            continue
+        cols = []
+        edits = p.get("edits") or {}
+        for light in (False, True):
+            for st in STATES:
+                members = []
+                for it in model["items"]:
+                    if is_light(it) == light and edits.get(it["node"]) == st:
+                        members += [m for m in members_of(it) if m not in members]
+                if not members:
+                    continue
+                ovs = (EDIT_LIGHT_OVERRIDES if light else EDIT_OVERRIDES).get(st, [])
+                cols.append({"name": OWN + ("lights_" if light else "") + st, "state": st, "members": members,
+                             "overrides": list(ovs), "shader": None if light else SHADER_OF.get(st)})
+        settings = []
+        for key, _txt, attr in FEATURES:
+            if key in (p.get("settings_edits") or {}):
+                v = feature_value(p["settings_edits"][key])
+                settings.append((OPTIONS, attr, v))      # None = revenir « comme la scène » (override retiré)
+        out.append({"layer": p["layer"], "collections": cols, "settings": settings,
+                    "touched": bool(cols or settings or p.get("had_own"))})
+    return [o for o in out if o["touched"]]
+
+
+def merge_scene(model, reading, own=None):
+    """Remplace dans le tableau les layers de la scène par une lecture fraîche. Les passes de la
+    toolbox et leurs états sont gardés ; les lignes lues s'ajoutent aux tiennes ; tes changements
+    (edits) sont reposés par-dessus l'état lu. `own` : layers qui ont déjà des collections JTB_."""
+    old = dict((p["layer"], p) for p in model["passes"] if is_scene(p))
+    saved = model.get("scene_edits") or {}
+    model["passes"] = [p for p in model["passes"] if not is_scene(p)]
+    keep = set(it["node"] for it in model["items"] if not it.get("scene"))
+    model["items"] = [it for it in model["items"] if not it.get("scene")]
+    add_items(model, [it for it in reading["items"] if it["node"] not in keep])
+    known = set(it["node"] for it in model["items"])
+    for p in reading["passes"]:
+        q = dict(p)
+        q["states"] = dict(p["states"])
+        for node in known:                         # tes lignes à toi : absentes du layer si pas lues
+            q["states"].setdefault(node, "off")
+        q["base_states"] = dict(q["states"])
+        q["base_settings"] = {"atmosphere": q.get("atmosphere", "scene"), "motion_blur": q.get("motion_blur", "scene")}
+        prev = old.get(q["layer"]) or saved.get(q["layer"]) or {}
+        q["edits"] = dict((n, st) for n, st in (prev.get("edits") or {}).items() if n in known)
+        q["settings_edits"] = dict(prev.get("settings_edits") or {})
+        q["had_own"] = q["layer"] in set(own or ())
+        if "color" in prev:
+            q["color"] = prev["color"]
+        for n, st in q["edits"].items():
+            q["states"][n] = st
+        for k, v in q["settings_edits"].items():
+            q[k] = v
+        model["passes"].insert(len([x for x in model["passes"] if is_scene(x)]), q)
+    model["scene_edits"] = {}
+    return len(reading["passes"])
+
+
+def stored(model):
+    """Ce qui est enregistré dans la scène : sans les layers lus (relus à chaque ouverture)."""
+    edits = dict(model.get("scene_edits") or {})
+    for p in model["passes"]:
+        if is_scene(p):
+            edits[p["layer"]] = {"edits": dict(p.get("edits") or {}),
+                                 "settings_edits": dict(p.get("settings_edits") or {}), "color": p["color"]}
+    return {"version": model.get("version", 2), "applied": list(model.get("applied") or []),
+            "items": [it for it in model["items"] if not it.get("scene")],
+            "passes": [p for p in model["passes"] if not is_scene(p)], "scene_edits": edits}
+
+
+def pass_summary(model, p):
+    """Ce que contient une pass, en clair (la carte sous les pastilles) :
+    [(état, [libellés])] dans l'ordre des états, lumières à part, puis les réglages en plus."""
+    by = dict((st, []) for st in STATES)
+    lights_on, lights_off = [], []
+    for it in model["items"]:
+        st = state_of(p, it)
+        if is_light(it):
+            (lights_on if st == "on" else lights_off).append(it["label"])
+        else:
+            by[st].append(it["label"])
+    out = [(st, by[st]) for st in STATES if by[st] and st != "off"]
+    extra = []
+    for node, ex in sorted((p.get("extras") or {}).items()):
+        lab = next((it["label"] for it in model["items"] if it["node"] == node), node.split("|")[-1])
+        extra += [u"%s : %s" % (lab, e) for e in ex]
+    extra += list(p.get("settings_extra") or [])
+    return {"states": out, "absent": by["off"], "lights_on": lights_on, "lights_off": lights_off,
+            "extras": extra, "shaders": sorted(set((p.get("shaders") or {}).values()))}
+
+
 def counts(model, p):
     c = dict((s, 0) for s in STATES)
     for it in model["items"]:
@@ -404,7 +600,8 @@ def counts(model, p):
 
 
 def kind_icon(kind):
-    return {"group": u"▣", "mesh": u"◆", "light": u"☀", "camera": u"◎", "standin": u"⬡"}.get(kind, u"•")
+    return {"group": u"▣", "mesh": u"▲", "light": u"☀", "camera": u"◎", "standin": u"⬡", "bundle": u"▤",
+            "set": u"⧉"}.get(kind, u"•")
 
 
 # =========================================================================== scène d'exemple (pur)
@@ -476,8 +673,10 @@ def _cmds():
 
 
 def describe(node):
-    """Noeud -> élément {node, label, kind}."""
+    """Noeud -> élément {node, label, kind} ; un set Maya garde ses membres (une ligne = tout le set)."""
     cmds = _cmds()
+    if cmds.nodeType(node) == "objectSet":
+        return {"node": node, "label": node.split("|")[-1], "kind": "set", "members": set_members(node)}
     kind = "other"
     shapes = cmds.listRelatives(node, shapes=True, fullPath=True) or []
     types = set(cmds.nodeType(s) for s in shapes)
@@ -541,14 +740,66 @@ def save(model):
             cmds.createNode("network", name=NODE, skipSelect=True)
         if not cmds.attributeQuery(ATTR, node=NODE, exists=True):
             cmds.addAttr(NODE, longName=ATTR, dataType="string")
-        cmds.setAttr(NODE + "." + ATTR, json.dumps(model), type="string")
+        cmds.setAttr(NODE + "." + ATTR, json.dumps(stored(model)), type="string")
     finally:
         cmds.undoInfo(stateWithoutFlush=state)
 
 
+def set_members(name):
+    """Membres d'un set (noms longs, transforms ; les faces comptent pour leur objet)."""
+    cmds = _cmds()
+    out = []
+    for m in cmds.sets(name, query=True) or []:
+        n = (cmds.ls(m.split(".")[0], long=True) or [None])[0]
+        if n and cmds.nodeType(n) != "transform":
+            n = (cmds.listRelatives(n, parent=True, fullPath=True) or [n])[0]
+        if n and n not in out:
+            out.append(n)
+    return out
+
+
+IGNORED_SETS = ("defaultLightSet", "defaultObjectSet", "initialShadingGroup", "initialParticleSE",
+                "initialTextureBakeSet", "initialVertexBakeSet")
+
+
+def scene_sets():
+    """Les sets de l'artiste (pas ceux de Maya, ni les shading groups, ni ceux de Render Setup)."""
+    cmds = _cmds()
+    out = []
+    for n in cmds.ls(type="objectSet") or []:
+        if cmds.nodeType(n) != "objectSet" or n in IGNORED_SETS or n.startswith(("JTB_", "rs_")):
+            continue
+        try:
+            if cmds.sets(n, query=True, renderable=True) or cmds.listConnections(n, type="renderSetupLayer"):
+                continue
+        except Exception:
+            pass
+        out.append(describe(n))
+    return out
+
+
+def refresh_sets(model):
+    """Un set a pu changer depuis son ajout : ses membres sont relus avant d'appliquer."""
+    cmds = _cmds()
+    for it in model["items"]:
+        if it.get("kind") == "set" and cmds.objExists(it["node"]):
+            it["members"] = set_members(it["node"])
+
+
 def existing_nodes(model):
     cmds = _cmds()
-    return set(it["node"] for it in model["items"] if cmds.objExists(it["node"]))
+    return set(it["node"] for it in model["items"]
+               if cmds.objExists(it["node"]) or any(cmds.objExists(m) for m in members_of(it)[:1]))
+
+
+def read_scene(model):
+    """Lit les render layers de la scène (ceux que la toolbox n'a pas créés) et les met dans le
+    tableau en lecture seule. Retour : (nombre de layers, soucis de lecture)."""
+    from jerem_toolbox.tools.lighting import render_layers_read as rlr
+    snap = rlr.snapshot()
+    reading = rlr.read(snap, PALETTE[3:] + PALETTE[:3], skip=model.get("applied") or [])
+    own = [l["name"] for l in snap["layers"] if any(c["name"].startswith(OWN) for c in l["collections"])]
+    return merge_scene(model, reading, own), reading["notes"]
 
 
 def scene_aovs():
@@ -655,6 +906,21 @@ def _shape_overrides(col, cname, members, overrides, problems):
     return sub
 
 
+def clay_shader():
+    """Shader clay partagé : aiStandardSurface gris moyen, reflet doux (créé une fois, réglable ensuite)."""
+    cmds = _cmds()
+    if not cmds.objExists(CLAY):
+        cmds.shadingNode("aiStandardSurface", asShader=True, name=CLAY)
+        cmds.setAttr(CLAY + ".baseColor", 0.5, 0.5, 0.5, type="double3")
+        cmds.setAttr(CLAY + ".specular", 0.3)
+        cmds.setAttr(CLAY + ".specularRoughness", 0.55)
+    return CLAY
+
+
+def shader_for(name):
+    return clay_shader() if name == CLAY else catcher_shader()
+
+
 def catcher_shader():
     """Shader aiShadowMatte partagé (créé une fois) : le sol ne montre que les ombres reçues."""
     cmds = _cmds()
@@ -725,6 +991,7 @@ def apply(model):
     rs = _rs()
     problems = []
     with undo_chunk("renderPasses"):
+        refresh_sets(model)
         known = scene_aovs()
         todo = plan(model, sorted(known))
         for name in sorted(set(a for t in todo for a in t["create_aovs"])):
@@ -750,7 +1017,7 @@ def apply(model):
                 if c["overrides"]:
                     _shape_overrides(col, c["name"], c["members"], c["overrides"], problems)
                 if c["shader"]:
-                    _shader_override(col, c["name"], catcher_shader(), problems)
+                    _shader_override(col, c["name"], shader_for(c["shader"]), problems)
             for node, attr, value in t["settings"]:
                 _settings_override(layer, node, attr, value, problems)
             for name, on in sorted((t["aovs"] or {}).items()):
@@ -758,8 +1025,103 @@ def apply(model):
                     _aov_override(layer, name, known[name], on, problems)
             made.append(t["layer"])
         model["applied"] = made
+        edited = _apply_scene_edits(rs, model, problems)
     save(model)
+    model["last_edited"] = edited
     return len(made), problems
+
+
+def _find_layer(rs, name):
+    for layer in rs.getRenderLayers():
+        if layer.name() == name:
+            return layer
+    return None
+
+
+def _settings_override_set(layer, node, attr, value, problems):
+    """Réglage de rendu dans TON layer : l'override existant est mis à jour, sinon créé."""
+    try:
+        rsc = layer.renderSettingsCollectionInstance()
+        stack = [rsc]
+        while stack:
+            c = stack.pop(0)
+            for k in list(c.getChildren()):
+                if hasattr(k, "getSelector"):
+                    stack.append(k)
+                    continue
+                try:
+                    if k.attributeName() == attr:
+                        if value is not None:
+                            k.setAttrValue(value)
+                        return
+                except Exception:
+                    pass
+    except Exception:
+        pass
+    if value is not None:
+        _settings_override(layer, node, attr, value, problems)
+
+
+def _apply_scene_edits(rs, model, problems):
+    """Écrit tes changements du tableau dans TES layers : les anciennes collections JTB_ du layer sont
+    retirées, puis une collection JTB_<état> par état changé est ajoutée à la fin. Retour : layers touchés."""
+    import maya.app.renderSetup.model.collection as collection
+    done = []
+    for e in plan_scene_edits(model):
+        layer = _find_layer(rs, e["layer"])
+        if layer is None:
+            problems.append(u"%s : layer introuvable (renommé ?), changements non écrits" % e["layer"])
+            continue
+        for col in list(layer.getCollections()):
+            if col.name().startswith(OWN):
+                try:
+                    layer.detachCollection(col)
+                    collection.delete(col)
+                except Exception as ex:  # noqa
+                    problems.append(u"%s : %s non retirée (%s)" % (e["layer"], col.name(), ex))
+        for c in e["collections"]:
+            try:
+                col = layer.createCollection(c["name"])
+                _set_members(col, c["members"])
+            except Exception as ex:  # noqa
+                problems.append(u"%s : collection %s non créée (%s)" % (e["layer"], c["name"], ex))
+                continue
+            if c["overrides"]:
+                _shape_overrides(col, col.name(), c["members"], c["overrides"], problems)
+            if c["shader"]:
+                _shader_override(col, col.name(), shader_for(c["shader"]), problems)
+        for node, attr, value in e["settings"]:
+            _settings_override_set(layer, node, attr, value, problems)
+        done.append(e["layer"])
+    return done
+
+
+def delete_scene_layer(name):
+    """Supprime UN de tes layers (demandé explicitement, Ctrl+Z annule)."""
+    from jerem_toolbox.core.maya_utils import undo_chunk
+    rs = _rs()
+    layer = _find_layer(rs, name)
+    if layer is None:
+        return False
+    with undo_chunk("renderPassesDeleteLayer"):
+        try:
+            if rs.getVisibleRenderLayer().name() == name:
+                rs.switchToLayer(rs.getDefaultRenderLayer())
+        except Exception:
+            pass
+        _delete_layer(rs, layer)
+    return True
+
+
+def create_scene_layer(name):
+    """Nouveau layer VIDE à ton nom (sans préfixe rp_) : il apparaît comme tes autres layers ◇."""
+    from jerem_toolbox.core.maya_utils import undo_chunk
+    rs = _rs()
+    if _find_layer(rs, name) is not None:
+        return False
+    with undo_chunk("renderPassesNewLayer"):
+        rs.createRenderLayer(name)
+    return True
 
 
 def remove_layers(model):
@@ -807,41 +1169,6 @@ def render_pass(name):
         import maya.mel as mel
         mel.eval('renderWindowRenderCamera render renderView "%s";' % cam_t)
     return True
-
-
-def import_layers(model):
-    """Render layers déjà là -> passes (membres des collections ; matte / ombres devinés par leurs
-    overrides). Au mieux : un layer fait à la main peut contenir des choses que le tableau ne montre pas."""
-    cmds = _cmds()
-    rs = _rs()
-    n = 0
-    for layer in rs.getRenderLayers():
-        name = layer.name()
-        if any(layer_name(p) == name for p in model["passes"]):
-            continue
-        states = {}
-        for col in layer.getCollections():
-            st = "on"
-            for sub in [col] + list(getattr(col, "getCollections", lambda: [])()):
-                for ov in getattr(sub, "getOverrides", lambda: [])():
-                    attr = getattr(ov, "attributeName", lambda: "")()
-                    st = "matte" if attr == "aiMatte" else ("shadow" if attr == "primaryVisibility" else st)
-            try:
-                members = list(col.getSelector().staticSelection.asList())
-            except Exception:
-                members = []
-            for m in members:
-                long_ = (cmds.ls(m, long=True) or [m])[0]
-                states[long_] = st
-        add_items(model, [describe(m) for m in states if cmds.objExists(m)])
-        p = {"name": unique_name(model, name[len(PREFIX):] if name.startswith(PREFIX) else name),
-             "color": PALETTE[len(model["passes"]) % len(PALETTE)], "enabled": True, "default": "off",
-             "atmosphere": "scene", "motion_blur": "scene", "aovs": None,
-             "states": dict((it["node"], states.get(it["node"], "on" if is_light(it) else "off"))
-                            for it in model["items"])}
-        model["passes"].append(p)
-        n += 1
-    return n
 
 
 def build_example_scene(folder):
@@ -965,6 +1292,11 @@ def show():
             pen.setAlphaF(0.9 if focus else 0.5)
             painter.setPen(QtGui.QPen(pen, 1))
             painter.drawRoundedRect(r, r.height() / 2.0, r.height() / 2.0)
+            if index.data(QtCore.Qt.UserRole + 2):   # changé dans le tableau, pas encore appliqué : liseré pointillé
+                pen = QtGui.QPen(QtGui.QColor(style.C["accent"]), 1.6, QtCore.Qt.DashLine)
+                painter.setPen(pen)
+                painter.setBrush(QtCore.Qt.NoBrush)
+                painter.drawRoundedRect(r.adjusted(-1, -1, 1, 1), r.height() / 2.0 + 1, r.height() / 2.0 + 1)
             if option.state & QtWidgets.QStyle.State_Selected:
                 painter.setBrush(QtCore.Qt.NoBrush)
                 painter.setPen(QtGui.QPen(QtGui.QColor(style.C["accent"]), 2))
@@ -980,6 +1312,12 @@ def show():
             if width > r.width() - 8:
                 text = sym                       # colonne étroite (beaucoup de passes) : le symbole suffit
             painter.drawText(r, QtCore.Qt.AlignCenter, text)
+            n_extra = index.data(QtCore.Qt.UserRole + 1) or 0
+            if n_extra:                          # overrides en plus (castsShadows, aiExposure...) : point orange
+                d = 7
+                painter.setPen(QtCore.Qt.NoPen)
+                painter.setBrush(QtGui.QColor(style.C["edit"]))
+                painter.drawEllipse(QtCore.QRectF(r.right() - d - 6, r.center().y() - d / 2.0, d, d))
             painter.restore()
 
     class PassChip(QtWidgets.QPushButton):
@@ -989,7 +1327,11 @@ def show():
             p = owner.model["passes"][index]
             c = counts(owner.model, p)
             badges = pass_badges(p)
-            super(PassChip, self).__init__(u"●  %s   %d%s" % (p["name"], c["on"] + c["shadow"] + c["catcher"],
+            scene = is_scene(p)
+            todo = pending(p)
+            super(PassChip, self).__init__(u"%s  %s   %d%s%s" % (u"◇" if scene else u"●", p["name"],
+                                                             c["on"] + c["shadow"] + c["catcher"] + c["clay"],
+                                                             (u"   ✎ %d" % todo) if todo else u"",
                                                              (u"   " + u" · ".join(badges)) if badges else u""))
             self.owner, self.index = owner, index
             self.setCursor(QtCore.Qt.PointingHandCursor)
@@ -999,22 +1341,27 @@ def show():
             off = not p.get("enabled", True)
             self.setToolTip(u"%s : %d visible(s), %d matte, %d ombres seules, %d attrape-ombres.\n"
                             u"Atmosphère : %s · Motion blur : %s · AOV : %s\n"
-                            u"Clic : focus. Clic droit : renommer, couleur, dupliquer, rendu on/off, supprimer.%s"
+                            u"%s%s"
                             % (p["name"], c["on"], c["matte"], c["shadow"], c["catcher"],
                                dict(FEATURE_CHOICES)[p.get("atmosphere", "scene")],
                                dict(FEATURE_CHOICES)[p.get("motion_blur", "scene")],
                                u"tous ceux de la scène" if p.get("aovs") is None else
                                (u", ".join(p["aovs"]) or u"beauty seule"),
-                               u"\nRendu désactivé : pas de layer créé." if off else u""))
+                               (u"Layer de TA scène (◇). Tes changements (✎) s'écrivent dedans à APPLIQUER, dans "
+                               u"des collections JTB_ à la fin du layer : tes collections ne sont jamais touchées."
+                               + (u"\n✎ %d changement(s) pas encore appliqué(s)." % todo if todo else u"")) if scene else
+                               u"Clic : focus. Clic droit : renommer, couleur, dupliquer, rendu on/off, supprimer.",
+                               (u"\nNon renderable dans Render Setup." if scene else
+                                u"\nRendu désactivé : pas de layer créé.") if off else u""))
             col = p["color"]
             self.setStyleSheet(
-                "QPushButton{background:%s;border:1px solid %s;border-radius:13px;padding:4px 12px;"
+                "QPushButton{background:%s;border:1px %s %s;border-radius:13px;padding:4px 12px;"
                 "color:%s;font-weight:600;%s}"
                 "QPushButton:hover{background:%s;}"
-                "QPushButton:checked{background:%s;border:2px solid %s;color:#FFFFFF;}"
-                % (rgba(col, 0.14), rgba(col, 0.55), style.C["text"] if not off else style.C["text_faint"],
+                "QPushButton:checked{background:%s;border:2px %s %s;color:#FFFFFF;}"
+                % (rgba(col, 0.14), "dashed" if scene else "solid", rgba(col, 0.55), style.C["text"] if not off else style.C["text_faint"],
                    "text-decoration:line-through;" if off else "",
-                   rgba(col, 0.26), rgba(col, 0.42), col))
+                   rgba(col, 0.26), rgba(col, 0.42), "dashed" if scene else "solid", col))
             self.setContextMenuPolicy(QtCore.Qt.CustomContextMenu)
             self.customContextMenuRequested.connect(lambda pos: owner._pass_menu(index, self.mapToGlobal(pos)))
             self.clicked.connect(lambda *_: owner._set_focus(index))
@@ -1030,10 +1377,26 @@ def show():
             except Exception:                    # hors scène / hors Maya : tableau vide
                 self.model = new_model()
 
-            tag = label(u"🧪 EXPÉRIMENTAL : rien n'a encore tourné dans Maya. Les layers d'origine ne sont "
-                        u"jamais touchés.", "faint")
+            tag = label(u"🧪 EXPÉRIMENTAL : rien n'a encore tourné dans Maya. Tes collections ne sont jamais "
+                        u"réécrites : tes changements vont dans des collections JTB_, Ctrl+Z annule.", "faint")
             tag.setStyleSheet("color:%s;" % STATE_INFO["matte"][2])
             layout.addWidget(tag)
+            self._scene = None
+            self._existing = None
+            self._read_notes = []
+
+            # ---- TES layers Render Setup : lus à l'ouverture, modifiables (◇)
+            sbar = QtWidgets.QHBoxLayout()
+            sbar.setSpacing(6)
+            self.scene_lbl = label(u"", "dim", False)
+            self.scene_lbl.setTextFormat(QtCore.Qt.RichText)
+            sbar.addWidget(self.scene_lbl, 1)
+            sbar.addWidget(button(u"+ Layer", self._new_scene_layer, kind="flat",
+                                  tip=u"Nouveau render layer VIDE à ton nom dans Render Setup (◇). Remplis-le ensuite "
+                                      u"dans le tableau : les cases deviennent des collections JTB_ à APPLIQUER."))
+            sbar.addWidget(button(u"↻ Relire", self._reread, kind="flat",
+                                  tip=u"Relit tes render layers (après un changement fait dans Render Setup)."))
+            layout.addLayout(sbar)
 
             # ---- passes : TES passes (nom + départ), modèles en option, pastilles colorées
             head = QtWidgets.QHBoxLayout()
@@ -1096,15 +1459,32 @@ def show():
             bar.addWidget(self.aov_btn)
             bar.addStretch(1)
             layout.addLayout(bar)
+            self.card = QtWidgets.QLabel()
+            self.card.setObjectName("passCard")
+            self.card.setWordWrap(True)
+            self.card.setTextFormat(QtCore.Qt.RichText)
+            layout.addWidget(self.card)
 
             # ---- le tableau
             ebar = QtWidgets.QHBoxLayout()
             ebar.addWidget(label(u"Éléments × passes", "h2", False))
+            self.row_filter = QtWidgets.QLineEdit()
+            self.row_filter.setPlaceholderText(u"Filtrer les lignes...")
+            self.row_filter.setClearButtonEnabled(True)
+            self.row_filter.setMaximumWidth(200)
+            self.row_filter.textChanged.connect(self._apply_filter)
+            ebar.addWidget(self.row_filter)
             ebar.addStretch(1)
             ebar.addWidget(button(u"+ Sélection", self._add_selection, kind="flat",
-                                  tip=u"Ajoute les objets / groupes / lumières sélectionnés comme lignes."))
-            ebar.addWidget(button(u"Remplir avec la scène", self._fill_scene, kind="flat",
-                                  tip=u"Une ligne par groupe du haut de l'Outliner (caméras exclues)."))
+                                  tip=u"Ajoute les objets / groupes / lumières / SETS sélectionnés comme lignes "
+                                      u"(un set = une ligne avec tous ses membres)."))
+            fill = button(u"Remplir", None, kind="flat",
+                          tip=u"Ajoute des lignes d'un coup : groupes du haut de l'Outliner, ou tes sets.")
+            fm = QtWidgets.QMenu(fill)
+            fm.addAction(u"Groupes du haut de la scène (+ lumières)", self._fill_scene)
+            fm.addAction(u"Mes sets (un set = une ligne)", self._fill_sets)
+            fill.setMenu(fm)
+            ebar.addWidget(fill)
             layout.addLayout(ebar)
             self.table = QtWidgets.QTableWidget()
             self.table.setObjectName("passTable")
@@ -1154,7 +1534,8 @@ def show():
                 b.clicked.connect(lambda *_, s=st: self._set_selected(s))
                 leg.addWidget(b)
             leg.addStretch(1)
-            leg.addWidget(label(u"Clic = état suivant · Maj / Ctrl = plusieurs cases · touches 1 à 5", "faint", False))
+            leg.addWidget(label(u"Clic = état suivant · Maj / Ctrl = plusieurs · 1 à 6 · Suppr = retirer les lignes · "
+                                u"<span style='color:%s'>●</span> = override en plus" % style.C["edit"], "faint", False))
             layout.addLayout(leg)
 
             # ---- alertes
@@ -1162,9 +1543,10 @@ def show():
             self.alerts.setTextFormat(QtCore.Qt.RichText)
             layout.addWidget(self.alerts)
 
-            layout.addWidget(big_button(u"APPLIQUER AUX RENDER LAYERS", self._apply,
-                                        tip=u"Un layer rp_<pass> par pass active. Réappliquer remplace "
-                                            u"ceux-là seulement. Un clic = un Ctrl+Z."))
+            self.apply_btn = big_button(u"APPLIQUER AUX RENDER LAYERS", self._apply,
+                                        tip=u"Écrit tes changements (✎) dans tes layers ◇ (collections JTB_ à la fin), "
+                                            u"et refait les passes ● (layers rp_). Un clic = un Ctrl+Z.")
+            layout.addWidget(self.apply_btn)
             self.view_btn = button(u"Voir la pass dans le viewport", self._view, kind="flat",
                                    tip=u"Bascule Maya sur le layer de la pass en focus (après APPLIQUER).")
             self.render_btn = button(u"Rendre la pass", self._render, kind="flat",
@@ -1172,8 +1554,8 @@ def show():
             layout.addLayout(row(self.view_btn, self.render_btn,
                                  button(u"Revenir au masterLayer", lambda: self._view(master=True), kind="flat"), None))
 
-            self.add_more(u"Importer les render layers existants", self._import,
-                          tip=u"Chaque layer devient une colonne du tableau (au mieux).")
+            self.add_more(u"Copier le diagnostic Render Setup (pour Jérémie)", self._diagnostic,
+                          tip=u"Écrit dans le Script Editor ce que la toolbox lit de tes layers (si une case semble fausse).")
             self.add_more(u"Retirer les layers créés par l'outil", self._remove, separator=True)
             self.add_more(u"Vider le tableau", self._clear)
             self.add_more(u"Exemples et démarches (toolbox)...", lambda: __import__(
@@ -1181,16 +1563,15 @@ def show():
             self.add_more(u"Créer la scène exemple (tous les cas)...", self._example,
                           tip=u"Nouvelle scène : persos, décor, sol, caisses, StandIn, FX, 3 lumières, brouillard, "
                               u"AOV, et 9 passes du plus simple au plus complexe.")
+            self._read_scene(quiet=True)
+            self._rescan()
             self._refresh()
 
         # -------------------------------------------------- dessin
         def _refresh(self):
             m = self.model
             self.focus = max(0, min(self.focus, len(m["passes"]) - 1))
-            while self.chips.count():
-                it = self.chips.takeAt(0)
-                if it.widget():
-                    it.widget().deleteLater()
+            self._clear_chips()
             for i in range(len(m["passes"])):
                 self.chips.addWidget(PassChip(self, i))
             if not m["passes"]:
@@ -1201,33 +1582,192 @@ def show():
             t.setRowCount(len(m["items"]))
             t.setColumnCount(len(m["passes"]))
             for c, p in enumerate(m["passes"]):
-                h = QtWidgets.QTableWidgetItem((u"▸ " if c == self.focus else u"") +
-                                               (p["name"] if p.get("enabled", True) else p["name"] + u" (off)"))
+                h = QtWidgets.QTableWidgetItem((u"▸ " if c == self.focus else u"") + (u"◇ " if is_scene(p) else u"") +
+                                               (p["name"] if p.get("enabled", True) else u"⏸ " + p["name"]) +
+                                               (u" ✎" if pending(p) else u""))
                 h.setForeground(QtGui.QColor(p["color"]))
-                h.setToolTip(u"Clic : focus. Clic droit sur la pastille : options de la pass.")
+                h.setToolTip(u"%s\nClic : focus. Clic droit sur la pastille : options." %
+                             (u"Ton layer Render Setup « %s »" % p["layer"] if is_scene(p) else
+                              u"Pass générée par la toolbox (layer %s)" % layer_name(p)))
                 t.setHorizontalHeaderItem(c, h)
             for r, it in enumerate(m["items"]):
                 h = QtWidgets.QTableWidgetItem(u"%s  %s" % (kind_icon(it["kind"]), it["label"]))
                 h.setForeground(QtGui.QColor(style.C["text"]))
                 h.setToolTip(u"%s\nClic : sélectionne dans Maya. Clic droit : retirer la ligne, tout visible..."
-                             % it["node"])
+                             % (u"\n".join(members_of(it)[:12]) + (u"\n…" if len(members_of(it)) > 12 else u"")))
                 t.setVerticalHeaderItem(r, h)
                 for c, p in enumerate(m["passes"]):
-                    st = state_of(p, it)
-                    sym, name, col, tip = STATE_INFO[st]
-                    cell = QtWidgets.QTableWidgetItem(u"%s  %s" % (sym, name))
-                    cell.setData(QtCore.Qt.UserRole, st)
-                    cell.setToolTip(u"%s / %s : %s\n%s\nClic : état suivant. Touches 1 à 5 sur une sélection."
-                                    % (it["label"], p["name"], name, tip))
-                    t.setItem(r, c, cell)
+                    t.setItem(r, c, self._make_cell(it, p))
             t.horizontalHeader().setStretchLastSection(False)
             # le tableau grandit avec ses lignes (pas d'ascenseur pour 10 éléments), plafonné
             t.setMinimumHeight(min(36 + 34 * max(3, len(m["items"])) + 18, 460))
             t.blockSignals(False)
+            self._apply_filter()
             self._paint_alerts()
             self._paint_focus_bar()
+            self._paint_card()
+            self._paint_scene_label()
             self.view_btn.setEnabled(bool(m["passes"]))
             self.render_btn.setEnabled(bool(m["passes"]))
+
+        def _clear_chips(self):
+            while self.chips.count():
+                w = self.chips.takeAt(0).widget()
+                if w is not None:                    # cachée tout de suite : pas de pastille fantôme
+                    w.hide()
+                    w.setParent(None)
+                    w.deleteLater()
+
+        def _make_cell(self, it, p):
+            st = state_of(p, it)
+            sym, name, col, tip = STATE_INFO[st]
+            cell = QtWidgets.QTableWidgetItem(u"%s  %s" % (sym, name))
+            cell.setData(QtCore.Qt.UserRole, st)
+            extras = (p.get("extras") or {}).get(it["node"]) or []
+            edited = it["node"] in (p.get("edits") or {})
+            cell.setData(QtCore.Qt.UserRole + 1, len(extras))
+            cell.setData(QtCore.Qt.UserRole + 2, edited)
+            more = u""
+            sh = (p.get("shaders") or {}).get(it["node"])
+            if sh:
+                more += u"\nShader override : %s" % sh
+            if extras:
+                more += u"\nOverrides en plus (gardés tels quels) :\n  " + u"\n  ".join(extras)
+            if edited:
+                more += u"\n✎ Changé ici (avant : %s) : écrit dans le layer à APPLIQUER." % \
+                    STATE_INFO[(p.get("base_states") or {}).get(it["node"], "off")][1]
+            cell.setToolTip(u"%s / %s : %s\n%s%s\nClic : état suivant. Touches 1 à 6 sur une sélection."
+                            % (it["label"], p["name"], name, tip, more))
+            return cell
+
+        def _update_cell(self, r, c):
+            """Une case changée : on ne redessine qu'elle + pastilles / carte / alertes (fluide)."""
+            self.table.blockSignals(True)
+            self.table.setItem(r, c, self._make_cell(self.model["items"][r], self.model["passes"][c]))
+            self.table.blockSignals(False)
+
+        def _paint_card(self):
+            m = self.model
+            if not m["passes"]:
+                self.card.setText(u"")
+                self.card.hide()
+                return
+            self.card.show()
+            p = m["passes"][self.focus]
+            sm = pass_summary(m, p)
+            parts = []
+            for st, labels in sm["states"]:
+                sym, name, col, _t = STATE_INFO[st]
+                parts.append(u"<span style='color:%s'><b>%s %s</b></span> %s" % (
+                    col, sym, name, u", ".join(labels[:6]) + (u" +%d" % (len(labels) - 6) if len(labels) > 6 else u"")))
+            if sm["lights_on"] or sm["lights_off"]:
+                parts.append(u"<span style='color:%s'><b>☀ Lumières</b></span> %s%s" % (
+                    STATE_INFO["on"][2], u", ".join(sm["lights_on"]) or u"<b>aucune</b>",
+                    (u" <span style='color:%s'>(éteintes : %s)</span>" % (style.C["text_faint"], u", ".join(sm["lights_off"])))
+                    if sm["lights_off"] else u""))
+            feats = []
+            for key, txt, _a in FEATURES:
+                v = p.get(key, "scene")
+                if v != "scene":
+                    feats.append(u"%s %s" % (txt, u"forcée" if v == "on" else u"coupée"))
+            a = p.get("aovs")
+            feats.append(u"AOV : " + (u"tous" if a is None else (u", ".join(a) or u"beauty seule")))
+            parts.append(u"<span style='color:%s'>%s</span>" % (style.C["text_dim"], u" · ".join(feats)))
+            if sm["shaders"]:
+                parts.append(u"<span style='color:%s'>Shader override : %s</span>" % (style.C["text_dim"],
+                                                                                    u", ".join(sm["shaders"])))
+            if sm["extras"]:
+                parts.append(u"<span style='color:%s'>● Overrides en plus : %s</span>" % (
+                    style.C["edit"], u" · ".join(sm["extras"][:5]) + (u" …" if len(sm["extras"]) > 5 else u"")))
+            if is_scene(p):
+                head = u"◇ Ton layer <b>%s</b>%s" % (p["layer"], u" · <span style='color:%s'>✎ %d changement(s) à "
+                                                    u"appliquer</span>" % (style.C["accent"], pending(p)) if pending(p) else u"")
+            else:
+                head = u"● Pass toolbox <b>%s</b> → layer %s" % (p["name"], layer_name(p))
+            self.card.setText(u"<div>%s</div><div style='margin-top:4px'>%s</div>" % (head, u"<br>".join(parts)))
+            self.card.setStyleSheet("#passCard{background:%s;border:1px solid %s;border-left:4px solid %s;"
+                                    "border-radius:8px;padding:8px 12px;color:%s;}"
+                                    % (style.C["card"], style.C["line"], p["color"], style.C["text"]))
+
+        def _paint_scene_label(self):
+            sc = [p for p in self.model["passes"] if is_scene(p)]
+            todo = sum(pending(p) for p in sc)
+            if sc:
+                txt = u"<b>◇ %d layer(s) de ta scène</b>, modifiables ici" % len(sc)
+                if todo:
+                    txt += u" · <span style='color:%s'>✎ %d changement(s) à appliquer</span>" % (style.C["accent"], todo)
+            else:
+                txt = u"Aucun render layer dans la scène : crée tes passes ci-dessous, ou « + Layer »."
+            if self._read_notes:
+                txt += u" · <span style='color:%s'>%d souci(s) de lecture (⋯ > diagnostic)</span>" % (
+                    style.C["edit"], len(self._read_notes))
+            self.scene_lbl.setText(txt)
+            if hasattr(self, "apply_btn"):
+                self.apply_btn.setText(u"APPLIQUER AUX RENDER LAYERS" + (u"  (✎ %d)" % todo if todo else u""))
+
+        def _apply_filter(self, *_):
+            txt = self.row_filter.text().strip().lower() if hasattr(self, "row_filter") else u""
+            for r, it in enumerate(self.model["items"]):
+                hide = bool(txt) and txt not in it["label"].lower() and txt not in it["node"].lower()
+                self.table.setRowHidden(r, hide)
+
+        def _read_scene(self, quiet=False):
+            try:
+                n, notes = read_scene(self.model)
+                self._read_notes = notes
+            except Exception as e:  # noqa : hors Maya, Render Setup absent...
+                self._read_notes = [u"%s" % e] if not quiet else []
+                return 0
+            return n
+
+        def _rescan(self):
+            """Infos de scène (lentes) : relues à l'ouverture, après Relire / APPLIQUER, pas à chaque clic."""
+            try:
+                self._existing = existing_nodes(self.model)
+            except Exception:
+                self._existing = None
+            try:
+                self._scene = scene_info(self.model)
+            except Exception:
+                self._scene = None
+
+        def _reread(self):
+            n = self._read_scene()
+            self._rescan()
+            self._changed()
+            self.status(u"%d layer(s) relu(s) dans Render Setup. Tes changements pas encore appliqués sont gardés." % n,
+                        "ok" if n else "info")
+
+        def _new_scene_layer(self):
+            txt, ok = QtWidgets.QInputDialog.getText(self, u"Nouveau render layer", u"Nom du layer (ex : Render_FG) :")
+            if not ok or not txt.strip():
+                return
+            name = safe_name(txt)
+            try:
+                made = create_scene_layer(name)
+            except Exception as e:  # noqa
+                self.status(u"Layer non créé : %s" % e, "error")
+                return
+            if not made:
+                self.status(u"%s existe déjà." % name, "warn")
+                return
+            self._read_scene()
+            self.focus = next((i for i, p in enumerate(self.model["passes"]) if p.get("layer") == name), self.focus)
+            self._changed()
+            self.status(u"Layer %s créé (vide). Clique ses cases puis APPLIQUER. Ctrl+Z annule." % name, "ok")
+
+        def _diagnostic(self):
+            try:
+                from jerem_toolbox.tools.lighting import render_layers_read as rlr
+                snap = rlr.snapshot()
+                print(json.dumps(snap, indent=1, default=str)[:20000])
+                for n in snap.get("errors") or []:
+                    print("[%s] %s" % (TOOL, n))
+                self.status(u"Diagnostic écrit dans le Script Editor (%d layer(s))." % len(snap["layers"]), "ok")
+            except Exception as e:  # noqa
+                import traceback
+                traceback.print_exc()
+                self.status(u"Diagnostic impossible : %s" % e, "warn")
 
         def _paint_focus_bar(self):
             m = self.model
@@ -1238,7 +1778,8 @@ def show():
                 self.focus_label.setText(u"Réglages Arnold : ajoute une pass")
                 return
             p = m["passes"][self.focus]
-            self.focus_label.setText(u"<b style='color:%s'>%s</b> :" % (p["color"], p["name"]))
+            self.focus_label.setText(u"<b style='color:%s'>%s%s</b> :" % (p["color"], u"◇ " if is_scene(p) else u"", p["name"]))
+            self.aov_btn.setEnabled(not is_scene(p))
             for key, cb in self.feat.items():
                 cb.blockSignals(True)
                 cb.setCurrentIndex(max(0, cb.findData(p.get(key, "scene"))))
@@ -1252,7 +1793,7 @@ def show():
         def _feature_changed(self, key):
             if not self.model["passes"]:
                 return
-            self.model["passes"][self.focus][key] = self.feat[key].currentData()
+            set_feature(self.model["passes"][self.focus], key, self.feat[key].currentData())
             self._changed()
 
         def _edit_aovs(self):
@@ -1310,15 +1851,7 @@ def show():
                 self._changed()
 
         def _paint_alerts(self):
-            try:
-                ex = existing_nodes(self.model)
-            except Exception:
-                ex = None
-            try:
-                sc = scene_info(self.model)
-            except Exception:
-                sc = None
-            al = validate(self.model, ex, sc)
+            al = validate(self.model, self._existing, self._scene)
             if not al:
                 self.alerts.setText(u"<span style='color:%s'>✔ Tableau cohérent : %d pass(es), %d élément(s).</span>"
                                     % (style.C["safe"], len(self.model["passes"]), len(self.model["items"])))
@@ -1335,6 +1868,23 @@ def show():
             except Exception:
                 pass
             self._refresh()
+
+        def _light_changed(self):
+            """Après un clic de case : pastilles, en-têtes, carte et alertes, sans refaire le tableau."""
+            try:
+                save(self.model)
+            except Exception:
+                pass
+            self._clear_chips()
+            for i in range(len(self.model["passes"])):
+                self.chips.addWidget(PassChip(self, i))
+            p = self.model["passes"][self.focus]
+            h = self.table.horizontalHeaderItem(self.focus)
+            if h is not None:
+                h.setText(u"▸ " + (u"◇ " if is_scene(p) else u"") + p["name"] + (u" ✎" if pending(p) else u""))
+            self._paint_alerts()
+            self._paint_card()
+            self._paint_scene_label()
 
         # -------------------------------------------------- passes
         def _selected_nodes(self):
@@ -1405,6 +1955,20 @@ def show():
         def _pass_menu(self, index, pos):
             p = self.model["passes"][index]
             menu = QtWidgets.QMenu(self)
+            if is_scene(p):
+                menu.addSection(u"◇ Ton layer %s" % p["layer"])
+                if pending(p):
+                    menu.addAction(u"Oublier mes changements (✎ %d)" % pending(p), lambda: (revert(p), self._changed()))
+                menu.addAction(u"Changer la couleur (dans le tableau)", lambda: self._recolor(index))
+                menu.addAction(u"Dupliquer en pass toolbox (●)", lambda: self._dup(index))
+                menu.addSeparator()
+                for st in STATES:
+                    menu.addAction(u"Toute la colonne : %s" % STATE_INFO[st][1],
+                                   lambda s=st: self._fill_column(index, s))
+                menu.addSeparator()
+                menu.addAction(u"Supprimer ce layer de Render Setup...", lambda: self._delete(index))
+                menu.exec_(pos)
+                return
             menu.addAction(u"Renommer...", lambda: self._rename(index))
             menu.addAction(u"Changer la couleur", lambda: self._recolor(index))
             menu.addAction(u"Dupliquer", lambda: self._dup(index))
@@ -1435,9 +1999,13 @@ def show():
             self._changed()
 
         def _dup(self, index):
-            duplicate_pass(self.model, index)
+            p = duplicate_pass(self.model, index)
             self.focus = index + 1
             self._changed()
+            dropped = p.pop("dropped", None) or []
+            if dropped:
+                self.status(u"Pass %s créée. Non repris (à refaire à la main si besoin) : %s"
+                            % (p["name"], u" · ".join(dropped[:3]) + (u" …" if len(dropped) > 3 else u"")), "warn")
 
         def _toggle(self, index):
             p = self.model["passes"][index]
@@ -1453,10 +2021,26 @@ def show():
         def _fill_column(self, index, st):
             p = self.model["passes"][index]
             for it in self.model["items"]:
-                p["states"][it["node"]] = st if (st in LIGHT_STATES or not is_light(it)) else "on"
+                set_state(self.model, p, it["node"], st if (st in LIGHT_STATES or not is_light(it)) else "on")
             self._changed()
 
         def _delete(self, index):
+            p = self.model["passes"][index]
+            if is_scene(p):
+                ans = QtWidgets.QMessageBox.question(
+                    self, u"Render Passes", u"Supprimer TON layer « %s » de Render Setup ?\n\nCtrl+Z dans Maya le "
+                    u"ramène." % p["layer"])
+                if ans != QtWidgets.QMessageBox.Yes:
+                    return
+                try:
+                    delete_scene_layer(p["layer"])
+                except Exception as e:  # noqa
+                    self.status(u"Suppression impossible : %s" % e, "error")
+                    return
+                self._read_scene()
+                self._changed()
+                self.status(u"Layer %s supprimé. Ctrl+Z le ramène." % p["layer"], "ok")
+                return
             name = self.model["passes"][index]["name"]
             del self.model["passes"][index]
             self._changed()
@@ -1467,9 +2051,14 @@ def show():
             if QtWidgets.QApplication.keyboardModifiers() & (QtCore.Qt.ShiftModifier | QtCore.Qt.ControlModifier):
                 return                               # sélection multiple : la légende ou 1-4 appliquent
             it, p = self.model["items"][r], self.model["passes"][c]
-            p["states"][it["node"]] = cycle(state_of(p, it), is_light(it))
+            set_state(self.model, p, it["node"], cycle(state_of(p, it), is_light(it)))
+            refocus = c != self.focus
             self.focus = c
-            self._changed()
+            if refocus:
+                self._changed()
+            else:                                    # même colonne : on ne redessine que la case (fluide)
+                self._update_cell(r, c)
+                self._light_changed()
             self.table.setCurrentCell(r, c)
 
         def _set_selected(self, st):
@@ -1479,14 +2068,17 @@ def show():
                 return
             for ix in cells:
                 it, p = self.model["items"][ix.row()], self.model["passes"][ix.column()]
-                p["states"][it["node"]] = st if (st in LIGHT_STATES or not is_light(it)) else "on"
+                set_state(self.model, p, it["node"], st if (st in LIGHT_STATES or not is_light(it)) else "on")
             self._changed()
 
         def keyPressEvent(self, event):
             keys = {QtCore.Qt.Key_1: "on", QtCore.Qt.Key_2: "matte", QtCore.Qt.Key_3: "shadow",
-                    QtCore.Qt.Key_4: "catcher", QtCore.Qt.Key_5: "off"}
+                    QtCore.Qt.Key_4: "catcher", QtCore.Qt.Key_5: "clay", QtCore.Qt.Key_6: "off"}
             if event.key() in keys and self.table.selectedIndexes():
                 self._set_selected(keys[event.key()])
+                return
+            if event.key() in (QtCore.Qt.Key_Delete, QtCore.Qt.Key_Backspace) and self.table.selectedIndexes():
+                self._remove_rows(sorted(set(ix.row() for ix in self.table.selectedIndexes())))
                 return
             super(RenderPasses, self).keyPressEvent(event)
 
@@ -1509,6 +2101,7 @@ def show():
                 self.status(u"Sélectionne des groupes, objets ou lumières dans Maya, puis reclique.", "warn")
                 return
             added = add_items(self.model, [describe(n) for n in sel if "." not in n])
+            self._rescan()
             self._changed()
             self.status(u"%d ligne(s) ajoutée(s). Elles sont Absentes des passes existantes (lumières : allumées)."
                         % len(added), "ok")
@@ -1519,12 +2112,40 @@ def show():
             except Exception:
                 items = []
             added = add_items(self.model, items)
+            self._rescan()
             self._changed()
             self.status(u"%d groupe(s) du haut de la scène ajouté(s)." % len(added), "ok" if added else "info")
 
+        def _fill_sets(self):
+            try:
+                items = scene_sets()
+            except Exception:
+                items = []
+            added = add_items(self.model, items)
+            self._rescan()
+            self._changed()
+            self.status(u"%d set(s) ajouté(s) (un set = une ligne avec tous ses membres)." % len(added)
+                        if added else u"Aucun set à ajouter (Create > Sets > Set pour en faire un).",
+                        "ok" if added else "info")
+
+        def _remove_rows(self, rows):
+            items = [self.model["items"][r] for r in rows if 0 <= r < len(self.model["items"])]
+            if not items:
+                return
+            if len(items) > 1 and QtWidgets.QMessageBox.question(
+                    self, u"Render Passes", u"Retirer %d lignes du tableau ?\n%s\n\n(Rien n'est supprimé dans Maya ; "
+                    u"dans tes layers ◇, la ligne réapparaît à la prochaine lecture.)"
+                    % (len(items), u", ".join(it["label"] for it in items[:8]))) != QtWidgets.QMessageBox.Yes:
+                return
+            for it in items:
+                remove_item(self.model, it["node"])
+            self._changed()
+            self.status(u"%d ligne(s) retirée(s) du tableau." % len(items), "ok")
+
         def _select_item(self, r):
             try:
-                _cmds().select(self.model["items"][r]["node"], replace=True)
+                it = self.model["items"][r]
+                _cmds().select([m for m in members_of(it) if _cmds().objExists(m)] or it["node"], replace=True)
             except Exception as e:  # noqa
                 self.status(u"Introuvable dans la scène : %s" % e, "warn")
 
@@ -1549,7 +2170,7 @@ def show():
         def _fill_row(self, r, st):
             it = self.model["items"][r]
             for p in self.model["passes"]:
-                p["states"][it["node"]] = st
+                set_state(self.model, p, it["node"], st)
             self._changed()
 
         # -------------------------------------------------- Maya
@@ -1567,6 +2188,13 @@ def show():
                 if ans != QtWidgets.QMessageBox.Yes:
                     self.status(u"Annulé : corrige d'abord les alertes rouges.", "warn")
                     return
+            touched = [(p["layer"], pending(p)) for p in self.model["passes"] if is_scene(p) and pending(p)]
+            if touched and QtWidgets.QMessageBox.question(
+                    self, u"Render Passes", u"Écrire tes changements dans TES layers ?\n\n" +
+                    u"\n".join(u"◇ %s : ✎ %d changement(s)" % t for t in touched) +
+                    u"\n\nIls vont dans des collections JTB_ ajoutées à la fin de chaque layer ; tes collections "
+                    u"ne sont pas modifiées. Ctrl+Z annule tout.") != QtWidgets.QMessageBox.Yes:
+                return
             try:
                 n, problems = apply(self.model)
             except Exception as e:  # noqa : jamais d'erreur Python brute pour l'artiste
@@ -1575,15 +2203,23 @@ def show():
                 self.status(u"Échec : %s (détail dans le Script Editor). Ctrl+Z annule ce qui a été créé." % e,
                             "error")
                 return
-            self._refresh()
+            edited = self.model.pop("last_edited", [])
+            self._read_scene()
+            self._rescan()
+            self._changed()
+            done = []
+            if n:
+                done.append(u"%d pass(es) ● refaite(s)" % n)
+            if edited:
+                done.append(u"%d layer(s) ◇ mis à jour (%s)" % (len(edited), u", ".join(edited[:4])))
+            txt = u" · ".join(done) or u"Rien à écrire"
             if problems:
                 for pb in problems:
                     print("[%s] %s" % (TOOL, pb))
-                self.status(u"%d layer(s) créés, %d souci(s) (détail dans le Script Editor). Ctrl+Z annule."
-                            % (n, len(problems)), "warn")
+                self.status(u"%s, %d souci(s) (détail dans le Script Editor). Ctrl+Z annule." % (txt, len(problems)),
+                            "warn")
             else:
-                self.status(u"%d layer(s) créés : %s. Ctrl+Z annule." % (n, u", ".join(self.model["applied"][:5])),
-                            "ok")
+                self.status(u"%s. Ctrl+Z annule." % txt, "ok")
 
         def _view(self, master=False):
             try:
@@ -1634,17 +2270,10 @@ def show():
                 self.status(u"Exemple incomplet : %s (détail dans le Script Editor)." % e, "error")
                 return
             self.focus = 0
+            self._read_scene(quiet=True)
+            self._rescan()
             self._refresh()
             self.status(u"Scène exemple prête : 9 passes. Lis les alertes, puis APPLIQUER. StandIn : %s" % ass, "ok")
-
-        def _import(self):
-            try:
-                n = import_layers(self.model)
-            except Exception as e:  # noqa
-                self.status(u"Import impossible : %s" % e, "warn")
-                return
-            self._changed()
-            self.status(u"%d layer(s) importé(s) dans le tableau." % n, "ok" if n else "info")
 
         def _remove(self):
             try:
@@ -1661,6 +2290,7 @@ def show():
                 applied = self.model.get("applied", [])
                 self.model = new_model()
                 self.model["applied"] = applied
+                self._read_scene(quiet=True)
                 self._changed()
 
     return RenderPasses.launch()
