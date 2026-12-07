@@ -55,6 +55,16 @@ EXAMPLES = [
                u"Hypershade : batiment_SH -> batiment_SH_brk_bump : le même réseau que ton fichier.",
                u"Retirer sur le cube, puis AJOUTER à nouveau.",
                u"Refais-le sur ton asset : sélection, Moyen, AJOUTER."]},
+    {"id": "wetness_demo", "title": u"Wetness : un sol et un cube sous la pluie", "level": u"Simple",
+     "tools": ["wetness"], "file": None, "builder": "wetness",
+     "why": u"Le résultat à obtenir, prêt à rendre : flaques au sol, taches et coulures sur le cube, "
+            u"éclairage pensé pour que l'eau se voie (ciel pour les reflets, soleil rasant à contre-jour).",
+     "steps": [u"Regarde par exemple_cam (déjà active), lance l'IPR Arnold.",
+               u"Ouvre Wetness : la scène est mouillée avec le preset Averse. Essaie Bruine puis Après la pluie.",
+               u"Bouge Intensité, Assombrir, Roughness de l'eau : l'IPR suit en direct.",
+               u"« Voir le masque au rendu » : en blanc, là où va l'eau. Puis « Retour aux shaders ».",
+               u"Sélectionne le cube, « Sécher la sélection » : il redevient exactement comme avant. Re-mouille-le.",
+               u"Sur ton asset : sélection, preset, MOUILLER LA SÉLECTION ; garde un ciel (sinon l'eau n'a rien à refléter)."]},
     {"id": "crash_test", "title": u"Scène reçue sale : Santé et Scene Doctor", "level": u"Standard",
      "tools": ["health", "scene_doctor", "model_check"], "file": None, "builder": "crash_test",
      "why": u"Une scène pleine de problèmes volontaires : apprendre à la remettre propre en quelques clics.",
@@ -136,6 +146,13 @@ def open_example(eid):
         cmds.file(new=True, force=True)
         breakup_edges.build_example()
         return True, u"Scène construite : batiment_grp (batiment_SH), cube_geo (cube_SH), regarde par exemple_cam."
+    if ex["builder"] == "wetness":
+        from jerem_toolbox.tools.shading import wetness
+        cmds.file(new=True, force=True)
+        shaders, cam = wetness.build_example()
+        if not shaders:
+            return False, u"Arnold (mtoa) n'a pas pu être chargé : la scène Wetness en a besoin."
+        return True, u"Scène construite : sol_geo et cube_geo mouillés (Averse), ciel + soleil, regarde par exemple_cam."
     if ex["builder"] == "crash_test":
         from jerem_toolbox.tools.pipeline import crash_test
         cmds.file(new=True, force=True)

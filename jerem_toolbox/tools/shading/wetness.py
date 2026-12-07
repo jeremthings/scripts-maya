@@ -1381,6 +1381,74 @@ SECTIONS = [
 ]
 
 
+def _demo_shader(cmds, name, color, rough):
+    sh = cmds.shadingNode("aiStandardSurface", asShader=True, name=name)
+    cmds.setAttr(sh + ".baseColor", color[0], color[1], color[2], type="double3")
+    cmds.setAttr(sh + ".specularRoughness", rough)
+    sg = cmds.sets(renderable=True, noSurfaceShader=True, empty=True, name=name + "SG")
+    cmds.connectAttr(sh + ".outColor", sg + ".surfaceShader", force=True)
+    return sh, sg
+
+
+def _try_set(plug, *values, **kw):
+    try:
+        cmds.setAttr(plug, *values, **kw)
+        return True
+    except Exception:
+        return False
+
+
+EXAMPLE_PRESET = u"Averse"
+
+
+def build_example(preset=EXAMPLE_PRESET):
+    """Scène d'exemple (scène neuve déjà ouverte) : un sol et un cube mouillés, éclairés pour que l'eau se
+    voie (ciel = reflets dans les flaques, soleil rasant = coat qui brille). Unités : cm.
+    Retour : (shaders mouillés, caméra)."""
+    if not ensure_arnold():
+        return [], None
+    _try_set("defaultRenderGlobals.currentRenderer", "arnold", type="string")
+    # sol : 20 m x 20 m, béton/asphalte gris foncé, assez rugueux pour que les flaques tranchent
+    sol = cmds.polyPlane(name="sol_geo", width=2000, height=2000, subdivisionsX=20, subdivisionsY=20)[0]
+    sol_sh, sol_sg = _demo_shader(cmds, "sol_SH", (0.18, 0.18, 0.17), 0.65)
+    cmds.sets(sol, edit=True, forceElement=sol_sg)
+    # cube : 2 m, posé au sol, enduit clair (les taches et les coulures se lisent mieux sur du clair)
+    cube = cmds.polyCube(name="cube_geo", width=200, height=200, depth=200)[0]
+    cmds.xform(cube, translation=(0, 100, 0))
+    cube_sh, cube_sg = _demo_shader(cmds, "cube_SH", (0.62, 0.58, 0.52), 0.55)
+    cmds.sets(cube, edit=True, forceElement=cube_sg)
+    # ciel : remplit et donne les reflets (sans lui, l'eau n'a rien à refléter)
+    sky = cmds.shadingNode("aiSkyDomeLight", asLight=True, name="ciel_lgt")
+    sky_s = (cmds.listRelatives(sky, shapes=True, fullPath=True) or [sky])[0]
+    _try_set(sky_s + ".intensity", 0.8)
+    _try_set(sky_s + ".color", 0.75, 0.82, 1.0, type="double3")     # ciel couvert, un peu froid
+    # soleil : rasant et chaud, ombre douce ; c'est lui qui fait briller le coat mouillé
+    sun = cmds.directionalLight(name="soleil_lgtShape", intensity=3.0, rgb=(1.0, 0.9, 0.78))
+    sun_t = (cmds.listRelatives(sun, parent=True) or [sun])[0]
+    cmds.xform(sun_t, rotation=(-25, 145, 0))
+    _try_set(sun + ".aiAngle", 3.0)
+    # caméra basse, face au soleil : le contre-jour fait ressortir les flaques et l'eau du cube
+    cam, cam_s = cmds.camera(name="exemple_cam", focalLength=35)
+    cmds.xform(cam, translation=(420, 140, 520), rotation=(-9, 39, 0))
+    _try_set(cam_s + ".renderable", True)
+    _try_set("perspShape.renderable", False)
+    # qualité de rendu propre sans être lente
+    _try_set("defaultArnoldRenderOptions.AASamples", 5)
+    _try_set("defaultArnoldRenderOptions.GISpecularSamples", 3)
+    _try_set("defaultResolution.width", 1280)
+    _try_set("defaultResolution.height", 720)
+    _try_set("defaultResolution.deviceAspectRatio", 1280.0 / 720.0)
+    # pluie : on mouille les deux, coulures par objet (chaque objet coule depuis SON sommet)
+    cmds.select([sol, cube], replace=True)
+    wet_selection(dict(PRESETS.get(preset, DEFAULTS)), leaks_per="object")
+    cmds.select(clear=True)
+    try:
+        cmds.lookThru(cam)
+    except Exception:
+        pass
+    return [sol_sh, cube_sh], cam
+
+
 def show():
     from jerem_toolbox.core.qt import QtCore, QtWidgets
     from jerem_toolbox.ui.widgets import ToolDialog, big_button, button, label, row

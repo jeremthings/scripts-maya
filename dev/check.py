@@ -1548,7 +1548,7 @@ try:
     for _e in _exs.EXAMPLES:
         check(all(registry.get_tool(_t) for _t in _e["tools"]) and _e["steps"], "exemples : %s incomplet" % _e["id"])
         check(not _e["file"] or _exs.example_file(_e), "exemples : fichier absent pour %s" % _e["id"])
-        check(_e["builder"] in (None, "render_passes", "brick_wall", "crash_test", "breakup_edges"), "exemples : constructeur inconnu")
+        check(_e["builder"] in (None, "render_passes", "brick_wall", "crash_test", "breakup_edges", "wetness"), "exemples : constructeur inconnu")
     # v0.22 : lire TES render layers (Render Setup fait main) et y écrire les changements du tableau
     from jerem_toolbox.tools.lighting import render_layers_read as _rlr
     _rd = _rlr.read(_rlr.demo_snapshot(), _rp.PALETTE)

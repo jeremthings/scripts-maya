@@ -499,3 +499,12 @@ Sur une COPIE d'une vraie scène, avec tes layers (n'importe quels noms).
 | 33.2 | Avec une sélection, LANCER | ✔ compter : « N mesh(es), N faces », MEL affiché au Script Editor | |
 | 33.3 | Glisse un de tes .py sur la fenêtre, ▶ Tester l'étape | Étape « Script : x.py -> run() » ajoutée et lancée seule | |
 | 33.4 | Fin de journée (Save +1 et rapport) | Nouvelle version + rapport HTML dans _rapports | |
+
+## 34. Scène d'exemple Wetness (5 min) - v0.28
+
+| # | Fais | Tu dois voir | Piège à vérifier |
+|---|---|---|---|
+| 34.1 | Exemples > « Wetness : un sol et un cube sous la pluie » > Ouvrir | sol_geo, cube_geo, ciel_lgt, soleil_lgt, exemple_cam active | Pas d'erreur au Script Editor |
+| 34.2 | IPR Arnold par exemple_cam | Flaques qui reflètent le ciel, cube taché avec coulures depuis le haut | Pas de fatal error |
+| 34.3 | Wetness : preset Bruine, puis curseur Intensité | L'IPR suit ; un glissé = un Ctrl+Z | |
+| 34.4 | Sécher le cube | cube_SH redevient exactement comme avant | |

@@ -29,6 +29,25 @@ Il complète les autres fichiers sans les répéter :
 
 ---
 
+## Itération 0.28.0 - 2026-12-07 : scène d'exemple Wetness
+
+Demande : « une scène d'exemple avec la wetness, un sol et un cube, avec une light bien nickel ».
+
+| Domaine | Amélioration | Statut |
+|---|---|---|
+| OUT | Exemples > « Wetness : un sol et un cube sous la pluie » : sol 20 m, cube 2 m, shaders aiStandardSurface, mouillés avec le preset Averse (coulures par objet) | ✅ 🧪 |
+| OUT | Éclairage pensé pour l'eau : ciel froid (reflets dans les flaques) + soleil rasant chaud à contre-jour, ombre douce (aiAngle 3) | ✅ 🧪 |
+| OUT | exemple_cam basse face au soleil, déjà active ; rendu 1280x720, AA 5, spéculaire 3 | ✅ 🧪 |
+| CODE | `wetness.build_example(preset)` réutilisable (Script Editor) | ✅ |
+
+| Domaine | Risque | Problème possible | Prévention / parade |
+|---|---|---|---|
+| OUT | 🟠 | Soleil trop fort / trop faible selon l'exposition de la caméra | Intensité 3 réglée à l'œil sur l'exemple Breakup ; ajuster `soleil_lgt` |
+| OUT | 🟢 | `lookThru` sans panneau actif (Maya en batch) | Dans un try : la caméra existe quand même |
+
+### Idées de micro-gains
+- Bouton « Scène d'exemple » directement dans le ⋯ de Wetness (ouvre l'exemple sans passer par Exemples).
+
 ## Itération 0.27.1 - 2026-12-07 : ré-audit « ça doit marcher »
 
 Demande : « ré-audite tout, ça doit marcher » ; puis « le shader de Wetness est clean depuis le temps ? ».

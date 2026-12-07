@@ -3,6 +3,12 @@
 Format : [version] - date. Sections : Ajouté / Modifié / Corrigé / Retiré.
 Versionnement : voir docs/CONVENTIONS.md.
 
+## [0.28.0] - 2026-12-07
+
+### Ajouté
+- Exemples : « Wetness : un sol et un cube sous la pluie » (preset Averse, ciel + soleil à contre-jour,
+  exemple_cam, réglages de rendu propres). Aussi en Python : `wetness.build_example()`.
+
 ## [0.27.1] - 2026-12-07
 
 ### Corrigé
