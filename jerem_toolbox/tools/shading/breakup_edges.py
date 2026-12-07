@@ -1,0 +1,470 @@
+# -*- coding: utf-8 -*-
+"""
+Breakup Edges - usure d'arêtes procédurale ajoutée à un shader, fait ou pas fait.
+
+Réseau (repris du breakup_edges.ma de Jérémie, mêmes valeurs par défaut) :
+
+    aiCurvature (arêtes) ─┐
+    aiNoise fin ─────────┼─ aiLayerRgba ─ aiRange (inversé, smoothstep) ─┐
+    aiNoise large (opt.) ┘                                               ├─ bump2d ─ shader.normalCamera
+    [normal existante] ─ aiRoundCorners (arêtes arrondies) ──────────────┘
+
+La normale déjà branchée sur le shader (normal map, bump) n'est pas perdue : elle passe dans
+aiRoundCorners, sous le bump. [Retirer] la rebranche telle qu'elle était.
+
+Moteur pur (testé hors Maya) : DEFAULTS, PRESETS, spec(values), values_from_attrs().
+"""
+from __future__ import print_function
+
+TOOL = "Breakup Edges"
+TAG = "jtbBreakup"          # sur chaque noeud créé : le shader servi
+ORIG = "jtbBreakupOrig"     # sur le bump : la source d'origine de normalCamera ("" = rien)
+SUFFIX = "_brk"
+
+# valeurs artiste (unités de la scène, cm)
+DEFAULTS = {
+    "depth": 0.4,        # intensité du relief (bump2d.bumpDepth)
+    "width": 5.0,        # largeur de l'usure le long des arêtes (aiCurvature.radius)
+    "fine": 6.67,        # taille du bruit fin (1 / aiNoise.scale)
+    "large_on": False,   # bruit large (3e couche du fichier, désactivée)
+    "large": 20.0,       # taille du bruit large
+    "threshold": 0.5,    # seuil (centre de aiRange.input_min / max)
+    "softness": 0.6,     # douceur (écart input_max - input_min)
+    "round_on": True,    # arêtes arrondies (aiRoundCorners)
+    "round": 1.0,        # rayon d'arrondi
+}
+LIMITS = {"depth": (0.0, 2.0), "width": (0.1, 50.0), "fine": (0.5, 100.0), "large": (1.0, 300.0),
+          "threshold": (0.0, 1.0), "softness": (0.02, 1.0), "round": (0.0, 10.0)}
+PRESETS = [
+    ("leger", u"Léger", {"depth": 0.2, "width": 2.5, "softness": 0.8, "round": 0.5}),
+    ("moyen", u"Moyen (ton fichier)", {}),
+    ("abime", u"Abîmé", {"depth": 0.8, "width": 9.0, "fine": 4.0, "large_on": True, "softness": 0.4,
+                         "round": 1.5}),
+]
+ROLES = ("curv", "noise", "noise2", "layer", "range", "round", "bump")
+LAYER_OP = 23           # opération des couches 2 et 3 de aiLayerRgba, reprise telle quelle du fichier
+
+
+def clamp(key, v):
+    lo, hi = LIMITS.get(key, (None, None))
+    if lo is None:
+        return v
+    return min(max(float(v), lo), hi)
+
+
+def with_preset(key, base=None):
+    v = dict(DEFAULTS)
+    v.update(base or {})
+    for k, _label, vals in PRESETS:
+        if k == key:
+            v.update(DEFAULTS)
+            v.update(vals)
+    return v
+
+
+def node_names(shader):
+    base = shader.split(":")[-1].split("|")[-1]
+    return dict((r, "%s%s_%s" % (base, SUFFIX, r)) for r in ROLES)
+
+
+def spec(values):
+    """Attributs à poser sur chaque rôle, d'après les valeurs artiste. (Pur : testé.)"""
+    v = dict(DEFAULTS)
+    v.update(values or {})
+    lo = clamp("threshold", v["threshold"] - v["softness"] / 2.0)
+    hi = clamp("threshold", v["threshold"] + v["softness"] / 2.0)
+    if hi - lo < 0.01:
+        hi = min(lo + 0.01, 1.0)
+    fine = 1.0 / max(v["fine"], 1e-4)
+    large = 1.0 / max(v["large"], 1e-4)
+    return {
+        "curv": {"radius": float(v["width"])},
+        "noise": {"octaves": 4, "distortion": 1.4611872434616089, "scale": (fine, fine, fine),
+                  "offset": (1.0, 0.0, 0.0), "coord_space": 0},
+        "noise2": {"octaves": 4, "distortion": 0.18264840543270111, "scale": (large, large, large),
+                   "offset": (1.0, 0.0, 0.0), "coord_space": 0},
+        "layer": {"enable2": True, "operation2": LAYER_OP, "enable3": bool(v["large_on"]), "operation3": LAYER_OP},
+        "range": {"input_min": lo, "input_max": hi, "output_min": 0.5, "output_max": 0.0, "smoothstep": True},
+        "round": {"radius": float(v["round"]) if v["round_on"] else 0.0, "self_only": True},
+        "bump": {"bumpDepth": float(v["depth"]), "provide3d": True},
+    }
+
+
+TYPES = {"curv": "aiCurvature", "noise": "aiNoise", "noise2": "aiNoise", "layer": "aiLayerRgba",
+         "range": "aiRange", "round": "aiRoundCorners", "bump": "bump2d"}
+LINKS = [("curv", "out", "layer", "input1"), ("noise", "out", "layer", "input2"),
+         ("noise2", "out", "layer", "input3"), ("layer", "out", "range", "input"),
+         ("range", "outColorR", "bump", "bumpValue"), ("round", "out", "bump", "normalCamera")]
+
+
+def values_from_attrs(a):
+    """Inverse de spec : relit les valeurs artiste d'un réseau existant. a = {rôle: {attr: valeur}}."""
+    v = dict(DEFAULTS)
+    try:
+        v["depth"] = float(a["bump"]["bumpDepth"])
+        v["width"] = float(a["curv"]["radius"])
+        sc = a["noise"]["scale"]
+        v["fine"] = round(1.0 / max(float(sc[0] if isinstance(sc, (list, tuple)) else sc), 1e-4), 3)
+        sc2 = a["noise2"]["scale"]
+        v["large"] = round(1.0 / max(float(sc2[0] if isinstance(sc2, (list, tuple)) else sc2), 1e-4), 3)
+        v["large_on"] = bool(a["layer"]["enable3"])
+        lo, hi = float(a["range"]["input_min"]), float(a["range"]["input_max"])
+        v["threshold"], v["softness"] = round((lo + hi) / 2.0, 4), round(hi - lo, 4)
+        r = float(a["round"]["radius"])
+        v["round_on"] = r > 0
+        v["round"] = r if r > 0 else DEFAULTS["round"]
+    except (KeyError, TypeError, ValueError):
+        pass
+    return v
+
+
+# =========================================================================== Maya
+def _cmds():
+    import maya.cmds as cmds
+    return cmds
+
+
+def _set(cmds, node, attr, value):
+    plug = "%s.%s" % (node, attr)
+    if not cmds.attributeQuery(attr, node=node, exists=True):
+        return False
+    try:
+        if isinstance(value, (list, tuple)):
+            try:
+                cmds.setAttr(plug, *value)
+            except Exception:
+                cmds.setAttr(plug, *value, type="double3")
+        else:
+            cmds.setAttr(plug, value)
+        return True
+    except Exception:
+        return False
+
+
+def shaders_from_selection(create_missing=True):
+    """(shaders, objets sans vrai shader). Sélection : objets, faces, shaders ou SG (Hypershade)."""
+    from jerem_toolbox.core import shading
+    cmds = _cmds()
+    targets, mats, sgs, _tex, _ref = shading.classify_selection()
+    out, bare = list(mats), []
+    for sg in sgs:
+        out += cmds.listConnections(sg + ".surfaceShader") or []
+    for t in targets:
+        node = t.split(".")[0]
+        found = []
+        for sg in cmds.listConnections(node, type="shadingEngine") or []:
+            if sg == "initialShadingGroup":
+                continue
+            found += cmds.listConnections(sg + ".surfaceShader") or []
+        if found:
+            out += found
+        else:
+            bare.append(t)
+    seen, shaders = set(), []
+    for s in out:
+        if s not in seen and cmds.attributeQuery("normalCamera", node=s, exists=True):
+            seen.add(s)
+            shaders.append(s)
+    return shaders, bare
+
+
+def make_shader_for(targets):
+    """aiStandardSurface neuf (nommé selon la nomenclature) pour des objets sans vrai shader."""
+    from jerem_toolbox.core import nomenclature, shading
+    cmds = _cmds()
+    base = targets[0].split(".")[0].split("|")[-1]
+    for sfx in ("Shape", nomenclature.suffix("mesh") or "_mesh"):
+        if base.endswith(sfx):
+            base = base[:-len(sfx)]
+    name = base + (nomenclature.suffix("material") or "_SH")
+    sh = cmds.shadingNode("aiStandardSurface", asShader=True, name=name)
+    shading.force_assign(targets, shading.sg_of(sh))
+    return sh
+
+
+def find(shader):
+    """{rôle: noeud} du breakup de ce shader (vide s'il n'en a pas)."""
+    cmds = _cmds()
+    out = {}
+    for role, name in node_names(shader).items():
+        if cmds.objExists(name) and cmds.attributeQuery(TAG, node=name, exists=True):
+            out[role] = name
+    return out
+
+
+def read(shader):
+    cmds = _cmds()
+    nodes = find(shader)
+    a = {}
+    for role, node in nodes.items():
+        a[role] = {}
+        for attr in spec({})[role]:
+            try:
+                val = cmds.getAttr("%s.%s" % (node, attr))
+                a[role][attr] = val[0] if isinstance(val, list) and val and isinstance(val[0], tuple) else val
+            except Exception:
+                pass
+    return values_from_attrs(a)
+
+
+def update(shader, values):
+    """Règle un breakup existant (sliders en direct)."""
+    cmds = _cmds()
+    nodes = find(shader)
+    sp = spec(values)
+    for role, node in nodes.items():
+        for attr, val in sp[role].items():
+            _set(cmds, node, attr, val)
+    return bool(nodes)
+
+
+def add(shader, values):
+    """Construit le réseau sur ce shader (ou le règle s'il existe déjà). Retour : texte de compte rendu."""
+    cmds = _cmds()
+    if find(shader):
+        update(shader, values)
+        return u"%s : breakup déjà là, réglé" % shader
+    names = node_names(shader)
+    sp = spec(values)
+    nodes = {}
+    for role in ROLES:
+        n = cmds.shadingNode(TYPES[role], asUtility=True, name=names[role])
+        cmds.addAttr(n, longName=TAG, dataType="string")
+        cmds.setAttr(n + "." + TAG, shader, type="string")
+        for attr, val in sp[role].items():
+            _set(cmds, n, attr, val)
+        nodes[role] = n
+    for a, out, b, inp in LINKS:
+        cmds.connectAttr("%s.%s" % (nodes[a], out), "%s.%s" % (nodes[b], inp), force=True)
+    src = (cmds.listConnections(shader + ".normalCamera", source=True, destination=False, plugs=True) or [""])[0]
+    cmds.addAttr(nodes["bump"], longName=ORIG, dataType="string")
+    cmds.setAttr(nodes["bump"] + "." + ORIG, src, type="string")
+    note = u""
+    if src:
+        if cmds.attributeQuery("normal", node=nodes["round"], exists=True):
+            cmds.connectAttr(src, nodes["round"] + ".normal", force=True)
+            note = u" (ta normale %s gardée dessous)" % src.split(".")[0]
+        else:
+            cmds.connectAttr(src, nodes["bump"] + ".normalCamera", force=True)
+            note = u" (normale %s gardée, sans arêtes arrondies)" % src.split(".")[0]
+    cmds.connectAttr(nodes["bump"] + ".outNormal", shader + ".normalCamera", force=True)
+    return u"%s : breakup ajouté%s" % (shader, note)
+
+
+def remove(shader):
+    """Retire le breakup et rebranche la normale d'origine."""
+    cmds = _cmds()
+    nodes = find(shader)
+    if not nodes:
+        return False
+    src = u""
+    if "bump" in nodes and cmds.attributeQuery(ORIG, node=nodes["bump"], exists=True):
+        src = cmds.getAttr(nodes["bump"] + "." + ORIG) or u""
+    cmds.delete(list(nodes.values()))
+    if src and cmds.objExists(src.split(".")[0]):
+        cmds.connectAttr(src, shader + ".normalCamera", force=True)
+    return True
+
+
+def apply_to_selection(values, create_missing=True):
+    from jerem_toolbox.core.maya_utils import ensure_arnold, undo_chunk
+    ensure_arnold()
+    with undo_chunk("breakupEdges"):
+        shaders, bare = shaders_from_selection()
+        lines = []
+        if bare and create_missing:
+            sh = make_shader_for(bare)
+            shaders.append(sh)
+            lines.append(u"%s : créé pour %d objet(s) sans shader" % (sh, len(bare)))
+        for s in shaders:
+            lines.append(add(s, values))
+    return shaders, lines
+
+
+# =========================================================================== fenêtre
+def show():
+    from jerem_toolbox.core import prefs
+    from jerem_toolbox.core.qt import QtCore, QtWidgets
+    from jerem_toolbox.ui import style
+    from jerem_toolbox.ui.widgets import ToolDialog, big_button, button, label
+
+    SLIDERS = [("depth", u"Intensité", 2, u"Force du relief d'usure (bump)."),
+               ("width", u"Largeur de l'usure (cm)", 1, u"Jusqu'où l'usure mord depuis l'arête (rayon de courbure)."),
+               ("fine", u"Taille des éclats (cm)", 1, u"Taille du bruit qui casse l'arête."),
+               ("threshold", u"Seuil", 2, u"Plus haut = moins d'usure."),
+               ("softness", u"Douceur", 2, u"Transition nette (bas) ou fondue (haut)."),
+               ("round", u"Arrondi des arêtes (cm)", 2, u"aiRoundCorners : adoucit l'arête vive au rendu.")]
+
+    class Breakup(ToolDialog):
+        TOOL_ID = "breakup_edges"
+        DEFAULT_SIZE = (430, 600)
+
+        def build(self, layout):
+            self.vals = dict(DEFAULTS)
+            self.vals.update(prefs.get("breakup_values", {}) or {})
+            self.spins = {}
+            self._sel = None
+            self._loading = False
+            card = QtWidgets.QFrame()
+            card.setObjectName("brkCard")
+            card.setStyleSheet("#brkCard{background:%s;border:1px solid %s;border-left:4px solid %s;"
+                               "border-radius:8px;}" % (style.C["card"], style.C["line"], style.C["accent"]))
+            cl = QtWidgets.QVBoxLayout(card)
+            cl.setContentsMargins(12, 8, 12, 8)
+            self.target = label(u"Cible : sélectionne des objets ou des shaders", "h2", wrap=False)
+            self.detail = label(u"", "dim")
+            cl.addWidget(self.target)
+            cl.addWidget(self.detail)
+            layout.addWidget(card)
+
+            pr = QtWidgets.QHBoxLayout()
+            for key, text, _v in PRESETS:
+                pr.addWidget(button(text, lambda *_a, k=key: self._preset(k), kind="flat"))
+            layout.addLayout(pr)
+
+            g = QtWidgets.QGridLayout()
+            g.setHorizontalSpacing(8)
+            g.setColumnStretch(1, 1)
+            for r, (key, text, dec, tip) in enumerate(SLIDERS):
+                lo, hi = LIMITS[key]
+                lb = label(text, wrap=False)
+                lb.setToolTip(tip)
+                sl = QtWidgets.QSlider(QtCore.Qt.Horizontal)
+                sl.setRange(0, 1000)
+                sp = QtWidgets.QDoubleSpinBox()
+                sp.setMinimumHeight(30)
+                sp.setRange(lo, hi)
+                sp.setDecimals(dec)
+                sp.setFixedWidth(80)
+                sp.setSingleStep((hi - lo) / 100.0)
+                sl.valueChanged.connect(lambda n, sp=sp, lo=lo, hi=hi: sp.setValue(lo + (hi - lo) * n / 1000.0))
+                sp.valueChanged.connect(lambda val, sl=sl, lo=lo, hi=hi, key=key: (
+                    sl.blockSignals(True), sl.setValue(int((val - lo) / (hi - lo) * 1000)), sl.blockSignals(False),
+                    self._changed(key, val)))
+                g.addWidget(lb, r, 0)
+                g.addWidget(sl, r, 1)
+                g.addWidget(sp, r, 2)
+                self.spins[key] = (sp, sl)
+            layout.addLayout(g)
+            self.large_on = QtWidgets.QCheckBox(u"Ajouter un bruit large (grandes zones abîmées)")
+            self.large_on.toggled.connect(lambda on: self._changed("large_on", on))
+            self.round_on = QtWidgets.QCheckBox(u"Arêtes arrondies au rendu (aiRoundCorners)")
+            self.round_on.toggled.connect(lambda on: self._changed("round_on", on))
+            layout.addWidget(self.large_on)
+            layout.addWidget(self.round_on)
+            layout.addStretch(1)
+
+            layout.addWidget(big_button(u"AJOUTER LE BREAKUP", self._add,
+                                        tip=u"Sur les shaders de la sélection (objets, faces, shaders ou SG). "
+                                            u"Ta normal map est gardée dessous. Un clic = un Ctrl+Z."))
+            row = QtWidgets.QHBoxLayout()
+            row.addWidget(button(u"Retirer", self._remove, kind="flat",
+                                 tip=u"Supprime le réseau et rebranche la normale d'origine."))
+            row.addWidget(button(u"Sélectionner les noeuds", self._select_nodes, kind="flat",
+                                 tip=u"Pour les ouvrir dans l'Hypershade."))
+            layout.addLayout(row)
+            self.create = self.add_option(u"Créer un aiStandardSurface pour les objets sans shader", True,
+                                          prefs.get("breakup_create", True),
+                                          on_change=lambda on: prefs.set("breakup_create", on))
+            self._show_values(self.vals)
+            self._timer = QtCore.QTimer(self)
+            self._timer.timeout.connect(self._tick)
+            self._timer.start(700)
+            self._tick()
+
+        def _show_values(self, v):
+            self._loading = True
+            try:
+                for key, (sp, _sl) in self.spins.items():
+                    sp.setValue(float(v[key]))
+                self.large_on.setChecked(bool(v["large_on"]))
+                self.round_on.setChecked(bool(v["round_on"]))
+            finally:
+                self._loading = False
+            self.vals = dict(v)
+
+        def _changed(self, key, val):
+            if self._loading:
+                return
+            self.vals[key] = bool(val) if key.endswith("_on") else float(val)
+            prefs.set("breakup_values", self.vals)
+            self._live()
+
+        def _live(self):
+            try:
+                shaders, _bare = shaders_from_selection()
+                live = [s for s in shaders if find(s)]
+                for s in live:
+                    update(s, self.vals)
+                if live:
+                    self.status(u"Réglé en direct sur %d shader(s)." % len(live), "info")
+            except Exception:
+                pass
+
+        def _preset(self, key):
+            self._show_values(with_preset(key))
+            prefs.set("breakup_values", self.vals)
+            self._live()
+
+        def _tick(self):
+            try:
+                sel = tuple(_cmds().ls(sl=True) or ())
+            except Exception:
+                sel = ()
+            if sel == self._sel:
+                return
+            self._sel = sel
+            try:
+                shaders, bare = shaders_from_selection()
+            except Exception:
+                shaders, bare = [], []
+            done = [s for s in shaders if find(s)]
+            if not shaders and not bare:
+                self.target.setText(u"Cible : sélectionne des objets ou des shaders")
+                self.detail.setText(u"")
+                return
+            self.target.setText(u"Cible : %d shader(s)%s" % (len(shaders), u" + %d objet(s) sans shader" % len(bare)
+                                                                if bare else u""))
+            self.detail.setText(u", ".join(s.split("|")[-1] for s in shaders[:4]) + (u"…" if len(shaders) > 4 else u"")
+                                + (u"  ·  %d avec breakup (les curseurs les règlent)" % len(done) if done else u""))
+            if done:
+                self._show_values(read(done[0]))
+
+        def _add(self):
+            try:
+                shaders, lines = apply_to_selection(self.vals, self.create.isChecked() if self.create else True)
+            except Exception as e:
+                self.status(u"Erreur : %s" % e, "error")
+                return
+            if not shaders:
+                self.status(u"Sélectionne des objets, des faces ou des shaders.", "warn")
+                return
+            print(u"[%s]\n  %s" % (TOOL, u"\n  ".join(lines)))
+            self._sel = None
+            self.status(u"Breakup sur %d shader(s). Ctrl+Z pour annuler." % len(shaders), "ok")
+
+        def _remove(self):
+            from jerem_toolbox.core.maya_utils import undo_chunk
+            try:
+                shaders, _bare = shaders_from_selection()
+                with undo_chunk("breakupEdgesRemove"):
+                    n = sum(1 for s in shaders if remove(s))
+            except Exception as e:
+                self.status(u"Erreur : %s" % e, "error")
+                return
+            self._sel = None
+            self.status(u"Breakup retiré de %d shader(s)." % n if n else u"Aucun breakup sur la sélection.",
+                        "ok" if n else "warn")
+
+        def _select_nodes(self):
+            try:
+                shaders, _bare = shaders_from_selection()
+                nodes = [n for s in shaders for n in find(s).values()]
+            except Exception:
+                nodes = []
+            if nodes:
+                _cmds().select(nodes, replace=True)
+            else:
+                self.status(u"Aucun breakup sur la sélection.", "warn")
+
+    return Breakup.launch()

@@ -3,6 +3,13 @@
 Format : [version] - date. Sections : Ajouté / Modifié / Corrigé / Retiré.
 Versionnement : voir docs/CONVENTIONS.md.
 
+## [0.25.0] - 2026-12-07
+
+### Ajouté
+- **Breakup Edges** (Shading) : usure d'arêtes procédurale ajoutée à un shader existant ou créé pour l'occasion,
+  reprise de ton breakup_edges.ma (courbure + bruits + bump + arêtes arrondies). Ta normal map est gardée
+  dessous ; préréglages Léger / Moyen / Abîmé ; curseurs en cm réglés en direct ; Retirer remet la normale.
+
 ## [0.24.0] - 2026-12-07
 
 ### Modifié

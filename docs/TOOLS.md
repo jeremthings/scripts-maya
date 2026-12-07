@@ -1,4 +1,4 @@
-# Jerem Toolbox - les outils (v0.24.0)
+# Jerem Toolbox - les outils (v0.25.0)
 
 > Fichier généré par `dev/gen_docs.py` depuis `jerem_toolbox/registry.py`. Ne pas éditer à la main.
 
@@ -26,6 +26,7 @@ Chaque fiche répond à trois questions : **ce que ça fait**, **quand l'utilise
   - [Color Tags](#color-tags) - Colore objets et groupes (viewport + outliner) pour s'y retrouver.
 - **Shading** - Reconstruire les shaders Arnold, contrôler textures et colorspaces.
   - [Arnold Texture Builder](#texture-builder) - Construit un aiStandardSurface par jeu de textures d'un dossier, avec colorspaces justes et correcteurs exposés.
+  - [Breakup Edges](#breakup-edges) - Usure d'arêtes procédurale (courbure + bruit + bump + arêtes arrondies) ajoutée à un shader, qu'il existe déjà ou non.
   - [Smart Assign](#assign-by-name) - Assigne les shaders tout seul : par nom de mesh (Facade_MAT -> Facade_MESH) ou un shader par tuile UDIM, avec les bons colorspaces.
   - [Assign+](#assign-plus) - LA porte pour mettre un shader : la sélection QUOI QU'IL ARRIVE (répare « Connection not made »), par nom / UDIM (Smart Assign), ou depuis ta Bibliothèque.
   - [Material Unifier](#material-unifier) - Nettoie les matériaux après un import FBX : noms canoniques, fusion des doublons (Wood1, Wood2... -> Wood), puis construction Arnold.
@@ -298,6 +299,25 @@ Construit un aiStandardSurface par jeu de textures d'un dossier, avec colorspace
 > **À savoir** : Les maps couleur sont en sRGB (ou ACEScg), tout le reste en Raw. Peut aussi générer les .tx (maketx de MtoA).
 
 <sub>Module `jerem_toolbox.tools.shading.texture_builder.launch` · origine : KB3D -> Arnold Shader Builder v1.4 (hello2) ; remplace les 'Substance Painter -> Arnold' v1 à FINAL (hello1), mega2mat, connect_textures</sub>
+
+<a id="breakup-edges"></a>
+
+### <img src="../jerem_toolbox/resources/icons/breakup_edges.png" width="22"> Breakup Edges
+
+Usure d'arêtes procédurale (courbure + bruit + bump + arêtes arrondies) ajoutée à un shader, qu'il existe déjà ou non.
+
+- **Niveau** : 🟠 Modifie la scène - Ctrl+Z annule tout le clic
+- **Quand l'utiliser** : Un asset trop propre : arêtes parfaites, sans éclats ni usure, sans repasser par Substance.
+- **Comment** :
+
+  1. Sélectionne des objets, des faces ou des shaders (Hypershade).  
+  2. Choisis Léger / Moyen / Abîmé, ajuste les curseurs.  
+  3. [AJOUTER LE BREAKUP]. Ensuite, sélectionner l'objet suffit : les curseurs règlent en direct.  
+  [Retirer] remet la normale d'origine.  
+
+> **À savoir** : 🧪 Arnold uniquement (aiCurvature, aiNoise, aiRoundCorners). Ta normal map ou ton bump déjà branché est gardé sous le breakup. Objet sans shader (lambert1) : un aiStandardSurface est créé et nommé selon la nomenclature (option dans ⋯). Un clic = un Ctrl+Z. Bruits en espace monde : la taille des éclats est en cm.
+
+<sub>Module `jerem_toolbox.tools.shading.breakup_edges.show` · origine : Décortiqué du breakup_edges.ma de Jérémie (v0.25)</sub>
 
 <a id="assign-by-name"></a>
 

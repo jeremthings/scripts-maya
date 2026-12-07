@@ -236,6 +236,22 @@ TOOLS = [
          origin=u"KB3D -> Arnold Shader Builder v1.4 (hello2) ; remplace les "
                 u"'Substance Painter -> Arnold' v1 à FINAL (hello1), mega2mat, connect_textures",
          keywords="shader arnold aistandardsurface textures substance megascans colorspace udim"),
+    Tool("breakup_edges", "Breakup Edges", "shading",
+         T + "shading.breakup_edges", "show", "breakup_edges",
+         short=u"Usure d'arêtes procédurale (courbure + bruit + bump + arêtes arrondies) ajoutée à un shader, "
+               u"qu'il existe déjà ou non.",
+         when=u"Un asset trop propre : arêtes parfaites, sans éclats ni usure, sans repasser par Substance.",
+         how=u"1. Sélectionne des objets, des faces ou des shaders (Hypershade).\n"
+             u"2. Choisis Léger / Moyen / Abîmé, ajuste les curseurs.\n"
+             u"3. [AJOUTER LE BREAKUP]. Ensuite, sélectionner l'objet suffit : les curseurs règlent en direct.\n"
+             u"[Retirer] remet la normale d'origine.",
+         level="edit",
+         notes=u"🧪 Arnold uniquement (aiCurvature, aiNoise, aiRoundCorners). Ta normal map ou ton bump déjà "
+               u"branché est gardé sous le breakup. Objet sans shader (lambert1) : un aiStandardSurface est "
+               u"créé et nommé selon la nomenclature (option dans ⋯). Un clic = un Ctrl+Z. Bruits en espace "
+               u"monde : la taille des éclats est en cm.",
+         origin=u"Décortiqué du breakup_edges.ma de Jérémie (v0.25)",
+         keywords="breakup edges usure arete eclat curvature courbure bump noise bruit round corners abime wear"),
     Tool("assign_by_name", "Smart Assign", "shading",
          T + "shading.assign_by_name", "show", "assign_by_name",
          short=u"Assigne les shaders tout seul : par nom de mesh (Facade_MAT -> Facade_MESH) "
@@ -935,6 +951,7 @@ QUESTIONS = {
     "asset_layout": u"Comment passer mes assets en revue un par un ?",
     "color_tags": u"Comment repérer mes groupes d'un coup d'oeil ?",
     "texture_builder": u"Comment créer mes shaders Arnold depuis mes textures ?",
+    "breakup_edges": u"Comment user les arêtes de ce shader ?",
     "assign_by_name": u"Quel shader va sur quel mesh, automatiquement ?",
     "assign_plus": u"Comment mettre un shader sur ces objets, quoi qu'il arrive ?",
     "material_unifier": u"Comment nettoyer et fusionner les matériaux d'un import ?",

@@ -61,6 +61,9 @@ GLYPHS = {
     "maya_clipboard": '<rect x="8" y="8" width="12" height="13" rx="2"/><path d="M16 8V5a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h2"/>',
     "assign_by_name": '<circle cx="6.5" cy="7" r="4"/><path d="M4 6.2c1.5 1 3.5 1 5 0"/>'
                       '<path d="M10.5 9.5l4 4M14.5 9.5v4h-4"/><path d="M15 15l4-2.2 3 1.8v4.2l-4 2.2-3-1.8z"/>',
+    "breakup_edges": '<path d="M4 20V8l4-4h12"/><path d="M8 4l1.5 2.5L8 8l2 1.5" opacity=".8"/>'
+                     '<path d="M4 8l2.5 1L5 11l2 1.5-2 2" opacity=".8"/><circle cx="14" cy="14" r="1"/>'
+                     '<circle cx="17.5" cy="10.5" r=".7"/>',
     "wetness": '<path d="M8 3c2.5 3.5 4 5.7 4 7.5a4 4 0 0 1-8 0C4 8.7 5.5 6.5 8 3z"/>'
                '<path d="M17 9c1.8 2.5 3 4.2 3 5.5a3 3 0 0 1-6 0c0-1.3 1.2-3 3-5.5z"/><path d="M3 20.5h18" opacity=".6"/>',
     # ------------------------------------------------------------ actions rapides

@@ -11,10 +11,10 @@ Format : une entrée par session, la plus récente en haut.
 ## EN ATTENTE (à relire en premier après une coupure)
 
 > Mémoire de travail qui survit aux coupures de session. Mise à jour à chaque itération.
-> Dernière mise à jour : v0.24.0 (Render Layers simplifié, lu tel que Maya rend, APPLIQUER corrigé et vérifié ; v0.23.0 : passage Qt terminé : Organizer, Thumb Cam, Texture Builder, Material Unifier ; Crash Test dans Labo ; v0.22.0 : Render Passes lit et modifie TES render layers, clay, shadow catcher, sets ; v0.21.2 : licence MIT ; v0.21.1 : tailles Quick Sets / Model Check ; v0.21.0 : tes propres passes : nom + départ, générateurs ; outil Exemples ; v0.20.0 : Render Passes : atmosphère, AOV, StandIn, attrape-ombres, scène exemple ; v0.19.0 : coins harpés, Render Passes 🧪 ; v0.18.2 : ré-audit complet, test singe, Brick Wall sans crash ; v0.18.1 : Save +1 toutes conventions ; v0.18.0 : audit UI automatique, étagère 7 boutons, Brick Wall + Houdini), 2026-12-07.
+> Dernière mise à jour : v0.25.0 (Breakup Edges ; v0.24.0 : Render Layers simplifié, lu tel que Maya rend, APPLIQUER corrigé et vérifié ; v0.23.0 : passage Qt terminé : Organizer, Thumb Cam, Texture Builder, Material Unifier ; Crash Test dans Labo ; v0.22.0 : Render Passes lit et modifie TES render layers, clay, shadow catcher, sets ; v0.21.2 : licence MIT ; v0.21.1 : tailles Quick Sets / Model Check ; v0.21.0 : tes propres passes : nom + départ, générateurs ; outil Exemples ; v0.20.0 : Render Passes : atmosphère, AOV, StandIn, attrape-ombres, scène exemple ; v0.19.0 : coins harpés, Render Passes 🧪 ; v0.18.2 : ré-audit complet, test singe, Brick Wall sans crash ; v0.18.1 : Save +1 toutes conventions ; v0.18.0 : audit UI automatique, étagère 7 boutons, Brick Wall + Houdini), 2026-12-07.
 
 ### État
-- Version **0.24.0** sur `main` (Jérémie crée les tags / releases ; la session ne peut pas pousser de tags).
+- Version **0.25.0** sur `main` (Jérémie crée les tags / releases ; la session ne peut pas pousser de tags).
 - **43 outils (v0.21 : Exemples ; v0.19 : Render Passes 🧪 ; v0.18 : Brick Wall) + 21 actions rapides + 9 bascules de vue**, barre SETS (Quick Sets), 9 catégories : Scène & Clean, Set Dress,
   Shading, Modeling & UV, Lighting, Pipeline, Labo 🧪 (+ Favoris, Récents).
   v0.15 : la barre latérale affiche Accueil + 6 catégories (Labo rangé en bas de Pipeline) ; une seule
@@ -48,6 +48,8 @@ Format : une entrée par session, la plus récente en haut.
 ### En attente de Jérémie
 - **Brick Wall (v0.18-0.19)** : premier mur dans Maya (TESTS §23-24). Harpage fait ; prochaine étape à
   choisir : linteaux et arcs, ou rangs de chant ?
+- **Breakup Edges v0.25 (🧪)** : sur un asset avec normal map (TESTS §30) ; le rendu ressemble-t-il à son
+  fichier d'origine en « Moyen » ?
 - **Render Layers v0.24 (🧪, remplace la v0.22 ci-dessous)** : ouvrir sur SA scène, comparer avec
   Render Setup (TESTS §29) ; si une case est fausse : ⋯ > Copier ce que l'outil lit.
 - **Render Passes v0.22 (ancienne, dans ⋯)** : ouvrir l'outil sur SA scène (Render_FG / MG / BG...) : les cases
@@ -100,6 +102,19 @@ Format : une entrée par session, la plus récente en haut.
 - P2 : tests automatiques dans mayapy sur la scène Crash Test.
 
 ---
+
+## 2026-12-07 : v0.25.0, Breakup Edges
+
+- **Demande :** décortiquer breakup_edges.ma et en faire un outil qui s'ajoute à un shader fait ou pas fait.
+- **Décortiqué :** aiCurvature (r 5) + aiNoise (scale 0.15, distortion 1.46, monde) [+ aiNoise 0.05, couche
+  désactivée] -> aiLayerRgba (opération 23 sur les couches 2-3, reprise telle quelle) -> aiRange 0.2-0.8 -> 0.5-0
+  smoothstep -> bump2d (0.4) ; aiRoundCorners (r 1, self_only) en normalCamera du bump ; bump -> shader.
+- **Décisions :** valeurs du fichier = préréglage « Moyen » ; curseurs traduits (taille des éclats = 1 / scale,
+  seuil / douceur = centre / écart du range) ; normale existante passée dans aiRoundCorners.normal (repli :
+  directement dans le bump) ; noeuds marqués jtbBreakup, source d'origine gardée sur le bump. Le .ma n'est pas
+  copié dans le dépôt (chemin OCIO studio dedans).
+- **Testé hors Maya :** 12 tests (valeurs du fichier, aller-retour des 3 préréglages), check.py OK, capture.
+- **Non testé :** dans Maya / Arnold (TESTS §30, 🧪), notamment l'attribut `normal` d'aiRoundCorners.
 
 ## 2026-12-07 : v0.24.0, Render Layers simplifié
 

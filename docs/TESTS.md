@@ -454,3 +454,13 @@ Sur une COPIE d'une vraie scène, avec tes layers (n'importe quels noms).
 | 29.7 | Clic droit sur un layer > Retirer les collections JTB_ | Retour à ton layer d'origine | |
 | 29.8 | + Layer « test », départ Tout en clay | Layer créé, colonne en ◆ Clay | |
 | 29.9 | Sélectionne un objet dans Maya > Ma sélection | Le tableau se déplie jusqu'à lui | |
+
+## 30. Breakup Edges (10 min) - v0.25
+
+| # | Fais | Tu dois voir | Piège à vérifier |
+|---|---|---|---|
+| 30.1 | Sélectionne un asset avec un shader + normal map, Moyen, AJOUTER | Réseau _brk_ dans l'Hypershade, normal map sous aiRoundCorners | Rendu proche de ton breakup_edges.ma |
+| 30.2 | Garde l'objet sélectionné, bouge Intensité / Largeur | Le rendu IPR suit | |
+| 30.3 | Un objet en lambert1, AJOUTER | aiStandardSurface créé à son nom, avec le breakup | |
+| 30.4 | Retirer | Réseau supprimé, normal map rebranchée sur le shader | |
+| 30.5 | Ctrl+Z après AJOUTER | Tout annulé d'un coup | |

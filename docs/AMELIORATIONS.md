@@ -29,6 +29,32 @@ Il complète les autres fichiers sans les répéter :
 
 ---
 
+## Itération 0.25.0 - 2026-12-07 : Breakup Edges
+
+Demande de Jérémie (fichier breakup_edges.ma) : « tu arriverais à le décortiquer pour me le mettre en tool, à
+rajouter automatiquement dans un shader déjà fait ou pas fait ? »
+
+### Améliorations faites
+| Domaine | Amélioration | Statut |
+|---|---|---|
+| OUT | Réseau du fichier reconstruit à l'identique (aiCurvature, 2 aiNoise monde, aiLayerRgba, aiRange inversé, bump2d, aiRoundCorners) | ✅ 🧪 |
+| OUT | Sur un shader existant (objets, faces, shaders, SG) ; objet sans shader : aiStandardSurface créé (nomenclature) | ✅ 🧪 |
+| OUT | Normal map / bump déjà branché gardé sous le breakup ; Retirer la rebranche | ✅ 🧪 |
+| UI | 6 curseurs en mots d'artiste (cm), préréglages Léger / Moyen (ton fichier) / Abîmé, réglage en direct | ✅ 🧪 |
+| CODE | Moteur pur spec / values_from_attrs (aller-retour testé) ; 12 tests | ✅ |
+| DOC | Fiche, TESTS §30 | ✅ |
+
+### Problèmes potentiels repérés
+| Domaine | Risque | Problème possible | Prévention / parade |
+|---|---|---|---|
+| OUT | 🟠 | Bruits en espace monde : l'usure « glisse » si l'objet bouge (animation) | Comme le fichier d'origine ; option espace objet possible ensuite |
+| OUT | 🟠 | Le fichier contenait le chemin OCIO du studio | Fichier non copié dans le dépôt (public) : seules les valeurs des noeuds sont reprises |
+| OUT | 🟢 | Curseurs réglés en direct = une entrée d'annulation par pas | Comme Wetness ; Retirer remet tout d'un coup |
+
+### Idées de micro-gains
+- Même breakup partagé par plusieurs shaders (un seul réseau à régler).
+- Masque d'usure aussi branché dans la rugosité ou la couleur (arêtes plus claires).
+
 ## Itération 0.24.0 - 2026-12-07 : Render Layers, simplifié et lu tel que Maya rend
 
 Retour de Jérémie : « les render layers c'est un peu brouillon, tout ne marche pas très bien » (cochés : layers mal

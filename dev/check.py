@@ -1248,6 +1248,24 @@ try:
     _bmin, _bmax, _R = _bw.yawed_box(_rot)
     _P = _bw.panel_from_box(_bmin, _bmax, _bw.mat4_mul(_R, _I4))
     check(abs(_P["width"] - 400) < 0.01 and abs(_P["thickness"] - 30) < 0.01, "briques : mur tourné puis freezé")
+    # v0.25 : Breakup Edges (réseau repris du fichier de Jérémie)
+    from jerem_toolbox.tools.shading import breakup_edges as _be
+    _sp = _be.spec({})
+    check(abs(_sp["range"]["input_min"] - 0.2) < 1e-6 and abs(_sp["range"]["input_max"] - 0.8) < 1e-6,
+          "breakup : défauts = ton fichier (range 0.2 -> 0.8)")
+    check(_sp["range"]["output_min"] == 0.5 and _sp["range"]["output_max"] == 0.0, "breakup : range inversé")
+    check(abs(_sp["noise"]["scale"][0] - 0.15) < 0.001 and _sp["curv"]["radius"] == 5.0
+          and _sp["bump"]["bumpDepth"] == 0.4 and _sp["round"]["radius"] == 1.0, "breakup : valeurs du fichier")
+    check(_sp["layer"]["enable3"] is False and _sp["layer"]["operation2"] == 23, "breakup : couches du fichier")
+    for _k, _l, _v in _be.PRESETS:
+        _vv = _be.with_preset(_k)
+        _back = _be.values_from_attrs(_be.spec(_vv))
+        check(all(abs(float(_back[x]) - float(_vv[x])) < 0.01 for x in ("depth", "width", "fine", "threshold",
+                                                                          "softness", "round")),
+              "breakup : relecture des réglages (%s)" % _k)
+    check(_be.spec({"round_on": False})["round"]["radius"] == 0.0, "breakup : arêtes arrondies coupées")
+    check(_be.node_names("ns:Rock_SH")["bump"] == "Rock_SH_brk_bump", "breakup : noms sans namespace")
+    check(set(r for l in _be.LINKS for r in (l[0], l[2])) == set(_be.ROLES), "breakup : tous les noeuds branchés")
     # v0.24 : Render Layers (lecture « ce que Maya rend » + écriture JTB_ ordonnée)
     from jerem_toolbox.tools.lighting import render_layers as _rl
     _ss = _rl.shape_state
