@@ -2080,33 +2080,12 @@ def _hex(rgb):
     return "#%02x%02x%02x" % tuple(int(max(0.0, min(1.0, c)) * 255) for c in rgb)
 
 
-class _Tee(object):
-    """Copie les print du moteur dans le journal de la fenetre (la console garde tout)."""
-    def __init__(self, out, sink):
-        self.out, self.sink = out, sink
-
-    def write(self, text):
-        try:
-            self.out.write(text)
-        except Exception:
-            pass
-        self.sink(text)
-
-    def flush(self):
-        try:
-            self.out.flush()
-        except Exception:
-            pass
-
-
 def launch():
     """Point d'entree Toolbox : fenetre Qt au gabarit (v0.23)."""
-    import sys as _sys
     from jerem_toolbox.core import prefs
     from jerem_toolbox.core.qt import QtCore, QtGui, QtWidgets
-    from jerem_toolbox.ui import style
-    from jerem_toolbox.ui.widgets import (ToolDialog, big_button, button, label, recent_button,
-                                          remember_recent)
+    from jerem_toolbox.ui.widgets import (ToolDialog, big_button, button, dot_icon, label, log_panel,
+                                          recent_button, remember_recent, run_logged)
 
     sync_nomenclature()
 
@@ -2196,14 +2175,7 @@ def launch():
                                     tip=u"Quel matériau de la scène chaque jeu de textures va capter."))
             layout.addWidget(big_button(u"CONSTRUIRE LES SHADERS", self._build,
                                         tip=u"Cochés seulement, ou tous si rien n'est coché. Un clic = un Ctrl+Z."))
-            self.log = QtWidgets.QPlainTextEdit()
-            self.log.setReadOnly(True)
-            self.log.setLineWrapMode(QtWidgets.QPlainTextEdit.NoWrap)
-            f = QtGui.QFont("Consolas")
-            f.setStyleHint(QtGui.QFont.Monospace)
-            self.log.setFont(f)
-            self.log.setPlaceholderText(u"Le compte rendu du test et de la construction s'affiche ici.")
-            self.log.setMinimumHeight(70)
+            self.log = log_panel(u"Le compte rendu du test et de la construction s'affiche ici.")
             layout.addWidget(self.log, 1)
             self.add_more(u"Ancienne fenêtre (cmds)", launch_cmds, separator=True)
             self._paint_info()
@@ -2267,7 +2239,7 @@ def launch():
                 if flag:
                     col = QtGui.QColor(_hex(flag_color(flag)))
                     it.setForeground(2, QtGui.QBrush(col.lighter(170)))
-                    it.setIcon(0, self._dot(col))
+                    it.setIcon(0, dot_icon(col))
                     it.setToolTip(0, FLAG_TEXT.get(flag, u""))
                 self.list.addTopLevelItem(it)
             self.list.blockSignals(False)
@@ -2278,17 +2250,6 @@ def launch():
                 self.status(u"%d jeu(x) de textures trouvé(s)." % len(self.sets), "ok")
             else:
                 self.status(u"Aucun jeu de textures exploitable dans ce dossier.", "warn")
-
-        def _dot(self, col):
-            pm = QtGui.QPixmap(12, 12)
-            pm.fill(QtCore.Qt.transparent)
-            p = QtGui.QPainter(pm)
-            p.setRenderHint(QtGui.QPainter.Antialiasing)
-            p.setBrush(col)
-            p.setPen(QtCore.Qt.NoPen)
-            p.drawEllipse(1, 1, 10, 10)
-            p.end()
-            return QtGui.QIcon(pm)
 
         def _items(self):
             return [self.list.topLevelItem(i) for i in range(self.list.topLevelItemCount())]
@@ -2317,22 +2278,12 @@ def launch():
             c = sum(1 for it in self._items() if it.checkState(0) == QtCore.Qt.Checked)
             self.count.setText(u"Matériaux détectés : %d%s" % (n, u" · %d coché(s)" % c if c else u" · tous"))
 
-        def _capture(self, fn, *a):
-            self.log.clear()
-            old = _sys.stdout
-            _sys.stdout = _Tee(old, lambda t: (self.log.moveCursor(QtGui.QTextCursor.End),
-                                               self.log.insertPlainText(t)))
-            try:
-                return fn(*a)
-            finally:
-                _sys.stdout = old
-
         def _preview(self):
             if not self.sets:
                 self.status(u"Choisis d'abord un dossier de textures.", "warn")
                 return
             try:
-                self._capture(preview_matching, self._targets(), self.sets)
+                run_logged(self.log, preview_matching, self._targets(), self.sets)
                 self.status(u"Test terminé : rien n'a été modifié.", "ok")
             except Exception as e:
                 self.status(u"Erreur : %s" % e, "error")
@@ -2354,7 +2305,7 @@ def launch():
                 return
             targets = self._targets()
             try:
-                self._capture(run, targets, self.sets, cs_color, cs_raw, self.reassign.isChecked(),
+                run_logged(self.log, run, targets, self.sets, cs_color, cs_raw, self.reassign.isChecked(),
                               self.cleanup.isChecked(), self.tx.isChecked() and bool(self.maketx),
                               self.mode.currentData())
                 self.status(u"%d shader(s) traité(s). Ctrl+Z pour annuler." % len(targets), "ok")

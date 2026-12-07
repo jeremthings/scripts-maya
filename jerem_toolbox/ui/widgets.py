@@ -188,6 +188,68 @@ class FlowLayout(QtWidgets.QLayout):
         return y + line - rect.y()
 
 
+def log_panel(placeholder=u"", min_height=70):
+    """Journal monospace en lecture seule (compte rendu des moteurs qui font des print)."""
+    log = QtWidgets.QPlainTextEdit()
+    log.setReadOnly(True)
+    log.setLineWrapMode(QtWidgets.QPlainTextEdit.NoWrap)
+    f = QtGui.QFont("Consolas")
+    f.setStyleHint(QtGui.QFont.Monospace)
+    log.setFont(f)
+    log.setPlaceholderText(placeholder)
+    log.setMinimumHeight(min_height)
+    return log
+
+
+class _Tee(object):
+    def __init__(self, out, sink):
+        self.out, self.sink = out, sink
+
+    def write(self, text):
+        try:
+            self.out.write(text)
+        except Exception:
+            pass
+        self.sink(text)
+
+    def flush(self):
+        try:
+            self.out.flush()
+        except Exception:
+            pass
+
+
+def run_logged(log, fn, *args, **kwargs):
+    """Lance fn en copiant ses print dans log (la console Maya garde tout). Vide le journal avant."""
+    import sys
+    log.clear()
+
+    def sink(text):
+        log.moveCursor(QtGui.QTextCursor.End)
+        log.insertPlainText(text)
+    old = sys.stdout
+    sys.stdout = _Tee(old, sink)
+    try:
+        return fn(*args, **kwargs)
+    finally:
+        sys.stdout = old
+        log.moveCursor(QtGui.QTextCursor.Start)
+        log.ensureCursorVisible()
+
+
+def dot_icon(color, size=12):
+    """Pastille ronde (icone de ligne de tableau)."""
+    pm = QtGui.QPixmap(size, size)
+    pm.fill(QtCore.Qt.transparent)
+    p = QtGui.QPainter(pm)
+    p.setRenderHint(QtGui.QPainter.Antialiasing)
+    p.setBrush(QtGui.QColor(color))
+    p.setPen(QtCore.Qt.NoPen)
+    p.drawEllipse(1, 1, size - 2, size - 2)
+    p.end()
+    return QtGui.QIcon(pm)
+
+
 def rgba(hex_color, alpha):
     """'#61AFEF', 0.2 -> 'rgba(97,175,239,0.2)' (Qt lit #RRGGBBAA comme #AARRGGBB : à éviter)."""
     h = hex_color.lstrip("#")

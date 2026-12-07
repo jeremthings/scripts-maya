@@ -3234,7 +3234,8 @@ def sync_nomenclature():
 sync_nomenclature()
 
 
-def main():
+def main_cmds():
+    """Ancienne fenetre cmds (repli). La fenetre Toolbox est main()."""
     sync_nomenclature()
     title("MATERIAL UNIFIER  1.4")
     STATE["target"] = TARGET
@@ -3244,3 +3245,439 @@ def main():
               "preuve de texture, la construction sera vide.")
         root = ""
     launch(root, 0, True)
+
+
+
+# =========================================================================
+# FENETRE QT (Toolbox v0.23) : meme moteur (build_sanitize_plan / run_sanitize
+# / build_plan / run_build). L'ancienne fenetre reste : main_cmds().
+# =========================================================================
+def analyse(root, target, rescan=False):
+    """(nettoyage, construction, portee effective). Ne modifie pas la scene."""
+    root = root if root and os.path.isdir(root) else ""
+    if rescan or STATE.get("index") is None or STATE.get("root") != root:
+        reset_caches()
+        STATE["index"] = scan_textures(root) if root else {}
+        STATE["root"] = root
+    reset_caches()
+    STATE["target"] = target
+    index = STATE["index"] or {}
+    eff = effective_target()
+    return build_sanitize_plan(index, eff), build_plan(index, eff), eff
+
+
+def _hex(rgb):
+    return "#%02x%02x%02x" % tuple(int(max(0.0, min(1.0, c)) * 255) for c in rgb)
+
+
+def main():
+    """Point d'entree Toolbox : fenetre Qt au gabarit (v0.23)."""
+    from jerem_toolbox.core import prefs
+    from jerem_toolbox.core.qt import QtCore, QtGui, QtWidgets
+    from jerem_toolbox.ui.widgets import (ToolDialog, big_button, button, dot_icon, label, log_panel,
+                                          recent_button, remember_recent, run_logged)
+
+    sync_nomenclature()
+    UID = QtCore.Qt.UserRole
+
+    class Unifier(ToolDialog):
+        TOOL_ID = "material_unifier"
+        DEFAULT_SIZE = (900, 760)
+
+        def build(self, layout):
+            self.san, self.plan, self.eff = [], [], "ALL"
+            # ---- portee + dossier de textures
+            top = QtWidgets.QHBoxLayout()
+            self.scope = QtWidgets.QComboBox()
+            self.scope.setMinimumHeight(30)
+            self.scope.addItem(u"Sélection", "SELECTION")
+            self.scope.addItem(u"Scène entière", "ALL")
+            self.scope.setCurrentIndex(1 if prefs.get("unifier_scope", "SELECTION") == "ALL" else 0)
+            self.scope.setToolTip(u"Sélection vide = scène entière.")
+            self.scope.currentIndexChanged.connect(lambda *_: (
+                prefs.set("unifier_scope", self.scope.currentData()), self._analyse()))
+            top.addWidget(label(u"Portée", "dim", wrap=False))
+            top.addWidget(self.scope)
+            top.addSpacing(10)
+            self.root = QtWidgets.QLineEdit(remembered_root())
+            self.root.setPlaceholderText(u"Dossier parent des textures (optionnel pour le nettoyage)")
+            self.root.returnPressed.connect(lambda: self._analyse(True))
+            top.addWidget(self.root, 1)
+            top.addWidget(recent_button(self.root, "material_unifier", lambda: self._analyse(True)))
+            top.addWidget(button(u"Parcourir…", self._browse, kind="flat"))
+            top.addWidget(button(u"↻ Analyser", lambda: self._analyse(True), kind="flat",
+                                 tip=u"Relit la scène et le dossier de textures. Ne modifie rien."))
+            layout.addLayout(top)
+
+            self.tabs = QtWidgets.QTabWidget()
+            self.tabs.addTab(self._tab_clean(), u"1  Nettoyage")
+            self.tabs.addTab(self._tab_build(), u"2  Construction")
+            layout.addWidget(self.tabs, 4)
+            self.log = log_panel(u"Le compte rendu (analyse, nettoyage, construction) s'affiche ici.")
+            self.log.setMaximumHeight(170)
+            layout.addWidget(self.log, 1)
+            self.add_more(u"Ancienne fenêtre (cmds)", main_cmds, separator=True)
+            QtCore.QTimer.singleShot(0, self._analyse)
+
+        # ------------------------------------------------------------ communs
+        def _tree(self, headers, widths):
+            t = QtWidgets.QTreeWidget()
+            t.setHeaderLabels(headers)
+            t.setRootIsDecorated(False)
+            t.setAlternatingRowColors(True)
+            t.setUniformRowHeights(True)
+            t.setSelectionMode(QtWidgets.QAbstractItemView.ExtendedSelection)
+            for i, w in enumerate(widths):
+                t.setColumnWidth(i, w)
+            t.header().setStretchLastSection(True)
+            return t
+
+        def _bar(self, tree, only_text, modes, refilter):
+            h = QtWidgets.QHBoxLayout()
+            flt = QtWidgets.QLineEdit()
+            flt.setPlaceholderText(u"Filtrer (nom, mesh, map…)")
+            flt.textChanged.connect(refilter)
+            only = QtWidgets.QCheckBox(only_text)
+            only.setChecked(True)
+            only.toggled.connect(refilter)
+            h.addWidget(flt, 1)
+            h.addWidget(only)
+            for text, mode in modes:
+                h.addWidget(button(text, lambda *_a, m=mode, t=tree: self._set_checks(t, m), kind="flat"))
+            return h, flt, only
+
+        def _items(self, tree):
+            return [tree.topLevelItem(i) for i in range(tree.topLevelItemCount())]
+
+        def _set_checks(self, tree, mode):
+            tree.blockSignals(True)
+            for it in self._items(tree):
+                if it.isHidden() or not (it.flags() & QtCore.Qt.ItemIsUserCheckable):
+                    continue
+                d = it.data(0, UID)
+                if mode == "all":
+                    on = True
+                elif mode == "none":
+                    on = False
+                elif mode == "dirty":
+                    on = bool(d.get("dirty"))
+                elif mode == "masks":
+                    on = bool(d.get("has_mask"))
+                else:
+                    on = it.checkState(0) != QtCore.Qt.Checked
+                it.setCheckState(0, QtCore.Qt.Checked if on else QtCore.Qt.Unchecked)
+            tree.blockSignals(False)
+            self._counts()
+
+        def _browse(self):
+            d = QtWidgets.QFileDialog.getExistingDirectory(self, u"Dossier parent des textures", self.root.text())
+            if d:
+                self.root.setText(d)
+                self._analyse(True)
+
+        def _select(self, tree, sgs_of):
+            members = []
+            for it in self._items(tree):
+                if it.isHidden() or it.checkState(0) != QtCore.Qt.Checked:
+                    continue
+                for sg in sgs_of(it.data(0, UID)):
+                    members += sg_members(sg)
+            members = [m for m in members if cmds.objExists(m)]
+            if members:
+                cmds.select(members, replace=True)
+                self.status(u"%d objet(s) sélectionné(s)." % len(members), "ok")
+            else:
+                self.status(u"Rien à sélectionner : coche des lignes.", "warn")
+
+        # ---------------------------------------------------------- nettoyage
+        def _tab_clean(self):
+            w = QtWidgets.QWidget()
+            v = QtWidgets.QVBoxLayout(w)
+            v.setContentsMargins(8, 10, 8, 8)
+            v.setSpacing(6)
+            self.clean_stats = label(u"", "h2", wrap=False)
+            v.addWidget(self.clean_stats)
+            v.addWidget(label(u"Le nom final se modifie (double-clic). Clic droit : autres candidats. "
+                              u"Même nom = fusion.", "faint"))
+            self.clean = self._tree([u"Nom final", u"Mat / SG", u"Matériaux d'origine", u"Meshes", u"Règles"],
+                                    (210, 70, 220, 190))
+            self.clean.itemChanged.connect(self._clean_edited)
+            self.clean.setContextMenuPolicy(QtCore.Qt.CustomContextMenu)
+            self.clean.customContextMenuRequested.connect(self._clean_menu)
+            bar, self.clean_flt, self.clean_only = self._bar(
+                self.clean, u"À nettoyer seuls",
+                ((u"Tout", "all"), (u"À nettoyer", "dirty"), (u"Rien", "none"), (u"Inverser", "invert")),
+                self._filter_clean)
+            v.addLayout(bar)
+            v.addWidget(self.clean, 1)
+            opts = QtWidgets.QHBoxLayout()
+            self.o_merge = self._opt(u"Fusionner les SG", "merge", UNIFY_MERGE_SG,
+                                     u"Un seul shadingEngine par nom final (faces réassignées).")
+            self.o_purge = self._opt(u"Purger les réseaux orphelins", "purge", PURGE_ORPHAN_NETWORK,
+                                     u"Supprime les textures / utilitaires qui ne servent plus à rien.")
+            self.o_rensg = self._opt(u"Renommer les SG", "rensg", RENAME_SG, u"SG = nom du matériau + suffixe.")
+            for cb in (self.o_merge, self.o_purge, self.o_rensg):
+                opts.addWidget(cb)
+            opts.addStretch(1)
+            opts.addWidget(button(u"Sélectionner les objets", lambda: self._select(self.clean, lambda g: g["sgs"]),
+                                  kind="flat"))
+            opts.addWidget(button(u"Rapport", self._clean_report, kind="flat"))
+            v.addLayout(opts)
+            v.addWidget(big_button(u"NETTOYER ET FUSIONNER", self._clean_apply,
+                                   tip=u"Un matériau + un SG par nom final, faces réassignées. "
+                                       u"Un seul Ctrl+Z pour tout le nettoyage."))
+            return w
+
+        def _opt(self, text, key, default, tip):
+            cb = QtWidgets.QCheckBox(text)
+            cb.setChecked(bool(prefs.get("unifier_" + key, default)))
+            cb.setToolTip(tip)
+            cb.toggled.connect(lambda on: prefs.set("unifier_" + key, bool(on)))
+            return cb
+
+        def _fill_clean(self):
+            t = self.clean
+            t.blockSignals(True)
+            t.clear()
+            for g in self.san:
+                n_sg = len(g["sgs"])
+                it = QtWidgets.QTreeWidgetItem([
+                    g["target"], u"%d / %d" % (len(g["mats"]), n_sg), short_list([short_name(m) for m in g["mats"]]),
+                    short_list(g["meshes"]), san_state(g)])
+                it.setFlags(it.flags() | QtCore.Qt.ItemIsUserCheckable | QtCore.Qt.ItemIsEditable)
+                it.setCheckState(0, QtCore.Qt.Checked if g["go"] else QtCore.Qt.Unchecked)
+                it.setData(0, UID, g)
+                it.setIcon(0, dot_icon(_hex(san_color(g))))
+                tip = san_tip(g)
+                for c in range(5):
+                    it.setToolTip(c, tip)
+                if not g["dirty"]:
+                    for c in range(5):
+                        it.setForeground(c, QtGui.QBrush(QtGui.QColor("#8a8a8a")))
+                t.addTopLevelItem(it)
+            t.blockSignals(False)
+            dirty = [g for g in self.san if g["dirty"]]
+            self.clean_stats.setText(u"%d nom(s) · %d à nettoyer · %d matériau(x) en double · %d SG en double" % (
+                len(self.san), len(dirty), sum(len(g["mats"]) - 1 for g in dirty),
+                sum(max(len(g["sgs"]) - 1, 0) for g in dirty)))
+            self._filter_clean()
+
+        def _clean_edited(self, it, col):
+            if col != 0:
+                return
+            g = it.data(0, UID)
+            txt = legalize(it.text(0)) or g["name"]
+            if txt != g.get("target"):
+                g["target"] = txt
+                self.clean.blockSignals(True)
+                it.setText(0, txt)
+                it.setCheckState(0, QtCore.Qt.Checked)
+                self.clean.blockSignals(False)
+            self._counts()
+
+        def _clean_menu(self, pos):
+            it = self.clean.itemAt(pos)
+            if it is None:
+                return
+            g = it.data(0, UID)
+            m = QtWidgets.QMenu(self)
+            for alt in (g["alts"] or [g["name"]])[:20]:
+                a = m.addAction(alt)
+                a.setCheckable(True)
+                a.setChecked(alt == it.text(0))
+                a.triggered.connect(lambda *_a, alt=alt, it=it: it.setText(0, alt))
+            m.addSeparator()
+            m.addAction(u"Revenir au nom proposé", lambda: it.setText(0, g["name"]))
+            m.exec_(self.clean.viewport().mapToGlobal(pos))
+
+        def _filter_clean(self, *_):
+            txt = self.clean_flt.text().strip().lower()
+            only = self.clean_only.isChecked()
+            for it in self._items(self.clean):
+                g = it.data(0, UID)
+                vis = not (only and not g["dirty"])
+                if vis and txt:
+                    hay = u" ".join([g["name"], it.text(0)] + [short_name(m) for m in g["mats"]]
+                                    + g["meshes"] + g["tags"]).lower()
+                    vis = all(bit in hay for bit in txt.split())
+                it.setHidden(not vis)
+            self._counts()
+
+        def _read_clean(self):
+            for it in self._items(self.clean):
+                g = it.data(0, UID)
+                g["go"] = it.checkState(0) == QtCore.Qt.Checked
+                g["target"] = legalize(it.text(0)) or g["name"]
+
+        def _clean_report(self):
+            self._read_clean()
+            run_logged(self.log, print_sanitize_report, self.san)
+
+        def _clean_apply(self):
+            global UNIFY_MERGE_SG, PURGE_ORPHAN_NETWORK, RENAME_SG
+            self._read_clean()
+            todo = [g for g in self.san if g["go"]]
+            if not todo:
+                self.status(u"Aucune ligne cochée.", "warn")
+                return
+            UNIFY_MERGE_SG = self.o_merge.isChecked()
+            PURGE_ORPHAN_NETWORK = self.o_purge.isChecked()
+            RENAME_SG = self.o_rensg.isChecked()
+            try:
+                run_logged(self.log, run_sanitize, self.san, self.eff or "ALL")
+            except Exception as e:
+                self.status(u"Erreur : %s (détail dans le journal)" % e, "error")
+                return
+            self._analyse(keep_log=True)
+            self.tabs.setCurrentIndex(1)
+            self.status(u"%d nom(s) nettoyé(s). Ctrl+Z annule tout le nettoyage." % len(todo), "ok")
+
+        # -------------------------------------------------------- construction
+        def _tab_build(self):
+            w = QtWidgets.QWidget()
+            v = QtWidgets.QVBoxLayout(w)
+            v.setContentsMargins(8, 10, 8, 8)
+            v.setSpacing(6)
+            self.build_stats = label(u"", "h2", wrap=False)
+            v.addWidget(self.build_stats)
+            self.build_hint = label(u"", "faint")
+            v.addWidget(self.build_hint)
+            self.bld = self._tree([u"Shader", u"Mask", u"Maps", u"Notes"], (230, 60, 330))
+            self.bld.itemChanged.connect(lambda it, col: self._bld_changed(it, col))
+            bar, self.bld_flt, self.bld_only = self._bar(
+                self.bld, u"Prêts seuls",
+                ((u"Tout", "all"), (u"Masks seuls", "masks"), (u"Rien", "none"), (u"Inverser", "invert")),
+                self._filter_bld)
+            v.addLayout(bar)
+            v.addWidget(self.bld, 1)
+            leg = QtWidgets.QHBoxLayout()
+            leg.setSpacing(10)
+            for col, text in ((COLOR_READY_MASK, u"prêt avec mask"), (COLOR_READY, u"prêt sans mask"),
+                              (COLOR_APPROX, u"approximatif"), (COLOR_DEAD, u"aucune texture")):
+                leg.addWidget(label(u"<span style='color:%s'>●</span> %s"
+                                    % (QtGui.QColor(_hex(col)).lighter(150).name(), text), "faint", wrap=False))
+            leg.addStretch(1)
+            leg.addWidget(button(u"Sélectionner les objets", lambda: self._select(self.bld, item_sgs), kind="flat"))
+            leg.addWidget(button(u"Rapport", self._bld_report, kind="flat"))
+            v.addLayout(leg)
+            v.addWidget(big_button(u"CONSTRUIRE LES SHADERS", self._bld_apply,
+                                   tip=u"aiStandardSurface par ligne cochée, textures branchées. "
+                                       u"Aucun SG créé ni supprimé : les assignations par face restent."))
+            return w
+
+        def _fill_bld(self):
+            t = self.bld
+            t.blockSignals(True)
+            t.clear()
+            for item in self.plan:
+                name, types, tags = row_cells(item)
+                it = QtWidgets.QTreeWidgetItem([name, u"", types, tags])
+                it.setData(0, UID, item)
+                it.setIcon(0, dot_icon(QtGui.QColor(_hex(row_color(item))).lighter(150).name()))
+                tip = row_tip(item)
+                for c in range(4):
+                    it.setToolTip(c, tip)
+                if item["types"]:
+                    it.setFlags(it.flags() | QtCore.Qt.ItemIsUserCheckable)
+                    it.setCheckState(0, QtCore.Qt.Checked if item["build"] else QtCore.Qt.Unchecked)
+                else:
+                    it.setFlags(it.flags() & ~QtCore.Qt.ItemIsUserCheckable)
+                    for c in range(4):
+                        it.setForeground(c, QtGui.QBrush(QtGui.QColor("#8a8a8a")))
+                if item["has_mask"]:
+                    it.setFlags(it.flags() | QtCore.Qt.ItemIsUserCheckable)
+                    it.setCheckState(1, QtCore.Qt.Checked if item["mask"] else QtCore.Qt.Unchecked)
+                t.addTopLevelItem(it)
+            t.blockSignals(False)
+            ready = [i for i in self.plan if i["types"]]
+            extra = sum(i.get("merged", 1) for i in self.plan) - len(self.plan)
+            txt = u"%d matériau(x) · %d constructible(s) · %d avec mask" % (
+                len(self.plan), len(ready), len([i for i in self.plan if i["has_mask"]]))
+            if extra:
+                txt += u" · %d SG regroupé(s)" % extra
+            self.build_stats.setText(txt)
+            self.build_hint.setText(u"" if STATE.get("root") else
+                                    u"Aucun dossier de textures : choisis-le en haut pour construire.")
+            self.build_hint.setVisible(not STATE.get("root"))
+            self._filter_bld()
+
+        def _bld_changed(self, it, col):
+            self._counts()
+
+        def _filter_bld(self, *_):
+            txt = self.bld_flt.text().strip().lower()
+            only = self.bld_only.isChecked()
+            for it in self._items(self.bld):
+                item = it.data(0, UID)
+                vis = not (only and not item["types"])
+                if vis and txt:
+                    hay = (item["name"] + " " + (item.get("raw") or "") + " " +
+                           " ".join(sorted_types(item["maps"]))).lower()
+                    vis = all(bit in hay for bit in txt.split())
+                it.setHidden(not vis)
+            self._counts()
+
+        def _read_bld(self):
+            for it in self._items(self.bld):
+                item = it.data(0, UID)
+                item["build"] = bool(item["types"]) and it.checkState(0) == QtCore.Qt.Checked
+                if item["has_mask"]:
+                    item["mask"] = it.checkState(1) == QtCore.Qt.Checked
+
+        def _bld_report(self):
+            self._read_bld()
+            run_logged(self.log, print_report, self.plan, STATE.get("root") or "")
+
+        def _bld_apply(self):
+            self._read_bld()
+            todo = [i for i in self.plan if i["build"] and i["types"]]
+            if not todo:
+                self.status(u"Rien à construire : coche des lignes (dossier de textures requis).", "warn")
+                return
+            try:
+                if not cmds.pluginInfo("mtoa", q=True, loaded=True):
+                    cmds.loadPlugin("mtoa")
+            except Exception:
+                self.status(u"MtoA (Arnold) indisponible.", "error")
+                return
+            try:
+                run_logged(self.log, run_build, self.plan)
+            except Exception as e:
+                self.status(u"Erreur : %s (détail dans le journal)" % e, "error")
+                return
+            self.status(u"%d shader(s) construit(s). Ctrl+Z pour annuler." % len(todo), "ok")
+
+        # ------------------------------------------------------------- analyse
+        def _counts(self):
+            for i, (tree, name) in enumerate(((self.clean, u"Nettoyage"), (self.bld, u"Construction"))):
+                n = sum(1 for it in self._items(tree) if not it.isHidden()
+                        and it.checkState(0) == QtCore.Qt.Checked)
+                self.tabs.setTabText(i, u"%d  %s (%d)" % (i + 1, name, n))
+
+        def _analyse(self, rescan=False, keep_log=False):
+            root = self.root.text().strip().replace("\\", "/")
+            if root and not os.path.isdir(root):
+                self.status(u"Dossier introuvable : %s" % root, "warn")
+                root = ""
+            if root:
+                remember_root(root)
+                remember_recent("material_unifier", root)
+            try:
+                log = self.log.toPlainText() if keep_log else None
+                self.san, self.plan, self.eff = run_logged(self.log, analyse, root,
+                                                           self.scope.currentData(), rescan)
+                if log is not None:
+                    self.log.setPlainText(log)
+            except Exception as e:
+                self.status(u"Analyse impossible : %s" % e, "error")
+                return
+            self._fill_clean()
+            self._fill_bld()
+            if not keep_log:
+                dirty = [g for g in self.san if g["dirty"]]
+                self.tabs.setCurrentIndex(0 if (OPEN_ON_SANITIZE and dirty) else 1)
+            self.status(u"Portée : %s · %d nom(s) à nettoyer · %d shader(s) constructible(s)." % (
+                u"scène entière" if self.eff == "ALL" else u"sélection",
+                len([g for g in self.san if g["dirty"]]), len([i for i in self.plan if i["types"]])), "info")
+
+    return Unifier.launch()

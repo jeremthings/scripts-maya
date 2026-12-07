@@ -465,7 +465,7 @@ for _root, _dirs, _files in os.walk(os.path.join(ROOT, "jerem_toolbox")):
         for _b in _bigs:
             check(_b == _b.upper(), "design : gros bouton pas en MAJUSCULES '%s' (%s)" % (_b, _rel))
         for _k in re.findall(r'kind="(\w+)"', _src):
-            if _k.startswith("as"):     # shadingNode(asUtility...) du moteur, pas un bouton
+            if _k.startswith("as") or _k in ("utility", "shader", "texture", "light"):   # shadingNode du moteur
                 continue
             check(_k in ("primary", "flat", "danger"), "design : kind inconnu '%s' (%s)" % (_k, _rel))
         for _b in re.findall(r'\bbutton\(u?"([^"]+)"', _src):

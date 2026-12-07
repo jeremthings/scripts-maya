@@ -70,7 +70,7 @@ def _windows_before(tool):
 
 # outils integres dont la fenetre est encore en cmds (habilles par ui/cmds_skin.py).
 # Les outils portes en Qt (v0.16, v0.23) n'y sont plus : leur ancienne fenetre reste dans « ⋯ ».
-CMDS_WINDOW_TOOLS = ("texture_builder", "material_unifier", "maya_clipboard")
+CMDS_WINDOW_TOOLS = ("maya_clipboard",)
 
 
 SNAPSHOT_PREF = "snapshot_before_danger"   # "ask" | "always" | "never"
