@@ -84,6 +84,13 @@ RAY_SLOTS = ("shadow", "diffuseReflection", "diffuseTransmission",
              "specularReflection", "specularTransmission", "volume")
 
 UI = {}
+# (Toolbox v0.23) fenetre Qt : quand elle est ouverte, _ui/_ui_set lisent et
+# ecrivent ses widgets au lieu des controles cmds. Le moteur ne change pas.
+QT = {"get": None, "set": None, "count": None}
+
+
+def _qt_reset(*_):
+    QT.update({"get": None, "set": None, "count": None})
 
 # format : nom -> (imageFormat, aiTranslator Arnold, compression playblast)
 IMG_FORMATS = {
@@ -205,6 +212,11 @@ def _keep_selection():
 # LECTURE / ECRITURE TOLERANTE DE L'INTERFACE
 # -----------------------------------------------------------------------------
 def _ui(key, cmd, default, **query):
+    if QT["get"]:
+        try:
+            return QT["get"](key, default)
+        except RuntimeError:    # fenetre Qt detruite sans closeEvent
+            _qt_reset()
     ctrl = UI.get(key)
     if not ctrl:
         return default
@@ -217,6 +229,13 @@ def _ui(key, cmd, default, **query):
 
 
 def _ui_set(key, cmd, **edit):
+    if QT["set"]:
+        try:
+            for v in edit.values():
+                QT["set"](key, v)
+            return
+        except RuntimeError:
+            _qt_reset()
     ctrl = UI.get(key)
     if not ctrl:
         return
@@ -466,6 +485,13 @@ def _cm_set(target, **kw):
 
 def _cm_choix():
     # lit le menu si la fenetre existe, sinon le dernier choix memorise
+    if QT["get"]:
+        try:
+            v = QT["get"]("outCS", "")
+        except RuntimeError:
+            v = _qt_reset()
+        if v:
+            return v
     try:
         if UI.get("outCS") and cmds.optionMenu(UI["outCS"], exists=True):
             return cmds.optionMenu(UI["outCS"], q=True, value=True)
@@ -1209,6 +1235,12 @@ def _count_label():
 
 
 def _refresh_count(*_):
+    if QT["count"]:
+        try:
+            QT["count"](_count_label())
+            return
+        except RuntimeError:
+            _qt_reset()
     w = UI.get("batchCount")
     if w and cmds.text(w, exists=True):
         cmds.text(w, e=True, label=_count_label())
@@ -1366,7 +1398,8 @@ def preset(az, elev, focal, ortho):
 # -----------------------------------------------------------------------------
 # INTERFACE
 # -----------------------------------------------------------------------------
-def show():
+def show_cmds():
+    """Ancienne fenetre cmds (repli). La fenetre Toolbox est show()."""
     if cmds.window(WIN, exists=True):
         cmds.deleteUI(WIN)
     UI.clear()
@@ -1572,6 +1605,13 @@ def _tc_cmq(**kw):
 
 def _tc_choice():
     """Texte choisi dans le menu couleur (ou le dernier memorise)."""
+    if QT["get"]:
+        try:
+            v = QT["get"]("outCS", "")
+        except RuntimeError:
+            v = _qt_reset()
+        if v:
+            return v
     try:
         if UI.get("outCS") and cmds.optionMenu(UI["outCS"], exists=True):
             return cmds.optionMenu(UI["outCS"], q=True, value=True) or ""
@@ -1982,6 +2022,360 @@ def _write_render_view(*args, **kwargs):
           % ("lineaire brut (exr)" if raw else vue, path, "OK" if ok else "ECHEC"))
     return path if ok else None
 # ============================ FIN DU FIX =====================================
+
+
+# =============================================================================
+# FENETRE QT (Toolbox v0.23) : meme moteur, controles Qt branches via QT.
+# L'ancienne fenetre cmds reste : show_cmds().
+# =============================================================================
+QT_PREF = "thumbcam_"
+QT_DEFAULTS = {
+    "useSel": True, "az": 45.0, "elev": 30.0, "roll": 0.0, "focal": 85.0, "pad": PAD_DEFAULT,
+    "ortho": False, "expo": 1.0, "skyInt": 0.8, "hdri": "", "followCam": True,
+    "res": RES_DEFAULT, "aa": 5, "fmt": "jpg", "dir": "", "autoName": True, "isolate": False,
+    "bg": True, "bgCol": [0.18, 0.18, 0.18], "batchMode": "Arnold", "turn": 8, "turnMode": "Arnold",
+}
+# (cle, libelle, min slider, max slider, min champ, max champ, decimales, info-bulle)
+QT_SLIDERS = {
+    "camera": (
+        ("az", u"Azimut", -180, 180, -3600, 3600, 1, u"Tour autour de l'asset (degrés)."),
+        ("elev", u"Élévation", -89, 89, -89, 89, 1, u"Hauteur de la caméra (degrés)."),
+        ("roll", u"Roll", -180, 180, -180, 180, 1, u"Bascule de l'image."),
+        ("focal", u"Focale (mm)", 12, 300, 5, 2000, 1, u"85 = portrait neutre ; 135 = plus plat."),
+        ("pad", u"Marge (% / bord)", 0, 40, 0, PAD_MAX, 1,
+         u"Marge de chaque côté en % de l'image (10 = l'asset occupe 80 %)."),
+    ),
+    "lights": (
+        ("expo", u"Exposure key", -5, 10, -30, 30, 2, u"Relative : compensée selon la taille de l'asset."),
+        ("skyInt", u"Intensité ciel", 0, 5, 0, 100, 2, u"Skydome (ou HDRI si renseignée)."),
+    ),
+}
+
+
+def show():
+    """Point d'entree Toolbox : fenetre Qt au gabarit (v0.23)."""
+    from jerem_toolbox.core import prefs
+    from jerem_toolbox.core.qt import QtCore, QtGui, QtWidgets
+    from jerem_toolbox.ui import style
+    from jerem_toolbox.ui.widgets import ToolDialog, big_button, button, label
+
+    class ThumbCam(ToolDialog):
+        TOOL_ID = "thumb_cam"
+        DEFAULT_SIZE = (440, 700)
+
+        def build(self, layout):
+            self.w = {}
+            self._sl = {}
+            self._sel = None
+            card = QtWidgets.QFrame()
+            card.setObjectName("tcTarget")
+            card.setStyleSheet("#tcTarget{background:%s;border:1px solid %s;border-left:4px solid %s;"
+                               "border-radius:8px;}" % (style.C["card"], style.C["line"], style.C["accent"]))
+            cl = QtWidgets.QVBoxLayout(card)
+            cl.setContentsMargins(12, 8, 12, 8)
+            cl.setSpacing(2)
+            self.cible = label(u"Asset : -", "h2", wrap=False)
+            self.count = label(u"Assets à rendre : -", "dim", wrap=False)
+            cl.addWidget(self.cible)
+            cl.addWidget(self.count)
+            layout.addWidget(card)
+
+            self.tabs = QtWidgets.QTabWidget()
+            self.tabs.addTab(self._tab_camera(), u"Caméra")
+            self.tabs.addTab(self._tab_lights(), u"Lumières")
+            self.tabs.addTab(self._tab_output(), u"Sortie")
+            self.tabs.addTab(self._tab_batch(), u"Batch / Turntable")
+            self.tabs.setCurrentIndex(int(prefs.get(QT_PREF + "tab", 0) or 0))
+            self.tabs.currentChanged.connect(lambda i: prefs.set(QT_PREF + "tab", int(i)))
+            layout.addWidget(self.tabs, 1)
+
+            layout.addWidget(big_button(u"RENDU ARNOLD", lambda: self._run(do_render),
+                                        tip=u"Rend l'asset cadré avec Arnold et écrit l'image dans le dossier "
+                                            u"de sortie, nommée d'après l'asset."))
+            r = QtWidgets.QHBoxLayout()
+            r.addWidget(button(u"Capture viewport", lambda: self._run(do_capture),
+                               tip=u"Image instantanée du viewport (sans Arnold), même cadrage."))
+            r.addWidget(button(u"Ouvrir le dossier", lambda: self._run(open_folder), kind="flat",
+                               tip=u"Ouvre le dossier de sortie dans l'explorateur."))
+            layout.addLayout(r)
+            self.add_more(u"Supprimer tout le rig (caméra + lumières)", lambda: self._run(delete_rig))
+            self.add_more(u"Ancienne fenêtre (cmds)", show_cmds, separator=True)
+
+            QT.update({"get": self._get, "set": self._set, "count": self.count.setText})
+            self.destroyed.connect(_qt_reset)
+            self._timer = QtCore.QTimer(self)
+            self._timer.timeout.connect(self._tick)
+            self._timer.start(700)
+            self._tick()
+
+        # ------------------------------------------------------------ helpers
+        def _pref(self, key):
+            v = prefs.get(QT_PREF + key, None)
+            return QT_DEFAULTS.get(key) if v is None else v
+
+        def _run(self, fn, *a):
+            try:
+                fn(*a)
+            except Exception as e:  # le moteur imprime deja le detail
+                self.status(u"Erreur : %s" % e, "error")
+
+        def _form(self):
+            w = QtWidgets.QWidget()
+            v = QtWidgets.QVBoxLayout(w)
+            v.setContentsMargins(8, 10, 8, 8)
+            v.setSpacing(8)
+            return w, v
+
+        def _check(self, key, text, slot=None, tip=None):
+            cb = QtWidgets.QCheckBox(text)
+            cb.setChecked(bool(self._pref(key)))
+            if tip:
+                cb.setToolTip(tip)
+            cb.toggled.connect(lambda on: prefs.set(QT_PREF + key, bool(on)))
+            if slot:
+                cb.toggled.connect(lambda *_: self._run(slot))
+            self.w[key] = cb
+            return cb
+
+        def _combo(self, key, items, slot=None, tip=None):
+            c = QtWidgets.QComboBox()
+            c.setMinimumHeight(30)
+            c.addItems(list(items))
+            i = c.findText(str(self._pref(key) or ""))
+            c.setCurrentIndex(max(i, 0))
+            if tip:
+                c.setToolTip(tip)
+            c.currentTextChanged.connect(lambda t: prefs.set(QT_PREF + key, t))
+            if slot:
+                c.currentTextChanged.connect(lambda *_: self._run(slot))
+            self.w[key] = c
+            return c
+
+        def _int(self, key, lo, hi, slot=None, tip=None):
+            sp = QtWidgets.QSpinBox()
+            sp.setMinimumHeight(30)
+            sp.setRange(lo, hi)
+            sp.setValue(int(self._pref(key)))
+            if tip:
+                sp.setToolTip(tip)
+            sp.valueChanged.connect(lambda n: prefs.set(QT_PREF + key, int(n)))
+            if slot:
+                sp.editingFinished.connect(lambda: self._run(slot))
+            self.w[key] = sp
+            return sp
+
+        def _path(self, key, pick, placeholder):
+            e = QtWidgets.QLineEdit(str(self._pref(key) or ""))
+            e.setPlaceholderText(placeholder)
+            e.textChanged.connect(lambda t: prefs.set(QT_PREF + key, t))
+            self.w[key] = e
+            b = button(u"…", lambda: self._run(pick), kind="flat", tip=u"Parcourir.")
+            b.setFixedWidth(34)
+            h = QtWidgets.QHBoxLayout()
+            h.addWidget(e, 1)
+            h.addWidget(b)
+            return h
+
+        def _sliders(self, grid, specs, slot):
+            for r, (key, text, lo, hi, flo, fhi, dec, tip) in enumerate(specs):
+                lb = label(text, wrap=False)
+                lb.setToolTip(tip)
+                sl = QtWidgets.QSlider(QtCore.Qt.Horizontal)
+                sl.setRange(int(lo * 10), int(hi * 10))
+                sl.setToolTip(tip)
+                sp = QtWidgets.QDoubleSpinBox()
+                sp.setMinimumHeight(30)
+                sp.setRange(flo, fhi)
+                sp.setDecimals(dec)
+                sp.setFixedWidth(84)
+                sp.setValue(float(self._pref(key)))
+                sl.setValue(int(round(sp.value() * 10)))
+                sl.valueChanged.connect(lambda n, sp=sp: sp.setValue(n / 10.0))
+                sp.valueChanged.connect(lambda val, sl=sl, key=key: (
+                    sl.blockSignals(True), sl.setValue(int(round(val * 10))), sl.blockSignals(False),
+                    prefs.set(QT_PREF + key, float(val)), self._run(slot)))
+                grid.addWidget(lb, r, 0)
+                grid.addWidget(sl, r, 1)
+                grid.addWidget(sp, r, 2)
+                self.w[key] = sp
+                self._sl[key] = sl
+
+        # ------------------------------------------------------------- onglets
+        def _tab_camera(self):
+            w, v = self._form()
+            v.addWidget(self._check("useSel", u"Cadrer uniquement la sélection (mémorisée)", _cb_camera,
+                                    u"Désélectionner ne fait pas sauter le cadrage : la cible est mémorisée."))
+            pr = QtWidgets.QHBoxLayout()
+            pr.setSpacing(6)
+            for (lab, p_az, p_el, p_fo, p_or) in PRESETS:
+                pr.addWidget(button(lab, lambda *_a, c=preset(p_az, p_el, p_fo, p_or): self._run(c), kind="flat",
+                                    tip=u"Azimut %g°, élévation %g°, %g mm%s." % (p_az, p_el, p_fo,
+                                                                               u", ortho" if p_or else u"")))
+            v.addLayout(pr)
+            g = QtWidgets.QGridLayout()
+            g.setHorizontalSpacing(8)
+            g.setColumnStretch(1, 1)
+            self._sliders(g, QT_SLIDERS["camera"], _cb_camera)
+            v.addLayout(g)
+            v.addWidget(self._check("ortho", u"Caméra orthographique", _cb_camera))
+            r = QtWidgets.QHBoxLayout()
+            r.addWidget(button(u"Créer / cadrer la caméra", lambda: self._run(build_camera), kind="primary",
+                               tip=u"Crée le rig caméra (pivot + caméra) et cadre la cible au vertex près."))
+            r.addWidget(button(u"Recadrer", lambda: self._run(reframe), kind="flat"))
+            r.addWidget(button(u"Regarder dedans", lambda: self._run(look_through), kind="flat",
+                               tip=u"Le viewport actif regarde par la caméra Thumb Cam."))
+            v.addLayout(r)
+            v.addStretch(1)
+            return w
+
+        def _tab_lights(self):
+            w, v = self._form()
+            g = QtWidgets.QGridLayout()
+            g.setHorizontalSpacing(8)
+            g.setColumnStretch(1, 1)
+            self._sliders(g, QT_SLIDERS["lights"], _cb_lights)
+            v.addLayout(g)
+            v.addWidget(label(u"HDRI (optionnel)", "dim", wrap=False))
+            v.addLayout(self._path("hdri", pick_file, u"Vide = skydome uni"))
+            v.addWidget(self._check("followCam", u"Les lumières suivent la caméra (azimut)", link_lights))
+            r = QtWidgets.QHBoxLayout()
+            r.addWidget(button(u"Créer le rig de lumières", lambda: self._run(build_lights), kind="primary",
+                               tip=u"Skydome + key + rim Arnold, rangés dans __LIGHTING__."))
+            r.addWidget(button(u"Supprimer le rig", lambda: self._run(delete_rig), kind="flat",
+                               tip=u"Supprime caméra et lumières Thumb Cam."))
+            v.addLayout(r)
+            v.addStretch(1)
+            return w
+
+        def _tab_output(self):
+            w, v = self._form()
+            f = QtWidgets.QFormLayout()
+            f.setHorizontalSpacing(10)
+            f.addRow(u"Résolution (carré)", self._int("res", 16, 8192, _cb_res,
+                                                       u"Règle aussi les render settings de la scène."))
+            f.addRow(u"AA samples", self._int("aa", 1, 20))
+            f.addRow(u"Format", self._combo("fmt", FORMAT_ORDER, _cb_background))
+            v.addLayout(f)
+            v.addWidget(label(u"Dossier", "dim", wrap=False))
+            v.addLayout(self._path("dir", pick_dir, u"Vide = images/ du projet"))
+            v.addWidget(label(u"Nom du fichier", "dim", wrap=False))
+            nm = QtWidgets.QHBoxLayout()
+            self.w["name"] = QtWidgets.QLineEdit(asset_name())
+            nm.addWidget(self.w["name"], 1)
+            nm.addWidget(button(u"↻", lambda: self._run(refresh_name), kind="flat",
+                                tip=u"Reprendre le nom du groupe sélectionné."))
+            v.addLayout(nm)
+            v.addWidget(self._check("autoName", u"Nom auto = groupe sélectionné"))
+            v.addWidget(self._check("isolate", u"Isoler la cible (cacher le reste)"))
+            bg = QtWidgets.QHBoxLayout()
+            bg.addWidget(self._check("bg", u"Fond opaque (toujours en JPG)", _cb_background), 1)
+            self.col = QtWidgets.QPushButton()
+            self.col.setFixedSize(64, 28)
+            self.col.setToolTip(u"Couleur du fond.")
+            self.col.clicked.connect(self._pick_color)
+            self._rgb = [float(c) for c in self._pref("bgCol")]
+            self._paint_color()
+            bg.addWidget(self.col)
+            v.addLayout(bg)
+            v.addStretch(1)
+            return w
+
+        def _tab_batch(self):
+            w, v = self._form()
+            v.addWidget(label(u"Batch : une thumbnail par asset", "h2", wrap=False))
+            v.addWidget(label(u"Sélectionne le groupe parent : chaque enfant direct = un asset, isolé, cadré, "
+                              u"rendu et nommé d'après son groupe.", "dim"))
+            f = QtWidgets.QFormLayout()
+            f.addRow(u"Mode", self._combo("batchMode", ("Arnold", "Viewport")))
+            items = _cm_choices()
+            cs = self._combo("outCS", items, _cm_aces, u"Espace couleur des JPG/PNG écrits.")
+            saved = _cm_choix() if not prefs.get(QT_PREF + "outCS", None) else None
+            if saved and saved in items:
+                cs.setCurrentIndex(items.index(saved))
+            f.addRow(u"Couleur de sortie", cs)
+            v.addLayout(f)
+            v.addWidget(button(u"Lancer le batch", lambda: self._run(do_batch), kind="primary"))
+            v.addWidget(label(u"Turntable", "h2", wrap=False))
+            v.addWidget(label(u"360° à partir de l'azimut courant. Échap pour annuler.", "dim"))
+            f2 = QtWidgets.QFormLayout()
+            f2.addRow(u"Nombre d'images", self._int("turn", 2, 720))
+            f2.addRow(u"Mode", self._combo("turnMode", ("Arnold", "Viewport")))
+            v.addLayout(f2)
+            v.addWidget(button(u"Lancer le turntable", lambda: self._run(do_turntable), kind="primary"))
+            v.addStretch(1)
+            return w
+
+        # -------------------------------------------------------------- valeurs
+        def _get(self, key, default):
+            if key == "bgCol":
+                return list(self._rgb)
+            wd = self.w.get(key)
+            if wd is None:
+                return default
+            if isinstance(wd, QtWidgets.QCheckBox):
+                return wd.isChecked()
+            if isinstance(wd, QtWidgets.QComboBox):
+                return wd.currentText()
+            if isinstance(wd, QtWidgets.QLineEdit):
+                return wd.text()
+            return wd.value()
+
+        def _set(self, key, value):
+            wd = self.w.get(key)
+            if wd is None:
+                return
+            wd.blockSignals(True)
+            try:
+                if isinstance(wd, QtWidgets.QCheckBox):
+                    wd.setChecked(bool(value))
+                elif isinstance(wd, QtWidgets.QLineEdit):
+                    wd.setText(str(value))
+                elif isinstance(wd, QtWidgets.QComboBox):
+                    wd.setCurrentIndex(max(wd.findText(str(value)), 0))
+                else:
+                    wd.setValue(value)
+            finally:
+                wd.blockSignals(False)
+            sl = self._sl.get(key)
+            if sl is not None:  # resynchronise le slider (signaux bloques ci-dessus)
+                sl.blockSignals(True)
+                sl.setValue(int(round(float(value) * 10)))
+                sl.blockSignals(False)
+                prefs.set(QT_PREF + key, float(value))
+
+        def _paint_color(self):
+            c = QtGui.QColor.fromRgbF(*[min(max(x, 0.0), 1.0) for x in self._rgb])
+            self.col.setStyleSheet("QPushButton{background:%s;border:1px solid %s;border-radius:6px;}"
+                                   % (c.name(), style.C["line"]))
+
+        def _pick_color(self):
+            c = QtWidgets.QColorDialog.getColor(QtGui.QColor.fromRgbF(*self._rgb), self, u"Couleur du fond")
+            if c.isValid():
+                self._rgb = [c.redF(), c.greenF(), c.blueF()]
+                prefs.set(QT_PREF + "bgCol", self._rgb)
+                self._paint_color()
+                self._run(_cb_background)
+
+        def _tick(self):
+            try:
+                sel = tuple(cmds.ls(sl=True) or ())
+            except Exception:
+                sel = ()
+            if sel == self._sel:
+                return
+            self._sel = sel
+            _sel_changed_job()
+            try:
+                self.cible.setText(u"Asset : %s" % asset_name())
+                self.count.setText(_count_label())
+            except Exception:
+                pass
+
+        def closeEvent(self, e):
+            _qt_reset()
+            super(ThumbCam, self).closeEvent(e)
+
+    return ThumbCam.launch()
 
 
 def launch():
