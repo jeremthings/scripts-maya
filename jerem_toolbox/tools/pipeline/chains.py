@@ -17,8 +17,13 @@ Une recette de docs/RECETTES.md qui se lance toute seule :
       Les tiens : Documents/maya/jerem_toolbox/chains/*.json (exportables, partageables).
     - Script / étagère :  jerem_toolbox.run_chain("Nettoyer un import")
 
-Sécurité : un enchaînement ne contient QUE des étapes de cette liste (pas de code libre),
-on peut donc importer sans risque celui d'un collègue.
+Sécurité : un enchaînement ne contient QUE des étapes de cette liste (pas de code libre dans le
+JSON). v0.27 : l'étape « Mon script » lance un FICHIER .py / .mel de ton disque ; à l'import d'un
+enchaînement de collègue, chaque script qu'il lance est signalé.
+
+Contrat d'un script (.py) appelé avec une fonction :  def run(selection): ...
+    retour None / True -> ok ; une phrase -> ok + la phrase au journal ; False -> arrête l'enchaînement ;
+    ("warn" | "stop" | "error", "message") -> ce statut.
 """
 from __future__ import print_function
 
@@ -128,6 +133,23 @@ STEPS = [
          help=u"Applique la table de règles du Path Mapper (textures, StandIns, caches, IES)."),
     Step("standin_latest", u"StandIns : passer à la dernière version", u"Pipeline", "_s_standin_latest"),
     Step("frame_all", u"Cadrer dans tous les viewports", u"Vue", "_s_frame_all", level="safe"),
+    # ------------------------------------------------------------ v0.27
+    Step("breakup", u"Breakup Edges : usure sur la sélection", u"Shading", "_s_breakup",
+         [_p("preset", u"Preset", "choice", "moyen", [("leger", u"Léger"), ("moyen", u"Moyen"),
+                                                       ("abime", u"Abîmé")]),
+          _p("mix", u"Mix (0 à 1)", "float", 1.0)],
+         help=u"Ajoute (ou règle) le breakup sur les shaders de la sélection."),
+    Step("diff_report", u"Rapport de modifs (vs version d'avant)", u"Pipeline", "_s_diff_report",
+         [_p("against", u"Comparer avec", "choice", "previous", [("previous", u"la version d'avant (_v011)"),
+                                                                  ("saved", u"le fichier sauvé sur le disque")])],
+         level="safe",
+         help=u"Écrit un rapport HTML lisible à côté de la scène (dossier _rapports) et le résume au journal."),
+    Step("script", u"Mon script (.py / .mel)", u"Mes scripts", "_s_script",
+         [_p("path", u"Fichier", "file", u""),
+          _p("func", u"Fonction à appeler (vide = tout le fichier)", "str", u""),
+          _p("keep_sel", u"Garder sa sélection pour la suite", "bool", False)],
+         help=u"Lance un de TES scripts. {mes_scripts} = Documents/maya/jerem_toolbox/scripts. "
+              u"Fonction run(selection) : retourne False pour arrêter l'enchaînement."),
 ]
 BY_ID = {s.id: s for s in STEPS}
 # carte d'outil de la toolbox -> étape (clic droit sur une carte : « Ajouter comme étape »)
@@ -142,7 +164,9 @@ STEP_FOR_TOOL = {
     "renamer": "sanitize_names", "settings": "sanitize_names",
 }
 GROUP_ORDER = (u"Sélection", u"Nettoyage", u"Modeling", u"Shading", u"Set dress", u"Contrôle",
-               u"Pipeline", u"Vue")
+               u"Pipeline", u"Vue", u"Mes scripts")
+EXAMPLES_DIR = os.path.join(os.path.dirname(os.path.dirname(HERE)), "data", "scripts_exemples")
+SCRIPT_EXT = (".py", ".mel")
 
 
 # =========================================================================== pur (teste)
@@ -196,6 +220,10 @@ def needs_snapshot(chain):
 def step_summary(step):
     """« Pivot en bas » ou « Model Check (barrière) - Profil : Asset set dress »."""
     st = BY_ID[step["step"]]
+    if st.id == "script":
+        p = step["params"]
+        name = os.path.basename((p.get("path") or u"").replace("\\", "/")) or u"(aucun fichier)"
+        return u"Script : %s%s" % (name, u"  ->  %s()" % p["func"] if p.get("func") else u"")
     bits = []
     for k, lab, kind, _d, choices in st.params:
         v = step["params"].get(k)
@@ -280,7 +308,62 @@ def delete(chain):
 
 def import_file(path):
     chain, warnings = validate(_read(path))
+    warnings += script_warnings(chain)
     return save(chain), warnings
+
+
+def script_warnings(chain):
+    """Un enchaînement importé qui lance des scripts : on le dit, script par script. (Pur : testé.)"""
+    return [u"lance le script %s : vérifie-le avant" % (s["params"].get("path") or u"?")
+            for s in chain.get("steps", []) if s.get("step") == "script"]
+
+
+def scripts_dir():
+    from jerem_toolbox.core import prefs
+    d = os.path.join(prefs.user_dir(), "scripts").replace("\\", "/")
+    if not os.path.isdir(d):
+        try:
+            os.makedirs(d)
+        except OSError:
+            pass
+    return d
+
+
+def resolve_path(path, mes_scripts=None, exemples=EXAMPLES_DIR):
+    """{mes_scripts}/x.py et {exemples}/x.py -> chemin réel. (Pur : testé.)"""
+    path = (path or u"").strip().strip('"')
+    if u"{mes_scripts}" in path:
+        path = path.replace(u"{mes_scripts}", mes_scripts if mes_scripts is not None else scripts_dir())
+    path = path.replace(u"{exemples}", exemples)
+    return os.path.normpath(os.path.expanduser(path)).replace("\\", "/") if path else u""
+
+
+def short_path(path, mes_scripts=None, exemples=EXAMPLES_DIR):
+    """Inverse de resolve_path : un chemin dans Mes scripts devient {mes_scripts}/x.py (portable)."""
+    p = os.path.normpath(path).replace("\\", "/")
+    for token, base in ((u"{exemples}", exemples), (u"{mes_scripts}", mes_scripts)):
+        if base:
+            b = os.path.normpath(base).replace("\\", "/").rstrip("/") + "/"
+            if p.lower().startswith(b.lower()):
+                return token + "/" + p[len(b):]
+    return p
+
+
+def list_scripts(folder):
+    if not folder or not os.path.isdir(folder):
+        return []
+    return sorted(f for f in os.listdir(folder) if f.lower().endswith(SCRIPT_EXT) and not f.startswith("_"))
+
+
+def script_result(ret):
+    """Ce que retourne la fonction d'un script -> (statut, message). (Pur : testé.)"""
+    if ret is None or ret is True:
+        return "ok", u"fait"
+    if ret is False:
+        return "stop", u"le script a demandé l'arrêt"
+    if isinstance(ret, (tuple, list)) and len(ret) == 2 and ret[0] in ("ok", "warn", "stop", "error"):
+        return ret[0], u"%s" % ret[1]
+    return "ok", u"%s" % ret
 
 
 # =========================================================================== étapes
@@ -504,6 +587,90 @@ def _s_standin_latest(_p):
     return "ok", u"%d StandIn(s) mis à jour" % n
 
 
+def guess_function(path):
+    """Fonction à appeler devinée dans le fichier : run(), main(), ou la 1re global proc MEL."""
+    try:
+        with io.open(path, "r", encoding="utf-8", errors="replace") as f:
+            txt = f.read()
+    except (IOError, OSError):
+        return u""
+    return guess_function_in(txt, path.lower().endswith(".mel"))
+
+
+def guess_function_in(txt, mel=False):
+    """(Pur : testé.)"""
+    if mel:
+        m = re.search(r"global\s+proc\s+(?:\w+\s+)?(\w+)\s*\(\s*\)", txt)
+        return m.group(1) if m else u""
+    for name in ("run", "main"):
+        if re.search(r"^def\s+%s\s*\(" % name, txt, re.M):
+            return name
+    return u""
+
+
+def _open_folder(path):
+    """Dossier local dans l'explorateur (pas de navigateur)."""
+    import subprocess
+    import sys
+    try:
+        if sys.platform.startswith("win"):
+            os.startfile(path)                         # noqa
+        elif sys.platform == "darwin":
+            subprocess.Popen(["open", path])
+        else:
+            subprocess.Popen(["xdg-open", path])
+    except Exception as e:  # noqa
+        print(u"[%s] %s" % (TOOL, e))
+
+
+def _s_script(p):
+    import runpy
+    path = resolve_path(p.get("path"))
+    if not path or not os.path.isfile(path):
+        return "error", u"script introuvable : %s" % (p.get("path") or u"(vide)")
+    func = (p.get("func") or u"").strip()
+    if path.lower().endswith(".mel"):
+        import maya.mel as mel
+        mel.eval('source "%s";' % path.replace("\\", "/"))
+        if func:
+            mel.eval(func if func.endswith(";") else func + ";")
+        return "ok", os.path.basename(path)
+    ns = runpy.run_path(path, run_name="__main__" if not func else "jtb_chain_script")
+    if not func:
+        return "ok", os.path.basename(path)
+    fn = ns.get(func)
+    if not callable(fn):
+        return "error", u"pas de fonction %s() dans %s" % (func, os.path.basename(path))
+    try:
+        import inspect
+        try:
+            n_args = len(inspect.signature(fn).parameters)
+        except (TypeError, ValueError):
+            n_args = 0
+    except ImportError:
+        n_args = 0
+    status, msg = script_result(fn(_sel()) if n_args else fn())
+    return status, u"%s : %s" % (os.path.basename(path), msg)
+
+
+def _s_breakup(p):
+    from jerem_toolbox.tools.shading import breakup_edges as be
+    if _need_sel():
+        return _need_sel()
+    v = be.with_preset(p.get("preset") or "moyen")
+    mix = float(p.get("mix", 1.0))
+    if mix < 1.0:
+        v["mix_on"], v["mix"] = True, max(0.0, mix)
+    shaders, lines = be.apply_to_selection(v, create_missing=True)
+    bad = [l for l in lines if u"NON fait" in l]
+    return ("warn" if bad else "ok"), u"%d shader(s)%s" % (len(shaders), u", " + bad[0] if bad else u"")
+
+
+def _s_diff_report(p):
+    from jerem_toolbox.tools.pipeline import scene_diff
+    return scene_diff.chain_step(p.get("against") or "previous")
+
+
 def _s_frame_all(_p):
     from jerem_toolbox.tools.scene import viewport
     viewport.frame_all_views()
@@ -551,7 +718,7 @@ def run(chain, on_step=None):
             print(u"[%s] %d. %s -> %s %s" % (TOOL, i + 1, st.label, status, msg))
             if on_step:
                 on_step(i, s, status, msg, dt)
-            if st.selects and status in ("ok", "warn"):
+            if (st.selects or s["params"].get("keep_sel")) and status in ("ok", "warn"):
                 work = _sel()
             if status == "stop" or (status == "error" and chain["stop_on_error"]):
                 break
@@ -620,6 +787,8 @@ def show():
 
         def build(self, layout):
             self.chain = None
+            self.last = {}              # index d'étape -> statut du dernier lancement (pastille)
+            self.setAcceptDrops(True)
             split = QtWidgets.QSplitter(QtCore.Qt.Horizontal)
             layout.addWidget(split, 1)
             # ---------------------------------------------------- gauche : la liste
@@ -664,7 +833,10 @@ def show():
             rv.addWidget(self.steps, 3)
             add = button(u"+ Ajouter une étape", None, kind="primary")
             add.clicked.connect(lambda *_: self._add_menu(add))
-            rv.addLayout(row(add, button(u"Réglages...", self._edit_step, kind="flat"),
+            rv.addLayout(row(add, button(u"▶ Tester l'étape", self._run_one, kind="flat",
+                                         tip=u"Lance seulement l'étape choisie, sur la sélection : pour "
+                                             u"mettre au point ta recette."),
+                             button(u"Réglages...", self._edit_step, kind="flat"),
                              button(u"↑", lambda: self._move(-1), kind="flat"),
                              button(u"↓", lambda: self._move(1), kind="flat"),
                              button(u"Retirer", self._remove_step, kind="flat")))
@@ -713,6 +885,7 @@ def show():
             self._pick(idx)
 
         def _pick(self, idx):
+            self.last = {}
             if idx < 0 or idx >= len(self.chains):
                 self.chain = new_chain()
             else:
@@ -739,12 +912,16 @@ def show():
             self.steps.clear()
             for i, s in enumerate(self.chain["steps"]):
                 st = BY_ID[s["step"]]
-                it = QtWidgets.QListWidgetItem(u"%d.  %s" % (i + 1, step_summary(s)))
+                mark = ICON.get(self.last.get(i), u"") if hasattr(self, "last") else u""
+                it = QtWidgets.QListWidgetItem(u"%s%d.  %s" % (mark + u"  " if mark else u"", i + 1,
+                                                                step_summary(s)))
                 it.setFlags(it.flags() | QtCore.Qt.ItemIsUserCheckable | QtCore.Qt.ItemIsDragEnabled)
                 it.setCheckState(QtCore.Qt.Checked if s["enabled"] else QtCore.Qt.Unchecked)
                 it.setData(QtCore.Qt.UserRole, json.dumps(s))
                 it.setToolTip(st.help or st.label)
-                if st.level == "danger":
+                if self.last.get(i) in COL:
+                    it.setForeground(QtGui.QBrush(QtGui.QColor(COL[self.last[i]])))
+                elif st.level == "danger":
                     it.setForeground(QtGui.QBrush(QtGui.QColor(style.C["danger"])))
                 elif st.group == u"Contrôle":
                     it.setForeground(QtGui.QBrush(QtGui.QColor(style.C["accent"])))
@@ -775,20 +952,82 @@ def show():
             m = QtWidgets.QMenu(self)
             for grp in GROUP_ORDER:
                 sub = m.addMenu(grp)
+                if grp == u"Mes scripts":
+                    self._scripts_menu(sub)
+                    continue
                 for st in [s for s in STEPS if s.group == grp]:
                     a = sub.addAction(st.label)
                     a.setToolTip(st.help)
                     a.triggered.connect(lambda *_, i=st.id: self._add(i))
             qexec(m, anchor.mapToGlobal(QtCore.QPoint(0, anchor.height())))
 
-        def _add(self, sid):
+        def _scripts_menu(self, sub):
+            mine = scripts_dir()
+            files = list_scripts(mine)
+            for f in files:
+                a = sub.addAction(f)
+                a.triggered.connect(lambda *_, f=f: self._add_script(u"{mes_scripts}/" + f))
+            if not files:
+                a = sub.addAction(u"(dossier Mes scripts vide)")
+                a.setEnabled(False)
+            ex = sub.addMenu(u"Exemples")
+            for f in list_scripts(EXAMPLES_DIR):
+                a = ex.addAction(f)
+                a.triggered.connect(lambda *_, f=f: self._add_script(u"{exemples}/" + f))
+            sub.addSeparator()
+            sub.addAction(u"Choisir un fichier .py / .mel...").triggered.connect(lambda *_: self._pick_script())
+            sub.addAction(u"Ouvrir le dossier Mes scripts").triggered.connect(lambda *_: _open_folder(mine))
+
+        def _pick_script(self):
+            path, _f = QtWidgets.QFileDialog.getOpenFileName(self, u"Choisir un script", scripts_dir(),
+                                                             u"Scripts (*.py *.mel)")
+            if path:
+                self._add_script(short_path(path, scripts_dir()))
+
+        def _add_script(self, path):
+            func = guess_function(resolve_path(path))
+            self._add("script", {"path": path, "func": func, "keep_sel": False}, edit=False)
+            self.status(u"Script ajouté%s. Double-clic pour régler." % (
+                u" (fonction %s trouvée)" % func if func else u""), "ok")
+
+        # glisser des .py / .mel depuis l'explorateur sur la fenêtre = étapes « Mon script »
+        def dragEnterEvent(self, e):
+            if e.mimeData().hasUrls() and any(u.toLocalFile().lower().endswith(SCRIPT_EXT)
+                                              for u in e.mimeData().urls()):
+                e.acceptProposedAction()
+
+        def dropEvent(self, e):
+            for u in e.mimeData().urls():
+                f = u.toLocalFile()
+                if f.lower().endswith(SCRIPT_EXT):
+                    self._add_script(short_path(f, scripts_dir()))
+
+        def _add(self, sid, params=None, edit=True):
             row_ = self.steps.currentRow()
             pos = row_ + 1 if row_ >= 0 else len(self.chain["steps"])
-            self.chain["steps"].insert(pos, {"step": sid, "enabled": True, "params": default_params(sid)})
+            pp = default_params(sid)
+            pp.update(params or {})
+            self.chain["steps"].insert(pos, {"step": sid, "enabled": True, "params": pp})
             self._fill_steps()
             self.steps.setCurrentRow(pos)
-            if BY_ID[sid].params:
+            if edit and BY_ID[sid].params:
                 self._edit_step()
+
+        def _run_one(self):
+            """Tester l'étape sélectionnée seule, sur la sélection : pour mettre au point sa recette."""
+            r = self.steps.currentRow()
+            if r < 0:
+                self.status(u"Choisis une étape à tester.", "info")
+                return
+            one = dict(self.chain, steps=[dict(self.chain["steps"][r], enabled=True)], snapshot="never")
+            log = run(one)
+            if log:
+                lab, st_, msg, dt = log[-1]
+                self.last[r] = st_
+                self._fill_steps()
+                self.steps.setCurrentRow(r)
+                self.status(u"%s %s : %s (%.1f s). Ctrl+Z pour annuler." % (ICON[st_], lab, msg, dt),
+                            "ok" if st_ == "ok" else "warn" if st_ == "warn" else "error")
 
         def _move(self, d):
             r = self.steps.currentRow()
@@ -838,12 +1077,18 @@ def show():
                     w.setValue(float(v or 0))
                 else:
                     w = QtWidgets.QLineEdit(u"%s" % (v or u""))
-                    if kind == "path":
+                    if kind in ("path", "file"):
                         h = QtWidgets.QHBoxLayout()
                         h.addWidget(w)
-                        b = button(u"...", lambda w=w: w.setText(
-                            QtWidgets.QFileDialog.getExistingDirectory(dlg, lab, w.text()) or w.text()),
-                            kind="flat")
+                        if kind == "file":
+                            pick = (lambda w=w, lab=lab: w.setText(short_path(
+                                QtWidgets.QFileDialog.getOpenFileName(dlg, lab, scripts_dir(),
+                                                                      u"Scripts (*.py *.mel)")[0]
+                                or resolve_path(w.text()), scripts_dir())))
+                        else:
+                            pick = (lambda w=w, lab=lab: w.setText(
+                                QtWidgets.QFileDialog.getExistingDirectory(dlg, lab, w.text()) or w.text()))
+                        b = button(u"...", pick, kind="flat")
                         h.addWidget(b)
                         form.addRow(lab, h)
                         widgets[k] = (kind, w)
@@ -941,8 +1186,12 @@ def show():
                 return
             self.log.clear()
             self.run_btn.setEnabled(False)
+            self.last = {}
+            enabled = [k for k, s in enumerate(self.chain["steps"]) if s["enabled"]]
 
             def on_step(i, s, status, msg, dt):
+                if s is not None and 0 <= i < len(enabled):
+                    self.last[enabled[i]] = status
                 txt = (u"%s  %s" % (ICON[status], msg)) if s is None else \
                     u"%s  %d. %s  -  %s  (%.1f s)" % (ICON[status], i + 1, BY_ID[s["step"]].label, msg, dt)
                 it = QtWidgets.QListWidgetItem(txt)
@@ -955,6 +1204,7 @@ def show():
                 log = run(self.chain, on_step)
             finally:
                 self.run_btn.setEnabled(True)
+                self._fill_steps()
             bad = [l for l in log if l[1] in ("stop", "error")]
             if bad:
                 self.status(u"Arrêté : %s" % bad[-1][2], "error")

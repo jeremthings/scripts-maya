@@ -1,0 +1,42 @@
+{
+  "format": "jerem_toolbox_chain",
+  "undo_single": true,
+  "snapshot": "auto",
+  "stop_on_error": true,
+  "name": "Exemple : enchaîner MES scripts",
+  "description": "Modèle : barrière par script, script Python avec run(selection), script MEL. Duplique et remplace par les tiens.",
+  "steps": [
+    {
+      "step": "sel_meshes",
+      "enabled": true,
+      "params": {}
+    },
+    {
+      "step": "script",
+      "enabled": true,
+      "params": {
+        "path": "{exemples}/arreter_si_vide.py",
+        "func": "run",
+        "keep_sel": false
+      }
+    },
+    {
+      "step": "script",
+      "enabled": true,
+      "params": {
+        "path": "{exemples}/compter_selection.py",
+        "func": "run",
+        "keep_sel": false
+      }
+    },
+    {
+      "step": "script",
+      "enabled": true,
+      "params": {
+        "path": "{exemples}/bonjour.mel",
+        "func": "jtbExempleBonjour",
+        "keep_sel": false
+      }
+    }
+  ]
+}

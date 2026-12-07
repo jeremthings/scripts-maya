@@ -1,0 +1,28 @@
+{
+  "format": "jerem_toolbox_chain",
+  "undo_single": true,
+  "snapshot": "auto",
+  "stop_on_error": true,
+  "name": "Usure d'arêtes sur la sélection",
+  "description": "Sélectionne des assets : breakup Moyen sur tous leurs shaders, puis cadrage.",
+  "steps": [
+    {
+      "step": "sel_meshes",
+      "enabled": true,
+      "params": {}
+    },
+    {
+      "step": "breakup",
+      "enabled": true,
+      "params": {
+        "preset": "moyen",
+        "mix": 1.0
+      }
+    },
+    {
+      "step": "frame_all",
+      "enabled": true,
+      "params": {}
+    }
+  ]
+}

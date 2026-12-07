@@ -314,7 +314,93 @@ def update(shader, values):
     for role, node in nodes.items():
         for attr, val in sp[role].items():
             _set(cmds, node, attr, val)
+    prev = preview_nodes(shader)
+    if "rng" in prev:                          # l'aperçu du masque suit les curseurs
+        for attr, val in mask_spec(values).items():
+            _set(cmds, prev["rng"], attr, val)
     return bool(nodes)
+
+
+# --------------------------------------------------------------------------- aperçu du masque (IPR)
+PREVIEW_TAG = "jtbBreakupPreview"   # sur les noeuds d'aperçu : le shader servi
+PREVIEW_PREV = "jtbPrevSurface"     # sur l'aiFlat : « sg=source;sg2=; » (Arnold Surface Shader d'avant)
+
+
+def mask_spec(values):
+    """aiRange d'aperçu : même seuil / douceur que le vrai, sortie 0 -> 1 (blanc = usé). (Pur : testé.)"""
+    r = spec(values)["range"]
+    return {"input_min": r["input_min"], "input_max": r["input_max"], "output_min": 0.0, "output_max": 1.0,
+            "smoothstep": True}
+
+
+def preview_nodes(shader):
+    cmds = _cmds()
+    base = shader.split(":")[-1].split("|")[-1]
+    out = {}
+    for role in ("rng", "flat"):
+        n = "%s%s_mask%s" % (base, SUFFIX, role.capitalize())
+        if cmds.objExists(n) and cmds.attributeQuery(PREVIEW_TAG, node=n, exists=True):
+            out[role] = n
+    return out
+
+
+def shading_groups(shader):
+    return [sg for sg in (_cmds().listConnections(shader, type="shadingEngine") or [])]
+
+
+def preview_on(shader, values):
+    """Le mesh rend le MASQUE d'usure (noir / blanc) dans Arnold, via le « Surface Shader » Arnold du SG :
+    le vrai shader n'est pas touché. False si impossible (pas de breakup, MtoA absent)."""
+    cmds = _cmds()
+    nodes = find(shader)
+    if "layer" not in nodes or preview_nodes(shader):
+        return bool(preview_nodes(shader))
+    sgs = [sg for sg in shading_groups(shader) if cmds.attributeQuery("aiSurfaceShader", node=sg, exists=True)]
+    if not sgs:
+        return False
+    base = shader.split(":")[-1].split("|")[-1]
+    rng = cmds.shadingNode("aiRange", asUtility=True, name="%s%s_maskRng" % (base, SUFFIX))
+    flat = cmds.shadingNode("aiFlat", asShader=True, name="%s%s_maskFlat" % (base, SUFFIX))
+    for n in (rng, flat):
+        cmds.addAttr(n, longName=PREVIEW_TAG, dataType="string")
+        cmds.setAttr(n + "." + PREVIEW_TAG, shader, type="string")
+    for attr, val in mask_spec(values).items():
+        _set(cmds, rng, attr, val)
+    cmds.connectAttr(nodes["layer"] + ".out", rng + ".input", force=True)
+    cmds.connectAttr(rng + ".outColor", flat + ".color", force=True)
+    prev = []
+    for sg in sgs:
+        src = cmds.listConnections(sg + ".aiSurfaceShader", source=True, destination=False, plugs=True) or []
+        prev.append(u"%s=%s" % (sg, src[0] if src else u""))
+        cmds.connectAttr(flat + ".outColor", sg + ".aiSurfaceShader", force=True)
+    cmds.addAttr(flat, longName=PREVIEW_PREV, dataType="string")
+    cmds.setAttr(flat + "." + PREVIEW_PREV, u";".join(prev), type="string")
+    return True
+
+
+def preview_off(shader):
+    """Remet le rendu normal (et l'éventuel Surface Shader Arnold d'avant)."""
+    cmds = _cmds()
+    prev = preview_nodes(shader)
+    if not prev:
+        return False
+    if "flat" in prev and cmds.attributeQuery(PREVIEW_PREV, node=prev["flat"], exists=True):
+        for pair in (cmds.getAttr(prev["flat"] + "." + PREVIEW_PREV) or u"").split(u";"):
+            sg, _eq, src = pair.partition(u"=")
+            if src and cmds.objExists(src.split(".")[0]) and cmds.objExists(sg):
+                cmds.connectAttr(src, sg + ".aiSurfaceShader", force=True)
+    cmds.delete(list(prev.values()))
+    return True
+
+
+def previews_in_scene():
+    """Shaders dont l'aperçu du masque est encore actif (à couper avant de sauver)."""
+    cmds = _cmds()
+    out = []
+    for n in cmds.ls(type="aiFlat") or []:
+        if cmds.attributeQuery(PREVIEW_TAG, node=n, exists=True):
+            out.append(cmds.getAttr(n + "." + PREVIEW_TAG))
+    return out
 
 
 def check_applied(shader, values):
@@ -445,6 +531,7 @@ def remove(shader):
     nodes = find(shader)
     if not nodes:
         return False
+    preview_off(shader)
     src = u""
     if "bump" in nodes and cmds.attributeQuery(ORIG, node=nodes["bump"], exists=True):
         src = cmds.getAttr(nodes["bump"] + "." + ORIG) or u""
@@ -620,6 +707,11 @@ def show():
             row = QtWidgets.QHBoxLayout()
             row.addWidget(button(u"Retirer", self._remove, kind="flat",
                                  tip=u"Supprime le réseau et rebranche la normale d'origine."))
+            self.mask_btn = button(u"Voir le masque", self._mask, kind="flat",
+                                   tip=u"Le mesh rend le masque d'usure en noir et blanc (blanc = usé) dans "
+                                       u"l'IPR Arnold. Ton shader n'est pas touché ; reclique pour revenir.")
+            self.mask_btn.setCheckable(True)
+            row.addWidget(self.mask_btn)
             row.addWidget(button(u"Voir en IPR", self._ipr, kind="flat",
                                  tip=u"Ouvre l'Arnold RenderView : l'usure ne se voit pas dans le viewport."))
             row.addWidget(button(u"Sélectionner les noeuds", self._select_nodes, kind="flat",
@@ -693,6 +785,13 @@ def show():
 
         def closeEvent(self, event):
             self._drag_end()
+            if getattr(self, "_masked", None):          # jamais d'aperçu oublié dans une scène sauvée
+                try:
+                    for s in self._masked:
+                        preview_off(s)
+                except Exception:
+                    pass
+                self._masked = []
             super(Breakup, self).closeEvent(event)
 
         def _highlight(self, keys, prefix=u""):
@@ -846,6 +945,34 @@ def show():
             self._sel = None
             self.status(u"Breakup retiré de %d shader(s)." % n if n else u"Aucun breakup sur la sélection.",
                         "ok" if n else "warn")
+
+        def _mask(self):
+            from jerem_toolbox.core.maya_utils import undo_chunk
+            on = self.mask_btn.isChecked()
+            try:
+                with undo_chunk("breakupEdgesMask"):
+                    if on:
+                        shaders, _bare = shaders_from_selection()
+                        live = [s for s in shaders if find(s)]
+                        done = [s for s in live if preview_on(s, read(s))]
+                        self._masked = sorted(set(getattr(self, "_masked", []) + done))
+                    else:
+                        for s in set(getattr(self, "_masked", []) + previews_in_scene()):
+                            preview_off(s)
+                        self._masked = []
+            except Exception as e:
+                self.status(u"Aperçu du masque impossible : %s" % e, "error")
+                self.mask_btn.setChecked(False)
+                return
+            if on and not self._masked:
+                self.mask_btn.setChecked(False)
+                self.status(u"Sélectionne un objet qui a déjà le breakup (et MtoA chargé).", "warn")
+            elif on:
+                self.status(u"Masque affiché sur %d shader(s) : blanc = usé. Regarde l'IPR ; reclique pour "
+                            u"revenir au rendu normal." % len(self._masked), "ok")
+                open_ipr()
+            else:
+                self.status(u"Rendu normal rétabli.", "ok")
 
         def _readout(self, shader):
             try:

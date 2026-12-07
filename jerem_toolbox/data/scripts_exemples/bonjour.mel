@@ -1,0 +1,7 @@
+// Exemple MEL pour Enchaînements (étape « Mon script », fonction : jtbExempleBonjour).
+// Le fichier est « sourcé », puis la procédure est appelée.
+global proc jtbExempleBonjour()
+{
+    string $sel[] = `ls -sl`;
+    print ("[Exemple MEL] " + size($sel) + " objet(s) sélectionné(s)\n");
+}

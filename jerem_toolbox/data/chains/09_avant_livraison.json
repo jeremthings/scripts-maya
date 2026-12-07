@@ -1,0 +1,49 @@
+{
+  "format": "jerem_toolbox_chain",
+  "undo_single": false,
+  "snapshot": "auto",
+  "stop_on_error": true,
+  "name": "Avant de livrer (contrôle + rapport)",
+  "description": "Contrôle strict, pause pour regarder, Save +1, rapport de modifs à joindre.",
+  "steps": [
+    {
+      "step": "sel_all_meshes",
+      "enabled": true,
+      "params": {}
+    },
+    {
+      "step": "model_check",
+      "enabled": true,
+      "params": {
+        "profile": "Asset set dress",
+        "stop": true
+      }
+    },
+    {
+      "step": "sd_gate",
+      "enabled": true,
+      "params": {
+        "check": "missing_textures"
+      }
+    },
+    {
+      "step": "pause",
+      "enabled": true,
+      "params": {
+        "message": "Tout est propre ? Continuer = Save +1 et rapport."
+      }
+    },
+    {
+      "step": "save_plus",
+      "enabled": true,
+      "params": {}
+    },
+    {
+      "step": "diff_report",
+      "enabled": true,
+      "params": {
+        "against": "previous"
+      }
+    }
+  ]
+}

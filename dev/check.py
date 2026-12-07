@@ -1281,6 +1281,9 @@ try:
     check(_cv["softness"] == 0.9 and _cv["depth"] == 0.8 and _cv["width"] == 9.0,
           "breakup : un curseur touché ne change que lui")
     check(_be.changed_values({}, "mix", 5)["mix"] == 1.0, "breakup : mix borné à 1")
+    _ms = _be.mask_spec({})
+    check(abs(_ms["input_min"] - 0.2) < 1e-6 and _ms["output_min"] == 0.0 and _ms["output_max"] == 1.0,
+          "breakup : masque d'aperçu = même seuil, blanc = usé")
     check([_be.preset_of(_be.values_from_attrs(_be.spec(_be.with_preset(_k)))) for _k, _l, _v in _be.PRESETS]
           == [_k for _k, _l, _v in _be.PRESETS], "breakup : preset reconnu à la relecture du shader")
     check(_be.preset_of(_cv) is None, "breakup : preset retouché -> perso")
