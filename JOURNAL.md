@@ -11,11 +11,11 @@ Format : une entrée par session, la plus récente en haut.
 ## EN ATTENTE (à relire en premier après une coupure)
 
 > Mémoire de travail qui survit aux coupures de session. Mise à jour à chaque itération.
-> Dernière mise à jour : v0.18.2 (ré-audit complet, test singe, Brick Wall sans crash ; v0.18.1 : Save +1 toutes conventions ; v0.18.0 : audit UI automatique, étagère 7 boutons, Brick Wall + Houdini), 2026-12-07.
+> Dernière mise à jour : v0.19.0 (coins harpés, Render Passes 🧪 ; v0.18.2 : ré-audit complet, test singe, Brick Wall sans crash ; v0.18.1 : Save +1 toutes conventions ; v0.18.0 : audit UI automatique, étagère 7 boutons, Brick Wall + Houdini), 2026-12-07.
 
 ### État
-- Version **0.18.2** sur `main` (Jérémie crée les tags / releases ; la session ne peut pas pousser de tags).
-- **41 outils (v0.18 : Brick Wall) + 21 actions rapides + 9 bascules de vue**, barre SETS (Quick Sets), 9 catégories : Scène & Clean, Set Dress,
+- Version **0.19.0** sur `main` (Jérémie crée les tags / releases ; la session ne peut pas pousser de tags).
+- **42 outils (v0.19 : Render Passes 🧪 ; v0.18 : Brick Wall) + 21 actions rapides + 9 bascules de vue**, barre SETS (Quick Sets), 9 catégories : Scène & Clean, Set Dress,
   Shading, Modeling & UV, Lighting, Pipeline, Labo 🧪 (+ Favoris, Récents).
   v0.15 : la barre latérale affiche Accueil + 6 catégories (Labo rangé en bas de Pipeline) ; une seule
   barre d'actions épinglable (pins.py) ; pastille + fenêtre Santé (health.py).
@@ -46,8 +46,10 @@ Format : une entrée par session, la plus récente en haut.
   renommer l'installeur, gen_docs, check OK, push, zip (git archive) envoyé à Jérémie.
 
 ### En attente de Jérémie
-- **Brick Wall (v0.18)** : premier mur dans Maya (TESTS §23). Ensuite, à lui de choisir : harpage des
-  coins, ou linteaux et arcs d'abord ? Ses briques sculptées sont-elles couchées sur X ?
+- **Brick Wall (v0.18-0.19)** : premier mur dans Maya (TESTS §23-24). Harpage fait ; prochaine étape à
+  choisir : linteaux et arcs, ou rangs de chant ?
+- **Render Passes (v0.19, 🧪)** : premier essai dans Maya (TESTS §24.8-24.14) : l'API renderSetup est la
+  grande inconnue. Veut-il des AOV / une caméra par pass ? Ses briques sculptées sont-elles couchées sur X ?
 - **Aperçu interactif** publié en page privée claude.ai : https://claude.ai/artifact/7weCNEKiF5ANSzpxhB66ph
   (republier le même fichier de la session garde le lien).
 - **Retours de test dans Maya** (priorité absolue -> versions 0.10.x de correction). Points fragiles
@@ -90,6 +92,36 @@ Format : une entrée par session, la plus récente en haut.
 - P2 : tests automatiques dans mayapy sur la scène Crash Test.
 
 ---
+
+## 2026-12-07 : v0.19.0, coins harpés, problèmes de scène, Render Passes 🧪
+
+- **Demandes :** harpage des coins + « problèmes de scène » + préventions ; puis une interface plus
+  simple pour les render layers, expérimentale, « un peu comme les passes de Karma ».
+- **Harpage, décision de conception :**
+  - calcul 100 % pur, avec deux plans par mur (avant et arrière du corps de briques) ;
+  - le mur qui « court » va jusqu'au plan le plus loin de l'autre, et l'autre s'arrête contre lui,
+    joint compris ; les rôles s'inversent un rang sur deux ;
+  - la même formule couvre les coins sortants, rentrants, aboutés ou croisés ;
+  - les murs reliés partagent le pas de rang de celui qui est le plus bas.
+- **Problèmes de scène trouvés en relisant :**
+  - un groupe devenait une seule boîte ;
+  - un mur tourné puis freezé sortait de travers ;
+  - une façade subdivisée avait des coutures.
+
+  Tous corrigés et testés hors Maya.
+- **Préventions :** l'ancien tableau de risques était en retard sur le code. MLdeleteUnused, copies ->
+  instances, noms en double, Recharger et unités Wetness étaient déjà traités. Rien à refaire.
+- **Render Passes, décisions :**
+  - le tableau est la source de vérité, enregistré dans la scène (nœud network) ;
+  - APPLIQUER fabrique les layers `rp_` et ne touche jamais aux autres ;
+  - 4 états seulement, pour rester lisible : Visible, Matte, Ombres seules, Absent ;
+  - une lumière n'a que 2 états : allumée ou éteinte ;
+  - pas de copie d'interface Houdini : seule l'idée « passes = tableau d'états » est reprise.
+- **Testé hors Maya :**
+  - check.py : coins sans croisement sur 5 appareils, modèle des passes ;
+  - audit UI à 0 erreur, singe à 516 clics, 21 actions sur un tableau rempli ;
+  - capture de la fenêtre envoyée à Jérémie.
+- **Non testé :** l'API renderSetup de Maya 2022 et l'annulation des layers (🧪, TESTS §24).
 
 ## 2026-12-07 : v0.18.2, ré-audit complet, Brick Wall sans crash
 

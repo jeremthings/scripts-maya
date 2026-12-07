@@ -1,4 +1,4 @@
-# Jerem Toolbox - les outils (v0.18.2)
+# Jerem Toolbox - les outils (v0.19.0)
 
 > Fichier généré par `dev/gen_docs.py` depuis `jerem_toolbox/registry.py`. Ne pas éditer à la main.
 
@@ -45,6 +45,7 @@ Chaque fiche répond à trois questions : **ce que ça fait**, **quand l'utilise
 - **Lighting** - Poser, disperser et régler les lights rapidement.
   - [Light Scatter](#light-scatter) - Disperse des lights Arnold sur des meshes (centre, surface, vertices) avec couleurs en température, dégradé ou palette.
   - [Light Tools](#light-tools) - Exposure +/- en stops, sélection de toutes les lights, area light -> plane, light groups AOV.
+  - [Render Passes](#render-passes) - 🧪 Les render layers en un tableau coloré : éléments × passes, un clic par case (visible, matte, ombres seules, absent), alertes, puis les layers Maya d'un coup.
 - **Pipeline** - Sauver, exporter, organiser, checklists de livraison.
   - [Ingest (importer propre)](#ingest) - Importe n'importe quel asset (FBX, OBJ, ABC, USD, zip Sketchfab, dossier) et le rend propre : échelle, noms, historique, textures retrouvées, shaders Arnold.
   - [Save +1](#save-incremental) - Sauve la scène en version suivante : scene_v003.ma -> scene_v004.ma.
@@ -560,7 +561,7 @@ N'importe quel objet ou face -> mur de briques réaliste (appareils anglais, fla
   5. Tes briques sculptées : sélectionne-les, [Mes briques sculptées = la sélection], puis construis (instances au hasard, retournées à 180°).  
   6. Houdini : [Exporter pour Houdini...] (.json) + [Copier le code Houdini] (Python SOP). Recette complète : docs/HOUDINI_BRIQUES.md.  
 
-> **À savoir** : Un seul mesh de blocs (rapide), UV décalés par brique, color set « brickData » (R teinte, G variante, B abîmée) pour un aiUserDataColor. Un objet source est caché, jamais supprimée ; avec des faces, l'objet reste visible. Mur géant (> 150 000 briques) : confirmation avant de construire. Coins de deux murs : pas encore d'harpage (les briques se croisent dans l'angle).
+> **À savoir** : Un seul mesh de blocs (rapide), UV décalés par brique, color set « brickData » (R teinte, G variante, B abîmée) pour un aiUserDataColor. Un objet source est caché, jamais supprimée ; avec des faces, l'objet reste visible. Mur géant (> 150 000 briques) : confirmation avant de construire. Coins harpés tout seuls (un rang sur deux, un mur passe devant l'autre), même sur un pignon. Groupe sélectionné = chaque objet du groupe ; façade en plusieurs faces du même plan = un seul calepinage ; mur tourné puis freezé = orientation retrouvée.
 
 <sub>Module `jerem_toolbox.tools.modeling.brick_wall.show` · origine : Nouvel outil (demande « mur de briques », idée de variantes retournées tirée d'un script partagé, code entièrement réécrit)</sub>
 
@@ -616,6 +617,26 @@ Exposure +/- en stops, sélection de toutes les lights, area light -> plane, lig
   Sélectionne des lights (ou rien = toutes), clique +1 / -1 stop, etc.  
 
 <sub>Module `jerem_toolbox.tools.lighting.light_tools.show` · origine : exposure_batch.py, aov_lightgroups.py, AreaLightToPlane (hello1)</sub>
+
+<a id="render-passes"></a>
+
+### <img src="../jerem_toolbox/resources/icons/render_passes.png" width="22"> Render Passes
+
+🧪 Les render layers en un tableau coloré : éléments × passes, un clic par case (visible, matte, ombres seules, absent), alertes, puis les layers Maya d'un coup.
+
+- **Niveau** : 🟠 Modifie la scène - Ctrl+Z annule tout le clic
+- **Quand l'utiliser** : Dès qu'un plan a plus d'un layer (persos / décor / FX, matte, ombres) : on voit toutes les passes d'un coup d'œil au lieu de fouiller les collections de Render Setup.
+- **Comment** :
+
+  1. Sélectionne tes groupes et tes lumières, [+ Sélection] (ou ⋯ > Remplir avec la scène).  
+  2. [+ Pass] : Beauty, Personnages (la sélection visible, le reste en matte), Décor (la sélection en ombres seules) ou Vide.  
+  3. Clique une case pour changer son état : ● Visible > ◐ Matte > ◌ Ombres seules > · Absent. Plusieurs cases : sélectionne-les, puis la légende ou les touches 1 à 4.  
+  4. Lis les alertes (élément rendu nulle part, pass sans lumière, deux passes identiques).  
+  5. [APPLIQUER AUX RENDER LAYERS] : un layer rp_<pass> par pass. [Voir la pass dans le viewport] pour vérifier.  
+
+> **À savoir** : Expérimental (🧪). Le tableau est enregistré dans la scène (noeud JTB_renderPasses). Réappliquer remplace seulement les layers rp_ créés par l'outil : tes layers faits à la main ne sont jamais touchés (⋯ > Importer les render layers existants pour les voir). Matte = override aiMatte ; Ombres seules = override primaryVisibility 0.
+
+<sub>Module `jerem_toolbox.tools.lighting.render_passes.show` · origine : Nouvel outil (demande « render layers plus simples, façon passes de Karma »)</sub>
 
 ---
 

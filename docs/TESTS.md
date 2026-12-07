@@ -349,3 +349,22 @@ si possible, une capture. Un outil qui passe tous ses scénarios peut perdre son
 | 23.12 | Cube de 40 x 25 x 3 **m** (ou scène en mm), construire | Question « très gros mur : environ N briques… Construire quand même ? » avec l'unité | Non = rien n'est créé. Oui puis Ctrl+Z = tout retiré |
 | 23.13 | Faces + 🎲 Nouveau tirage | Le mur change, la maison reste visible | Pas de second mur empilé |
 | 23.14 | Scene Setup / Labo : « Ouvrir le dossier » sur un dossier supprimé | Message clair dans la barre | Aucune erreur Python rouge |
+
+## 24. Coins harpés, Render Passes 🧪 (15 min) - v0.19
+
+| # | Fais | Tu dois voir | Piège à vérifier |
+|---|---|---|---|
+| 24.1 | Cube 400 x 250 x 300, sélectionne ses 4 faces de côté, Brick Wall | « 4 coin(s) harpé(s) » ; à chaque angle, un rang sur deux passe devant | Aucune brique ne traverse l'autre mur ; rangs au même niveau sur les 4 faces |
+| 24.2 | Deux cubes en L (400 x 250 x 30 et 30 x 250 x 300), sélectionne les deux, construire | « 1 coin(s) harpé(s) » | ⋯ > décoche Harpage, reconstruire : les briques se croisent (avant) |
+| 24.3 | Maison avec pignon : face avant (pignon) + face de côté | Coin harpé jusqu'à l'avant-toit, pignon libre au-dessus | Rangs alignés entre le pignon et le côté |
+| 24.4 | Façade subdivisée (4 faces dans le même plan), construire | Un seul appareil continu, pas de couture entre les faces | Message « N face(s) du même plan réunies » |
+| 24.5 | Mur tourné de 30°, Freeze Transformations, construire | Briques dans l'axe du mur (pas une grosse boîte de travers) | |
+| 24.6 | Sélectionne un GROUPE de 3 murs, construire | Un mur de briques par objet du groupe | Le groupe n'est pas pris comme une seule boîte |
+| 24.7 | Supprime la source d'un mur, sélectionne le mur, CONSTRUIRE | Message « la source du mur n'existe plus » | Pas d'erreur Python |
+| 24.8 | Render Passes : sélectionne CHAR_grp, SET_grp et 2 lumières, [+ Sélection] | 4 lignes, icônes groupe / lumière | Rien n'est créé dans Render Setup à ce stade |
+| 24.9 | [+ Pass] Beauty, puis CHAR_grp sélectionné + [+ Pass] Personnages | BEAUTY tout ● ; CHARS : CHAR_grp ●, SET_grp ◐ | Clic sur une case : ● > ◐ > ◌ > · ; une lumière : ● / · seulement |
+| 24.10 | Éteins les 2 lumières d'une pass | Alerte rouge « aucune lumière allumée, le rendu sera noir » | APPLIQUER demande confirmation |
+| 24.11 | APPLIQUER | Render Setup : rp_BEAUTY, rp_CHARS avec collections _visible / _matte, override aiMatte | Tes layers faits à la main sont intacts ; Ctrl+Z retire tout |
+| 24.12 | Rendu de rp_CHARS dans l'Arnold RenderView | Persos rendus, décor en noir (alpha 0) | Ombres seules : objet invisible mais son ombre est là |
+| 24.13 | Change une case, APPLIQUER encore | Les layers rp_ sont remplacés, pas dupliqués | Enregistrer, rouvrir la scène : le tableau est revenu |
+| 24.14 | ⋯ > Importer les render layers existants | Chaque layer fait à la main devient une colonne | |

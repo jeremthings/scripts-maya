@@ -444,7 +444,7 @@ TOOLS = [
          notes=u"Un seul mesh de blocs (rapide), UV décalés par brique, color set « brickData » "
                u"(R teinte, G variante, B abîmée) pour un aiUserDataColor. Un objet source est caché, jamais "
                u"supprimée ; avec des faces, l'objet reste visible. Mur géant (> 150 000 briques) : "
-               u"confirmation avant de construire. Coins de deux murs : pas encore d'harpage (les briques se croisent dans l'angle).",
+               u"confirmation avant de construire. Coins harpés tout seuls (un rang sur deux, un mur passe devant l'autre), même sur un pignon. Groupe sélectionné = chaque objet du groupe ; façade en plusieurs faces du même plan = un seul calepinage ; mur tourné puis freezé = orientation retrouvée.",
          origin=u"Nouvel outil (demande « mur de briques », idée de variantes retournées tirée d'un script "
                 u"partagé, code entièrement réécrit)",
          keywords="brique mur maconnerie facade appareil pave parpaing houdini"),
@@ -522,6 +522,27 @@ TOOLS = [
          level="edit",
          origin=u"exposure_batch.py, aov_lightgroups.py, AreaLightToPlane (hello1)",
          keywords="exposure stop light aov area plane"),
+    Tool("render_passes", "Render Passes", "lighting",
+         T + "lighting.render_passes", "show", "render_passes",
+         short=u"🧪 Les render layers en un tableau coloré : éléments × passes, un clic par case "
+               u"(visible, matte, ombres seules, absent), alertes, puis les layers Maya d'un coup.",
+         when=u"Dès qu'un plan a plus d'un layer (persos / décor / FX, matte, ombres) : on voit toutes "
+              u"les passes d'un coup d'œil au lieu de fouiller les collections de Render Setup.",
+         how=u"1. Sélectionne tes groupes et tes lumières, [+ Sélection] (ou ⋯ > Remplir avec la scène).\n"
+             u"2. [+ Pass] : Beauty, Personnages (la sélection visible, le reste en matte), Décor (la "
+             u"sélection en ombres seules) ou Vide.\n"
+             u"3. Clique une case pour changer son état : ● Visible > ◐ Matte > ◌ Ombres seules > · Absent. "
+             u"Plusieurs cases : sélectionne-les, puis la légende ou les touches 1 à 4.\n"
+             u"4. Lis les alertes (élément rendu nulle part, pass sans lumière, deux passes identiques).\n"
+             u"5. [APPLIQUER AUX RENDER LAYERS] : un layer rp_<pass> par pass. [Voir la pass dans le "
+             u"viewport] pour vérifier.",
+         level="edit",
+         notes=u"Expérimental (🧪). Le tableau est enregistré dans la scène (noeud JTB_renderPasses). "
+               u"Réappliquer remplace seulement les layers rp_ créés par l'outil : tes layers faits à la "
+               u"main ne sont jamais touchés (⋯ > Importer les render layers existants pour les voir). "
+               u"Matte = override aiMatte ; Ombres seules = override primaryVisibility 0.",
+         origin=u"Nouvel outil (demande « render layers plus simples, façon passes de Karma »)",
+         keywords="render layer layers pass passes setup collection matte holdout ombre shadow aov karma"),
 
     # ===================================================================== PIPELINE
     Tool("ingest", "Ingest (importer propre)", "pipeline",
@@ -908,6 +929,7 @@ QUESTIONS = {
     "ngon_fixer": u"Comment me débarrasser de ces n-gons ?",
     "grid_fill": u"Comment boucher ce trou avec des quads propres ?",
     "model_check": u"Est-ce que ce modèle est livrable ?",
+    "render_passes": u"Qu'est-ce qui sort dans chaque pass de rendu ?",
     "brick_wall": u"Comment transformer ce volume en vrai mur de briques ?",
     "anti_tiling": u"Comment casser la répétition de cette texture ?",
     "tx_converter": u"Mes textures sont-elles prêtes pour Arnold (.tx) ?",
@@ -958,6 +980,8 @@ JARGON = {
     "ngon_fixer": "plus de 4 cotes ngones triangles bizarre",
     "grid_fill": "trou boucher fermer",
     "model_check": "livrer pret publier qc verifier",
+    "render_passes": "render layer calque rendu pass passes perdu collection matte trou noir holdout "
+                     "ombre seule shadow persos decor fond separer compo",
     "brick_wall": "brique briques mur muret maconnerie facade pignon cheminee pave paves parpaing "
                   "appareillage panneresse boutisse joint mortier houdini scatter",
     "transform_tools": "poser au sol sol coller surface aleatoire disperser random tourner",

@@ -1246,6 +1246,38 @@ try:
     _bmin, _bmax, _R = _bw.yawed_box(_rot)
     _P = _bw.panel_from_box(_bmin, _bmax, _bw.mat4_mul(_R, _I4))
     check(abs(_P["width"] - 400) < 0.01 and abs(_P["thickness"] - 30) < 0.01, "briques : mur tourné puis freezé")
+    # v0.19 : Render Passes (modèle pur)
+    from jerem_toolbox.tools.lighting import render_passes as _rp
+    _m = _rp.new_model()
+    check(_rp.validate(_m)[0][0] == "info", "passes : tableau vide -> consigne")
+    _rp.add_items(_m, [{"node": "|CHAR_grp", "label": "CHAR_grp", "kind": "group"},
+                       {"node": "|SET_grp", "label": "SET_grp", "kind": "group"},
+                       {"node": "|key", "label": "key", "kind": "light"}])
+    _pb = _rp.add_pass(_m, "beauty")
+    _pc = _rp.add_pass(_m, "chars", selected=["|CHAR_grp"])
+    check(_pc["states"] == {"|CHAR_grp": "on", "|SET_grp": "matte", "|key": "on"}, "passes : préréglage Personnages")
+    check(_rp.validate(_m, {"|CHAR_grp", "|SET_grp", "|key"}) == [], "passes : tableau sain = aucune alerte")
+    _pd = _rp.duplicate_pass(_m, 0)
+    check(_pd["name"] == "BEAUTY_2" and any(u"identiques" in _t for _l, _t in _rp.validate(_m)),
+          "passes : doublon nommé et signalé")
+    _pd["states"]["|key"] = "off"
+    check(any(_l == "error" and u"noir" in _t for _l, _t in _rp.validate(_m)), "passes : pass sans lumière signalée")
+    check(any(u"Introuvable" in _t for _l, _t in _rp.validate(_m, {"|SET_grp"})), "passes : élément disparu signalé")
+    check(_rp.cycle("on") == "matte" and _rp.cycle("off") == "on" and _rp.cycle("on", light=True) == "off",
+          "passes : cycle des états (lumière : on / off)")
+    check(_rp.safe_name(u"3D pass é!") == "p_3D_pass" and _rp.layer_name(_pc) == "rp_CHARS", "passes : noms de layer")
+    _plan = _rp.plan(_m)
+    _cm = [_c for _x in _plan if _x["layer"] == "rp_CHARS" for _c in _x["collections"] if _c["state"] == "matte"]
+    check(len(_plan) == 3 and _cm and _cm[0]["override"] == ("aiMatte", 1) and _cm[0]["members"] == ["|SET_grp"],
+          "passes : plan des layers et override matte")
+    _pd["enabled"] = False
+    check(len(_rp.plan(_m)) == 2, "passes : pass désactivée = pas de layer")
+    _added = _rp.add_items(_m, [{"node": "|fill", "label": "fill", "kind": "light"},
+                                {"node": "|FX", "label": "FX", "kind": "mesh"}])
+    check(len(_added) == 2 and _pb["states"]["|fill"] == "on" and _pb["states"]["|FX"] == "off",
+          "passes : nouvel élément absent, nouvelle lumière allumée")
+    _rp.remove_item(_m, "|FX")
+    check(all("|FX" not in _p["states"] for _p in _m["passes"]), "passes : retrait d'une ligne")
     from jerem_toolbox.core import shelf_defaults as _sd
     for _lab, _tip, _img, _cmd in _sd.BUTTONS:
         check(os.path.isfile(os.path.join(ROOT, "jerem_toolbox", "resources", "icons", _img)),

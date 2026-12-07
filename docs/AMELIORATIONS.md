@@ -29,6 +29,40 @@ Il complète les autres fichiers sans les répéter :
 
 ---
 
+## Itération 0.19.0 - 2026-12-07 : coins harpés, problèmes de scène, Render Passes 🧪
+
+Demandes de Jérémie :
+- « fais le harpage des coins du Brick Wall et les problèmes de scène, fixe les préventions, continue
+  d'itérer sur l'UI/UX » ;
+- « une interface plus easy pour les render layers, en expérimental, un peu comme les passes de Karma ;
+  neat, des couleurs, de la fluidité ».
+
+### Améliorations faites
+| Domaine | Amélioration | Statut |
+|---|---|---|
+| OUT | Brick Wall : harpage automatique des coins (faces, blocs, pignon, 5 appareils), rangs alignés entre murs reliés | ✅ 🧪 |
+| OUT | Brick Wall : groupe = un mur par objet ; mur freezé tourné = orientation retrouvée (boîte orientée) ; faces coplanaires réunies ; shape acceptée | ✅ 🧪 |
+| OUT | Brick Wall : avertissements (faces trop étroites, faces réunies, source disparue) | ✅ 🧪 |
+| OUT | Render Passes : tableau éléments × passes, 4 états, préréglages, alertes, application en layers rp_ | ✅ 🧪 |
+| UI | Render Passes : cases en pastilles colorées dessinées à la main, colonne en focus, survol, pastilles de pass, légende cliquable, touches 1 à 4 | ✅ |
+| CODE | Tests check.py : 0 croisement aux coins (5 appareils + L de blocs), coplanaires, mur freezé, 12 tests du modèle de passes | ✅ |
+| CODE | Ancien tableau de risques relu : MLdeleteUnused, instances, noms en double, Recharger, unités Wetness étaient déjà corrigés | ✅ |
+| DOC | TESTS §24, HOUDINI_BRIQUES (coins), fiche Render Passes | ✅ |
+
+### Problèmes potentiels repérés
+| Domaine | Risque | Problème possible | Prévention / parade |
+|---|---|---|---|
+| OUT | 🔴 | Render Passes : l'API renderSetup varie selon la version de Maya (`staticSelection`, `createAbsoluteOverride`) | Chaque override dans un try, souci listé dans le Script Editor ; repli sur un motif de noms ; Ctrl+Z ; 🧪 |
+| OUT | 🟠 | Réappliquer supprime les layers rp_ : un réglage fait à la main DANS un layer rp_ (AOV, override ajouté) est perdu | Seuls les layers créés par l'outil sont remplacés (liste `applied`). Règle à dire : régler dans le tableau, pas dans Render Setup |
+| OUT | 🟠 | Un élément renommé dans l'Outliner n'est plus retrouvé (nom long gardé) | Alerte rouge « Introuvable » ; retirer la ligne et la rajouter. Backlog : suivre l'UUID |
+| OUT | 🟠 | Brick Wall : deux murs pleins de hauteurs différentes ne sont pas harpés | Voulu : les rangs ne peuvent pas s'aligner. Les coins restent libres, comme avant |
+| OUT | 🟢 | Brick Wall : boîte orientée seulement autour de Y (un mur penché freezé reste mal orienté) | Prendre ses faces : chaque face donne son propre plan |
+
+### Idées de micro-gains
+- Render Passes : glisser une ligne d'élément d'une pass à l'autre, ou un clic droit « solo » (visible ici, matte ailleurs).
+- Render Passes : bouton « Rendre la pass » qui ouvre l'Arnold RenderView directement sur le bon layer.
+- Brick Wall : afficher le nombre de coins harpés en direct avant de construire.
+
 ## Itération 0.18.2 - 2026-12-07 : ré-audit complet, Brick Wall sans crash
 
 Demandes de Jérémie : « c'est un bouton dans Maya que je clique, ça fait les briques et ça ajuste sans
@@ -1088,7 +1122,9 @@ Repris et réordonné à chaque itération. Un point fait passe dans l'itératio
 | P2 | Calques lighting / set dress dans une barre au-dessus du time slider (propositions faites, en attente de choix) |
 | P2 | Grid Fill : remplir plusieurs trous d'un coup (une arête par trou) |
 | P1 | Brick Wall : retours du premier mur dans Maya (blocs, faces, sculptées, export Houdini) |
-| P2 | Brick Wall : harpage des coins (deux murs qui se croisent), rangs de chant, linteaux et arcs |
+| P2 | Brick Wall : rangs de chant, linteaux et arcs (harpage fait en 0.19) |
+| P2 | Render Passes : AOV et caméra par pass, suivre les éléments par UUID, « Rendre la pass » |
+| P1 | Render Passes : premier essai dans Maya 2022 (API renderSetup) |
 | P3 | Brick Wall : appareil en chevrons / à bâtons rompus pour les sols |
 | P2 | NGon Fixer : aperçu avant conversion (faces colorées) |
 | P2 | Smart Assign UDIM : option « un seul shader UDIM <UDIM> » en plus d'un shader par tuile |

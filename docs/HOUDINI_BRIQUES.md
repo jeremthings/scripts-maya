@@ -71,8 +71,10 @@ Le mesh de briques est déjà prêt pour un rendu Arnold :
 
 ## Limites connues
 
-- **Coins de deux murs :** pas d'harpage, les briques se croisent dans l'angle. On peut construire les
-  deux murs avec des faces, ou couper dans Houdini (Boolean). Le harpage est au backlog.
+- **Coins (v0.19) :** harpés tout seuls quand deux murs (ou deux faces) se touchent par un bout. Un rang
+  sur deux, un mur passe devant l'autre, et les rangs des deux murs sont au même niveau. Pour des murs
+  pleins, il faut la même hauteur et le même pied ; sinon les coins restent libres (option ⋯ « Harpage
+  des coins » pour couper le harpage).
 - **Arcs, linteaux, rangs de chant :** pas encore faits, ils sont au backlog.
 - **Mur géant :** au-delà de 150 000 briques (4 000 avec des briques sculptées), Brick Wall demande
   confirmation et affiche le nombre estimé. Vérifie l'unité de la scène : un mur de 400 m au lieu de 4 m

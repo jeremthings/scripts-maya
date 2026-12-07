@@ -3,6 +3,34 @@
 Format : [version] - date. Sections : Ajouté / Modifié / Corrigé / Retiré.
 Versionnement : voir docs/CONVENTIONS.md.
 
+## [0.19.0] - 2026-12-07
+
+### Ajouté
+- **Render Passes 🧪** (Lighting) : les render layers en un tableau coloré, éléments × passes.
+  - **Une case = un état** : ● Visible, ◐ Matte (aiMatte), ◌ Ombres seules (primaryVisibility 0),
+    · Absent. Un clic passe à l'état suivant ; touches 1 à 4 ou légende pour plusieurs cases.
+  - **Passes préréglées** : Beauty, Personnages, Décor, Vide. On peut dupliquer, renommer, colorer,
+    déplacer, couper le rendu d'une pass, ou remplir une ligne ou une colonne.
+  - **Alertes en direct** : élément rendu nulle part, pass vide, pass sans lumière (rendu noir), deux
+    passes identiques, élément disparu de la scène.
+  - **APPLIQUER** crée un layer `rp_<pass>` par pass. Réappliquer remplace seulement ces layers-là ;
+    tes layers faits à la main ne sont jamais touchés. On peut aussi importer les layers existants, et
+    voir une pass dans le viewport.
+  - Le tableau est enregistré dans la scène (nœud `JTB_renderPasses`).
+- **Brick Wall : harpage des coins.** Deux murs ou deux faces qui se touchent s'imbriquent un rang sur
+  deux, et les rangs restent alignés d'un mur à l'autre. Ça marche avec tous les appareils, en faces
+  comme en blocs, et même contre un pignon. Option ⋯ « Harpage des coins ».
+
+### Corrigé
+- **Brick Wall, problèmes de scène :**
+  - un groupe sélectionné donne un mur par objet du groupe (avant : une seule grosse boîte) ;
+  - un mur tourné puis freezé retrouve son orientation (avant : boîte du monde, de travers) ;
+  - une façade en plusieurs faces du même plan donne un seul appareil continu (avant : une couture à
+    chaque face) ;
+  - une shape sélectionnée est acceptée ;
+  - les faces plus étroites qu'une brique sont signalées ;
+  - une source supprimée donne un message clair.
+
 ## [0.18.2] - 2026-12-07
 
 ### Corrigé
