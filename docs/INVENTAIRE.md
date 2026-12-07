@@ -36,7 +36,7 @@ Légende : ✅ intégré tel quel (auto-lancement retiré, chemins studio neutra
 | hello2·4b | THUMB CAM v1.4 (copie sans patch) | 1 391 | ⏫ | Thumb Cam (version de hello3) |
 | hello2·4c | ImagePlane Alpha Gain HUD | 475 | ❌ | Caméra / matchmove : hors du périmètre set dress |
 | hello3·1 | **Group Color** | 235 | ✅ | Color Tags |
-| hello3·2 | Lanceur `fogcard` (EasyFogMaya) | 7 | ❌ | Dépend d'un module externe absent et d'un chemin studio |
+| hello3·2 | Lanceur `fogcard` (EasyFogMaya) | 7 | ✅ | **Fog Card** (v0.29 : l'outil EasyFogMaya 1.7 fourni ensuite, fenêtre simplifiée ; textures du pack non versionnées) |
 | hello3·3 | Maya Prep -> Arnold Shader Builder v1.2 | 1 046 | ❌ | Propre au pipeline Blender « Maya Prep » (manifest.json). Le cas général est couvert par Arnold Texture Builder. |
 | hello3·4 | **Maya Prep -> Asset Layout v1.0** | 237 | ✅ | Asset Layout |
 | hello3·5 | **Maya Prep -> Roughness Gamma v1.0** | 331 | ✅ | Roughness Gamma |

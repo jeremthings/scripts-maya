@@ -1544,11 +1544,35 @@ try:
     check(len(_lg) == 3 and sum(1 for _k, _v in _lg[0]["states"].items() if "LIGHTS" in _k and _v == "on") == 1,
           "passes : une pass par lumière (elle seule allumée)")
     check(len(_rp.passes_per_item(_m3)) == 6, "passes : une pass solo par élément")
+    from jerem_toolbox.tools.lighting import fog_card as _fc
+    check(_fc.vitesse_valeurs(0.5) == {"flowSpeed": 0.3, "flowIntensity": 0.2, "detailEvolve": 0.15,
+                                       "detailDriftY": 8.0}, "fog : vitesse 0.5 = réglages d'origine")
+    check(_fc.vitesse_de({"flowSpeed": 0.3}) == 0.5 and _fc.vitesse_de({"flowSpeed": 9}) == 1.0,
+          "fog : vitesse relue")
+    check(_fc.bruit_valeurs(2) == {"detailStrength": 1.0, "detailColor": 0.8}, "fog : bruit borné")
+    check(_fc.choisir_espace(["ACEScg", "Utility - Raw"]) == "Utility - Raw" and _fc.choisir_espace([]) == "Raw"
+          and _fc.choisir_espace(["my_raw_x"]) == "my_raw_x", "fog : colorspace raw")
+    check(_fc.court("a/T_mountainFog_03_mask.PNG") == "mountainFog_03", "fog : nom court")
+    check(_fc.nom_mouvement("T_Flowmap_02_Directional.PNG").startswith(u"Derive"), "fog : mouvement")
+    _n = _fc.normale_secours([[0.3] * 4 for _ in range(4)])
+    check(_n[1][:3] == (0.5, 0.5, 1.0) or [round(x, 3) for x in _n[1][:3]] == [0.5, 0.5, 1.0], "fog : normale plate")
+    _f = _fc.fbm(16, 3, base=2, octaves=3)
+    check(len(_f) == 16 and abs(min(min(r) for r in _f)) < 1e-9 and abs(max(max(r) for r in _f) - 1) < 1e-9,
+          "fog : fbm normalisé")
+    _sf = _fc.forme_secours(32, 16)
+    check(max(_sf[0]) < 0.05 and max(r[0] for r in _sf) < 0.05 and max(max(r) for r in _sf) > 0.2,
+          "fog : forme de secours noire aux bords")
+    import tempfile as _tf
+    _pp = os.path.join(_tf.mkdtemp(), "t.png")
+    _fc._png(_pp, 3, 2, [[0, 0.5, 1], [1, 1, 1]], 1)
+    check(_fc.taille_image(_pp) == (3, 2), "fog : PNG écrit et relu")
+    check(all(a in [r[0] for r in _fc.REGLAGES] for a in ("fogDensity", "normalIntensity", "flowSpeed",
+                                                            "detailStrength", "animate")), "fog : attributs pilotés")
     from jerem_toolbox.tools.pipeline import examples as _exs
     for _e in _exs.EXAMPLES:
         check(all(registry.get_tool(_t) for _t in _e["tools"]) and _e["steps"], "exemples : %s incomplet" % _e["id"])
         check(not _e["file"] or _exs.example_file(_e), "exemples : fichier absent pour %s" % _e["id"])
-        check(_e["builder"] in (None, "render_passes", "brick_wall", "crash_test", "breakup_edges", "wetness"), "exemples : constructeur inconnu")
+        check(_e["builder"] in (None, "render_passes", "brick_wall", "crash_test", "breakup_edges", "wetness", "fog_card"), "exemples : constructeur inconnu")
     # v0.22 : lire TES render layers (Render Setup fait main) et y écrire les changements du tableau
     from jerem_toolbox.tools.lighting import render_layers_read as _rlr
     _rd = _rlr.read(_rlr.demo_snapshot(), _rp.PALETTE)

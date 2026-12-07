@@ -65,6 +65,16 @@ EXAMPLES = [
                u"« Voir le masque au rendu » : en blanc, là où va l'eau. Puis « Retour aux shaders ».",
                u"Sélectionne le cube, « Sécher la sélection » : il redevient exactement comme avant. Re-mouille-le.",
                u"Sur ton asset : sélection, preset, MOUILLER LA SÉLECTION ; garde un ciel (sinon l'eau n'a rien à refléter)."]},
+    {"id": "fog_card_demo", "title": u"Fog Card : nappes de brume dans un sous-bois", "level": u"Simple",
+     "tools": ["fog_card"], "file": None, "builder": "fog_card",
+     "why": u"Des nappes au sol, contre des rochers et au pied des troncs, éclairées par le ciel et un soleil bas, "
+            u"animées ; une caméra qui avance (240 images). Tes formes EasyFog si le dossier est réglé, sinon la "
+            u"forme de secours.",
+     "steps": [u"Regarde par camDemo, lance l'IPR Arnold : les nappes ondulent sur place.",
+               u"Sélectionne une nappe, ouvre Fog Card : Densité, Relief, Vitesse, Bruit en direct.",
+               u"Décoche Animation : la nappe se fige. Recoche.",
+               u"Clique une autre forme : la nappe sélectionnée la prend.",
+               u"Sur ta scène : une forme, CRÉER UNE CARTE, place-la (le bas dans le sol), c'est fini."]},
     {"id": "crash_test", "title": u"Scène reçue sale : Santé et Scene Doctor", "level": u"Standard",
      "tools": ["health", "scene_doctor", "model_check"], "file": None, "builder": "crash_test",
      "why": u"Une scène pleine de problèmes volontaires : apprendre à la remettre propre en quelques clics.",
@@ -153,6 +163,11 @@ def open_example(eid):
         if not shaders:
             return False, u"Arnold (mtoa) n'a pas pu être chargé : la scène Wetness en a besoin."
         return True, u"Scène construite : sol_geo et cube_geo mouillés (Averse), ciel + soleil, regarde par exemple_cam."
+    if ex["builder"] == "fog_card":
+        from jerem_toolbox.tools.lighting import fog_card
+        cmds.file(new=True, force=True)
+        faites = fog_card.build_example()
+        return True, u"Scène construite : %d nappes (FOG_CARDS), DECOR, ciel + soleil, regarde par camDemo." % len(faites)
     if ex["builder"] == "crash_test":
         from jerem_toolbox.tools.pipeline import crash_test
         cmds.file(new=True, force=True)

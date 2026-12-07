@@ -508,3 +508,15 @@ Sur une COPIE d'une vraie scène, avec tes layers (n'importe quels noms).
 | 34.2 | IPR Arnold par exemple_cam | Flaques qui reflètent le ciel, cube taché avec coulures depuis le haut | Pas de fatal error |
 | 34.3 | Wetness : preset Bruine, puis curseur Intensité | L'IPR suit ; un glissé = un Ctrl+Z | |
 | 34.4 | Sécher le cube | cube_SH redevient exactement comme avant | |
+
+## 35. Fog Card (10 min) - v0.29
+
+| # | Fais | Tu dois voir | Piège à vérifier |
+|---|---|---|---|
+| 35.1 | Fog Card, Textures = ton dossier EasyFogMaya | Galerie des formes mountainFog, « N forme(s) » | Ton ancien réglage est déjà repris |
+| 35.2 | Une forme, CRÉER UNE CARTE, IPR Arnold avec un ciel | Nappe éclairée par le ciel, contour qui ondule | Pas de fatal error ; pas d'area light nécessaire |
+| 35.3 | Densité, Relief, Vitesse, Bruit en glissant | L'IPR suit ; un glissé = un Ctrl+Z | |
+| 35.4 | Décoche Animation, joue la timeline | Nappe figée ; recoche = elle repart | |
+| 35.5 | Rendu batch (Render Sequence) de 10 images | La nappe bouge d'une image à l'autre | |
+| 35.6 | Dossier vide + Créer des textures de secours, CRÉER | Forme P_brume avec du relief | |
+| 35.7 | Exemples > Fog Card | Sous-bois, nappes, camDemo | Atmosphère pas en mur blanc |

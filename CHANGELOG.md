@@ -3,6 +3,17 @@
 Format : [version] - date. Sections : Ajouté / Modifié / Corrigé / Retiré.
 Versionnement : voir docs/CONVENTIONS.md.
 
+## [0.29.0] - 2026-12-07
+
+### Ajouté
+- Fog Card (Lighting) : l'outil EasyFogMaya 1.7 de Jérémie, moteur intact, fenêtre simplifiée (forme, créer,
+  Couleur, Densité, Relief, Animation, Vitesse, Bruit). Textures de secours générées. Exemple « nappes de
+  brume dans un sous-bois ».
+
+### Modifié
+- Fog Card : émission 0.1 par défaut (la nappe vit de l'éclairage de la scène) ; lumières dans la brume,
+  industries et lueur retirées.
+
 ## [0.28.0] - 2026-12-07
 
 ### Ajouté

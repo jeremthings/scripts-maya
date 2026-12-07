@@ -536,6 +536,27 @@ TOOLS = [
          level="edit",
          origin=u"LightScatterTool (hello1)",
          keywords="lights scatter fenetres ville nuit temperature"),
+    Tool("fog_card", "Fog Card", "lighting",
+         T + "lighting.fog_card", "show", "fog_card",
+         short=u"🧪 Des nappes de brume sur des planes (la fog card EasyFog d'Unreal) : une forme, déjà animée, "
+               u"éclairée par ta scène, avec le relief de sa normale.",
+         when=u"Brume au sol, nappes contre les rochers et au pied des arbres, fonds qui se perdent dans la "
+              u"brume : sans volume, sans temps de rendu d'un aiAtmosphereVolume partout.",
+         how=u"1. La première fois : « Textures » = ton dossier EasyFogMaya (celui qui contient textures/). "
+             u"Pas de pack ? [Créer des textures de secours].\n"
+             u"2. Clique une forme, règle la largeur, [CRÉER UNE CARTE] : un plane à l'origine, face à +Z, déjà "
+             u"animé. Place-le dans le décor (le bas peut rentrer dans le sol : il s'efface au contact).\n"
+             u"3. Avec des cartes sélectionnées : Couleur, Densité, Relief, [Animation] (oui / non), Vitesse, "
+             u"Bruit (le bruit global dans la nappe). Un clic sur une forme change celle des cartes sélectionnées.\n"
+             u"4. IPR Arnold : la nappe ondule, prend la lumière du ciel et du soleil.",
+         level="edit",
+         notes=u"Tout le reste (fondus caméra / décor, vent, émission, flowmap...) vit dans la Channel Box > "
+               u"Extra Attributes de la carte : les maths de l'outil d'origine tournent derrière, intactes. "
+               u"L'animation est une expression sur le temps : elle tourne aussi en rendu batch. Les textures "
+               u"EasyFog ne sont pas dans la toolbox (licence du pack) : en rendu sur une autre machine, le "
+               u"dossier doit y être accessible au même chemin.",
+         origin=u"Fog Card 1.7 de Jérémie (EasyFogMaya), fenêtre simplifiée",
+         keywords="fog brouillard brume nappe card carte easyfog unreal mist atmosphere nuage volume"),
     Tool("light_tools", "Light Tools", "lighting",
          T + "lighting.light_tools", "show", "light_tools",
          short=u"Exposure +/- en stops, sélection de toutes les lights, area light "
@@ -991,6 +1012,7 @@ QUESTIONS = {
     "roughness_gamma": u"Comment rendre ces shaders plus ou moins brillants ?",
     "shader_preview": u"Comment voir d'un coup d'oeil où commence chaque matériau ?",
     "wetness": u"Comment mouiller cet asset sous la pluie ?",
+    "fog_card": u"Comment poser une nappe de brume qui bouge ?",
     "shader_library": u"Où sont mes shaders préférés ?",
     "uv_tools": u"Comment redresser ces UV ?",
     "ngon_fixer": u"Comment me débarrasser de ces n-gons ?",
@@ -1045,6 +1067,7 @@ JARGON = {
     "assign_by_name": "par nom automatique substance painter udim tuiles",
     "anti_tiling": "repetition se repete motif pattern carrelage visible casser",
     "wetness": "mouille pluie humide flaque sale traces",
+    "fog_card": "brouillard brume fumee nuage nappe vapeur",
     "uv_tools": "uv tordu de travers damier deplie",
     "ngon_fixer": "plus de 4 cotes ngones triangles bizarre",
     "grid_fill": "trou boucher fermer",

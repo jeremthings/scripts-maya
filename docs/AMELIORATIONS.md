@@ -29,6 +29,33 @@ Il complète les autres fichiers sans les répéter :
 
 ---
 
+## Itération 0.29.0 - 2026-12-07 : Fog Card ingéré (et simplifié)
+
+Demande : « ingère mon outil EasyFogMaya », puis « simplifie : mes cartes prennent le lighting ambiant, une
+normale qui fait un truc cool, l'animation en un paramètre, pas mille réglages, et ça doit marcher nickel en
+background » ; « garde les maths derrière, juste quelques paramètres » ; « il ne doit pas crasher ».
+
+| Domaine | Amélioration | Statut |
+|---|---|---|
+| OUT | Fog Card (Lighting) : le moteur 1.7 repris tel quel (réseau vérifié dans Maya 2026 par Jérémie) | ✅ 🧪 |
+| OUT | Fenêtre Qt courte : forme (galerie), CRÉER UNE CARTE, liste qui suit la sélection, puis Couleur, Densité, Relief, Animation (case), Vitesse, Bruit | ✅ 🧪 |
+| OUT | Vitesse = un curseur pour tout le mouvement (contour + détail) ; 0.5 = valeurs d'origine. Bruit = le détail dans la nappe | ✅ |
+| OUT | Éclairage ambiant : émission 0.3 -> 0.1 par défaut ; lumières dans la brume, industries et lueur retirées de l'outil (plus besoin d'area light) | ✅ 🧪 |
+| OUT | Textures de secours générées (forme + sa normale, bruits, flowmap, bord) : l'outil marche sans le pack EasyFog | ✅ |
+| OUT | Exemples > « Fog Card : nappes de brume dans un sous-bois » (atmosphère 0.0005 au lieu de 0.1 = mur blanc) | ✅ 🧪 |
+| CODE | Chaque bouton / réglage gardé (jamais de fenêtre qui tombe) ; noeuds Arnold vérifiés AVANT de créer une carte | ✅ |
+| CODE | Un glissé de curseur = un Ctrl+Z ; scriptJob de sélection tué à la fermeture | ✅ |
+
+| Domaine | Risque | Problème possible | Prévention / parade |
+|---|---|---|---|
+| OUT | 🟠 | Réseau jamais rendu dans Maya 2022 (vérifié 2026 + MtoA 5.5 par l'outil d'origine) | Noeuds vérifiés avant création ; message clair si MtoA est trop ancien |
+| OUT | 🟠 | Rendu sur une autre machine : chemin des textures absent | Notes de l'outil ; ⋯ > Relier les maps au dossier |
+| INST | 🟢 | Textures EasyFog (pack Unreal) : jamais dans le dépôt | L'outil lit ton dossier local ; textures de secours sinon |
+
+### Idées de micro-gains
+- CRÉER UNE CARTE devant la caméra active (au lieu de l'origine), à la distance du sol visé.
+- Clic droit sur une forme : « remplacer sur toutes les cartes ».
+
 ## Itération 0.28.0 - 2026-12-07 : scène d'exemple Wetness
 
 Demande : « une scène d'exemple avec la wetness, un sol et un cube, avec une light bien nickel ».

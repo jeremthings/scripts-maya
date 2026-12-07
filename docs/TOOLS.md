@@ -1,4 +1,4 @@
-# Jerem Toolbox - les outils (v0.28.0)
+# Jerem Toolbox - les outils (v0.29.0)
 
 > Fichier généré par `dev/gen_docs.py` depuis `jerem_toolbox/registry.py`. Ne pas éditer à la main.
 
@@ -45,6 +45,7 @@ Chaque fiche répond à trois questions : **ce que ça fait**, **quand l'utilise
   - [Model Check](#model-check) - Sanity check d'un modèle : 39 contrôles (scène, noms, transforms, topologie, UV). Un verdict, seulement les problèmes, Voir / Corriger sur chaque ligne.
 - **Lighting** - Poser, disperser et régler les lights rapidement.
   - [Light Scatter](#light-scatter) - Disperse des lights Arnold sur des meshes (centre, surface, vertices) avec couleurs en température, dégradé ou palette.
+  - [Fog Card](#fog-card) - 🧪 Des nappes de brume sur des planes (la fog card EasyFog d'Unreal) : une forme, déjà animée, éclairée par ta scène, avec le relief de sa normale.
   - [Light Tools](#light-tools) - Exposure +/- en stops, sélection de toutes les lights, area light -> plane, light groups AOV.
   - [Render Layers](#render-passes) - 🧪 TES render layers dans un seul tableau coloré, lus tels que Maya les rend : une case = un clic (visible, matte, ombres seules, attrape-ombres, clay, absent).
 - **Pipeline** - Sauver, exporter, organiser, checklists de livraison.
@@ -628,6 +629,25 @@ Disperse des lights Arnold sur des meshes (centre, surface, vertices) avec coule
   Sélectionne les meshes, choisis le mode et la couleur, [Scatter]. La seed rend le résultat reproductible. [Supprimer le dernier scatter].  
 
 <sub>Module `jerem_toolbox.tools.lighting.light_scatter.show` · origine : LightScatterTool (hello1)</sub>
+
+<a id="fog-card"></a>
+
+### <img src="../jerem_toolbox/resources/icons/fog_card.png" width="22"> Fog Card
+
+🧪 Des nappes de brume sur des planes (la fog card EasyFog d'Unreal) : une forme, déjà animée, éclairée par ta scène, avec le relief de sa normale.
+
+- **Niveau** : 🟠 Modifie la scène - Ctrl+Z annule tout le clic
+- **Quand l'utiliser** : Brume au sol, nappes contre les rochers et au pied des arbres, fonds qui se perdent dans la brume : sans volume, sans temps de rendu d'un aiAtmosphereVolume partout.
+- **Comment** :
+
+  1. La première fois : « Textures » = ton dossier EasyFogMaya (celui qui contient textures/). Pas de pack ? [Créer des textures de secours].  
+  2. Clique une forme, règle la largeur, [CRÉER UNE CARTE] : un plane à l'origine, face à +Z, déjà animé. Place-le dans le décor (le bas peut rentrer dans le sol : il s'efface au contact).  
+  3. Avec des cartes sélectionnées : Couleur, Densité, Relief, [Animation] (oui / non), Vitesse, Bruit (le bruit global dans la nappe). Un clic sur une forme change celle des cartes sélectionnées.  
+  4. IPR Arnold : la nappe ondule, prend la lumière du ciel et du soleil.  
+
+> **À savoir** : Tout le reste (fondus caméra / décor, vent, émission, flowmap...) vit dans la Channel Box > Extra Attributes de la carte : les maths de l'outil d'origine tournent derrière, intactes. L'animation est une expression sur le temps : elle tourne aussi en rendu batch. Les textures EasyFog ne sont pas dans la toolbox (licence du pack) : en rendu sur une autre machine, le dossier doit y être accessible au même chemin.
+
+<sub>Module `jerem_toolbox.tools.lighting.fog_card.show` · origine : Fog Card 1.7 de Jérémie (EasyFogMaya), fenêtre simplifiée</sub>
 
 <a id="light-tools"></a>
 
