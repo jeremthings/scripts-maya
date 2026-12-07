@@ -284,6 +284,76 @@ def read_selection_gamma():
 # =========================================================================
 
 def launch():
+    """Point d'entree Toolbox : fenêtre Qt au gabarit (v0.16). L'ancienne reste : launch_cmds()."""
+    from jerem_toolbox.core.qt import QtCore, QtWidgets
+    from jerem_toolbox.ui.widgets import ToolDialog, button, label, row
+
+    class RoughGamma(ToolDialog):
+        TOOL_ID = "roughness_gamma"
+        DEFAULT_SIZE = (440, 360)
+
+        def build(self, lay):
+            lay.addWidget(label(u"Sélectionne des meshes ou leurs groupes : le gamma de l'aiColorCorrect de "
+                                u"roughness de chaque shader est réglé, quel que soit le shader.", "faint"))
+            plus = button(u"▲  Plus rugueux", lambda: self._apply("mul", STEP), kind="primary",
+                          tip=u"Multiplie le gamma de chaque shader par %.2f (les écarts entre shaders "
+                              u"sont gardés)." % STEP)
+            minus = button(u"▼  Plus brillant", lambda: self._apply("mul", 1.0 / STEP), kind="primary",
+                           tip=u"Divise le gamma de chaque shader par %.2f." % STEP)
+            for b in (plus, minus):
+                b.setMinimumHeight(44)
+            lay.addLayout(row(plus, minus))
+            self.slider = QtWidgets.QSlider(QtCore.Qt.Horizontal)
+            self.slider.setRange(20, 300)
+            self.slider.setValue(100)
+            self.spin = QtWidgets.QDoubleSpinBox()
+            self.spin.setRange(GAMMA_MIN, 10.0)
+            self.spin.setDecimals(2)
+            self.spin.setSingleStep(0.05)
+            self.spin.setValue(1.0)
+            self.slider.valueChanged.connect(lambda v: self.spin.setValue(v / 100.0))
+            self.slider.sliderReleased.connect(lambda: self._apply("set", self.spin.value()))
+            self.spin.editingFinished.connect(self._from_spin)
+            lay.addLayout(row(label(u"Gamma (absolu)", "dim", False), self.slider, self.spin))
+            lay.addWidget(label(u"Gamma > 1 = plus rugueux · < 1 = plus brillant. Le réglage s'applique quand "
+                                u"tu relâches le curseur : un geste = un Ctrl+Z.", "faint"))
+            lay.addLayout(row(button(u"Lire le gamma de la sélection", self._read, kind="flat"), None,
+                              button(u"Remettre à 1.0", self._reset, kind="flat")))
+            lay.addStretch(1)
+
+        def _apply(self, mode, value):
+            n = apply(mode, value)
+            if n:
+                self.status(u"%d correcteur(s) réglé(s). Ctrl+Z pour annuler (détail : Script Editor)." % n,
+                            "ok")
+            else:
+                self.status(u"Aucun aiColorCorrect de roughness sur la sélection.", "warn")
+
+        def _from_spin(self):
+            self.slider.blockSignals(True)
+            self.slider.setValue(int(round(self.spin.value() * 100)))
+            self.slider.blockSignals(False)
+            self._apply("set", self.spin.value())
+
+        def _reset(self):
+            self.spin.setValue(1.0)
+            self._from_spin()
+
+        def _read(self):
+            value, count = read_selection_gamma()
+            if value is None:
+                self.status(u"Aucun aiColorCorrect de roughness sur la sélection.", "warn")
+                return
+            self.spin.setValue(value)
+            self.slider.blockSignals(True)
+            self.slider.setValue(int(round(value * 100)))
+            self.slider.blockSignals(False)
+            self.status(u"Gamma moyen de la sélection : %.3f (%d correcteur(s))." % (value, count), "info")
+
+    return RoughGamma.launch()
+
+
+def launch_cmds():
     if cmds.window(WINDOW, exists=True):
         cmds.deleteUI(WINDOW)
     cmds.window(WINDOW, title="Roughness Gamma %s" % VERSION,

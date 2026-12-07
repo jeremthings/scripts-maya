@@ -512,6 +512,96 @@ def main():
     build_ui()
 
 
-def launch():
-    """Point d'entree Toolbox."""
+def launch_cmds():
+    """Ancienne fenêtre Maya (avant v0.16)."""
     return main()
+
+
+def launch():
+    """Point d'entree Toolbox : fenêtre Qt au gabarit (v0.16). Colore la sélection dès l'ouverture,
+    comme avant ; NOUVEAU TIRAGE, un swatch = une nouvelle couleur pour ce shader seul."""
+    from jerem_toolbox.core.qt import QtCore, QtWidgets
+    from jerem_toolbox.ui.widgets import ToolDialog, big_button, button, clear_layout, label, row
+
+    class ShaderPreview(ToolDialog):
+        TOOL_ID = "shader_preview"
+        DEFAULT_SIZE = (500, 560)
+
+        def build(self, lay):
+            self.head = label(u"", "h2")
+            lay.addWidget(self.head)
+            lay.addWidget(big_button(u"NOUVEAU TIRAGE", self._shuffle,
+                                     tip=u"De nouvelles couleurs pour tous les shaders listés."))
+            scroll = QtWidgets.QScrollArea()
+            scroll.setWidgetResizable(True)
+            host = QtWidgets.QWidget()
+            self.rows = QtWidgets.QVBoxLayout(host)
+            self.rows.setSpacing(3)
+            self.rows.setContentsMargins(0, 0, 0, 0)
+            scroll.setWidget(host)
+            lay.addWidget(scroll, 1)
+            lay.addLayout(row(button(u"Rescanner la sélection", self._rescan, kind="flat",
+                                     tip=u"Colore les shaders de la sélection actuelle."), None,
+                              button(u"Restaurer les vrais shaders", self._restore, kind="flat",
+                                     tip=u"Retire toutes les couleurs de preview : chaque shading group "
+                                         u"retrouve son matériau d'origine.")))
+            self.add_more(u"Rapport dans le Script Editor", lambda: report(STATE["records"]))
+            STATE["records"] = colorize()
+            self._fill()
+
+        def _fill(self):
+            clear_layout(self.rows)
+            recs = STATE["records"]
+            if recs:
+                self.head.setText(u"%d shader(s) en couleur de preview. Clique une couleur pour la changer "
+                                  u"seule." % len(recs))
+            else:
+                self.head.setText(u"Rien à colorer : sélectionne ton asset puis Rescanner.")
+            for rec in recs:
+                sw = QtWidgets.QPushButton(hexa(rec["color"]))
+                sw.setFixedSize(92, 24)
+                sw.setCursor(QtCore.Qt.PointingHandCursor)
+                self._paint(sw, rec["color"])
+                sw.clicked.connect(lambda *_a, sg=rec["sg"], b=sw: self._one(sg, b))
+                name = u"%s   [%s]" % (short(rec["material"]) if rec["material"] else u"(aucun matériau)",
+                                       short(rec["sg"]))
+                self.rows.addLayout(row(sw, label(name, None, False), None))
+            self.rows.addStretch(1)
+
+        @staticmethod
+        def _paint(btn, rgb):
+            ui = to_ui(to_scene(rgb))
+            lum = 0.2126 * ui[0] + 0.7152 * ui[1] + 0.0722 * ui[2]
+            btn.setText(hexa(rgb))
+            btn.setStyleSheet("QPushButton{background:rgb(%d,%d,%d);color:%s;border:1px solid #555;"
+                              "border-radius:4px;font-family:monospace;}" % (
+                                  int(ui[0] * 255), int(ui[1] * 255), int(ui[2] * 255),
+                                  "#111" if lum > 0.55 else "#F2F2F2"))
+
+        def _one(self, sg, btn):
+            on_row_shuffle(sg)
+            for rec in STATE["records"]:
+                if rec["sg"] == sg:
+                    self._paint(btn, rec["color"])
+
+        def _shuffle(self):
+            if not STATE["records"]:
+                self._rescan()
+                return
+            on_shuffle()
+            self._fill()
+            self.status(u"Nouveau tirage.", "ok")
+
+        def _rescan(self):
+            STATE["records"] = colorize()
+            self._fill()
+            self.status(u"%d shader(s) colorés." % len(STATE["records"]),
+                        "ok" if STATE["records"] else "warn")
+
+        def _restore(self):
+            restore_all()
+            STATE["records"] = []
+            self._fill()
+            self.status(u"Vrais shaders restaurés.", "ok")
+
+    return ShaderPreview.launch()

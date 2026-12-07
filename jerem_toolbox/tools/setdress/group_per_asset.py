@@ -713,6 +713,115 @@ def main():
     print("groupes traites : " + str(done))
 
 
-def show():
-    """Point d'entree Toolbox."""
+def plan_counts(plan):
+    """{état: nombre} (pur, testé hors Maya)."""
+    out = {}
+    for item in plan:
+        out[item["state"]] = out.get(item["state"], 0) + 1
+    return out
+
+
+def show_cmds():
+    """Ancienne fenêtre Maya (avant v0.16)."""
     return main()
+
+
+def show():
+    """Point d'entree Toolbox : fenêtre Qt au gabarit (v0.16), même moteur (build_plan / run_group),
+    mais tout le passage tient dans UN Ctrl+Z (avant : un par groupe)."""
+    from jerem_toolbox.core.maya_utils import undo_chunk
+    from jerem_toolbox.core.qt import QtCore, QtGui, QtWidgets
+    from jerem_toolbox.ui.widgets import ToolDialog, big_button, button, label, row
+
+    class GroupPerAsset(ToolDialog):
+        TOOL_ID = "group_per_asset"
+        DEFAULT_SIZE = (560, 620)
+
+        def build(self, lay):
+            self.root = QtWidgets.QLineEdit(remembered_root())
+            self.root.setToolTip(u"Le groupe qui contiendra tous les groupes d'assets (créé s'il manque).")
+            self.root.editingFinished.connect(self._scan)
+            lay.addLayout(row(label(u"Racine", "dim", False), self.root,
+                              button(u"Analyser", self._scan, kind="flat",
+                                     tip=u"Relit la scène (ou la sélection, voir ⋯).")))
+            self.summary = label(u"", "h2")
+            lay.addWidget(self.summary)
+            self.list = QtWidgets.QListWidget()
+            self.list.setAlternatingRowColors(False)
+            lay.addWidget(self.list, 1)
+            lay.addLayout(row(button(u"Tout cocher", lambda: self._set("all"), kind="flat"),
+                              button(u"Nouveaux seulement", lambda: self._set("new"), kind="flat"),
+                              button(u"Rien", lambda: self._set("none"), kind="flat"), None))
+            lay.addWidget(big_button(u"CRÉER LES GROUPES", self._go,
+                                     tip=u"Un groupe %s par asset coché, sous la racine. Un seul Ctrl+Z."
+                                         % GROUP_SUFFIX))
+            self.sel_only = self.add_more(u"Seulement la sélection (sinon toute la scène)")
+            self.sel_only.setCheckable(True)
+            self.sel_only.setChecked(SELECTION_ONLY)
+            self.sel_only.toggled.connect(lambda *_: self._scan())
+            self.add_more(u"Rapport dans le Script Editor", self._report, separator=True)
+            self.plan = []
+            self._scan()
+
+        def _root_name(self):
+            name = clean_root_name(self.root.text()) or ROOT_GROUP_DEFAULT
+            self.root.setText(name)
+            return name
+
+        def _scan(self):
+            global SELECTION_ONLY
+            SELECTION_ONLY = self.sel_only.isChecked()
+            self.plan = build_plan(self._root_name())
+            self.list.clear()
+            for item in self.plan:
+                it = QtWidgets.QListWidgetItem(u"%s  →  %s" % (item["label"], item["group"]))
+                it.setToolTip(u"%s : %s" % (STATE_TAG.get(item["state"], "?"), item["why"]))
+                active = item["state"] in ("new", "reuse")
+                flags = QtCore.Qt.ItemIsUserCheckable | (QtCore.Qt.ItemIsEnabled if active else
+                                                          QtCore.Qt.NoItemFlags)
+                it.setFlags(flags)
+                it.setCheckState(QtCore.Qt.Checked if item["on"] else QtCore.Qt.Unchecked)
+                r, g, b = STATE_COLOR.get(item["state"], (0.3, 0.3, 0.3))
+                it.setForeground(QtGui.QBrush(QtGui.QColor.fromRgbF(min(1.0, r + 0.35), min(1.0, g + 0.35),
+                                                                     min(1.0, b + 0.35))))
+                it.setText(it.text() + u"   · " + STATE_TAG.get(item["state"], "?").lower())
+                self.list.addItem(it)
+            c = plan_counts(self.plan)
+            parts = [u"%d %s" % (c[k], STATE_TAG[k].lower()) for k in ("new", "reuse", "done", "skip", "clash")
+                     if c.get(k)]
+            self.summary.setText(u"%d asset(s) : %s" % (len(self.plan), u" · ".join(parts))
+                                 if self.plan else u"Aucun mesh à grouper ici.")
+
+        def _read(self):
+            for i, item in enumerate(self.plan):
+                item["on"] = self.list.item(i).checkState() == QtCore.Qt.Checked
+
+        def _set(self, mode):
+            for i, item in enumerate(self.plan):
+                if mode == "all":
+                    val = item["state"] in ("new", "reuse")
+                elif mode == "none":
+                    val = False
+                else:
+                    val = item["state"] == "new"
+                self.list.item(i).setCheckState(QtCore.Qt.Checked if val else QtCore.Qt.Unchecked)
+
+        def _go(self):
+            self._read()
+            name = self._root_name()
+            remember_root(name)
+            with undo_chunk("groupPerAsset"):
+                root, done = run_group(self.plan, name)
+            print_report(self.plan, name)
+            self._scan()
+            if done:
+                self.status(u"%d groupe(s) créé(s) sous %s. Ctrl+Z pour tout annuler." % (done, name), "ok")
+            else:
+                self.status(u"Rien à faire (rien de coché, ou conflit de nom sur la racine).", "warn")
+
+        def _report(self):
+            self._read()
+            print_report(self.plan, self._root_name())
+            self.status(u"Rapport écrit dans le Script Editor.", "info")
+
+    return GroupPerAsset.launch()

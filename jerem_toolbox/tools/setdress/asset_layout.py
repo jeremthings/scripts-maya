@@ -138,6 +138,7 @@ def layout(axis, gap, ground=True, center_other=True):
         cmds.viewFit(fitFactor=0.95)
         print("[AssetLayout] %d asset(s) alignes sur %s (ecart %s)"
               % (len(assets), axis, gap))
+        return len(assets)
     finally:
         cmds.undoInfo(closeChunk=True)
 
@@ -161,6 +162,7 @@ def restore():
             cmds.deleteAttr(n, attribute=ORIG_ATTR)
         _STATE["index"] = -1
         print("[AssetLayout] %d asset(s) restaure(s)." % len(nodes))
+        return len(nodes)
     finally:
         cmds.undoInfo(closeChunk=True)
 
@@ -190,6 +192,7 @@ def step(direction, axis, label_ctrl=None):
         cmds.text(label_ctrl, edit=True,
                   label="%d / %d   %s" % (idx + 1, len(nodes), short))
     print("[AssetLayout] %d/%d  %s" % (idx + 1, len(nodes), short))
+    return u"%d / %d   %s" % (idx + 1, len(nodes), short)
 
 
 # =========================================================================
@@ -242,5 +245,68 @@ def launch():
 
 
 def show():
-    """Point d'entree Toolbox."""
-    return launch()
+    """Point d'entree Toolbox : fenêtre Qt au gabarit (v0.16). L'ancienne reste : launch()."""
+    from jerem_toolbox.core import prefs
+    from jerem_toolbox.core.qt import QtWidgets
+    from jerem_toolbox.ui.widgets import ToolDialog, big_button, button, label, row
+
+    class AssetLayout(ToolDialog):
+        TOOL_ID = "asset_layout"
+        DEFAULT_SIZE = (440, 420)
+
+        def build(self, lay):
+            lay.addWidget(label(u"Sélectionne les groupes à aligner, ou UN groupe parent (ses enfants "
+                                u"seront alignés).", "faint"))
+            self.axis = QtWidgets.QComboBox()
+            self.axis.addItems(list(AXES))
+            self.axis.setCurrentIndex(AXES.index(prefs.get("asset_layout_axis", "X")))
+            self.gap = QtWidgets.QDoubleSpinBox()
+            self.gap.setRange(0.0, 1000000.0)
+            self.gap.setDecimals(1)
+            self.gap.setSingleStep(10.0)
+            self.gap.setValue(float(prefs.get("asset_layout_gap", 100.0)))
+            self.gap.setToolTip(u"Espace entre deux assets (unités de la scène).")
+            lay.addLayout(row(label(u"Axe", "dim", False), self.axis, None,
+                              label(u"Écart", "dim", False), self.gap))
+            lay.addWidget(big_button(u"ALIGNER", self._layout,
+                                     tip=u"Trie par nom, bords à bords + écart. Positions d'origine gardées."))
+            self.name = label(u"—", "h2", wrap=False)
+            lay.addLayout(row(button(u"◀  Précédent", lambda: self._step(-1), kind="flat"),
+                              self.name, None,
+                              button(u"Suivant  ▶", lambda: self._step(1), kind="flat")))
+            lay.addWidget(button(u"Restaurer les positions d'origine", self._restore, kind="flat",
+                                 tip=u"Remet chaque asset aligné là où il était avant le premier ALIGNER."))
+            lay.addStretch(1)
+            self.ground = self.add_more(u"Poser sur Y = 0")
+            self.center = self.add_more(u"Centrer sur les autres axes")
+            for a, key in ((self.ground, "asset_layout_ground"), (self.center, "asset_layout_center")):
+                a.setCheckable(True)
+                a.setChecked(bool(prefs.get(key, True)))
+                a.toggled.connect(lambda on, k=key: prefs.set(k, bool(on)))
+
+        def _axis(self):
+            return AXES[self.axis.currentIndex()]
+
+        def _layout(self):
+            prefs.set("asset_layout_axis", self._axis())
+            prefs.set("asset_layout_gap", self.gap.value())
+            n = layout(self._axis(), self.gap.value(), self.ground.isChecked(), self.center.isChecked())
+            if n:
+                self.status(u"%d asset(s) alignés sur %s. Ctrl+Z pour annuler, ou Restaurer." % (n, self._axis()),
+                            "ok")
+            else:
+                self.status(u"Rien à aligner : sélectionne des groupes avec des meshes.", "warn")
+
+        def _restore(self):
+            n = restore()
+            self.status(u"%d asset(s) remis en place." % n if n else u"Rien à restaurer.",
+                        "ok" if n else "info")
+
+        def _step(self, d):
+            txt = step(d, self._axis())
+            if txt:
+                self.name.setText(txt)
+            else:
+                self.status(u"Lance d'abord ALIGNER.", "warn")
+
+    return AssetLayout.launch()
