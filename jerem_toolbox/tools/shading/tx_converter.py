@@ -1085,6 +1085,207 @@ def main():
     build_window(root)
 
 
-def launch():
-    """Point d'entree Toolbox."""
+def launch_cmds():
+    """Ancienne fenêtre Maya (avant v0.16)."""
     return main()
+
+
+def counts_text(rows, checked):
+    """Résumé des lignes (pur, testé hors Maya)."""
+    c = {}
+    for r in rows:
+        c[r["state"]] = c.get(r["state"], 0) + 1
+    return (u"%d fichier(s) : %d à créer · %d périmé(s) · %d à jour · %d échec(s)   |   %d coché(s)"
+            % (len(rows), c.get("new", 0), c.get("stale", 0), c.get("fresh", 0), c.get("fail", 0), checked))
+
+
+def launch():
+    """Point d'entree Toolbox : fenêtre Qt au gabarit (v0.16), même moteur (scan / convert).
+    L'ancienne fenêtre reste : launch_cmds()."""
+    from jerem_toolbox.core.qt import QtCore, QtGui, QtWidgets
+    from jerem_toolbox.ui.widgets import ToolDialog, big_button, button, label, row
+
+    STATE_TXT = {"new": u"à créer", "stale": u"périmé", "fresh": u"à jour", "fail": u"échec"}
+    STATE_COL = {"new": "#7FD08A", "stale": "#E3C25A", "fresh": "#8FB8E8", "fail": "#EB8A92"}
+
+    class TxConverter(ToolDialog):
+        TOOL_ID = "tx_converter"
+        DEFAULT_SIZE = (900, 640)
+
+        def build(self, lay):
+            self.dir_label = label(u"", "h2", wrap=False)
+            lay.addLayout(row(self.dir_label, None,
+                              button(u"Choisir le dossier...", self._change_dir, kind="primary")))
+            self.engine_label = label(u"", "faint")
+            lay.addWidget(self.engine_label)
+            self.filter = QtWidgets.QLineEdit()
+            self.filter.setPlaceholderText(u"Filtrer (nom, colorspace, état)...")
+            self.filter.textChanged.connect(lambda *_: self._apply_filter())
+            self.todo_only = QtWidgets.QCheckBox(u"À faire seulement")
+            self.todo_only.setChecked(True)
+            self.todo_only.toggled.connect(lambda *_: self._apply_filter())
+            lay.addLayout(row(self.filter, self.todo_only))
+            self.tree = QtWidgets.QTreeWidget()
+            self.tree.setHeaderLabels([u"Texture", u"Colorspace", u"État", u".tx"])
+            self.tree.setRootIsDecorated(False)
+            self.tree.setUniformRowHeights(True)
+            self.tree.header().setStretchLastSection(True)
+            self.tree.setColumnWidth(0, 360)
+            self.tree.setColumnWidth(1, 120)
+            self.tree.setColumnWidth(2, 80)
+            self.tree.itemChanged.connect(lambda *_: self._status())
+            self.tree.itemDoubleClicked.connect(self._toggle_space)
+            lay.addWidget(self.tree, 1)
+            self.summary = label(u"", "faint")
+            lay.addLayout(row(button(u"Tout", lambda: self._set("all"), kind="flat"),
+                              button(u"Rien", lambda: self._set("none"), kind="flat"),
+                              button(u"À faire", lambda: self._set("todo"), kind="flat"),
+                              None, self.summary))
+            lay.addWidget(label(u"Double-clic sur une ligne : bascule sRGB / Raw.  Vert = à créer · jaune = périmé "
+                                u"· bleu = à jour · rouge = échec (détail au survol).", "faint"))
+            self.go = big_button(u"CONVERTIR", self._run, tip=u"Lance maketx sur les lignes cochées et visibles "
+                                                              u"(plusieurs à la fois). Annulable.")
+            lay.addWidget(self.go)
+            self.use_tx = self.add_more(u"Activer « Use Existing .tx » dans Arnold après conversion")
+            self.use_tx.setCheckable(True)
+            self.use_tx.setChecked(ENABLE_USE_EXISTING_TX)
+            self.add_more(u"Rafraîchir", self._refresh, separator=True)
+            self.items = {}
+            STATE["dir"] = remembered_dir()
+            STATE["failed"] = {}
+            self._build(STATE["dir"])
+
+        # -- données ---------------------------------------------------------------
+        def _build(self, root, keep=None):
+            if STATE.get("engine"):
+                STATE["engine"].close()
+            engine = Engine()
+            STATE["engine"] = engine
+            STATE["maketx"] = find_maketx()
+            self.loading(0, 1, u"Lecture du dossier...")
+            try:
+                rows = scan(root, engine, keep) if root and os.path.isdir(root) else []
+            finally:
+                engine.close()
+                self.loading(1, 1)
+            STATE["rows"] = rows
+            self.dir_label.setText(root or u"Aucun dossier choisi")
+            self.engine_label.setText(u"Moteur : %s   ·   sRGB : %s   ·   Raw : %s   ·   maketx : %s" % (
+                engine.label(), engine.srgb or u"INTROUVABLE", engine.raw or u"INTROUVABLE",
+                u"trouvé" if STATE["maketx"] else u"INTROUVABLE"))
+            self.tree.blockSignals(True)
+            self.tree.clear()
+            self.items = {}
+            for r in rows:
+                it = QtWidgets.QTreeWidgetItem()
+                it.setFlags(it.flags() | QtCore.Qt.ItemIsUserCheckable)
+                it.setCheckState(0, QtCore.Qt.Checked if r["state"] != "fresh" else QtCore.Qt.Unchecked)
+                it.setData(0, QtCore.Qt.UserRole, r["id"])
+                self._paint(it, r)
+                self.tree.addTopLevelItem(it)
+                self.items[r["id"]] = it
+            self.tree.blockSignals(False)
+            self._apply_filter()
+
+        def _paint(self, it, r):
+            engine = STATE["engine"]
+            it.setText(0, r["rel"])
+            it.setToolTip(0, r["src"])
+            it.setText(1, space_short(r, engine))
+            it.setToolTip(1, u"%s (%s). Double-clic : bascule sRGB / Raw." % (r["space"], r["origin"]))
+            it.setText(2, STATE_TXT.get(r["state"], "?"))
+            it.setForeground(2, QtGui.QBrush(QtGui.QColor(STATE_COL.get(r["state"], "#BDBDBD"))))
+            it.setText(3, os.path.basename(r["tx"]) if r["tx"] else u"-")
+            it.setToolTip(3, (r["tx"] or "") + "\n" + r.get("flags_text", "") +
+                          ("\n! " + r["note"] if r.get("note") else ""))
+
+        def _rows_visible_checked(self):
+            out = []
+            for r in STATE["rows"]:
+                it = self.items.get(r["id"])
+                if it is not None and not it.isHidden() and it.checkState(0) == QtCore.Qt.Checked:
+                    out.append(r)
+            return out
+
+        def _status(self):
+            n = len(self._rows_visible_checked())
+            self.summary.setText(counts_text(STATE["rows"], n))
+            self.go.setText(u"CONVERTIR %d FICHIER(S)" % n if n else u"CONVERTIR")
+            self.go.setEnabled(bool(n))
+
+        def _apply_filter(self):
+            words = self.filter.text().strip().lower().split()
+            for r in STATE["rows"]:
+                it = self.items.get(r["id"])
+                vis = not (self.todo_only.isChecked() and r["state"] == "fresh")
+                hay = (r["rel"] + " " + r["space"] + " " + STATE_TXT.get(r["state"], "")).lower()
+                if vis and words:
+                    vis = all(w in hay for w in words)
+                it.setHidden(not vis)
+            self._status()
+
+        def _set(self, mode):
+            self.tree.blockSignals(True)
+            for r in STATE["rows"]:
+                it = self.items[r["id"]]
+                if it.isHidden():
+                    continue
+                val = {"all": True, "none": False}.get(mode, r["state"] != "fresh")
+                it.setCheckState(0, QtCore.Qt.Checked if val else QtCore.Qt.Unchecked)
+            self.tree.blockSignals(False)
+            self._status()
+
+        def _toggle_space(self, it, _col=0):
+            engine = STATE["engine"]
+            rid = it.data(0, QtCore.Qt.UserRole)
+            r = next((x for x in STATE["rows"] if x["id"] == rid), None)
+            if r is None:
+                return
+            r["space"] = engine.srgb if is_raw_space(r["space"], engine.raw) else engine.raw
+            r["origin"] = "manuel"
+            try:
+                describe(r, engine)
+            finally:
+                engine.close()
+            self.tree.blockSignals(True)
+            self._paint(it, r)
+            it.setCheckState(0, QtCore.Qt.Checked)
+            self.tree.blockSignals(False)
+            self._status()
+
+        # -- actions -----------------------------------------------------------------
+        def _change_dir(self):
+            path = ask_dir()
+            if path:
+                STATE["dir"] = path
+                STATE["failed"] = {}
+                self._build(path)
+
+        def _refresh(self):
+            keep = {}
+            for r in STATE["rows"]:
+                if r["origin"] == "manuel":
+                    keep[norm(r["src"])] = "raw" if is_raw_space(r["space"], STATE["engine"].raw) else "srgb"
+            self._build(STATE["dir"], keep)
+
+        def _run(self):
+            if not STATE.get("maketx"):
+                self.status(u"maketx introuvable dans l'installation MtoA : renseigne MAKETX_PATH (voir ?).",
+                            "error")
+                return
+            todo = self._rows_visible_checked()
+            if not todo:
+                return
+            ok, fail, cancelled = convert(todo, STATE["engine"], STATE["maketx"])
+            if self.use_tx.isChecked() and ok:
+                enable_use_existing_tx()
+            self._refresh()
+            self.status(u"%d converti(s), %d échec(s)%s." % (ok, fail, u", annulé" if cancelled else u""),
+                        "error" if fail else "ok")
+
+        def closeEvent(self, e):
+            if STATE.get("engine"):
+                STATE["engine"].close()
+            super(TxConverter, self).closeEvent(e)
+
+    return TxConverter.launch()
