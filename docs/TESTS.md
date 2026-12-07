@@ -438,3 +438,19 @@ Sur une copie de ta vraie scène (Render_FG / MG / BG...).
 | 28.8 | Material Unifier après un import FBX | Onglet Nettoyage : doublons regroupés (×) | Clic droit sur un nom : les autres candidats |
 | 28.9 | NETTOYER ET FUSIONNER, puis onglet Construction > CONSTRUIRE | Un matériau par nom ; shaders construits | Un seul Ctrl+Z pour tout le nettoyage |
 | 28.10 | ⋯ > Ancienne fenêtre dans chacun | L'ancienne fenêtre cmds s'ouvre encore | |
+
+## 29. Render Layers simplifié (15 min) - v0.24
+
+Sur une COPIE d'une vraie scène, avec tes layers (n'importe quels noms).
+
+| # | Fais | Tu dois voir | Piège à vérifier |
+|---|---|---|---|
+| 29.1 | Ouvre Render Layers | Une colonne par layer, tes groupes en lignes ; le viewport revient sur ton layer | Temps de lecture sur une grosse scène ? |
+| 29.2 | Déplie tes groupes, compare 3 layers avec Render Setup | Chaque case = ce qui sort au rendu | Case fausse : ⋯ > Copier ce que l'outil lit, colle-moi le texte |
+| 29.3 | Clique le nom d'un layer | Il s'affiche dans Maya (● devant son nom) | |
+| 29.4 | Change 3 cases (dont un groupe et un enfant dedans), APPLIQUER | Question, puis « écrit et vérifié » | Collections JTB_ à la fin du layer, les tiennes intactes |
+| 29.5 | Rends ce layer | Les changements sont dans l'image | |
+| 29.6 | Ctrl+Z | Tout APPLIQUER annulé d'un coup | |
+| 29.7 | Clic droit sur un layer > Retirer les collections JTB_ | Retour à ton layer d'origine | |
+| 29.8 | + Layer « test », départ Tout en clay | Layer créé, colonne en ◆ Clay | |
+| 29.9 | Sélectionne un objet dans Maya > Ma sélection | Le tableau se déplie jusqu'à lui | |

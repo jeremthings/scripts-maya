@@ -29,6 +29,38 @@ Il complète les autres fichiers sans les répéter :
 
 ---
 
+## Itération 0.24.0 - 2026-12-07 : Render Layers, simplifié et lu tel que Maya rend
+
+Retour de Jérémie : « les render layers c'est un peu brouillon, tout ne marche pas très bien » (cochés : layers mal
+lus, APPLIQUER casse, interface confuse ; choix : simplifier d'abord) ; et « FG / MG / BG ce n'est pas par défaut,
+je crée ce que je veux ».
+
+### Améliorations faites
+| Domaine | Amélioration | Statut |
+|---|---|---|
+| OUT | Lecture par évaluation : chaque layer est affiché, les valeurs appliquées par Maya sont lues, retour au layer de départ | ✅ 🧪 |
+| OUT | APPLIQUER : bug trouvé (`staticSelection.set` n'existe pas en 2022, l'outil retombait sur un motif par nom court) | ✅ 🧪 |
+| OUT | Écriture : une collection JTB_ par objet changé, refaites dans l'ordre groupe -> enfant, puis relecture et vérification case par case | ✅ 🧪 |
+| OUT | Aucun nom de layer imposé : colonnes = tes layers ; + Layer à ton nom (vide / tout visible / clay / matte) | ✅ 🧪 |
+| UI | Un seul tableau : hiérarchie dépliable × layers, un bouton APPLIQUER, légende avec touches 1-6 | ✅ |
+| UI | Clic sur un layer = l'afficher dans Maya ; clic droit = rendu oui/non, retirer JTB_, supprimer | ✅ |
+| UI | « + » = groupe mélangé, point orange = autre shader, survol = détail | ✅ |
+| CODE | Nouveau module `render_layers.py` (moteur pur + Maya + fenêtre) ; ancien Render Passes dans ⋯ | ✅ |
+| CODE | 22 tests (états lus, hiérarchie, propagation, ordre des collections, vérification) | ✅ |
+
+### Problèmes potentiels repérés
+| Domaine | Risque | Problème possible | Prévention / parade |
+|---|---|---|---|
+| OUT | 🟠 | Lecture lente sur une très grosse scène (un passage par layer) | Lecture à l'ouverture et sur ↻ seulement ; undo coupé pendant la lecture ; à mesurer en studio |
+| OUT | 🟠 | Une collection à toi met un shader (clay) : repasser en Visible ne l'enlève pas | La vérification après APPLIQUER signale la case, qui reste ✎ |
+| OUT | 🟠 | Membres lus via le layer legacy (editRenderLayerMembers) : un cas Render Setup non couvert | ⋯ > Copier ce que l'outil lit ; comparaison avec Render Setup demandée (TESTS §29) |
+| OUT | 🟢 | Changer de layer pendant la lecture modifie l'affichage du viewport | L'outil revient toujours au layer de départ (finally) |
+
+### Idées de micro-gains
+- Glisser sur plusieurs cases pour les peindre du même état.
+- Double-clic sur un nom de layer = rendre ce layer dans l'Arnold RenderView.
+- Mémoriser les groupes dépliés d'une ouverture à l'autre.
+
 ## Itération 0.23.0 - 2026-12-07 : plus aucune grosse fenêtre cmds (passage Qt)
 
 Demande de Jérémie : « finis le passage Qt, tous les outils bien rangés et/ou dans le Labo » puis « go fais le
@@ -1287,7 +1319,7 @@ Repris et réordonné à chaque itération. Un point fait passe dans l'itératio
 | P1 | Brick Wall : retours du premier mur dans Maya (blocs, faces, sculptées, export Houdini) |
 | P2 | Brick Wall : rangs de chant, linteaux et arcs (harpage fait en 0.19) |
 | P2 | Render Passes : caméra par pass, suivre les éléments par UUID, une pass par lumière, rendu de toutes les passes |
-| P1 | Render Passes : premier essai dans Maya 2022 (API renderSetup) |
+| P1 | Render Layers v0.24 : premier essai dans Maya 2022 sur une vraie scène (TESTS §29) |
 | P3 | Brick Wall : appareil en chevrons / à bâtons rompus pour les sols |
 | P2 | NGon Fixer : aperçu avant conversion (faces colorées) |
 | P2 | Smart Assign UDIM : option « un seul shader UDIM <UDIM> » en plus d'un shader par tuile |

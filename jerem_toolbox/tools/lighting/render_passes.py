@@ -864,10 +864,17 @@ def _rs():
 
 
 def _set_members(col, members):
+    """Membres par chemin complet. v0.24 : staticSelection n'a pas de .set() (devkit 2022) : c'est .add() ;
+    l'ancien code retombait sur un motif par nom court, qui pouvait viser d'autres objets."""
     sel = col.getSelector()
     try:
-        sel.staticSelection.set(members)
-    except AttributeError:                     # versions plus anciennes : motif par noms
+        sel.staticSelection.add(list(members))
+        return
+    except AttributeError:
+        pass
+    try:
+        sel.setStaticSelection("\n".join(members))   # API dépréciée, versions anciennes
+    except Exception:
         sel.setPattern(" ".join(m.split("|")[-1] for m in members))
 
 

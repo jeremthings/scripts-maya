@@ -3,6 +3,21 @@
 Format : [version] - date. Sections : Ajouté / Modifié / Corrigé / Retiré.
 Versionnement : voir docs/CONVENTIONS.md.
 
+## [0.24.0] - 2026-12-07
+
+### Modifié
+- **Render Passes devient Render Layers**, simplifié : un tableau (ta hiérarchie × TES layers, quels que soient
+  leurs noms), une case = un clic, un bouton APPLIQUER. Clic sur un layer = l'afficher dans Maya, clic droit =
+  rendu oui / non, retirer les collections JTB_, supprimer. + Layer : vide, tout visible, tout clay, tout matte.
+- **Lecture fidèle** : l'outil affiche chaque layer et lit ce que Maya applique vraiment (membres, visibility,
+  primaryVisibility, castsShadows, aiMatte, shader), puis revient sur ton layer.
+- **APPLIQUER vérifie** : relecture après écriture, les cases qui n'ont pas pris restent ✎ et sont listées.
+- L'ancienne version reste dans ⋯ > Ancienne version.
+
+### Corrigé
+- APPLIQUER : `staticSelection.set()` n'existe pas dans Maya 2022 (c'est `add()`) ; les collections étaient
+  remplies par nom court et pouvaient viser d'autres objets (aussi corrigé dans l'ancienne version).
+
 ## [0.23.0] - 2026-12-07
 
 ### Modifié

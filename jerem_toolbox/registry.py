@@ -524,33 +524,27 @@ TOOLS = [
          level="edit",
          origin=u"exposure_batch.py, aov_lightgroups.py, AreaLightToPlane (hello1)",
          keywords="exposure stop light aov area plane"),
-    Tool("render_passes", "Render Passes", "lighting",
-         T + "lighting.render_passes", "show", "render_passes",
-         short=u"🧪 TES render layers en un tableau coloré, plus lisible que Render Setup : ils sont lus à "
-               u"l'ouverture, une case = un clic (visible, matte, ombres seules, attrape-ombres, clay, absent), "
-               u"atmosphère et AOV par layer, alertes Arnold.",
-         when=u"Dès qu'un plan a plus d'un layer (FG / MG / BG, FX, matte, ombres, clay) : toutes tes passes "
-              u"d'un coup d'œil au lieu de déplier les collections de Render Setup.",
-         how=u"1. Ouvre l'outil : tes render layers sont lus (◇ en pointillés). Chaque case dit ce que l'objet "
-             u"devient dans le layer ; un point orange = un override en plus (castsShadows, aiExposure...), "
-             u"détaillé au survol et dans la carte sous les pastilles.\n"
-             u"2. Clique une case pour la changer : ● Visible > ◐ Matte > ◌ Ombres seules > ▢ Attrape-ombres > "
-             u"◆ Clay > · Absent. Plusieurs cases : sélectionne-les, puis la légende ou les touches 1 à 6. "
-             u"Une case changée a un liseré pointillé (✎).\n"
-             u"3. [+ Layer] : un nouveau layer vide à ton nom. [+ Créer ma pass] : une pass générée par la "
-             u"toolbox (layer rp_), avec un départ (Clay, Shadow catcher... dans [Modèles]).\n"
-             u"4. Lignes : [+ Sélection] (objets, groupes, lumières ou SETS), [Remplir] (groupes du haut, tes "
-             u"sets), Suppr pour retirer des lignes, filtre pour les retrouver.\n"
-             u"5. [APPLIQUER AUX RENDER LAYERS] : tes changements vont dans TES layers (collections JTB_ à la "
-             u"fin, tes collections ne bougent pas) et les passes rp_ sont refaites. Un clic = un Ctrl+Z.",
+    Tool("render_passes", "Render Layers", "lighting",
+         T + "lighting.render_layers", "show", "render_passes",
+         short=u"🧪 TES render layers dans un seul tableau coloré, lus tels que Maya les rend : une case = un "
+               u"clic (visible, matte, ombres seules, attrape-ombres, clay, absent).",
+         when=u"Dès qu'un plan a plus d'un render layer : voir d'un coup d'œil ce que chaque objet devient "
+              u"dans chaque layer, et le changer sans déplier les collections de Render Setup.",
+         how=u"1. Ouvre l'outil : tes layers (quels que soient leurs noms) sont lus. Lignes = ta hiérarchie "
+             u"(déplie les groupes), colonnes = tes layers.\n"
+             u"2. Clique une case : ● Visible > ◐ Matte > ◌ Ombres seules > ▢ Attrape-ombres > ◆ Clay > · Absent. "
+             u"Clic droit pour choisir ; plusieurs lignes sélectionnées = toutes changent ; touches 1 à 6.\n"
+             u"3. [APPLIQUER] : écrit les cases ✎, relit et vérifie chaque case.\n"
+             u"Clic sur un nom de layer = l'afficher dans Maya ; clic droit = rendu oui / non, supprimer, "
+             u"retirer les collections JTB_. [+ Layer] : un layer à ton nom (vide, tout visible, tout clay...).",
          level="edit",
-         notes=u"Expérimental (🧪). Tes collections ne sont jamais réécrites : un changement fait ici va dans "
-               u"une collection JTB_<état> ajoutée à la fin du layer (dans Render Setup, la dernière gagne), "
-               u"refaite à chaque APPLIQUER ; clic droit sur un layer > Oublier mes changements pour revenir. "
-               u"Lecture : membres réels du layer (collections désactivées et solo compris), sous-collections "
-               u"shapes, overrides aiMatte / primaryVisibility / visibility, shader override (aiShadowMatte = "
-               u"attrape-ombres, autre = clay), ignoreAtmosphere / ignoreMotionBlur, AOV. Une case qui semble "
-               u"fausse : ⋯ > Copier le diagnostic. Les frères identiques sont regroupés (blockers_wall ×8).",
+         notes=u"Expérimental (🧪). Lecture : chaque layer est affiché un instant et l'outil lit les valeurs que "
+               u"Maya applique vraiment (membres, visibility, primaryVisibility, castsShadows, aiMatte, shader), "
+               u"puis revient sur ton layer. Écriture : une collection JTB_<état>__<objet> par objet changé, "
+               u"APRÈS tes collections (la dernière gagne) ; tes collections ne sont jamais modifiées. Limite : "
+               u"si TA collection met un shader (clay...), repasser l'objet en Visible ne retire pas ce shader : "
+               u"la vérification le signale. « + » dans une case = groupe mélangé (survol pour le détail) ; "
+               u"point orange = autre shader que dans le masterLayer. L'ancienne version reste dans ⋯.",
          origin=u"Nouvel outil (demande « render layers plus simples, façon passes de Karma »)",
          keywords="render layer layers pass passes setup collection matte holdout ombre shadow aov karma"),
 
@@ -954,7 +948,7 @@ QUESTIONS = {
     "grid_fill": u"Comment boucher ce trou avec des quads propres ?",
     "model_check": u"Est-ce que ce modèle est livrable ?",
     "examples": u"Comment on s'en sert, sur un exemple ?",
-    "render_passes": u"Qu'est-ce qui sort dans chaque pass de rendu ?",
+    "render_passes": u"Qu'est-ce que devient chaque objet dans chacun de mes render layers ?",
     "brick_wall": u"Comment transformer ce volume en vrai mur de briques ?",
     "anti_tiling": u"Comment casser la répétition de cette texture ?",
     "tx_converter": u"Mes textures sont-elles prêtes pour Arnold (.tx) ?",

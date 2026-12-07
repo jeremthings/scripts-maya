@@ -1,4 +1,4 @@
-# Jerem Toolbox - les outils (v0.23.0)
+# Jerem Toolbox - les outils (v0.24.0)
 
 > Fichier généré par `dev/gen_docs.py` depuis `jerem_toolbox/registry.py`. Ne pas éditer à la main.
 
@@ -45,7 +45,7 @@ Chaque fiche répond à trois questions : **ce que ça fait**, **quand l'utilise
 - **Lighting** - Poser, disperser et régler les lights rapidement.
   - [Light Scatter](#light-scatter) - Disperse des lights Arnold sur des meshes (centre, surface, vertices) avec couleurs en température, dégradé ou palette.
   - [Light Tools](#light-tools) - Exposure +/- en stops, sélection de toutes les lights, area light -> plane, light groups AOV.
-  - [Render Passes](#render-passes) - 🧪 TES render layers en un tableau coloré, plus lisible que Render Setup : ils sont lus à l'ouverture, une case = un clic (visible, matte, ombres seules, attrape-ombres, clay, absent), atmosphère et AOV par layer, alertes Arnold.
+  - [Render Layers](#render-passes) - 🧪 TES render layers dans un seul tableau coloré, lus tels que Maya les rend : une case = un clic (visible, matte, ombres seules, attrape-ombres, clay, absent).
 - **Pipeline** - Sauver, exporter, organiser, checklists de livraison.
   - [Ingest (importer propre)](#ingest) - Importe n'importe quel asset (FBX, OBJ, ABC, USD, zip Sketchfab, dossier) et le rend propre : échelle, noms, historique, textures retrouvées, shaders Arnold.
   - [Save +1](#save-incremental) - Sauve la scène en version suivante : scene_v003.ma -> scene_v004.ma.
@@ -622,23 +622,22 @@ Exposure +/- en stops, sélection de toutes les lights, area light -> plane, lig
 
 <a id="render-passes"></a>
 
-### <img src="../jerem_toolbox/resources/icons/render_passes.png" width="22"> Render Passes
+### <img src="../jerem_toolbox/resources/icons/render_passes.png" width="22"> Render Layers
 
-🧪 TES render layers en un tableau coloré, plus lisible que Render Setup : ils sont lus à l'ouverture, une case = un clic (visible, matte, ombres seules, attrape-ombres, clay, absent), atmosphère et AOV par layer, alertes Arnold.
+🧪 TES render layers dans un seul tableau coloré, lus tels que Maya les rend : une case = un clic (visible, matte, ombres seules, attrape-ombres, clay, absent).
 
 - **Niveau** : 🟠 Modifie la scène - Ctrl+Z annule tout le clic
-- **Quand l'utiliser** : Dès qu'un plan a plus d'un layer (FG / MG / BG, FX, matte, ombres, clay) : toutes tes passes d'un coup d'œil au lieu de déplier les collections de Render Setup.
+- **Quand l'utiliser** : Dès qu'un plan a plus d'un render layer : voir d'un coup d'œil ce que chaque objet devient dans chaque layer, et le changer sans déplier les collections de Render Setup.
 - **Comment** :
 
-  1. Ouvre l'outil : tes render layers sont lus (◇ en pointillés). Chaque case dit ce que l'objet devient dans le layer ; un point orange = un override en plus (castsShadows, aiExposure...), détaillé au survol et dans la carte sous les pastilles.  
-  2. Clique une case pour la changer : ● Visible > ◐ Matte > ◌ Ombres seules > ▢ Attrape-ombres > ◆ Clay > · Absent. Plusieurs cases : sélectionne-les, puis la légende ou les touches 1 à 6. Une case changée a un liseré pointillé (✎).  
-  3. [+ Layer] : un nouveau layer vide à ton nom. [+ Créer ma pass] : une pass générée par la toolbox (layer rp_), avec un départ (Clay, Shadow catcher... dans [Modèles]).  
-  4. Lignes : [+ Sélection] (objets, groupes, lumières ou SETS), [Remplir] (groupes du haut, tes sets), Suppr pour retirer des lignes, filtre pour les retrouver.  
-  5. [APPLIQUER AUX RENDER LAYERS] : tes changements vont dans TES layers (collections JTB_ à la fin, tes collections ne bougent pas) et les passes rp_ sont refaites. Un clic = un Ctrl+Z.  
+  1. Ouvre l'outil : tes layers (quels que soient leurs noms) sont lus. Lignes = ta hiérarchie (déplie les groupes), colonnes = tes layers.  
+  2. Clique une case : ● Visible > ◐ Matte > ◌ Ombres seules > ▢ Attrape-ombres > ◆ Clay > · Absent. Clic droit pour choisir ; plusieurs lignes sélectionnées = toutes changent ; touches 1 à 6.  
+  3. [APPLIQUER] : écrit les cases ✎, relit et vérifie chaque case.  
+  Clic sur un nom de layer = l'afficher dans Maya ; clic droit = rendu oui / non, supprimer, retirer les collections JTB_. [+ Layer] : un layer à ton nom (vide, tout visible, tout clay...).  
 
-> **À savoir** : Expérimental (🧪). Tes collections ne sont jamais réécrites : un changement fait ici va dans une collection JTB_<état> ajoutée à la fin du layer (dans Render Setup, la dernière gagne), refaite à chaque APPLIQUER ; clic droit sur un layer > Oublier mes changements pour revenir. Lecture : membres réels du layer (collections désactivées et solo compris), sous-collections shapes, overrides aiMatte / primaryVisibility / visibility, shader override (aiShadowMatte = attrape-ombres, autre = clay), ignoreAtmosphere / ignoreMotionBlur, AOV. Une case qui semble fausse : ⋯ > Copier le diagnostic. Les frères identiques sont regroupés (blockers_wall ×8).
+> **À savoir** : Expérimental (🧪). Lecture : chaque layer est affiché un instant et l'outil lit les valeurs que Maya applique vraiment (membres, visibility, primaryVisibility, castsShadows, aiMatte, shader), puis revient sur ton layer. Écriture : une collection JTB_<état>__<objet> par objet changé, APRÈS tes collections (la dernière gagne) ; tes collections ne sont jamais modifiées. Limite : si TA collection met un shader (clay...), repasser l'objet en Visible ne retire pas ce shader : la vérification le signale. « + » dans une case = groupe mélangé (survol pour le détail) ; point orange = autre shader que dans le masterLayer. L'ancienne version reste dans ⋯.
 
-<sub>Module `jerem_toolbox.tools.lighting.render_passes.show` · origine : Nouvel outil (demande « render layers plus simples, façon passes de Karma »)</sub>
+<sub>Module `jerem_toolbox.tools.lighting.render_layers.show` · origine : Nouvel outil (demande « render layers plus simples, façon passes de Karma »)</sub>
 
 ---
 

@@ -1248,6 +1248,43 @@ try:
     _bmin, _bmax, _R = _bw.yawed_box(_rot)
     _P = _bw.panel_from_box(_bmin, _bmax, _bw.mat4_mul(_R, _I4))
     check(abs(_P["width"] - 400) < 0.01 and abs(_P["thickness"] - 30) < 0.01, "briques : mur tourné puis freezé")
+    # v0.24 : Render Layers (lecture « ce que Maya rend » + écriture JTB_ ordonnée)
+    from jerem_toolbox.tools.lighting import render_layers as _rl
+    _ss = _rl.shape_state
+    check(_ss({"member": False})[0] == "off", "layers : non membre -> absent")
+    check(_ss({"member": True, "hidden": True})[0] == "off", "layers : parent caché -> absent")
+    check(_ss({"member": True, "prim": False, "casts": False})[0] == "off", "layers : ni caméra ni ombres -> absent")
+    check(_ss({"member": True, "prim": False, "casts": True})[0] == "shadow", "layers : ombres seules")
+    check(_ss({"member": True, "matte": True})[0] == "matte", "layers : aiMatte -> matte")
+    check(_ss({"member": True, "shader_type": "aiShadowMatte", "shader": "x"})[0] == "catcher", "layers : catcher")
+    check(_ss({"member": True, "shader": "Clay_SH", "base_shader": "wood"})[0] == "clay", "layers : clay au nom")
+    check(_ss({"member": True, "shader": "alt", "base_shader": "wood"}) == ("on", u"shader : alt"),
+          "layers : autre shader signalé")
+    check(_ss({"light": True, "member": True})[0] == "on" and _ss({"light": True, "member": False})[0] == "off",
+          "layers : lumières on / off")
+    _T = _rl.Table(_rl.demo_reading())
+    check(_T.roots == ["|fx_grp", "|lights_grp", "|perso_grp", "|set_grp"], "layers : racines de la hiérarchie")
+    check(_T.layers == ["beauty", "perso_seul", "ombres_sol", "clay_check"], "layers : noms lus tels quels")
+    check(_T.cell("ombres_sol", "|set_grp")[1] == {"catcher": 1, "off": 8}, "layers : groupe mélangé compté")
+    _T.set("beauty", "|set_grp|props_grp", "matte")
+    check(_T.cell("beauty", "|set_grp")[:3] == ("on", {"on": 5, "matte": 4}, True), "layers : changement propagé")
+    _T.set("beauty", "|set_grp|props_grp", "on")
+    check(not _T.pending(), "layers : revenir à l'état lu efface le changement")
+    _T.set("beauty", "|lights_grp", "matte")
+    check(not _T.pending(), "layers : une lumière ne devient pas matte")
+    _T.set("perso_seul", "|set_grp|sol_grp", "off")
+    _T.set("perso_seul", "|set_grp", "on")
+    check(_T.pending("perso_seul") == [("perso_seul", "|set_grp")], "layers : le groupe absorbe ses enfants")
+    _T.set("perso_seul", "|set_grp|sol_grp", "off")
+    _pl = _rl.plan_layer({"|fx_grp|x": "clay"}, dict((k[1], v) for k, v in _T.edits.items() if k[0] == "perso_seul"))
+    check([c["node"] for c in _pl] == ["|set_grp", "|fx_grp|x", "|set_grp|sol_grp"],
+          "layers : collections du groupe vers l'enfant (l'enfant gagne)")
+    check(_pl[1]["shader"] == _rl.CLAY and _pl[2]["overrides"] == [("visibility", 0)], "layers : overrides par état")
+    check(_rl.parse_collection(_pl[0]["name"]) == "on" and _rl.parse_collection("Render_FG_col") is None,
+          "layers : nos collections reconnues, pas les tiennes")
+    _W = _rl.Table(_rl.demo_reading())
+    _W.set("beauty", "|fx_grp", "off")
+    check(_W.mismatches(_rl.Table(_rl.demo_reading())) == [("beauty", "|fx_grp")], "layers : vérification après écriture")
     # v0.19 : Render Passes (modèle pur)
     from jerem_toolbox.tools.lighting import render_passes as _rp
     _m = _rp.new_model()
