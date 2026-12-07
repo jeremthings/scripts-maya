@@ -579,7 +579,7 @@ Disperse des lights Arnold sur des meshes (centre, surface, vertices) avec coule
 
   Sélectionne les meshes, choisis le mode et la couleur, [Scatter]. La seed rend le résultat reproductible. [Supprimer le dernier scatter].  
 
-<sub>Module `jerem_toolbox.tools.lighting.light_scatter.show_ui` · origine : LightScatterTool (hello1)</sub>
+<sub>Module `jerem_toolbox.tools.lighting.light_scatter.show` · origine : LightScatterTool (hello1)</sub>
 
 <a id="light-tools"></a>
 

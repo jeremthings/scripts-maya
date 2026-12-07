@@ -479,7 +479,7 @@ TOOLS = [
 
     # ===================================================================== LIGHTING
     Tool("light_scatter", "Light Scatter", "lighting",
-         T + "lighting.light_scatter", "show_ui", "light_scatter",
+         T + "lighting.light_scatter", "show", "light_scatter",
          short=u"Disperse des lights Arnold sur des meshes (centre, surface, vertices) "
                u"avec couleurs en température, dégradé ou palette.",
          when=u"Fenêtres de buildings, guirlandes, lampadaires, villes de nuit.",

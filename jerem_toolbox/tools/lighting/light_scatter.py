@@ -301,7 +301,9 @@ def read_settings():
 # ---------------------------------------------------------------------------
 # Action principale
 # ---------------------------------------------------------------------------
-def do_scatter(*args):
+def do_scatter(*args, **kw):
+    """kw settings = dict de réglages (fenêtre Qt, v0.16) ; sinon lus dans l'ancienne fenêtre cmds.
+    Retourne le nombre de lumières créées."""
     selection = cmds.ls(sl=True, long=True, type="transform")
     meshes = [obj for obj in selection
               if cmds.listRelatives(obj, shapes=True, type="mesh")]
@@ -310,7 +312,7 @@ def do_scatter(*args):
         cmds.warning("Selectionnez au moins un mesh.")
         return
 
-    s = read_settings()
+    s = kw.get("settings") or read_settings()
 
     if s["seed"] >= 0:
         random.seed(s["seed"])
@@ -411,6 +413,7 @@ def do_scatter(*args):
         cmds.inViewMessage(
             amg="<hl>{}</hl> lumieres creees dans {}".format(created, group),
             pos="midCenter", fade=True)
+        return created
 
     finally:
         cmds.undoInfo(closeChunk=True)
@@ -423,8 +426,9 @@ def delete_last(*args):
             cmds.delete(group)
             cmds.inViewMessage(amg="{} supprime".format(group),
                                pos="midCenter", fade=True)
-            return
+            return group
     cmds.warning("Aucun scatter a supprimer.")
+    return None
 
 
 def _exclusive_checkbox(changed, other, *args):
@@ -469,6 +473,7 @@ def _min_max_row(label, key_min, key_max, val_min, val_max):
 
 
 def show_ui():
+    """Ancienne fenêtre Maya (avant v0.16)."""
     if cmds.window(WINDOW_NAME, exists=True):
         cmds.deleteUI(WINDOW_NAME)
 
@@ -648,3 +653,228 @@ def show_ui():
 
     cmds.showWindow(window)
     _update_color_ui()
+
+
+# ---------------------------------------------------------------------------
+# Fenêtre Qt au gabarit (v0.16)
+# ---------------------------------------------------------------------------
+DEFAULTS = {
+    "mode": "modeSurface", "lights_per_mesh": 10, "light_type": "aiAreaLight", "ai_shape": "quad",
+    "align_normal": True, "offset": 0.5, "base_rot": [0.0, 0.0, 0.0],
+    "rot_range": [(0.0, 0.0), (0.0, 0.0), (0.0, 0.0)],
+    "color_mode": "temp", "distribution": "random", "axis_index": 0, "invert": False,
+    "temp_min": 2500.0, "temp_max": 8000.0,
+    "grad_a": [1.0, 0.45, 0.15], "grad_b": [0.15, 0.45, 1.0],
+    "palette": [[1.0, 0.25, 0.35], [0.2, 0.9, 0.7]],
+    "exposure": (1.0, 3.0), "size": (0.2, 1.0), "samples": 2,
+    "keep_pct": 100.0, "seed": -1, "delete_meshes": False, "hide_meshes": False,
+}
+MODES = [("modeSurface", u"Surface (au hasard, uniforme)"), ("modeVertices", u"Vertices (au hasard)"),
+         ("modeCenter", u"Centre des meshes (1 par mesh)")]
+TYPES = [(("aiAreaLight", "quad"), u"Area"), (("aiAreaLight", "disk"), u"Disk"),
+         (("aiAreaLight", "cylinder"), u"Cylindre"), (("pointLight", None), u"Point")]
+COLOR_MODES = [("temp", u"Température"), ("gradient", u"Dégradé A → B"), ("palette", u"Palette")]
+DISTS = [("random", u"Au hasard"), ("linear", u"Linéaire (axe)"), ("radial", u"Radiale")]
+
+
+def merged_settings(stored):
+    """Réglages mémorisés complétés par les valeurs par défaut (pur, testé hors Maya)."""
+    out = dict(DEFAULTS)
+    for k, v in (stored or {}).items():
+        if k in DEFAULTS:
+            out[k] = v
+    out["lights_per_mesh"] = max(1, int(out["lights_per_mesh"]))
+    if out["delete_meshes"] and out["hide_meshes"]:
+        out["hide_meshes"] = False
+    return out
+
+
+def show():
+    """Point d'entree Toolbox : fenêtre Qt au gabarit (v0.16). L'ancienne reste : show_ui()."""
+    from jerem_toolbox.core import prefs
+    from jerem_toolbox.core.qt import QtGui, QtWidgets
+    from jerem_toolbox.ui.widgets import ToolDialog, big_button, button, label, row
+
+    def combo(items, current):
+        c = QtWidgets.QComboBox()
+        for key, text in items:
+            c.addItem(text, key)
+        for i, (key, _t) in enumerate(items):
+            if key == current:
+                c.setCurrentIndex(i)
+        return c
+
+    def dspin(v, lo=-100000.0, hi=100000.0, dec=2, step=0.1):
+        w = QtWidgets.QDoubleSpinBox()
+        w.setRange(lo, hi)
+        w.setDecimals(dec)
+        w.setSingleStep(step)
+        w.setValue(float(v))
+        return w
+
+    class ColorBtn(QtWidgets.QPushButton):
+        def __init__(self, rgb):
+            super(ColorBtn, self).__init__()
+            self.setFixedSize(46, 24)
+            self.set_rgb(rgb)
+            self.clicked.connect(self._pick)
+
+        def set_rgb(self, rgb):
+            self.rgb = [float(c) for c in rgb]
+            self.setStyleSheet("QPushButton{background:rgb(%d,%d,%d);border:1px solid #666;border-radius:4px;}"
+                               % tuple(int(max(0.0, min(1.0, c)) * 255) for c in self.rgb))
+
+        def _pick(self):
+            c = QtWidgets.QColorDialog.getColor(QtGui.QColor.fromRgbF(*self.rgb), self)
+            if c.isValid():
+                self.set_rgb((c.redF(), c.greenF(), c.blueF()))
+
+    class LightScatter(ToolDialog):
+        TOOL_ID = "light_scatter"
+        DEFAULT_SIZE = (500, 640)
+
+        def build(self, lay):
+            st = merged_settings(prefs.get("light_scatter_settings", None))
+            lay.addWidget(label(u"Sélectionne un ou plusieurs meshes : les lumières sont posées dessus, "
+                                u"rangées dans un groupe GRP_LightScatter.", "faint"))
+            form = QtWidgets.QFormLayout()
+            form.setSpacing(8)
+            self.mode = combo(MODES, st["mode"])
+            self.count = QtWidgets.QSpinBox()
+            self.count.setRange(1, 100000)
+            self.count.setValue(st["lights_per_mesh"])
+            form.addRow(u"Où", row(self.mode, label(u"par mesh", "dim", False), self.count))
+            self.ltype = combo(TYPES, (st["light_type"], st["ai_shape"]))
+            form.addRow(u"Lumière", self.ltype)
+            self.cmode = combo(COLOR_MODES, st["color_mode"])
+            self.dist = combo(DISTS, st["distribution"])
+            form.addRow(u"Couleur", row(self.cmode, self.dist))
+            # une ligne par mode de couleur (seule celle du mode choisi est visible)
+            self.tmin = dspin(st["temp_min"], 1000, 40000, 0, 100)
+            self.tmax = dspin(st["temp_max"], 1000, 40000, 0, 100)
+            self.w_temp = QtWidgets.QWidget()
+            self.w_temp.setLayout(row(label(u"de", "dim", False), self.tmin, label(u"à", "dim", False),
+                                      self.tmax, label(u"K", "dim", False), None))
+            self.ga, self.gb = ColorBtn(st["grad_a"]), ColorBtn(st["grad_b"])
+            self.axis = QtWidgets.QComboBox()
+            self.axis.addItems(["X", "Y", "Z"])
+            self.axis.setCurrentIndex(int(st["axis_index"]))
+            self.w_grad = QtWidgets.QWidget()
+            self.w_grad.setLayout(row(label(u"A", "dim", False), self.ga, label(u"→  B", "dim", False), self.gb,
+                                      None))
+            pal = list(st["palette"]) + [[0.7, 0.3, 1.0]] * (3 - len(st["palette"]))
+            self.p = [ColorBtn(c) for c in pal[:3]]
+            self.use3 = QtWidgets.QCheckBox(u"3e couleur")
+            self.use3.setChecked(len(st["palette"]) > 2)
+            self.w_pal = QtWidgets.QWidget()
+            self.w_pal.setLayout(row(self.p[0], self.p[1], self.use3, self.p[2], None))
+            for w in (self.w_temp, self.w_grad, self.w_pal):
+                w.layout().setContentsMargins(0, 0, 0, 0)
+                form.addRow(u"", w)
+            self.invert = QtWidgets.QCheckBox(u"Inverser")
+            self.invert.setChecked(bool(st["invert"]))
+            self.w_axis = QtWidgets.QWidget()
+            self.w_axis.setLayout(row(label(u"Axe", "dim", False), self.axis, self.invert, None))
+            self.w_axis.layout().setContentsMargins(0, 0, 0, 0)
+            form.addRow(u"", self.w_axis)
+            self.exp_min, self.exp_max = dspin(st["exposure"][0]), dspin(st["exposure"][1])
+            form.addRow(u"Exposure", row(self.exp_min, label(u"à", "dim", False), self.exp_max))
+            self.size_min, self.size_max = dspin(st["size"][0]), dspin(st["size"][1])
+            form.addRow(u"Taille", row(self.size_min, label(u"à", "dim", False), self.size_max))
+            lay.addLayout(form)
+            lay.addWidget(big_button(u"SCATTER", self._go, tip=u"Pose les lumières. Un seul Ctrl+Z."))
+
+            # réglages fins : repliés
+            self.more_toggle = button(u"▸  Plus de réglages (orientation, densité, samples, meshes sources)",
+                                      self._toggle_adv, kind="flat")
+            lay.addWidget(self.more_toggle)
+            self.adv = QtWidgets.QWidget()
+            af = QtWidgets.QFormLayout(self.adv)
+            af.setContentsMargins(0, 0, 0, 0)
+            self.align = QtWidgets.QCheckBox(u"Aligner sur la normale de la surface")
+            self.align.setChecked(bool(st["align_normal"]))
+            self.offset = dspin(st["offset"])
+            af.addRow(u"Orientation", row(self.align, None, label(u"décalage", "dim", False), self.offset))
+            self.rot = [dspin(v, -360, 360, 1, 5) for v in st["base_rot"]]
+            af.addRow(u"Rotation XYZ", row(*self.rot))
+            self.rng = [(dspin(a, -360, 360, 1, 5), dspin(b, -360, 360, 1, 5)) for a, b in st["rot_range"]]
+            for axis, (a, b) in zip("XYZ", self.rng):
+                af.addRow(u"Hasard %s" % axis, row(a, label(u"à", "dim", False), b))
+            self.samples = QtWidgets.QSpinBox()
+            self.samples.setRange(1, 20)
+            self.samples.setValue(int(st["samples"]))
+            af.addRow(u"Samples", self.samples)
+            self.keep = dspin(st["keep_pct"], 0, 100, 0, 5)
+            self.keep.setSuffix(u" %")
+            af.addRow(u"Gardées", self.keep)
+            self.seed = QtWidgets.QSpinBox()
+            self.seed.setRange(-1, 999999)
+            self.seed.setValue(int(st["seed"]))
+            self.seed.setToolTip(u"-1 = un nouveau hasard à chaque fois ; un nombre = toujours le même résultat.")
+            af.addRow(u"Graine", self.seed)
+            self.src = QtWidgets.QComboBox()
+            self.src.addItems([u"Garder les meshes sources", u"Cacher les meshes sources",
+                               u"Supprimer les meshes sources"])
+            self.src.setCurrentIndex(2 if st["delete_meshes"] else 1 if st["hide_meshes"] else 0)
+            af.addRow(u"Après", self.src)
+            self.adv.hide()
+            lay.addWidget(self.adv)
+            lay.addStretch(1)
+            self.add_more(u"Supprimer le dernier scatter", self._undo_last)
+            self.add_more(u"Réglages par défaut", self._defaults, separator=True)
+            for c in (self.cmode, self.dist):
+                c.currentIndexChanged.connect(lambda *_: self._sync())
+            self.use3.toggled.connect(lambda *_: self._sync())
+            self._sync()
+
+        def _toggle_adv(self):
+            vis = not self.adv.isVisible()
+            self.adv.setVisible(vis)
+            self.more_toggle.setText((u"▾" if vis else u"▸") + self.more_toggle.text()[1:])
+
+        def _sync(self):
+            cm, d = self.cmode.currentData(), self.dist.currentData()
+            self.w_temp.setVisible(cm == "temp")
+            self.w_grad.setVisible(cm == "gradient")
+            self.w_pal.setVisible(cm == "palette")
+            self.p[2].setEnabled(self.use3.isChecked())
+            self.w_axis.setVisible(d != "random")
+            self.axis.setEnabled(d == "linear")
+
+        def settings(self):
+            lt, shape = self.ltype.currentData()
+            pal = [self.p[0].rgb, self.p[1].rgb] + ([self.p[2].rgb] if self.use3.isChecked() else [])
+            return {
+                "mode": self.mode.currentData(), "lights_per_mesh": self.count.value(),
+                "light_type": lt, "ai_shape": shape,
+                "align_normal": self.align.isChecked(), "offset": self.offset.value(),
+                "base_rot": [w.value() for w in self.rot],
+                "rot_range": [(a.value(), b.value()) for a, b in self.rng],
+                "color_mode": self.cmode.currentData(), "distribution": self.dist.currentData(),
+                "axis_index": self.axis.currentIndex(), "invert": self.invert.isChecked(),
+                "temp_min": self.tmin.value(), "temp_max": self.tmax.value(),
+                "grad_a": self.ga.rgb, "grad_b": self.gb.rgb, "palette": pal,
+                "exposure": (self.exp_min.value(), self.exp_max.value()),
+                "size": (self.size_min.value(), self.size_max.value()), "samples": self.samples.value(),
+                "keep_pct": self.keep.value(), "seed": self.seed.value(),
+                "delete_meshes": self.src.currentIndex() == 2, "hide_meshes": self.src.currentIndex() == 1,
+            }
+
+        def _go(self):
+            s = self.settings()
+            prefs.set("light_scatter_settings", s)
+            n = do_scatter(settings=s)
+            if n:
+                self.status(u"%d lumière(s) créée(s). Ctrl+Z pour annuler." % n, "ok")
+            else:
+                self.status(u"Rien de créé : sélectionne au moins un mesh (ou monte « Gardées »).", "warn")
+
+        def _undo_last(self):
+            g = delete_last()
+            self.status(u"%s supprimé." % g if g else u"Aucun scatter à supprimer.", "ok" if g else "info")
+
+        def _defaults(self):
+            prefs.set("light_scatter_settings", None)
+            self.status(u"Réglages par défaut : rouvre la fenêtre.", "info")
+
+    return LightScatter.launch()
