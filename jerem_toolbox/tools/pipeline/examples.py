@@ -75,6 +75,14 @@ EXAMPLES = [
                u"Décoche Animation : la nappe se fige. Recoche.",
                u"Clique une autre forme : la nappe sélectionnée la prend.",
                u"Sur ta scène : une forme, CRÉER UNE CARTE, place-la (le bas dans le sol), c'est fini."]},
+    {"id": "fog_volume_demo", "title": u"Fog 3D : une forêt dans la brume", "level": u"Simple",
+     "tools": ["fog_volume"], "file": None, "builder": "fog_volume",
+     "why": u"Ton fog procédural posé sur une forêt de sapins, soleil bas à contre-jour entre les troncs, "
+            u"réglé pour la qualité (1920x1080) : de quoi juger le rendu.",
+     "steps": [u"Regarde par fog_cam, lance l'IPR Arnold : la brume, les rayons entre les arbres.",
+               u"Fog 3D (le fog est sélectionné) : Densité, Taille du bruit, Couverture en direct.",
+               u"Joue la timeline (1001-1193) : la brume glisse. Décoche Animation : figée.",
+               u"Sur ta scène : sélectionne le décor, AJOUTER LE FOG."]},
     {"id": "crash_test", "title": u"Scène reçue sale : Santé et Scene Doctor", "level": u"Standard",
      "tools": ["health", "scene_doctor", "model_check"], "file": None, "builder": "crash_test",
      "why": u"Une scène pleine de problèmes volontaires : apprendre à la remettre propre en quelques clics.",
@@ -168,6 +176,11 @@ def open_example(eid):
         cmds.file(new=True, force=True)
         faites = fog_card.build_example()
         return True, u"Scène construite : %d nappes (FOG_CARDS), DECOR, ciel + soleil, regarde par camDemo." % len(faites)
+    if ex["builder"] == "fog_volume":
+        from jerem_toolbox.tools.lighting import fog_volume
+        cmds.file(new=True, force=True)
+        fog = fog_volume.build_example()
+        return True, u"Scène construite : forêt (DECOR), %s, ciel + soleil, regarde par fog_cam." % fog
     if ex["builder"] == "crash_test":
         from jerem_toolbox.tools.pipeline import crash_test
         cmds.file(new=True, force=True)

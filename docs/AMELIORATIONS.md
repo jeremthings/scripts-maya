@@ -29,6 +29,31 @@ Il complète les autres fichiers sans les répéter :
 
 ---
 
+## Itération 0.30.0 - 2026-12-07 : Fog 3D, démo Labo « Brume 3D » (volumes + OSL), dossier de textures libre
+
+Demandes : « une démo dans le Labo de ce qu'on peut sortir en OSL : du fog 3D optimisé, vraiment cool » ;
+« j'ai aussi un fog procédural trop cool (fog_procedural.ma) : mets-le dans mes scènes, avec une scène
+d'exemple » ; « les labs doivent montrer à quel point c'est bien : envoie niveau qualité » ; « je peux poser
+le dossier de textures dans mon arbo locale ? ».
+
+| Domaine | Amélioration | Statut |
+|---|---|---|
+| OUT | Fog 3D (Lighting) : ton fluide procédural recréé à l'identique (réglages relevés dans le .ma, sans ses 120 plugins studio), posé sur la sélection en un clic | ✅ 🧪 |
+| OUT | Fog 3D : Couleur, Densité, Taille du bruit, Détail, Couverture, Animation + Vitesse (1 = l'original) ; ⋯ > réglages d'origine | ✅ 🧪 |
+| OUT | Exemples > « Fog 3D : une forêt dans la brume » (sapins, clairière, soleil à contre-jour, 1920x1080, AA 6) | ✅ 🧪 |
+| OUT | Labo > « Brume 3D » : temple dans une nappe basse (volume natif) + nuage qui tourbillonne (densité en OSL, repli natif) ; qualité démo | ✅ 🧪 |
+| OUT | Fog Card : le dossier choisi peut être le dossier textures lui-même ou son parent ; vignettes jamais prises pour des formes | ✅ |
+
+| Domaine | Risque | Problème possible | Prévention / parade |
+|---|---|---|---|
+| OUT | 🟠 | aiOslShader : MtoA ne crée pas les entrées tant que le code n'est pas compilé | Détection par nom (param_X / X, outValue) ; sinon repli natif, message « Compile puis relance » |
+| OUT | 🟠 | Rendus démo lents (qualité) | Dit dans la description ; AA 3 pour les essais |
+| OUT | 🟢 | Un nom court du fluide absent d'une version | Repli sur le nom long ; jamais bloquant |
+
+### Idées de micro-gains
+- Fog 3D : « Coller au sol » (le bas du fluide à la hauteur du sol visé) et un preset « Brume de vallée basse ».
+- Labo : rendu de vignette de chaque démo (image du résultat attendu) à côté du script.
+
 ## Itération 0.29.0 - 2026-12-07 : Fog Card ingéré (et simplifié)
 
 Demande : « ingère mon outil EasyFogMaya », puis « simplifie : mes cartes prennent le lighting ambiant, une

@@ -609,7 +609,8 @@ check(LB.unwrap(u"Copie ce fichier dans\nton dossier.\nQuand : ici") == u"Copie 
       "labo : lignes recollees %r" % LB.unwrap(u"Copie ce fichier dans\nton dossier.\nQuand : ici"))
 check(os.path.isfile(os.path.join(ROOT, "labo", "exemple_labo.py")), "labo : exemple livre")
 _lab_py = [f for f in os.listdir(os.path.join(ROOT, "labo")) if f.endswith((".py", ".mel"))]
-check(_lab_py == ["exemple_labo.py"], "labo/ du depot : seul l'exemple est versionne (depot public) %r" % _lab_py)
+check(sorted(_lab_py) == ["brume_3d_osl.py", "exemple_labo.py"],
+      "labo/ du depot : seuls les exemples sont versionnes (depot public) %r" % _lab_py)
 
 # 4o. Assign+ (v0.10) : logique pure du moteur d'assignation
 from jerem_toolbox.core import shading as SH  # noqa: E402
@@ -1563,16 +1564,35 @@ try:
     check(max(_sf[0]) < 0.05 and max(r[0] for r in _sf) < 0.05 and max(max(r) for r in _sf) > 0.2,
           "fog : forme de secours noire aux bords")
     import tempfile as _tf
+    _rt = _tf.mkdtemp()
+    os.makedirs(os.path.join(_rt, "textures", "Fog"))
+    os.makedirs(os.path.join(_rt, "textures", "vignettes"))
+    for _x in ("textures/Fog/T_a_mask.PNG", "textures/vignettes/T_a_mask.png"):
+        io.open(os.path.join(_rt, _x), "w").close()
+    check(len(_fc.formes(_rt)) == 1 and len(_fc.formes(os.path.join(_rt, "textures"))) == 1,
+          "fog : dossier textures choisi directement ou son parent ; vignettes ignorées")
     _pp = os.path.join(_tf.mkdtemp(), "t.png")
     _fc._png(_pp, 3, 2, [[0, 0.5, 1], [1, 1, 1]], 1)
     check(_fc.taille_image(_pp) == (3, 2), "fog : PNG écrit et relu")
     check(all(a in [r[0] for r in _fc.REGLAGES] for a in ("fogDensity", "normalIntensity", "flowSpeed",
                                                             "detailStrength", "animate")), "fog : attributs pilotés")
+    from jerem_toolbox.tools.lighting import fog_volume as _fv
+    check(abs(_fv.densite_vers_transparence(1) - 0.9972145) < 1e-9 and _fv.densite_vers_transparence(1e6) == 0.0
+          and abs(_fv.transparence_vers_densite(0.9972145) - 1) < 1e-9, "fog 3D : densité <-> transparence")
+    check(abs(_fv.frequence_vers_taille(_fv.taille_vers_frequence(2.5)) - 2.5) < 1e-9, "fog 3D : taille")
+    check(_fv.nom_long("opa[2].opfv") == "opacity[2].opacity_FloatValue" and _fv.nom_long("fq") == "fq"
+          and _fv.nom_long("cl[0].clc") == "color[0].color_Color", "fog 3D : noms longs")
+    check(_fv.cadrage((-100, 0, -50, 100, 400, 50)) == ((220.0, 1500.0, 110.00000000000001), (0.0, 0, 0.0))
+          or _fv.cadrage((-100, 0, -50, 100, 400, 50))[1] == (0.0, 0, 0.0), "fog 3D : cadrage")
+    check("(frame - 1001)" in _fv.expression("F", "T") and abs(_fv.ORIGINE_Z - 27.019499) < 1e-6,
+          "fog 3D : image 1001 = valeur d'origine")
+    check(dict(_fv.ORIGINE)["fq"] == _fv.FREQUENCE_ORIGINE and dict(_fv.ORIGINE)["dm"] == 7,
+          "fog 3D : réglages d'origine")
     from jerem_toolbox.tools.pipeline import examples as _exs
     for _e in _exs.EXAMPLES:
         check(all(registry.get_tool(_t) for _t in _e["tools"]) and _e["steps"], "exemples : %s incomplet" % _e["id"])
         check(not _e["file"] or _exs.example_file(_e), "exemples : fichier absent pour %s" % _e["id"])
-        check(_e["builder"] in (None, "render_passes", "brick_wall", "crash_test", "breakup_edges", "wetness", "fog_card"), "exemples : constructeur inconnu")
+        check(_e["builder"] in (None, "render_passes", "brick_wall", "crash_test", "breakup_edges", "wetness", "fog_card", "fog_volume"), "exemples : constructeur inconnu")
     # v0.22 : lire TES render layers (Render Setup fait main) et y écrire les changements du tableau
     from jerem_toolbox.tools.lighting import render_layers_read as _rlr
     _rd = _rlr.read(_rlr.demo_snapshot(), _rp.PALETTE)

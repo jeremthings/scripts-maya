@@ -520,3 +520,14 @@ Sur une COPIE d'une vraie scène, avec tes layers (n'importe quels noms).
 | 35.5 | Rendu batch (Render Sequence) de 10 images | La nappe bouge d'une image à l'autre | |
 | 35.6 | Dossier vide + Créer des textures de secours, CRÉER | Forme P_brume avec du relief | |
 | 35.7 | Exemples > Fog Card | Sous-bois, nappes, camDemo | Atmosphère pas en mur blanc |
+
+## 36. Fog 3D et Brume 3D (15 min) - v0.30
+
+| # | Fais | Tu dois voir | Piège à vérifier |
+|---|---|---|---|
+| 36.1 | Exemples > Fog 3D, IPR par fog_cam | Brume entre les sapins, rayons de soleil | Même look que ton fog_procedural.ma |
+| 36.2 | Fog 3D : Densité 2, Taille 2, Couverture 0 | L'IPR suit, un glissé = un Ctrl+Z | |
+| 36.3 | Timeline 1001 -> 1193 | La brume glisse ; Animation décochée = figée | |
+| 36.4 | Sur ta scène : sélection du décor, AJOUTER LE FOG | Le fog couvre la sélection | |
+| 36.5 | Labo > Brume 3D > LANCER | Temple dans la nappe, nuage OSL qui tourbillonne | Script Editor : « Nuage : OSL » (sinon repli natif) |
+| 36.6 | Fog Card : choisir directement V:/.../textures | Les formes apparaissent | Le parent marche aussi |

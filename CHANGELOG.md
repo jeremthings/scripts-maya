@@ -3,6 +3,16 @@
 Format : [version] - date. Sections : Ajouté / Modifié / Corrigé / Retiré.
 Versionnement : voir docs/CONVENTIONS.md.
 
+## [0.30.0] - 2026-12-07
+
+### Ajouté
+- Fog 3D (Lighting) : le fog procédural de Jérémie (fluide texturé) posé en un clic, quelques réglages,
+  exemple « forêt dans la brume ».
+- Labo : démo « Brume 3D » (volumes Arnold + densité en OSL), réglée pour la qualité.
+
+### Modifié
+- Fog Card : le dossier de textures peut être choisi directement (ou son parent).
+
 ## [0.29.0] - 2026-12-07
 
 ### Ajouté

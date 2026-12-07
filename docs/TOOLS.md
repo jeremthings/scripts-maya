@@ -1,4 +1,4 @@
-# Jerem Toolbox - les outils (v0.29.0)
+# Jerem Toolbox - les outils (v0.30.0)
 
 > Fichier généré par `dev/gen_docs.py` depuis `jerem_toolbox/registry.py`. Ne pas éditer à la main.
 
@@ -46,6 +46,7 @@ Chaque fiche répond à trois questions : **ce que ça fait**, **quand l'utilise
 - **Lighting** - Poser, disperser et régler les lights rapidement.
   - [Light Scatter](#light-scatter) - Disperse des lights Arnold sur des meshes (centre, surface, vertices) avec couleurs en température, dégradé ou palette.
   - [Fog Card](#fog-card) - 🧪 Des nappes de brume sur des planes (la fog card EasyFog d'Unreal) : une forme, déjà animée, éclairée par ta scène, avec le relief de sa normale.
+  - [Fog 3D](#fog-volume) - 🧪 Ton fog procédural en VRAI volume (fluide texturé, sans simulation) : posé en un clic sur la sélection, éclairé par la scène, il bouge tout seul.
   - [Light Tools](#light-tools) - Exposure +/- en stops, sélection de toutes les lights, area light -> plane, light groups AOV.
   - [Render Layers](#render-passes) - 🧪 TES render layers dans un seul tableau coloré, lus tels que Maya les rend : une case = un clic (visible, matte, ombres seules, attrape-ombres, clay, absent).
 - **Pipeline** - Sauver, exporter, organiser, checklists de livraison.
@@ -648,6 +649,24 @@ Disperse des lights Arnold sur des meshes (centre, surface, vertices) avec coule
 > **À savoir** : Tout le reste (fondus caméra / décor, vent, émission, flowmap...) vit dans la Channel Box > Extra Attributes de la carte : les maths de l'outil d'origine tournent derrière, intactes. L'animation est une expression sur le temps : elle tourne aussi en rendu batch. Les textures EasyFog ne sont pas dans la toolbox (licence du pack) : en rendu sur une autre machine, le dossier doit y être accessible au même chemin.
 
 <sub>Module `jerem_toolbox.tools.lighting.fog_card.show` · origine : Fog Card 1.7 de Jérémie (EasyFogMaya), fenêtre simplifiée</sub>
+
+<a id="fog-volume"></a>
+
+### <img src="../jerem_toolbox/resources/icons/fog_volume.png" width="22"> Fog 3D
+
+🧪 Ton fog procédural en VRAI volume (fluide texturé, sans simulation) : posé en un clic sur la sélection, éclairé par la scène, il bouge tout seul.
+
+- **Niveau** : 🟠 Modifie la scène - Ctrl+Z annule tout le clic
+- **Quand l'utiliser** : Brume de vallée, forêt dans le brouillard, rayons de soleil entre les arbres : quand les cartes ne suffisent plus (la caméra traverse la brume, ou la brume doit prendre les ombres).
+- **Comment** :
+
+  1. Sélectionne le décor à couvrir (ou rien : 200 x 15 x 150 m à l'origine), [AJOUTER LE FOG].  
+  2. IPR Arnold (un fluide se voit mal dans le viewport).  
+  3. Avec le fog sélectionné : Couleur, Densité, Taille du bruit, Détail, Couverture, [Animation] et Vitesse. ⋯ > Remettre les réglages d'origine.  
+
+> **À savoir** : Réglages d'origine repris exactement de fog_procedural.ma. Densité, Taille et Vitesse : 1 = l'original. L'animation est une expression (image 1001 = ta valeur d'origine) : elle tourne en batch. Plus rapide : Détail plus bas, ou Step Size plus grand (Attribute Editor > Arnold).
+
+<sub>Module `jerem_toolbox.tools.lighting.fog_volume.show` · origine : fog_procedural.ma de Jérémie</sub>
 
 <a id="light-tools"></a>
 

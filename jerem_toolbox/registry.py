@@ -557,6 +557,22 @@ TOOLS = [
                u"dossier doit y être accessible au même chemin.",
          origin=u"Fog Card 1.7 de Jérémie (EasyFogMaya), fenêtre simplifiée",
          keywords="fog brouillard brume nappe card carte easyfog unreal mist atmosphere nuage volume"),
+    Tool("fog_volume", "Fog 3D", "lighting",
+         T + "lighting.fog_volume", "show", "fog_volume",
+         short=u"🧪 Ton fog procédural en VRAI volume (fluide texturé, sans simulation) : posé en un clic sur la "
+               u"sélection, éclairé par la scène, il bouge tout seul.",
+         when=u"Brume de vallée, forêt dans le brouillard, rayons de soleil entre les arbres : quand les cartes ne "
+              u"suffisent plus (la caméra traverse la brume, ou la brume doit prendre les ombres).",
+         how=u"1. Sélectionne le décor à couvrir (ou rien : 200 x 15 x 150 m à l'origine), [AJOUTER LE FOG].\n"
+             u"2. IPR Arnold (un fluide se voit mal dans le viewport).\n"
+             u"3. Avec le fog sélectionné : Couleur, Densité, Taille du bruit, Détail, Couverture, [Animation] et "
+             u"Vitesse. ⋯ > Remettre les réglages d'origine.",
+         level="edit",
+         notes=u"Réglages d'origine repris exactement de fog_procedural.ma. Densité, Taille et Vitesse : 1 = "
+               u"l'original. L'animation est une expression (image 1001 = ta valeur d'origine) : elle tourne en "
+               u"batch. Plus rapide : Détail plus bas, ou Step Size plus grand (Attribute Editor > Arnold).",
+         origin=u"fog_procedural.ma de Jérémie",
+         keywords="fog brouillard brume volume fluide fluid procedural perlin vallee foret rayons atmosphere 3d"),
     Tool("light_tools", "Light Tools", "lighting",
          T + "lighting.light_tools", "show", "light_tools",
          short=u"Exposure +/- en stops, sélection de toutes les lights, area light "
@@ -1013,6 +1029,7 @@ QUESTIONS = {
     "shader_preview": u"Comment voir d'un coup d'oeil où commence chaque matériau ?",
     "wetness": u"Comment mouiller cet asset sous la pluie ?",
     "fog_card": u"Comment poser une nappe de brume qui bouge ?",
+    "fog_volume": u"Comment remplir mon décor de vraie brume en volume ?",
     "shader_library": u"Où sont mes shaders préférés ?",
     "uv_tools": u"Comment redresser ces UV ?",
     "ngon_fixer": u"Comment me débarrasser de ces n-gons ?",
@@ -1068,6 +1085,7 @@ JARGON = {
     "anti_tiling": "repetition se repete motif pattern carrelage visible casser",
     "wetness": "mouille pluie humide flaque sale traces",
     "fog_card": "brouillard brume fumee nuage nappe vapeur",
+    "fog_volume": "brouillard brume volume fumee vallee foret rayons",
     "uv_tools": "uv tordu de travers damier deplie",
     "ngon_fixer": "plus de 4 cotes ngones triangles bizarre",
     "grid_fill": "trou boucher fermer",

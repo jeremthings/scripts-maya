@@ -207,7 +207,19 @@ def regler_racine(chemin):
 
 
 def dossier_textures(r=None):
-    return os.path.join(r or racine(), "textures")
+    """<racine>/textures ; la racine peut AUSSI être le dossier textures lui-même (choisi directement)."""
+    r = r or racine()
+    if os.path.basename(os.path.normpath(r)).lower() == "textures" or not os.path.isdir(os.path.join(r, "textures")) \
+            and any(f.lower().endswith(EXTENSIONS) for f in _lister(r)):
+        return r
+    return os.path.join(r, "textures")
+
+
+def _lister(d):
+    try:
+        return os.listdir(d)
+    except OSError:
+        return []
 
 
 def textures(r=None):
@@ -215,7 +227,8 @@ def textures(r=None):
     d = dossier_textures(r)
     out = []
     if os.path.isdir(d):
-        for base, _, fichiers in os.walk(d):
+        for base, dossiers, fichiers in os.walk(d):
+            dossiers[:] = [x for x in dossiers if x.lower() != "vignettes"]   # nos vignettes ne sont pas des formes
             for f in fichiers:
                 if f.lower().endswith(EXTENSIONS):
                     out.append(os.path.join(base, f).replace("\\", "/"))
@@ -1242,7 +1255,7 @@ def show():
             self.ctrls = {}
             # dossier des textures
             self.root = QtWidgets.QLineEdit(racine())
-            self.root.setToolTip(u"Le dossier qui contient textures/ (ton dossier EasyFogMaya). Mémorisé.")
+            self.root.setToolTip(u"Ton dossier de textures (ou celui qui le contient), sur ton disque : il est mémorisé dans Maya.")
             self.root.editingFinished.connect(self._root_typed)
             layout.addLayout(row(label(u"Textures :", wrap=False), self.root,
                                  button(u"...", self._root_pick, kind="flat", tip=u"Choisir le dossier")))
@@ -1444,7 +1457,7 @@ def show():
 
         @sur
         def _root_pick(self):
-            d = cmds.fileDialog2(fileMode=3, caption=u"Dossier du Fog Card (contient textures/)")
+            d = cmds.fileDialog2(fileMode=3, caption=u"Dossier des textures du Fog Card")
             if d:
                 self.root.setText(regler_racine(d[0]))
                 self._refresh()
