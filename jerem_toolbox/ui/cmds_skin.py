@@ -44,6 +44,12 @@ QCheckBox::indicator:checked, QRadioButton::indicator:checked { background: %(ac
     border: 1px solid %(accent)s; }
 QProgressBar::chunk { background: %(accent)s; }
 QScrollBar::handle { background: #555555; border-radius: 4px; }
+QSlider::groove:horizontal { height: 6px; background: #191919; border: 1px solid #6A6A6A; border-radius: 3px; }
+QSlider::sub-page:horizontal { background: #3E9C86; border: 1px solid %(accent)s; border-radius: 3px; }
+QSlider::add-page:horizontal { background: #191919; border: 1px solid #6A6A6A; border-radius: 3px; }
+QSlider::handle:horizontal { width: 12px; margin: -4px 0; border-radius: 6px; background: #F0F0F0;
+    border: 2px solid #2B2B2B; }
+QSlider::handle:horizontal:hover { background: white; border-color: %(accent)s; }
 """
 
 

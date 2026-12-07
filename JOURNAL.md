@@ -11,10 +11,10 @@ Format : une entrée par session, la plus récente en haut.
 ## EN ATTENTE (à relire en premier après une coupure)
 
 > Mémoire de travail qui survit aux coupures de session. Mise à jour à chaque itération.
-> Dernière mise à jour : v0.31.1 (ré-audit Fog Card : tirage par chemin, sélection sans carte, plus rapide ; v0.31.0 : Fog Card : animer d'un coup les anciennes cartes, hasard + décalage, direction, conversion ; v0.30.0 : Fog 3D, démo Labo Brume 3D ; v0.29.0 : Fog Card ingéré et simplifié ; v0.28.0 : scène d'exemple Wetness ; v0.27.1 : ré-audit : Rapport plus robuste, curseurs Wetness / Thumb Cam ; v0.27.0 : Rapport de modifs, règles Render Layers, scripts dans Enchaînements, Breakup : masque + temps réel fiabilisé ; v0.26.1 : Breakup : réglage en direct par les branchements, erreurs affichées ; v0.26.0 : Breakup Edges : mix optionnel, preset surligné, un glissé = un Ctrl+Z ; v0.25.1 : exemple Breakup Edges ; v0.25.0 : Breakup Edges ; v0.24.0 : Render Layers simplifié, lu tel que Maya rend, APPLIQUER corrigé et vérifié ; v0.23.0 : passage Qt terminé : Organizer, Thumb Cam, Texture Builder, Material Unifier ; Crash Test dans Labo ; v0.22.0 : Render Passes lit et modifie TES render layers, clay, shadow catcher, sets ; v0.21.2 : licence MIT ; v0.21.1 : tailles Quick Sets / Model Check ; v0.21.0 : tes propres passes : nom + départ, générateurs ; outil Exemples ; v0.20.0 : Render Passes : atmosphère, AOV, StandIn, attrape-ombres, scène exemple ; v0.19.0 : coins harpés, Render Passes 🧪 ; v0.18.2 : ré-audit complet, test singe, Brick Wall sans crash ; v0.18.1 : Save +1 toutes conventions ; v0.18.0 : audit UI automatique, étagère 7 boutons, Brick Wall + Houdini), 2026-12-07.
+> Dernière mise à jour : v0.32.0 (Fog 3D et Brume animés d'un coup, curseurs contrastés, Lumière de la scène, timeline fluide ; v0.31.1 : ré-audit Fog Card : tirage par chemin, sélection sans carte, plus rapide ; v0.31.0 : Fog Card : animer d'un coup les anciennes cartes, hasard + décalage, direction, conversion ; v0.30.0 : Fog 3D, démo Labo Brume 3D ; v0.29.0 : Fog Card ingéré et simplifié ; v0.28.0 : scène d'exemple Wetness ; v0.27.1 : ré-audit : Rapport plus robuste, curseurs Wetness / Thumb Cam ; v0.27.0 : Rapport de modifs, règles Render Layers, scripts dans Enchaînements, Breakup : masque + temps réel fiabilisé ; v0.26.1 : Breakup : réglage en direct par les branchements, erreurs affichées ; v0.26.0 : Breakup Edges : mix optionnel, preset surligné, un glissé = un Ctrl+Z ; v0.25.1 : exemple Breakup Edges ; v0.25.0 : Breakup Edges ; v0.24.0 : Render Layers simplifié, lu tel que Maya rend, APPLIQUER corrigé et vérifié ; v0.23.0 : passage Qt terminé : Organizer, Thumb Cam, Texture Builder, Material Unifier ; Crash Test dans Labo ; v0.22.0 : Render Passes lit et modifie TES render layers, clay, shadow catcher, sets ; v0.21.2 : licence MIT ; v0.21.1 : tailles Quick Sets / Model Check ; v0.21.0 : tes propres passes : nom + départ, générateurs ; outil Exemples ; v0.20.0 : Render Passes : atmosphère, AOV, StandIn, attrape-ombres, scène exemple ; v0.19.0 : coins harpés, Render Passes 🧪 ; v0.18.2 : ré-audit complet, test singe, Brick Wall sans crash ; v0.18.1 : Save +1 toutes conventions ; v0.18.0 : audit UI automatique, étagère 7 boutons, Brick Wall + Houdini), 2026-12-07.
 
 ### État
-- Version **0.31.1** sur `main` (Jérémie crée les tags / releases ; la session ne peut pas pousser de tags).
+- Version **0.32.0** sur `main` (Jérémie crée les tags / releases ; la session ne peut pas pousser de tags).
 - **43 outils (v0.21 : Exemples ; v0.19 : Render Passes 🧪 ; v0.18 : Brick Wall) + 21 actions rapides + 9 bascules de vue**, barre SETS (Quick Sets), 9 catégories : Scène & Clean, Set Dress,
   Shading, Modeling & UV, Lighting, Pipeline, Labo 🧪 (+ Favoris, Récents).
   v0.15 : la barre latérale affiche Accueil + 6 catégories (Labo rangé en bas de Pipeline) ; une seule
@@ -106,6 +106,22 @@ Format : une entrée par session, la plus récente en haut.
 - P2 : tests automatiques dans mayapy sur la scène Crash Test.
 
 ---
+
+## 2026-12-07 : v0.32.0, Fog 3D / Brume animés d'un coup, timeline fluide
+
+- Timeline : la grosse expression d'une carte (34 lignes) était évaluée à chaque image. Coupée par
+  programme (_couper) en FIXE (alwaysEvaluate=False : seulement quand un réglage change) et TEMPS (9 lignes).
+  Test : aucune ligne perdue, rien de « time » dans FIXE. Les cartes d'avant : alleger() (une seule
+  expression -> deux), appelé par ANIMER et par ⋯ > Timeline plus fluide. À confirmer dans Maya (🧪) : le
+  rendu batch tire bien l'expression FIXE (TESTS §38.4).
+- Fog 3D : l'expression gagne Direction (X/Z de l'origine de texture) et Décalage ; assurer() met à niveau
+  les fogs de la 0.30 et pose l'outil sur un fluide à toi (adopter : valeur à 1001 gardée, vitesse lue
+  entre 1001 et 1193, clés supprimées).
+- Lumière de la scène : attribut sceneLight branché sur le poids « base » (diffus) de l'aiStandardSurface :
+  ciel, soleil et area light passent par là. La translucence et la lueur propre ne bougent pas.
+- Curseurs : la feuille de style ne leur donnait rien (style Fusion, rainure invisible sur #2B2B2B).
+- Anti-crash : boucles par objet dans try (convertir, adopter, animer_tout) : un verrou saute un objet.
+- Testé : 17 + 15 cas sur mini-scène simulée, check.py, captures. NON testé dans Maya (🧪).
 
 ## 2026-12-07 : v0.31.1, ré-audit Fog Card
 

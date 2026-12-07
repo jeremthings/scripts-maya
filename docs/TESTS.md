@@ -544,3 +544,15 @@ Sur une COPIE d'une vraie scène, avec tes layers (n'importe quels noms).
 | 37.6 | Coche « toutes les cartes de la scène », Vitesse 0.8 | Toutes changent | Décoche = retour à la sélection |
 | 37.7 | Un plane à toi + son groupe, Convertir en fog cards | Il devient une nappe animée, garde place et UV | Pas d'ombre portée |
 | 37.8 | Rendu batch 10 images | Chaque carte bouge à sa vitesse | |
+
+## 38. Fog 3D / Brume animés, timeline, curseurs (15 min) - v0.32
+
+| # | Fais | Tu dois voir | Piège à vérifier |
+|---|---|---|---|
+| 38.1 | Ouvre n'importe quelle fenêtre avec des curseurs | Rainure bien visible, partie remplie en vert, poignée claire | Grisé quand inactif |
+| 38.2 | Scène avec 30 fog cards d'avant, scrub la timeline (IPR fermée) | Fluide après ⋯ > Timeline plus fluide | Plus lent avant ? |
+| 38.3 | Fog Card : Lumière de la scène 0 puis 2, IPR | Nappe presque éteinte puis bien éclairée par ciel / area | Pas d'erreur sur une vieille carte |
+| 38.4 | Rendu batch 5 images de cartes allégées | Même rendu qu'avant | Couleur / contraste pas à zéro |
+| 38.5 | Importe ton fog_procedural.ma, sélectionne-le, Reprendre mes fluides | Même mouvement qu'avant, réglable dans la fenêtre | Ctrl+Z rend tes clés |
+| 38.6 | Groupe de 2 Fog 3D + Labo Brume 3D, rien de sélectionné, ANIMER LES FOGS | Tout animé, pas en phase | Un Ctrl+Z |
+| 38.7 | Fog 3D Direction 90°, timeline | La brume glisse dans un autre sens | |

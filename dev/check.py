@@ -1548,6 +1548,11 @@ try:
     from jerem_toolbox.tools.lighting import fog_card as _fc
     check(_fc.vitesse_valeurs(0.5) == {"flowSpeed": 0.3, "flowIntensity": 0.2, "detailEvolve": 0.15,
                                        "detailDriftX": 0.0, "detailDriftY": 8.0}, "fog : vitesse 0.5 = réglages d'origine")
+    _lig = lambda t: set(x for x in t.strip().splitlines() if x.strip())
+    check(_lig(_fc.EXPRESSION) == _lig(_fc.EXPRESSION_FIXE) | _lig(_fc.EXPRESSION_TEMPS)
+          and "time" not in _fc.EXPRESSION_FIXE and "$t" not in _fc.EXPRESSION_FIXE
+          and len(_lig(_fc.EXPRESSION_TEMPS)) <= 10,
+          "fog : expression coupée en fixe / temps sans perdre de ligne (timeline fluide)")
     _dx, _dy = _fc.derive(1.0, 90)
     check(abs(_dx - 16.0) < 1e-6 and abs(_dy) < 1e-6, "fog : direction 90° = dérive vers la droite")
     _t1 = _fc.tirages(["a", "b", "c"], 0.2, 0.6, 3)
@@ -1598,6 +1603,13 @@ try:
           or _fv.cadrage((-100, 0, -50, 100, 400, 50))[1] == (0.0, 0, 0.0), "fog 3D : cadrage")
     check("(frame - 1001)" in _fv.expression("F", "T") and abs(_fv.ORIGINE_Z - 27.019499) < 1e-6,
           "fog 3D : image 1001 = valeur d'origine")
+    _ex = _fv.expression("F", "T")
+    check("F.textureOriginX" in _ex and "T.jtbDirection" in _ex and "T.jtbDecalage" in _ex,
+          "fog 3D : expression avec direction et décalage")
+    _tv = _fv.tirages(["g1|FOG", "g2|FOG"], 0.5, 1.5, 1)
+    check(len(set(_tv.values())) == 2 and all(0.5 <= v <= 1.5 and 0 <= d <= 1 for v, d in _tv.values())
+          and _tv == _fv.tirages(["g2|FOG", "g1|FOG"], 1.5, 0.5, 1), "fog 3D : tirages stables et bornés")
+    check(abs(_fv.vitesse_de_courbe(27.019498825073242, 27.13) - 1.0) < 1e-3, "fog 3D : vitesse lue sur tes clés")
     check(dict(_fv.ORIGINE)["fq"] == _fv.FREQUENCE_ORIGINE and dict(_fv.ORIGINE)["dm"] == 7,
           "fog 3D : réglages d'origine")
     from jerem_toolbox.tools.pipeline import examples as _exs

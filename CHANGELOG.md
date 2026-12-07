@@ -3,6 +3,22 @@
 Format : [version] - date. Sections : Ajouté / Modifié / Corrigé / Retiré.
 Versionnement : voir docs/CONVENTIONS.md.
 
+## [0.32.0] - 2026-12-07
+
+### Ajouté
+- Fog 3D : ANIMER LES FOGS (vitesse au hasard, décalage, seed ; sélection, groupes ou toute la scène),
+  Direction, Reprendre mes fluides (ton fog_procedural.ma importé).
+- Brume 3D (Labo) : décalage et direction, animée par Fog 3D.
+- Fog Card : réglage « Lumière de la scène ».
+- Fog Card : ⋯ > Timeline plus fluide.
+
+### Modifié
+- Curseurs contrastés dans toute la toolbox.
+- Fog Card : l'animation ne recalcule plus que le mouvement à chaque image (timeline fluide).
+
+### Corrigé
+- Fog Card / Fog 3D : un objet verrouillé n'arrête plus tout le clic.
+
 ## [0.31.1] - 2026-12-07
 
 ### Corrigé

@@ -176,4 +176,20 @@ QProgressBar {
 }
 QProgressBar::chunk { background: %(accent)s; border-radius: 3px; }
 QSplitter::handle { background: %(bg)s; }
+QSlider { min-height: 20px; }
+QSlider::groove:horizontal {
+    height: 6px; background: #191919; border: 1px solid #6A6A6A; border-radius: 3px;
+}
+QSlider::sub-page:horizontal { background: #3E9C86; border: 1px solid %(accent)s; border-radius: 3px; }
+QSlider::add-page:horizontal { background: #191919; border: 1px solid #6A6A6A; border-radius: 3px; }
+QSlider::handle:horizontal {
+    width: 14px; height: 14px; margin: -5px 0; border-radius: 7px;
+    background: #F0F0F0; border: 2px solid #2B2B2B;
+}
+QSlider::handle:horizontal:hover { background: white; border-color: %(accent)s; }
+QSlider::sub-page:horizontal:disabled { background: #4A4A4A; border-color: #5A5A5A; }
+QSlider::handle:horizontal:disabled { background: #7A7A7A; }
+QSlider::groove:vertical { width: 6px; background: #191919; border: 1px solid #6A6A6A; border-radius: 3px; }
+QSlider::handle:vertical { width: 14px; height: 14px; margin: 0 -5px; border-radius: 7px; background: #F0F0F0;
+    border: 2px solid #2B2B2B; }
 """ % C

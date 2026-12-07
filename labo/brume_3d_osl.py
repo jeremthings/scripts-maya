@@ -6,7 +6,8 @@ Quand : pour voir ce qu'un volume Arnold et un bout d'OSL peuvent sortir (rayons
 colonnes, nappe basse qui roule, nuage qui tourbillonne), avant de le mettre dans un plan.
 Comment : LANCER construit la scène dans une SCÈNE NEUVE (on te propose d'enregistrer la tienne avant).
 Regarde par demo_cam, IPR Arnold. Sur le transform BRUME_basse / NUAGE_osl : quelques attributs en haut de
-la Channel Box (densité, échelle, couverture, vent / torsion) ; tout le reste est calculé derrière.
+la Channel Box (densité, échelle, couverture, vent / torsion, décalage, direction) ; tout le reste est calculé
+derrière. Lighting > Fog 3D > ANIMER LES FOGS les retrouve (vitesse au hasard, décalage).
 
 Comment c'est fait (et pourquoi c'est rapide) :
   - Ce sont des boîtes (polyCube) rendues en VOLUME par Arnold (Step Size sur la shape) avec un
@@ -28,6 +29,7 @@ from __future__ import print_function
 import maya.cmds as cmds
 
 TITRE = u"Brume 3D"
+MARQUEUR = "jtbBrume3d"
 
 OSL_CODE = u"""
 // Brume 3D - densite d'un nuage qui tourbillonne (Jerem Toolbox, Labo). Domain warping + fBm dans une sphere.
@@ -102,6 +104,7 @@ def _volume_box(nom, taille, pos, step):
     t = cmds.polyCube(name=nom, width=taille[0], height=taille[1], depth=taille[2], ch=False)[0]
     cmds.xform(t, translation=pos)
     sh = cmds.listRelatives(t, shapes=True, fullPath=True)[0]
+    cmds.addAttr(t, ln=MARQUEUR, at="bool", dv=True, hidden=True)      # Fog 3D > ANIMER LES FOGS la retrouve
     _set(sh + ".aiStepSize", step)                     # > 0 : Arnold rend la boîte en VOLUME
     _set(sh + ".castsShadows", 1)
     vol = cmds.shadingNode("aiStandardVolume", asShader=True, name=nom + "_VOL")
@@ -140,12 +143,15 @@ def brume_basse():
     ech = _ctrl(t, "echelle", 1.0, 0.1, 5.0)
     couv = _ctrl(t, "couverture", 0.35, 0.0, 1.0)
     vent = _ctrl(t, "vent", 1.0, 0.0, 5.0)
+    decal = _ctrl(t, "decalage", 0.0, 0.0, 10.0)            # secondes : deux brumes ne roulent pas en phase
+    sens = _ctrl(t, "direction", 0.0, 0.0, 360.0)           # degrés, vu de dessus : 0 = le vent d'origine
     bords, po = _fondu_bords("BRUME_basse")
     nz = _n("aiNoise", "BRUME_basse_bruit", octaves=5, distortion=0.6, lacunarity=2.1, coordSpace=0)
     cmds.expression(name="BRUME_basse_echelle", alwaysEvaluate=True, string=(
         "float $s = 0.004 / max(%s, 0.01);\n%s.scaleX = $s;\n%s.scaleY = $s;\n%s.scaleZ = $s;" % (ech, nz, nz, nz)))
     cmds.expression(name="BRUME_basse_vent", alwaysEvaluate=True, string=(
-        "%s.time = time * 0.08 * %s;\n%s.offsetX = -time * 0.12 * %s;" % (nz, vent, nz, vent)))
+        "float $t = time * %s + %s;\nfloat $a = deg_to_rad(%s);\n%s.time = $t * 0.08;\n"
+        "%s.offsetX = -$t * 0.12 * cos($a);\n%s.offsetZ = $t * 0.12 * sin($a);" % (vent, decal, sens, nz, nz, nz)))
     cv = _n("aiRange", "BRUME_basse_couv", outputMin=0.0, outputMax=1.0, smoothstep=True)
     cmds.connectAttr(nz + ".outColor", cv + ".input", force=True)
     cmds.connectAttr(couv, cv + ".inputMin", force=True)
@@ -188,6 +194,7 @@ def nuage_osl():
     tors = _ctrl(t, "torsion", 0.7, 0.0, 2.0)
     couv = _ctrl(t, "couverture", 0.42, 0.0, 1.0)
     vit = _ctrl(t, "vitesse", 1.0, 0.0, 5.0)
+    decal = _ctrl(t, "decalage", 0.0, 0.0, 10.0)
     osl = cmds.shadingNode("aiOslShader", asUtility=True, name="NUAGE_osl_densite")
     _set(osl + ".code", OSL_CODE, type="string")
     _ok(cmds.dgdirty, osl)
@@ -196,7 +203,7 @@ def nuage_osl():
     m = _n("aiMultiply", "NUAGE_osl_m")
     if sortie and all(entree.values()):
         cmds.expression(name="NUAGE_osl_temps", alwaysEvaluate=True,
-                        string="%s = time * %s;" % (entree["Temps"], vit))
+                        string="%s = time * %s + %s;" % (entree["Temps"], vit, decal))
         for k, src in (("Echelle", ech), ("Torsion", tors), ("Couverture", couv)):
             cmds.connectAttr(src, entree[k], force=True)
         cmds.connectAttr(sortie, m + ".input1R", force=True)
@@ -204,7 +211,7 @@ def nuage_osl():
     else:                                              # MtoA n'a pas compilé : bruit natif dans une sphère molle
         nz = _n("aiNoise", "NUAGE_osl_repli", octaves=5, distortion=1.2, coordSpace=1, scale=(3.0, 3.0, 3.0))
         cmds.expression(name="NUAGE_osl_repliTemps", alwaysEvaluate=True,
-                        string="%s.time = time * 0.15 * %s;" % (nz, vit))
+                        string="%s.time = (time * %s + %s) * 0.15;" % (nz, vit, decal))
         bords, _po = _fondu_bords("NUAGE_osl", 0.25)
         cv = _n("aiRange", "NUAGE_osl_couv", outputMin=0.0, outputMax=1.0, smoothstep=True, inputMax=0.8)
         cmds.connectAttr(nz + ".outColor", cv + ".input", force=True)

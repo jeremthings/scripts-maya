@@ -86,10 +86,31 @@ def cadrage(bbox, hauteur=None, marge=1.1):
 
 
 def expression(fluide, ctl):
-    """Le temps fait glisser la texture (même sens et même vitesse que l'original à Vitesse 1)."""
-    return ("{f}.textureOriginZ = {ctl}.jtbOrigineZ + ({ctl}.jtbAnime ? (frame - 1001) * {v!r} * {ctl}.jtbVitesse"
-            " : 0);"
+    """Le temps fait glisser la texture : même vitesse que l'original à Vitesse 1, dans la Direction (0° = le
+    sens d'origine, à plat), plus le décalage du fog (deux fogs ne glissent pas en phase)."""
+    return ("float $d = ({ctl}.jtbAnime ? (frame - 1001) * {v!r} * {ctl}.jtbVitesse : 0) + {ctl}.jtbDecalage;\n"
+            "float $a = deg_to_rad({ctl}.jtbDirection);\n"
+            "{f}.textureOriginX = {ctl}.jtbOrigineX + $d * sin($a);\n"
+            "{f}.textureOriginZ = {ctl}.jtbOrigineZ + $d * cos($a);"
             .format(f=fluide, ctl=ctl, v=VITESSE_ORIGINE))
+
+
+def tirages(noms, vmin, vmax, graine=1):
+    """Pour chaque volume : (vitesse au hasard entre vmin et vmax, décalage de phase 0..1). Stable par nom
+    (chemin) et par seed. Pur, testé."""
+    import random
+    import zlib
+    lo, hi = sorted((max(0.0, float(vmin)), max(0.0, float(vmax))))
+    out = {}
+    for n in noms:
+        rng = random.Random((zlib.crc32(n.encode("utf-8")) & 0xffffffff) ^ (int(graine) * 7919))
+        out[n] = (round(lo + (hi - lo) * rng.random(), 4), round(rng.random(), 4))
+    return out
+
+
+def vitesse_de_courbe(v1001, v1193, images=192):
+    """Ton fluide animé à la main (clés sur textureOriginZ) -> la Vitesse équivalente (1 = l'original). Pur."""
+    return round(abs(float(v1193) - float(v1001)) / images / VITESSE_ORIGINE, 4) if images else 1.0
 
 
 # =========================================================================== Maya
@@ -118,17 +139,63 @@ def _set(plug, v):
         cmds.setAttr(plug, v)
 
 
+BRUME = "jtbBrume3d"                   # les volumes de la démo Labo « Brume 3D » : animés par la même fenêtre
+
+
 def fogs():
     return sorted(cmds.ls("*." + MARQUEUR, recursive=True, objectsOnly=True) or [])
 
 
-def fogs_selection():
+def brumes():
+    return sorted(cmds.ls("*." + BRUME, recursive=True, objectsOnly=True) or [])
+
+
+def _racines(selection=None):
+    """Les transforms sélectionnés (chemins longs) ; une shape sélectionnée donne son objet."""
+    sel = cmds.ls(selection if selection is not None else cmds.ls(selection=True), objectsOnly=True, long=True) or []
     out = []
-    for s in cmds.ls(selection=True) or []:
-        t = s if cmds.nodeType(s) == "transform" else (cmds.listRelatives(s, parent=True) or [s])[0]
-        if cmds.attributeQuery(MARQUEUR, node=t, exists=True) and t not in out:
-            out.append(t)
+    for x in sel:
+        if cmds.nodeType(x) != "transform":
+            x = (cmds.listRelatives(x, parent=True, fullPath=True) or [None])[0]
+        if x and x not in out:
+            out.append(x)
     return out
+
+
+def _marques_dans(marqueur, selection=None):
+    """Les objets portant ce marqueur dans la sélection ET dans les groupes sélectionnés (un appel Maya)."""
+    racines = _racines(selection)
+    if not racines:
+        return []
+    marques = set(cmds.ls("*." + marqueur, recursive=True, objectsOnly=True, long=True) or [])
+    out = []
+    for t in cmds.ls(racines, dag=True, type="transform", long=True) or []:
+        if t in marques and t not in out:
+            out.append(t)
+    return [(cmds.ls(x) or [x])[0] for x in out]
+
+
+def fogs_selection(selection=None):
+    return _marques_dans(MARQUEUR, selection)
+
+
+def volumes_selection(selection=None):
+    """Fogs 3D et brumes de la démo dans la sélection (groupes compris)."""
+    return _marques_dans(MARQUEUR, selection) + _marques_dans(BRUME, selection)
+
+
+def fluides_a_adopter(selection=None):
+    """Tes fluides (ton fog_procedural.ma importé...) dans la sélection, pas encore pris en main par l'outil."""
+    racines = _racines(selection)
+    if not racines:
+        return []
+    marques = set(cmds.ls("*." + MARQUEUR, recursive=True, objectsOnly=True, long=True) or [])
+    shapes = cmds.ls(racines, dag=True, type="fluidShape", long=True) or []
+    out = []
+    for t in (cmds.listRelatives(shapes, parent=True, fullPath=True) or []) if shapes else []:
+        if t not in marques and t not in out:
+            out.append(t)
+    return [(cmds.ls(x) or [x])[0] for x in out]
 
 
 def fluide_de(t):
@@ -165,13 +232,112 @@ def creer(nom="FOG_3D", cibles=None):
     sg = cmds.sets(renderable=True, noSurfaceShader=True, empty=True, name=t.split("|")[-1] + "_SG")
     cmds.connectAttr(sh + ".outColor", sg + ".volumeShader", force=True)
     cmds.sets(t, edit=True, forceElement=sg)
-    cmds.addAttr(t, ln=MARQUEUR, at="bool", dv=True, hidden=True)
-    cmds.addAttr(t, ln="jtbAnime", nn="Animation", at="bool", dv=True, keyable=True)
-    cmds.addAttr(t, ln="jtbVitesse", nn="Vitesse", at="double", dv=1.0, keyable=True)
-    cmds.addAttr(t, ln="jtbOrigineZ", nn="Origine Z", at="double", dv=ORIGINE_Z, keyable=True)
-    cmds.expression(name=t.split("|")[-1] + "_temps", string=expression(sh, t), alwaysEvaluate=True)
+    assurer(t, dict(ORIGINE)["tor"][0], ORIGINE_Z)
     cmds.select(t)
     return t
+
+
+def _expressions_de(sh):
+    return [e for e in set(cmds.listConnections(sh, type="expression") or [])
+            if "textureOrigin" in (cmds.expression(e, q=True, string=True) or "")]
+
+
+def assurer(t, origine_x=None, origine_z=None, vitesse=1.0):
+    """Met un fog (neuf, d'une version d'avant, ou ton propre fluide) au format de l'outil : attributs
+    manquants ajoutés, expression du temps (re)faite si elle ne connaît pas Direction / décalage. Les
+    réglages déjà là sont gardés."""
+    sh = fluide_de(t)
+    if not sh:                                      # shape supprimée : rien à faire, rien ne casse
+        return t
+    if origine_x is None:
+        origine_x = cmds.getAttr(sh + ".textureOriginX")
+    if origine_z is None:
+        origine_z = cmds.getAttr(sh + ".textureOriginZ")
+    for ln, nn, at, dv in ((MARQUEUR, None, "bool", True), ("jtbAnime", "Animation", "bool", True),
+                           ("jtbVitesse", "Vitesse", "double", vitesse), ("jtbDirection", "Direction", "double", 0.0),
+                           ("jtbDecalage", u"Décalage", "double", 0.0), ("jtbOrigineX", "Origine X", "double", origine_x),
+                           ("jtbOrigineZ", "Origine Z", "double", origine_z)):
+        if cmds.attributeQuery(ln, node=t, exists=True):
+            continue
+        if nn is None:
+            cmds.addAttr(t, ln=ln, at=at, dv=dv, hidden=True)
+        else:
+            cmds.addAttr(t, ln=ln, nn=nn, at=at, dv=dv, keyable=True)
+    vieilles = _expressions_de(sh)
+    if any("jtbDirection" in (cmds.expression(e, q=True, string=True) or "") for e in vieilles):
+        return t
+    if vieilles:
+        cmds.delete(vieilles)
+    if not cmds.listConnections(sh + ".currentTime", source=True, destination=False):
+        cmds.connectAttr("time1.outTime", sh + ".currentTime", force=True)
+    cmds.expression(name=t.split("|")[-1] + "_temps", string=expression(sh, t), alwaysEvaluate=True)
+    return t
+
+
+def adopter(cibles):
+    """Tes fluides (ton fog_procedural.ma) passent sous la fenêtre : leurs clés sur l'origine de texture
+    deviennent l'expression de l'outil, à la MÊME vitesse (valeur de l'image 1001 gardée). Rend les fogs."""
+    faits = []
+    for t in cibles:
+        sh = fluide_de(t)
+        if not sh:
+            continue
+        try:
+            _adopter_un(t, sh)
+        except Exception as e:  # noqa : un fluide verrouillé / référencé ne bloque pas les autres
+            print(u"[%s] %s sauté : %s" % (TOOL, t, e))
+            continue
+        faits.append(t)
+    if faits:
+        cmds.select(faits)
+    return faits
+
+
+def _adopter_un(t, sh):
+    ox = cmds.getAttr(sh + ".textureOriginX", time=1001)
+    oz = cmds.getAttr(sh + ".textureOriginZ", time=1001)
+    vitesse = 1.0
+    courbes = cmds.listConnections([sh + ".textureOriginX", sh + ".textureOriginY", sh + ".textureOriginZ"],
+                                   type="animCurve", source=True, destination=False) or []
+    if courbes:
+        v = vitesse_de_courbe(oz, cmds.getAttr(sh + ".textureOriginZ", time=1193))
+        vitesse = v if v > 0 else 1.0
+        cmds.delete(list(set(courbes)))
+    assurer(t, ox, oz, vitesse)
+
+
+def animer_tout(cibles=None, vmin=0.5, vmax=1.5, graine=1):
+    """Anime d'un coup les fogs 3D et les brumes de la démo (sélection, groupes compris ; rien de sélectionné
+    = toute la scène ; une sélection sans fog = rien) : vitesse au hasard entre vmin et vmax (1 = l'original),
+    décalage au hasard. Chacun garde sa direction. Rend {objet: (vitesse, décalage)}."""
+    if cibles is not None:
+        liste = volumes_selection(cibles)
+    elif cmds.ls(selection=True):
+        liste = volumes_selection()
+    else:
+        liste = fogs() + brumes()
+    faits = tirages(liste, vmin, vmax, graine)
+    for t, (v, d) in list(faits.items()):
+        try:
+            _animer_un(t, v, d)
+        except Exception as e:  # noqa : un volume verrouillé / référencé ne bloque pas les autres
+            print(u"[%s] %s sauté : %s" % (TOOL, t, e))
+            faits.pop(t)
+    return faits
+
+
+def _animer_un(t, v, d):
+    if cmds.attributeQuery(MARQUEUR, node=t, exists=True) and fluide_de(t):
+        assurer(t)
+        cmds.setAttr(t + ".jtbAnime", True)
+        cmds.setAttr(t + ".jtbVitesse", v)
+        cmds.setAttr(t + ".jtbDecalage", d)
+    else:                                       # brume de la démo : vent / vitesse, décalage en secondes
+        for a in ("vent", "vitesse"):
+            if cmds.attributeQuery(a, node=t, exists=True):
+                cmds.setAttr("%s.%s" % (t, a), v)
+        if cmds.attributeQuery("decalage", node=t, exists=True):
+            cmds.setAttr(t + ".decalage", round(d * 10.0, 3))
 
 
 ORIGINE_Z = dict(ORIGINE)["tor"][2]          # la valeur d'origine, atteinte à l'image 1001 (comme dans ton .ma)
@@ -184,6 +350,8 @@ def lire(t):
             "detail": cmds.getAttr(sh + ".depthMax"),
             "couverture": cmds.getAttr(sh + ".opacityInputBias"),
             "vitesse": cmds.getAttr(t + ".jtbVitesse"),
+            "direction": cmds.getAttr(t + ".jtbDirection") if cmds.attributeQuery("jtbDirection", node=t,
+                                                                                   exists=True) else 0.0,
             "anime": bool(cmds.getAttr(t + ".jtbAnime")),
             "couleur": tuple(cmds.getAttr(sh + ".color[0].color_Color")[0])}
 
@@ -206,6 +374,9 @@ def regler(cle, valeur, cibles=None):
             cmds.setAttr(sh + ".opacityInputBias", float(valeur))
         elif cle == "vitesse":
             cmds.setAttr(t + ".jtbVitesse", float(valeur))
+        elif cle == "direction":
+            assurer(t)
+            cmds.setAttr(t + ".jtbDirection", float(valeur) % 360.0)
         elif cle == "anime":
             cmds.setAttr(t + ".jtbAnime", bool(valeur))
         elif cle == "couleur":
@@ -310,7 +481,7 @@ def show():
     from jerem_toolbox.core.maya_utils import undo_chunk
     from jerem_toolbox.core.qt import QtCore, QtGui, QtWidgets
     from jerem_toolbox.ui import style
-    from jerem_toolbox.ui.widgets import ToolDialog, big_button, label
+    from jerem_toolbox.ui.widgets import ToolDialog, big_button, button, label, row
 
     def sur(fn):
         """Un bouton / un réglage ne fait JAMAIS tomber la fenêtre : l'erreur est dite, le détail imprimé."""
@@ -332,7 +503,7 @@ def show():
 
     class Fog3D(ToolDialog):
         TOOL_ID = "fog_volume"
-        DEFAULT_SIZE = (430, 470)
+        DEFAULT_SIZE = (440, 640)
 
         def build(self, layout):
             self._drag = False
@@ -341,6 +512,34 @@ def show():
             layout.addWidget(big_button(u"AJOUTER LE FOG", self._create,
                                         tip=u"Objets sélectionnés : le fog les couvre. Rien : 200 x 15 x 150 m à "
                                             u"l'origine (ton fog d'origine)."))
+            # tes fogs déjà posés : les retrouver, les animer d'un coup
+            layout.addWidget(label(u"Animer d'un coup", "h2"))
+            self.sel_info = label(u"", "faint")
+            layout.addLayout(row(self.sel_info, None,
+                                 button(u"Reprendre mes fluides", self._adopt, kind="flat",
+                                        tip=u"Tes fluides sélectionnés (ton fog_procedural.ma importé, un groupe...) "
+                                            u"passent sous cette fenêtre : leurs clés deviennent l'animation de "
+                                            u"l'outil, à la même vitesse.")))
+            self.vmin = QtWidgets.QDoubleSpinBox()
+            self.vmax = QtWidgets.QDoubleSpinBox()
+            for sp_, v_ in ((self.vmin, 0.5), (self.vmax, 1.5)):
+                sp_.setRange(0.0, 10.0)
+                sp_.setDecimals(2)
+                sp_.setSingleStep(0.1)
+                sp_.setValue(v_)
+                sp_.setMinimumWidth(64)
+            self.seed = QtWidgets.QSpinBox()
+            self.seed.setRange(0, 9999)
+            self.seed.setValue(1)
+            self.seed.setMinimumWidth(56)
+            self.seed.setToolTip(u"Même seed = même tirage. Change-la pour un autre mélange.")
+            layout.addLayout(row(label(u"Vitesse au hasard entre", wrap=False), self.vmin, label(u"et", wrap=False),
+                                 self.vmax, label(u"seed", wrap=False), self.seed, None))
+            layout.addWidget(button(u"ANIMER LES FOGS", self._animate_all, kind="primary",
+                                    tip=u"Fogs 3D et brumes du Labo de la sélection (groupes compris) ou, si rien "
+                                        u"n'est sélectionné, de toute la scène : animation activée, vitesse au "
+                                        u"hasard (1 = l'original), chacun décalé. Un clic = un Ctrl+Z."))
+            layout.addWidget(label(u"Réglages", "h2"))
             self.who = label(u"", "dim")
             layout.addWidget(self.who)
             self.box = QtWidgets.QWidget()
@@ -363,6 +562,25 @@ def show():
                     r += 1
                 self._slider(g, r, cle, text, lo, hi, dec, tip)
                 r += 1
+                if cle == "vitesse":
+                    self.dir_sp = QtWidgets.QDoubleSpinBox()
+                    self.dir_sp.setRange(0.0, 359.0)
+                    self.dir_sp.setDecimals(0)
+                    self.dir_sp.setSuffix(u"°")
+                    self.dir_sp.setWrapping(True)
+                    self.dir_sp.setMinimumWidth(70)
+                    self.dir_sp.setToolTip(u"Le sens où glisse la brume, vu de dessus : 0° = le sens de ton fog "
+                                           u"d'origine, 90° = un quart de tour, etc.")
+                    self.dir_sp.valueChanged.connect(lambda *_a: self._live("direction", self.dir_sp.value()))
+                    fleches = QtWidgets.QHBoxLayout()
+                    fleches.setSpacing(4)
+                    for txt, ang in ((u"0°", 0.0), (u"90°", 90.0), (u"180°", 180.0), (u"270°", 270.0)):
+                        fleches.addWidget(button(txt, lambda a=ang: self.dir_sp.setValue(a), kind="flat",
+                                                 tip=u"Direction %s" % txt))
+                    g.addWidget(label(u"Direction", wrap=False), r, 0)
+                    g.addLayout(fleches, r, 1)
+                    g.addWidget(self.dir_sp, r, 2)
+                    r += 1
             layout.addWidget(self.box)
             layout.addWidget(label(u"Vrai volume Arnold : il prend la lumière de la scène et les ombres des objets. "
                                    u"Le reste : Attribute Editor du fluide.", "faint"))
@@ -433,6 +651,9 @@ def show():
 
         @sur
         def _read(self):
+            nvol, nflu = len(volumes_selection()), len(fluides_a_adopter())
+            self.sel_info.setText(u"Scène : %d fog(s) 3D, %d brume(s) · sélection : %d volume(s)%s" % (
+                len(fogs()), len(brumes()), nvol, (u", %d fluide(s) à reprendre" % nflu) if nflu else u""))
             sel = fogs_selection()
             self.box.setEnabled(bool(sel))
             self.who.setText((u"Réglage de : %s" % u", ".join(sel)) if sel else
@@ -445,7 +666,8 @@ def show():
                 for cle, (sl, sp) in self.ctrls.items():
                     sp.setValue(float(v[cle]))
                 self.anim.setChecked(v["anime"])
-                for w in self.ctrls["vitesse"]:
+                self.dir_sp.setValue(float(v.get("direction", 0.0)))
+                for w in list(self.ctrls["vitesse"]) + [self.dir_sp]:
                     w.setEnabled(v["anime"])
                 c = QtGui.QColor.fromRgbF(*[max(0.0, min(1.0, x)) for x in v["couleur"]])
                 self.col.setStyleSheet("background:%s;border:1px solid %s;border-radius:4px;" % (
@@ -459,8 +681,32 @@ def show():
                 return
             with undo_chunk("fog3dAnim"):
                 regler("anime", bool(on))
-            for w in self.ctrls["vitesse"]:
+            for w in list(self.ctrls["vitesse"]) + [self.dir_sp]:
                 w.setEnabled(bool(on))
+
+        @sur
+        def _adopt(self):
+            cibles = fluides_a_adopter()
+            if not cibles:
+                self.status(u"Sélectionne tes fluides (ou leur groupe) qui ne sont pas encore des Fog 3D.", "warn")
+                return
+            with undo_chunk("fog3dAdopt"):
+                faits = adopter(cibles)
+            self._read()
+            self.status(u"%d fluide(s) repris : réglables ici, même vitesse qu'avant. Ctrl+Z pour revenir." %
+                        len(faits), "ok")
+
+        @sur
+        def _animate_all(self):
+            with undo_chunk("fog3dAnimateAll"):
+                faits = animer_tout(None, self.vmin.value(), self.vmax.value(), self.seed.value())
+            if not faits:
+                self.status(u"Aucun fog dans la sélection (ni dans la scène si rien n'est sélectionné).", "warn")
+                return
+            vs = [v for v, _d in faits.values()]
+            self._read()
+            self.status(u"%d volume(s) animé(s) : vitesse %.2f à %.2f, chacun décalé (seed %d)." % (
+                len(faits), min(vs), max(vs), self.seed.value()), "ok")
 
         @sur
         def _create(self):
@@ -489,7 +735,8 @@ def show():
             sel = fogs_selection()
             with undo_chunk("fog3dReset"):
                 for cle, v in (("densite", 1.0), ("taille", 1.0), ("detail", 7), ("couverture", dict(ORIGINE)["oib"]),
-                               ("vitesse", 1.0), ("anime", True), ("couleur", (1.0, 1.0, 1.0))):
+                               ("vitesse", 1.0), ("anime", True), ("couleur", (1.0, 1.0, 1.0)),
+                               ("direction", 0.0)):
                     regler(cle, v, sel)
             self._read()
             self.status(u"Réglages d'origine remis sur %d fog(s)." % len(sel), "ok")

@@ -100,6 +100,8 @@ REGLAGES = [
     ("useAtmosphere", "double", 0.0, 0.0, 1.0, "Use Atmosphere Color"),
     ("atmosphereColor", "color", (1.0, 1.0, 1.0), None, None, "Atmosphere Color"),
     ("translucency", "double", 0.5, 0.0, 1.0, "Translucency"),
+    # toolbox : combien la nappe prend les VRAIES lumières (ciel, soleil, area...) : le poids du diffus
+    ("sceneLight", "double", 1.0, 0.0, 2.0, "Scene Light"),
     ("normalMap", "string", "", None, None, "Normal Map"),
     ("normalIntensity", "double", 1.0, 0.0, 1.0, "Normal Intensity"),
     ("textureSoftness", "long", 2, 0, 6, "Texture Softness"),
@@ -181,6 +183,42 @@ float $ds = max({c}.detailSize, 0.01);
 {c}.detailMin = -{c}.detailContrast;
 {c}.detailMax = 1 + {c}.detailContrast;
 """
+
+# Timeline fluide : l'expression est coupée en deux. TEMPS (7 lignes) suit la timeline ; FIXE (le reste :
+# couleurs, contraste, lueur, tailles) ne se recalcule que quand un réglage change, plus à chaque image.
+def _couper(texte):
+    lignes = [l for l in texte.strip().split("\n") if l.strip()]
+    du_temps = [l for l in lignes if "$t" in l or "flowTime" in l or l.startswith("float $ds")]
+    fixes = [l for l in lignes if l not in du_temps or l.startswith("float $ds")]
+    return "\n".join(fixes) + "\n", "\n".join(du_temps) + "\n"
+
+
+EXPRESSION_FIXE, EXPRESSION_TEMPS = _couper(EXPRESSION)
+
+
+def poser_expressions(ctl):
+    """Les deux expressions de la carte (FIXE évaluée seulement quand un réglage change)."""
+    base = ctl.split("|")[-1]
+    cmds.expression(name=base + "_reglages", string=EXPRESSION_FIXE.format(c=ctl), alwaysEvaluate=False)
+    cmds.expression(name=base + "_temps", string=EXPRESSION_TEMPS.format(c=ctl), alwaysEvaluate=True)
+
+
+def _expressions_carte(ctl):
+    return [e for e in set(cmds.listConnections(ctl, type="expression") or [])
+            if any(k in (cmds.expression(e, q=True, string=True) or "") for k in (".flowTime =", ".ccMin ="))]
+
+
+def alleger(ctl):
+    """Une carte d'avant (UNE grosse expression recalculée à chaque image) passe aux deux expressions : la
+    timeline redevient fluide, le rendu est identique. Rend True si la carte a changé."""
+    vieilles = _expressions_carte(ctl)
+    textes = [cmds.expression(e, q=True, string=True) or "" for e in vieilles]
+    if len(vieilles) == 1 and ".flowTime =" in textes[0] and ".ccMin =" in textes[0]:
+        cmds.delete(vieilles)
+        poser_expressions(ctl)
+        return True
+    return False
+
 
 # les lumieres qu'on sait relier a la lueur (une position dans l'espace ; pas le soleil ni le dome)
 TYPES_LUMIERES = ("pointLight", "spotLight", "areaLight", "volumeLight", "aiAreaLight", "aiPhotometricLight",
@@ -490,23 +528,31 @@ def convertir(cibles, fichier=None, r=None):
         sh = (cmds.listRelatives(t, shapes=True, type="mesh", noIntermediate=True, fullPath=True) or [None])[0]
         if not sh:
             continue
-        largeur, hauteur = taille_carte(cmds.getAttr(sh + ".boundingBoxSize")[0])
-        cmds.setAttr(sh + ".aiOpaque", 0)
-        cmds.setAttr(sh + ".castsShadows", 0)
-        cmds.setAttr(sh + ".aiTraceSets", TRACE_SET, type="string")
-        _ajouter_reglages(t)
-        if not cmds.attributeQuery(CONVERTI, node=t, exists=True):
-            cmds.addAttr(t, ln=CONVERTI, at="bool", dv=True, hidden=True)
-        cmds.setAttr(t + ".cardWidth", largeur)
-        cmds.setAttr(t + ".cardHeight", hauteur)
-        for cle, f in textes.items():
-            cmds.setAttr("%s.%s" % (t, cle), f, type="string")
-        construire_shader(t)
-        regler_simple("vitesse", VITESSE_DEFAUT, [t])
+        try:
+            _convertir_un(t, sh, textes)
+        except Exception as e:  # noqa : un mesh verrouillé / référencé ne bloque pas les autres
+            print(u"[Fog Card] %s sauté : %s" % (t, e))
+            continue
         faites.append(t)
     if faites:
         cmds.select(faites)
     return faites
+
+
+def _convertir_un(t, sh, textes):
+    largeur, hauteur = taille_carte(cmds.getAttr(sh + ".boundingBoxSize")[0])
+    cmds.setAttr(sh + ".aiOpaque", 0)
+    cmds.setAttr(sh + ".castsShadows", 0)
+    cmds.setAttr(sh + ".aiTraceSets", TRACE_SET, type="string")
+    _ajouter_reglages(t)
+    if not cmds.attributeQuery(CONVERTI, node=t, exists=True):
+        cmds.addAttr(t, ln=CONVERTI, at="bool", dv=True, hidden=True)
+    cmds.setAttr(t + ".cardWidth", largeur)
+    cmds.setAttr(t + ".cardHeight", hauteur)
+    for cle, f in textes.items():
+        cmds.setAttr("%s.%s" % (t, cle), f, type="string")
+    construire_shader(t)
+    regler_simple("vitesse", VITESSE_DEFAUT, [t])
 
 
 CONVERTI = "fogCardConverti"        # un mesh de l'artiste : sa taille n'est jamais touchée (pas de ratio)
@@ -687,7 +733,7 @@ def construire_shader(ctl):
     cmds.connectAttr(p % "tint", vp + ".color", force=True)
     cmds.setAttr(vp + ".diffuse", 1.0)
     cmds.connectAttr(vp + ".outColor", sg + ".surfaceShader", force=True)
-    cmds.setAttr(surf + ".base", 1.0)
+    brancher(surf, "base", p % "sceneLight")
     cmds.setAttr(surf + ".specular", 0.0)
     cmds.setAttr(surf + ".thinWalled", 1)
     brancher(surf, "baseColor", base)
@@ -699,7 +745,7 @@ def construire_shader(ctl):
     cmds.connectAttr(nm + ".outValue", surf + ".normalCamera", force=True)
     cmds.sets(ctl, edit=True, forceElement=sg)
 
-    cmds.expression(name=base + "_temps", string=EXPRESSION.format(c=ctl), alwaysEvaluate=True)
+    poser_expressions(ctl)
     return sg
 
 
@@ -835,9 +881,7 @@ def _graphe_de(ctl):
                 continue
             if cmds.nodeType(n) in TYPES_GRAPHE:
                 noeuds.add(n)
-    for e in set(cmds.listConnections(ctl, type="expression") or []):
-        if ".flowTime =" in (cmds.expression(e, q=True, string=True) or ""):
-            noeuds.add(e)
+    noeuds.update(_expressions_carte(ctl))
     return sorted(noeuds)
 
 
@@ -1310,18 +1354,42 @@ SIMPLES = [
     ("fogDensity", u"Densité", 0.0, 3.0, u"Plus haut = brume plus épaisse."),
     ("normalIntensity", u"Relief", 0.0, 2.0, u"La normale de la forme : du volume sous la lumière de la scène "
                                              u"(il se voit sous une lumière de côté ou rasante)."),
+    ("sceneLight", u"Lumière de la scène", 0.0, 2.0, u"Combien la nappe prend les vraies lumières : ciel, soleil, "
+                                                      u"area light... 0 = elle n'en prend plus (il reste sa légère "
+                                                      u"lueur), 1 = normal, 2 = deux fois plus."),
     ("vitesse", u"Vitesse", 0.0, 1.0, u"Tout le mouvement : le contour ondule sur place, le bruit évolue et monte."),
     ("bruit", u"Bruit", 0.0, 1.0, u"Le bruit global dans la nappe : 0 = nappe lisse, 1 = pleine de trous et de "
                                   u"nuances."),
 ]
 
 
+def materiau(ctl):
+    """L'aiStandardSurface de la carte (None si introuvable)."""
+    shapes = cmds.listRelatives(ctl, shapes=True, fullPath=True) or []
+    for sg in set(cmds.listConnections(shapes, type="shadingEngine") or []) if shapes else []:
+        for m in cmds.listConnections(sg + ".aiSurfaceShader", source=True, destination=False) or []:
+            if cmds.nodeType(m) == "aiStandardSurface":
+                return m
+    return None
+
+
+def brancher_lumiere(ctl):
+    """Une carte d'avant : l'attribut Lumière de la scène est ajouté et branché sur son matériau."""
+    if not cmds.attributeQuery("sceneLight", node=ctl, exists=True):
+        cmds.addAttr(ctl, ln="sceneLight", nn="Scene Light", at="double", dv=1.0, keyable=True,
+                     softMinValue=0.0, softMaxValue=2.0)
+    m = materiau(ctl)
+    if m and not cmds.listConnections(m + ".base", source=True, destination=False):
+        cmds.connectAttr(ctl + ".sceneLight", m + ".base", force=True)
+
+
 def lire(ctl):
     """Les valeurs de la fenêtre pour une carte (dict : attributs, plus « vitesse », « bruit », « tint »)."""
     v = {}
-    for a in ("fogDensity", "normalIntensity", "animate", "flowSpeed", "detailStrength"):
+    for a in ("fogDensity", "normalIntensity", "sceneLight", "animate", "flowSpeed", "detailStrength"):
         if cmds.attributeQuery(a, node=ctl, exists=True):
             v[a] = cmds.getAttr("%s.%s" % (ctl, a))
+    v.setdefault("sceneLight", 1.0)                 # carte d'avant : elle prend la lumière normalement
     v["vitesse"] = vitesse_de(v)
     v["bruit"] = v.get("detailStrength", 0.5)
     v["direction"] = direction_de(ctl)
@@ -1346,6 +1414,9 @@ def regler_simple(attr, valeur, cibles=None):
                 regler(k, x, [ctl])
             faites.append(ctl)
         return faites
+    if attr == "sceneLight":
+        for ctl in cartes(cibles):
+            brancher_lumiere(ctl)
     groupe = bruit_valeurs(valeur) if attr == "bruit" else None
     if groupe is None:
         return regler(attr, valeur, cibles)
@@ -1380,11 +1451,16 @@ def animer_tout(cibles=None, vmin=0.3, vmax=0.7, graine=1):
     else:
         liste = toutes_les_cartes()
     faits = tirages(liste, vmin, vmax, graine)
-    for ctl, (v, decal) in faits.items():
-        regler("animate", True, [ctl])
-        regler("timeOffset", decal, [ctl])
-        for k, x in vitesse_valeurs(v, direction_de(ctl)).items():
-            regler(k, x, [ctl])
+    for ctl, (v, decal) in list(faits.items()):
+        try:
+            alleger(ctl)
+            regler("animate", True, [ctl])
+            regler("timeOffset", decal, [ctl])
+            for k, x in vitesse_valeurs(v, direction_de(ctl)).items():
+                regler(k, x, [ctl])
+        except Exception as e:  # noqa : une carte verrouillée / référencée ne bloque pas les autres
+            print(u"[Fog Card] %s sautée : %s" % (ctl, e))
+            faits.pop(ctl)
     return faits
 
 
@@ -1561,6 +1637,7 @@ def show():
             scroll.setWidget(host)
             layout.addWidget(scroll, 1)
             self.add_more(u"Scène d'exemple (nappes, ciel, soleil, caméra)", self._example)
+            self.add_more(u"Timeline plus fluide (cartes d'avant)", self._lighten)
             self.add_more(u"Mettre à jour le shader des cartes", self._update, separator=True,
                           tip=u"Cartes faites avec une version d'avant : shader refait, réglages gardés.")
             self.add_more(u"Relier les maps au dossier de textures", self._relink,
@@ -1827,6 +1904,14 @@ def show():
             self._read()
             self.status(u"%d carte(s) animée(s) : vitesse %.2f à %.2f, chacune décalée dans le temps (seed %d)." % (
                 len(faits), min(vs), max(vs), self.seed.value()), "ok")
+
+        @sur
+        def _lighten(self):
+            liste = cartes() or toutes_les_cartes()
+            with undo_chunk("fogLighten"):
+                n = sum(1 for c in liste if alleger(c))
+            self.status(u"%d carte(s) allégée(s) sur %d : la timeline ne recalcule plus que le mouvement. Rendu "
+                        u"identique." % (n, len(liste)) if n else u"Tes cartes sont déjà au format léger.", "ok")
 
         @sur
         def _update(self):

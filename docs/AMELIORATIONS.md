@@ -29,6 +29,34 @@ Il complète les autres fichiers sans les répéter :
 
 ---
 
+## Itération 0.32.0 - 2026-12-07 : animer d'un coup aussi le Fog 3D et la Brume, timeline fluide, curseurs lisibles, lumière de la scène
+
+Demandes : « fais pareil pour le fog 3D et la brume » ; « attention aux sliders : on ne voit pas les
+démarcations » ; « on peut régler le fait qu'elle prenne la lumière ambiante ? c'est surtout grâce à l'area » ;
+« quand je bouge le slider de ma timeline il aime pas » ; « et surtout anti-crash ».
+
+| Domaine | Amélioration | Statut |
+|---|---|---|
+| UI | Curseurs contrastés PARTOUT (fenêtres Qt et fenêtres Maya habillées) : rainure sombre bordée, remplissage couleur d'accent, poignée claire ; grisés quand inactifs | ✅ |
+| OUT | Fog 3D : fogs retrouvés dans les groupes ; [ANIMER LES FOGS] (vitesse au hasard + décalage + seed), brumes de la démo Labo comprises | ✅ 🧪 |
+| OUT | Fog 3D : Direction (0° = le sens d'origine) ; [Reprendre mes fluides] : ton fog_procedural.ma importé passe sous la fenêtre, ses clés deviennent l'expression à la MÊME vitesse | ✅ 🧪 |
+| OUT | Fog 3D : les fogs de la 0.30 sont mis à niveau tout seuls (attributs + expression), réglages gardés | ✅ 🧪 |
+| OUT | Brume 3D (Labo) : marqueur, décalage, direction du vent ; animée par Fog 3D | ✅ 🧪 |
+| OUT | Fog Card : « Lumière de la scène » (0 à 2) : combien la nappe prend ciel / soleil / area ; branché aussi sur les cartes d'avant | ✅ 🧪 |
+| OUT | Fog Card : timeline fluide : l'expression est coupée en deux, 9 lignes suivent le temps au lieu de 34 ; les cartes d'avant passent au format léger (ANIMER, ou ⋯ > Timeline plus fluide) | ✅ 🧪 |
+| CODE | Anti-crash par objet : un objet verrouillé / référencé est sauté (Script Editor), les autres sont traités | ✅ |
+| CODE | Simulation : 17 cas Fog 3D (groupes, noms en double, fluide à clés, brume, verrou) + allègement de carte | ✅ |
+
+| Domaine | Risque | Problème possible | Prévention / parade |
+|---|---|---|---|
+| OUT | 🟠 | Expression « réglages » non toujours évaluée : un rendu qui ne la tirerait pas | Arnold lit les attributs (tirage DG) ; TESTS §38.4 rendu batch ; sinon ⋯ > Mettre à jour le shader |
+| OUT | 🟠 | Reprendre un fluide supprime ses clés d'origine de texture | Vitesse recalculée sur les clés 1001 -> 1193 ; un Ctrl+Z les rend |
+| OUT | 🟢 | IPR ouverte : chaque image de la timeline relance un rendu | Normal ; fermer l'IPR pour scrubber vite |
+
+### Idées de micro-gains
+- Fog Card : « Lumière de la scène » aussi en case « toutes les cartes » via un preset Jour / Nuit.
+- Fog 3D : bouton « Coller au sol » (rappel) ; afficher la vitesse tirée dans la Channel Box en évidence.
+
 ## Itération 0.31.1 - 2026-12-07 : ré-audit Fog Card (animer d'un coup)
 
 Demande : « tu as ré-audité pour être sûr que tout marche bien ? ». Le code de la 0.31.0 a tourné contre une
