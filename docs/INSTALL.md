@@ -7,7 +7,7 @@
    git clone https://github.com/jeremthings/scripts-maya.git D:/tools/scripts-maya
    ```
 2. Dans Maya 2022, **glisse `INSTALL_JeremToolbox_<version>.py` dans le viewport**.
-3. Une étagère **JeremToolbox** est créée avec deux boutons (logo = toolbox, cube vert =
+3. Une étagère **JeremToolbox** est créée avec 7 boutons (logo = toolbox, puis Assign+, Santé, Save +1, Ingest, Brick Wall ; cube vert =
    Modeling & UV). La toolbox s'ouvre.
 
 Le bouton de l'étagère contient le chemin du dossier : si tu déplaces le dossier,

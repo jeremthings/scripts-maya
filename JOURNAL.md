@@ -11,11 +11,11 @@ Format : une entrée par session, la plus récente en haut.
 ## EN ATTENTE (à relire en premier après une coupure)
 
 > Mémoire de travail qui survit aux coupures de session. Mise à jour à chaque itération.
-> Dernière mise à jour : v0.17.0 (phase 4 : usage local, rangement, suggestions, recherche métier ; aperçu interactif), 2026-12-07.
+> Dernière mise à jour : v0.18.0 (audit UI automatique, étagère 7 boutons, Brick Wall + Houdini), 2026-12-07.
 
 ### État
-- Version **0.17.0** sur `main` (Jérémie crée les tags / releases ; la session ne peut pas pousser de tags).
-- **40 outils + 21 actions rapides + 9 bascules de vue**, barre SETS (Quick Sets), 9 catégories : Scène & Clean, Set Dress,
+- Version **0.18.0** sur `main` (Jérémie crée les tags / releases ; la session ne peut pas pousser de tags).
+- **41 outils (v0.18 : Brick Wall) + 21 actions rapides + 9 bascules de vue**, barre SETS (Quick Sets), 9 catégories : Scène & Clean, Set Dress,
   Shading, Modeling & UV, Lighting, Pipeline, Labo 🧪 (+ Favoris, Récents).
   v0.15 : la barre latérale affiche Accueil + 6 catégories (Labo rangé en bas de Pipeline) ; une seule
   barre d'actions épinglable (pins.py) ; pastille + fenêtre Santé (health.py).
@@ -46,6 +46,10 @@ Format : une entrée par session, la plus récente en haut.
   renommer l'installeur, gen_docs, check OK, push, zip (git archive) envoyé à Jérémie.
 
 ### En attente de Jérémie
+- **Brick Wall (v0.18)** : premier mur dans Maya (TESTS §23). Ensuite, à lui de choisir : harpage des
+  coins, ou linteaux et arcs d'abord ? Ses briques sculptées sont-elles couchées sur X ?
+- **Aperçu interactif** publié en page privée claude.ai : https://claude.ai/artifact/7weCNEKiF5ANSzpxhB66ph
+  (republier le même fichier de la session garde le lien).
 - **Retours de test dans Maya** (priorité absolue -> versions 0.10.x de correction). Points fragiles
   annoncés : habillage des fenêtres cmds (boutons coupés ?), Grid Fill (flags selon version de Maya),
   sens de rotation UV Straighten, orientation de « Rendre la sélection », StandIn Tools (MtoA),
@@ -86,6 +90,53 @@ Format : une entrée par session, la plus récente en haut.
 - P2 : tests automatiques dans mayapy sur la scène Crash Test.
 
 ---
+
+## 2026-12-07 : v0.18.0, audit UI automatique, étagère, Brick Wall
+
+**Demandes :** « ré-analyse tout (paddings, boutons) », « audits à la chaîne », « boutons d'étagère ou
+outils décomposés ? », « mur de briques réaliste, layout Maya puis Houdini » (avec des captures d'un
+script de variantes de briques), « l'app interactive, on peut l'ouvrir ici ? ».
+
+**Décisions**
+- **Audit.** L'audit à l'œil sur les 32 captures avait trouvé 2 défauts. L'audit automatique
+  (`dev/audit_ui.py`) en a trouvé beaucoup plus. Les deux bugs les plus graves étaient invisibles sur
+  les captures :
+  - Entrée dans un champ ouvrait l'aide : le QDialog clique son premier bouton « auto-default », le « ? »
+    de l'en-tête ;
+  - les cartes rognaient leur description depuis longtemps.
+
+  Il est branché sur check.py en mode « erreurs seulement » : une régression bloque le commit.
+  Les avertissements restent informatifs.
+- **Fiabilité des détecteurs.** Chacun a été vérifié sur une fenêtre volontairement cassée (texte
+  coupé, champ écrasé, 2 gros boutons, anglais, en-tête coupé…) : un audit qui ne trouve rien ne prouve
+  rien tant qu'on n'a pas vu ses détecteurs se déclencher.
+- **Étagère.** Plus de boutons, mais pas de décomposition des outils : on garde 2 portes d'entrée et
+  5 outils quotidiens. Les gestes d'un clic restent dans la barre d'épingles. Raisonnement complet
+  dans AMELIORATIONS 0.18.0.
+- **Brick Wall : géométrie.**
+  - Tout le calcul est pur (appareils, coupes, chanfrein, quaternions) et testé hors Maya.
+  - Le mesh est créé d'un coup par `maya.api.OpenMaya.MFnMesh.create`, sans des milliers de
+    polyCube : 36 000 polygones préparés en 0,14 s hors Maya.
+  - Le pignon était d'abord « en escalier » (brique gardée si son centre est dans la face). Il est
+    maintenant taillé rang par rang au contour, en gardant le calepinage aligné.
+- **Brick Wall : l'idée de ton script.**
+  - Repris : variantes au hasard, mise à l'échelle par boîte englobante, retournement à 180°.
+  - Écrit à neuf : on n'en copie pas une ligne (licence inconnue).
+  - Retournement avant / arrière désactivé par défaut : il montre la face arrière d'une brique
+    sculptée d'un seul côté.
+- **Houdini.** Le format d'échange est un JSON de points, et non un Alembic : lisible, minuscule, sans
+  plugin. Copy to Points lit directement `orient` et `v@scale`.
+
+**Testé (hors Maya)**
+- check.py OK, avec :
+  - 19 assertions Brick Wall (5 appareils × 4 rangs, maillages fermés et orientés, tirage
+    reproductible, pignon, unités, quaternion) ;
+  - l'audit UI à 0 erreur.
+- vermin 3.7 OK.
+- Rendu 2D des 5 appareils et du pignon : vérifié à l'œil.
+
+**Non testé** : tout ce qui touche Maya (MFnMesh, color set, instances, polySoftEdge, étagère) et
+Houdini (Python SOP). Statut 🧪.
 
 ## 2026-12-07 : v0.17.0, phase 4 + aperçu interactif
 

@@ -73,6 +73,14 @@ def add_command_to_shelf(label, tip, icon_name, command):
     info(u"'%s' ajouté à l'étagère %s." % (label, SHELF), TOOL)
 
 
+def install_default_shelf():
+    """(Re)pose les boutons d'étagère par défaut (core/shelf_defaults.py). Les autres boutons restent."""
+    from jerem_toolbox.core import shelf_defaults
+    for label, tip, image, cmd in shelf_defaults.BUTTONS:
+        add_command_to_shelf(label, tip, image.replace(".png", ""), "import jerem_toolbox\n" + cmd)
+    return len(shelf_defaults.BUTTONS)
+
+
 def add_to_shelf(tool):
     add_command_to_shelf(tool.name, tool.short, tool.icon, python_command(tool))
 

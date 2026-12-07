@@ -123,6 +123,9 @@ SETTINGS = [
             used_by=()),
     Setting("usage_reset", u"Effacer mes statistiques d'usage", "interface", "action", None,
             u"Repart de zéro : plus rien n'est rangé pendant 30 jours.", used_by=()),
+    Setting("shelf_reset", u"Remettre les boutons d'étagère", "interface", "action", None,
+            u"Repose les boutons de l'étagère JeremToolbox (toolbox, Modeling, Assign+, Santé, Save +1, "
+            u"Ingest, Brick Wall). Tes autres boutons restent.", used_by=()),
     Setting("help_gifs", u"Aperçus animés (GIF) dans l'aide", "interface", "bool", True,
             u"Désactive-les sur une machine lente ou en partage d'écran.", used_by=()),
 ]

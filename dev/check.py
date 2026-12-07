@@ -1156,6 +1156,48 @@ import gen_docs  # noqa: E402
 with io.open(os.path.join(ROOT, "docs", "TOOLS.md"), encoding="utf-8") as fh:
     check(fh.read() == gen_docs.markdown(), "docs/TOOLS.md n'est pas a jour : python dev/gen_docs.py")
 
+# 6 bis. Brick Wall (v0.18) : appareillages, coupes, géométrie fermée, Houdini, étagère
+try:
+    from collections import Counter as _Counter
+    from jerem_toolbox.tools.modeling import brick_wall as _bw
+    for _pat, _t in _bw.PATTERNS:
+        for _r in range(4):
+            _p = _bw.clip_pieces(_bw.row_pieces(_pat, _r, 300.0, 22, 10.5, 1.0, min_piece=0.0), 0.0, 300.0, 22)
+            check(abs(_p[0][0]) < 1e-9 and abs(_p[-1][1] - 300) < 1e-9, "briques %s : rang %d couvre le mur" % (_pat, _r))
+            check(all(b[0] >= a[1] - 1e-9 for a, b in zip(_p, _p[1:])), "briques %s : pas de chevauchement" % _pat)
+            check(all(q[1] - q[0] >= 0.22 * 22 - 1e-9 for q in _p), "briques %s : pas d'éclat au bord" % _pat)
+    _n, _pitch = _bw.courses(250, 5.5, 1.0)
+    check(abs(_n * _pitch - 1.0 - 250) < 1e-6, "briques : les rangs tombent juste en hauteur")
+    for _ch in (False, True):
+        _E = _Counter()
+        for _f in _bw.template(_ch):
+            for _a, _b in zip(_f, _f[1:] + _f[:1]):
+                _E[(_a, _b)] += 1
+        check(all(_E[(_b, _a)] == 1 and _v == 1 for (_a, _b), _v in _E.items()),
+              "briques : maillage %s fermé et orienté" % ("chanfreiné" if _ch else "simple"))
+    _q = _bw.quat_from_matrix(_bw.euler_matrix(0, 90, 0))
+    check(abs(_q[1] - 0.7071) < 1e-3 and abs(_q[3] - 0.7071) < 1e-3, "briques : quaternion Houdini")
+    _wall = _bw.panel_from_box((-200, 0, -15), (200, 250, 15), [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1])
+    check(_wall["thickness"] == 30 and _wall["N"] == (0.0, 0.0, 1.0), "briques : boîte -> mur (épaisseur Z)")
+    _b1, _sl = _bw.generate([_wall], {"seed": 3})
+    _b2, _sl2 = _bw.generate([_wall], {"seed": 3})
+    check(len(_b1) > 1000 and [x["P"] for x in _b1] == [x["P"] for x in _b2], "briques : même tirage = même mur")
+    check(all(abs(x["P"][2]) <= 15.01 for x in _b1), "briques : rien ne dépasse du mur")
+    _gable = _bw.panel_from_points([(0, 0, 0), (400, 0, 0), (400, 100, 0), (200, 250, 0), (0, 100, 0)])
+    _bg, _s = _bw.generate([_gable], {"seed": 1})
+    check(all(_bw.point_in_poly(x["P"][0], x["P"][1], _gable["poly"]) for x in _bg), "briques : pignon suivi")
+    _js = _bw.houdini_points(_b1[:3], 0.01)
+    check(len(_js["bricks"]) == 3 and len(_js["bricks"][0]["orient"]) == 4, "briques : export Houdini")
+    check(_bw.unit_factor("m")[0] == 0.01 and abs(_bw.unit_factor("cm")[1] - 0.01) < 1e-12, "briques : unités")
+    from jerem_toolbox.core import shelf_defaults as _sd
+    for _lab, _tip, _img, _cmd in _sd.BUTTONS:
+        check(os.path.isfile(os.path.join(ROOT, "jerem_toolbox", "resources", "icons", _img)),
+              "étagère : icône %s absente" % _img)
+        _m = re.search(r'run\("(\w+)"\)', _cmd)
+        check(_m is None or registry.get_tool(_m.group(1)) is not None, "étagère : outil inconnu %s" % _cmd)
+except Exception as e:  # noqa
+    errors.append("Brick Wall / étagère : %s: %s" % (type(e).__name__, e))
+
 # 7. fumee UI : chaque fenetre Qt se construit (PySide2 ou PySide6 hors Maya)
 try:
     os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")

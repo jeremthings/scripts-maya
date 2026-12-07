@@ -121,6 +121,8 @@ GLYPHS = {
     "launch": '<path d="M8 5l11 7-11 7z"/>',
     "cat_modeling": '<path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M4 7.5l8 4.5 8-4.5M12 12v9" opacity=".6"/><circle cx="12" cy="12" r="1.3"/>',
     "ngon_fixer": '<path d="M12 3.5l8 5.8-3 9.2H7l-3-9.2z"/><path d="M12 12V3.5M12 12l8-2.7M12 12l-5 6.5" opacity=".75"/><circle cx="12" cy="12" r="1.2"/>',
+    "brick_wall": '<rect x="2.5" y="4" width="19" height="16" rx="1.5"/><path d="M2.5 9.3h19M2.5 14.6h19'
+                  'M9 4v5.3M15.5 9.3v5.3M6 9.3v5.3M12 14.6V20M18 14.6V20M15 4v5.3"/>',
     "grid_fill": '<circle cx="12" cy="12" r="8.5" stroke-dasharray="2.4 1.6"/><path d="M8 6.5v11M12 3.5v17M16 6.5v11M6.5 8h11M3.5 12h17M6.5 16h11" opacity=".75"/>',
     "crash_test": '<path d="M9 3h6M10 3v6l-5.5 9.5A1.7 1.7 0 0 0 6 21h12a1.7 1.7 0 0 0 1.5-2.5L14 9V3"/><path d="M7.5 15h9" opacity=".7"/><circle cx="11" cy="18" r=".8"/><circle cx="14" cy="17" r=".6"/>',
     "model_check": '<path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z" opacity=".55"/><path d="M8 12.2l2.7 2.7L16.5 9"/>',

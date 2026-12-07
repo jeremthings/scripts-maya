@@ -3,6 +3,43 @@
 Format : [version] - date. Sections : Ajouté / Modifié / Corrigé / Retiré.
 Versionnement : voir docs/CONVENTIONS.md.
 
+## [0.18.0] - 2026-12-07
+
+### Ajouté
+- **Brick Wall** (Modeling & UV) : n'importe quel objet ou face devient un mur de briques réaliste.
+  - **Entrées.** Un objet donne un mur plein, avec 2 parements si le mur est épais. Des faces donnent un
+    panneau par face, dont les rangs sont taillés au contour (pignon, tour de fenêtre).
+  - **Appareils.** Panneresse ½ et ⅓, anglais, flamand, empilé. Briques FR, UK, US, romaine, pavé,
+    parpaing ou sur mesure.
+  - **Réalisme.** Les joints s'ajustent pour que les rangs tombent juste, les bords sont coupés comme
+    sur un chantier, et un curseur « Usure » règle tailles, angles et saillies.
+  - **Briques abîmées ou manquantes, mortier en retrait.**
+  - **Arnold.** Un seul mesh rapide, avec UV décalés par brique et un color set `brickData` pour un
+    aiUserDataColor.
+  - **Tes briques sculptées.** Elles peuvent remplacer les blocs (instances au hasard, retournées à 180°).
+  - **Houdini.** Export `.json` des points (P, orient, scale, variant, tint, damaged) et code du Python
+    SOP à copier. Recette : `docs/HOUDINI_BRIQUES.md`.
+- **Étagère : 7 boutons.** Toolbox, Modeling, Assign+, Santé, Save +1, Ingest, Brick Wall.
+  Paramètres > Interface > « Remettre les boutons d'étagère » les repose sans toucher aux tiens.
+- **Audit UI/UX automatique** `dev/audit_ui.py`, branché sur `check.py`. Une vingtaine de
+  vérifications sur chaque fenêtre, chaque onglet, et la fenêtre principale à 640 et 420 px.
+- **Fenêtre principale en dock étroit** (moins de 560 px) :
+  - barre latérale en icônes, titre masqué, barre d'actions en icônes ;
+  - catégories de l'Accueil sur une colonne.
+
+### Corrigé
+- **Entrée dans un champ texte ouvrait l'aide** de l'outil (14 fenêtres : Renamer, Checklists,
+  Quick Sets, filtres...). Plus aucun bouton n'est déclenché par Entrée.
+- **Champs écrasés** dans Grid Fill, NGon Fixer, UV Straighten, Light Tools et Renamer : la fenêtre
+  s'agrandit à l'ouverture quand ses textes en ont besoin.
+- **Cartes de la toolbox** : la description était rognée (ex. Ingest), elle s'affiche maintenant en
+  entier. Dans un dock étroit, les cartes ne sont plus coupées à droite.
+- **Paramètres** : les règles de nomenclature étaient coupées à droite, et les champs du tableau
+  trop serrés.
+- **Contraste** : les textes discrets sur les cartes passent la norme AA. Libellés en français
+  (« Remise à zéro T/R/S »).
+- **Wetness** : les boutons de valeur conseillée affichent « ↺ 0.8 ».
+
 ## [0.17.0] - 2026-12-07
 
 ### Ajouté

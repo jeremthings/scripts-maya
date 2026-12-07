@@ -89,7 +89,8 @@ def data(embed, rel_from):
 HTML = u"""<!doctype html>
 <html lang="fr"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Jerem Toolbox – aperçu</title>
+<title>Aperçu Jerem Toolbox</title>
+<meta name="color-scheme" content="dark">
 <style>
 :root{--bg:%(bg)s;--panel:%(panel)s;--card:%(card)s;--hover:%(card_hover)s;--line:%(line)s;--text:%(text)s;
 --dim:%(text_dim)s;--faint:%(text_faint)s;--accent:%(accent)s;--safe:%(safe)s;--edit:%(edit)s;--danger:%(danger)s;

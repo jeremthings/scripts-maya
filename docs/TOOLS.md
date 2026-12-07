@@ -1,4 +1,4 @@
-# Jerem Toolbox - les outils (v0.17.0)
+# Jerem Toolbox - les outils (v0.18.0)
 
 > Fichier généré par `dev/gen_docs.py` depuis `jerem_toolbox/registry.py`. Ne pas éditer à la main.
 
@@ -40,6 +40,7 @@ Chaque fiche répond à trois questions : **ce que ça fait**, **quand l'utilise
   - [UV Straighten](#uv-tools) - Redresse les îles UV en un clic (bandes droites, courbes, en arc), range, trie, tourne, vérifie au damier et transfère les UV.
   - [NGon Fixer](#ngon-fixer) - Trouve les faces de 5 côtés et plus et les convertit en quads, en un clic.
   - [Grid Fill](#grid-fill) - Bouche un trou avec une grille de quads propre, aperçu en direct.
+  - [Brick Wall](#brick-wall) - N'importe quel objet ou face -> mur de briques réaliste (appareils anglais, flamand...), usure, mortier, export des points pour Houdini.
   - [Model Check](#model-check) - Sanity check d'un modèle : 39 contrôles (scène, noms, transforms, topologie, UV). Un verdict, seulement les problèmes, Voir / Corriger sur chaque ligne.
 - **Lighting** - Poser, disperser et régler les lights rapidement.
   - [Light Scatter](#light-scatter) - Disperse des lights Arnold sur des meshes (centre, surface, vertices) avec couleurs en température, dégradé ou palette.
@@ -541,6 +542,27 @@ Bouche un trou avec une grille de quads propre, aperçu en direct.
 > **À savoir** : Chaque réglage refait le remplissage en annulant SEULEMENT le précédent remplissage de l'outil : si tu as touché à la scène entre-temps, l'aperçu s'arrête au lieu d'annuler ton geste. Segments = anneaux de quads autour du centre.
 
 <sub>Module `jerem_toolbox.tools.modeling.grid_fill.show` · origine : Nouvel outil (demande 'Grid Fill'), code original</sub>
+
+<a id="brick-wall"></a>
+
+### <img src="../jerem_toolbox/resources/icons/brick_wall.png" width="22"> Brick Wall
+
+N'importe quel objet ou face -> mur de briques réaliste (appareils anglais, flamand...), usure, mortier, export des points pour Houdini.
+
+- **Niveau** : 🟠 Modifie la scène - Ctrl+Z annule tout le clic
+- **Quand l'utiliser** : Façades, murets, cheminées, pignons, sols pavés : dès qu'un blocking doit devenir de la vraie maçonnerie, ou pour préparer un mur à casser / détailler dans Houdini.
+- **Comment** :
+
+  1. Sélectionne des objets (boîte = mur plein, 2 parements si épais) ou des FACES (panneau au ras de la surface, rangs taillés au contour : pignon, tour de fenêtre).  
+  2. Choisis la brique (FR, UK, US, romaine, pavé, parpaing ou sur mesure) et l'appareil.  
+  3. Usure : un curseur pour tailles, angles et saillies irréguliers. Abîmées : briques marquées pour Houdini. [CONSTRUIRE LE MUR] (un Ctrl+Z, reconstruire remplace).  
+  4. Mur sélectionné + [🎲 Nouveau tirage] : autre disposition, mêmes réglages.  
+  5. Tes briques sculptées : sélectionne-les, [Mes briques sculptées = la sélection], puis construis (instances au hasard, retournées à 180°).  
+  6. Houdini : [Exporter pour Houdini...] (.json) + [Copier le code Houdini] (Python SOP). Recette complète : docs/HOUDINI_BRIQUES.md.  
+
+> **À savoir** : Un seul mesh de blocs (rapide), UV décalés par brique, color set « brickData » (R teinte, G variante, B abîmée) pour un aiUserDataColor. La source est cachée, jamais supprimée. Coins de deux murs : pas encore d'harpage (les briques se croisent dans l'angle).
+
+<sub>Module `jerem_toolbox.tools.modeling.brick_wall.show` · origine : Nouvel outil (demande « mur de briques », idée de variantes retournées tirée d'un script partagé, code entièrement réécrit)</sub>
 
 <a id="model-check"></a>
 

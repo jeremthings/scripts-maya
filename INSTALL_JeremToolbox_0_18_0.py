@@ -10,10 +10,11 @@ le dernier installeur glisse SOUS SON NOM ; un nom unique garantit que c'est bie
 qui s'execute, meme si une ancienne version a ete installee dans la meme session.
 
 Ce qui se passe :
-    1. Une etagere (shelf) "JeremToolbox" est creee avec deux boutons :
+    1. Une etagere (shelf) "JeremToolbox" est creee avec 7 boutons :
        - le logo : la toolbox complete ;
-       - le cube vert "JTB Modeling" : la toolbox ouverte directement sur
-         Modeling & UV (UV Straighten, NGon Fixer, Grid Fill).
+       - le cube vert "JTB Modeling" : la toolbox ouverte sur Modeling & UV ;
+       - Assign+, Sante, Save +1, Ingest, Brick Wall : les outils de tous les jours.
+       (Parametres > Interface > Remettre les boutons d'etagere les repose plus tard.)
     2. Le bouton sait ou se trouve la toolbox (ce dossier) : rien a copier.
     3. La toolbox s'ouvre.
 
@@ -127,16 +128,21 @@ def install(repo=None):
     _activate(repo)
 
     # repr() : chemin correctement echappe meme avec apostrophes / accents / espaces
-    def command(arg=""):
-        return BOOTSTRAP % repo + "import jerem_toolbox\njerem_toolbox.show(%s)\n" % arg
+    def command(cmd):
+        return BOOTSTRAP % repo + "import jerem_toolbox\n" + cmd + "\n"
 
     def icon(name):
         path = os.path.join(repo, "jerem_toolbox", "resources", "icons", name).replace("\\", "/")
         return path if os.path.isfile(path) else "pythonFamily.png"
 
-    buttons = (("JeremToolbox", u"Ouvrir la Jerem Toolbox", "logo.png", ""),
+    buttons = (("JeremToolbox", u"Ouvrir la Jerem Toolbox", "logo.png", "jerem_toolbox.show()"),
                ("JTB Modeling", u"Jerem Toolbox : Modeling & UV (UV, n-gons, trous)",
-                "shelf_modeling_128.png", 'category="modeling"'))
+                "shelf_modeling_128.png", 'jerem_toolbox.show(category="modeling")'))
+    try:   # v0.18 : liste complete (toolbox, Modeling, Assign+, Sante, Save +1, Ingest, Brick Wall)
+        from jerem_toolbox.core import shelf_defaults
+        buttons = tuple(shelf_defaults.BUTTONS)
+    except Exception:
+        pass
     top = mel.eval("$tmp = $gShelfTopLevel")
     if not cmds.shelfLayout(SHELF, exists=True):
         mel.eval('addNewShelfTab "%s";' % SHELF)
@@ -145,9 +151,9 @@ def install(repo=None):
         if cmds.shelfButton(child, query=True, exists=True) and \
                 cmds.shelfButton(child, query=True, label=True) in labels:
             cmds.deleteUI(child)
-    for label, tip, image, arg in buttons:
+    for label, tip, image, cmd in buttons:
         cmds.shelfButton(parent=SHELF, label=label, annotation=tip, image=icon(image),
-                         sourceType="python", command=command(arg))
+                         sourceType="python", command=command(cmd))
     cmds.tabLayout(top, edit=True, selectTab=SHELF)
     try:
         mel.eval("saveAllShelves $gShelfTopLevel;")

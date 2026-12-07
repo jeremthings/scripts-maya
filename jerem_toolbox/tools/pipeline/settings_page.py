@@ -218,6 +218,11 @@ def show(section=None):
                 usage.reset()
                 self.status(u"Statistiques d'usage effacées. Rouvre la toolbox pour tout revoir.", "ok")
                 return
+            if s.key == "shelf_reset":
+                from jerem_toolbox.core import shortcuts
+                n = shortcuts.install_default_shelf()
+                self.status(u"%d bouton(s) remis sur l'étagère JeremToolbox." % n, "ok")
+                return
             if s.key == "texture_suffixes":
                 from jerem_toolbox.tools.shading import texture_manager
                 texture_manager.edit_suffixes_dialog(self, lambda n: self.status(

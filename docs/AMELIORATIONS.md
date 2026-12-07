@@ -29,6 +29,54 @@ Il complète les autres fichiers sans les répéter :
 
 ---
 
+## Itération 0.18.0 - 2026-12-07 : audit UI automatique, étagère, Brick Wall
+
+Demandes de Jérémie :
+- « tu as bien vérifié les paddings, les boutons… ré-analyse tout » ;
+- « balance des audits à la chaîne, plein de types de vérif » ;
+- « ajoute des boutons à la shelf, ou décompose des tools ? » ;
+- « un script mur de briques, très réaliste, layout dans Maya puis Houdini ».
+
+### Améliorations faites
+| Domaine | Amélioration | Statut |
+|---|---|---|
+| CODE | `dev/audit_ui.py`, branché sur check.py : environ 20 vérifications. **G** géométrie (champ écrasé, débordement, cible de clic, taille). **T** textes (bouton ou libellé coupé, en-tête coupé, anglais, majuscules, liste étroite). **C** cohérence (1 gros bouton, doublons, marges, vide). **K** clavier (Entrée, Échap). **A** contraste. **R** registre. **S** étagère. Le tout sur chaque onglet et sur la fenêtre principale à 640 et 420 px. Chaque détecteur a été testé sur une fenêtre volontairement cassée | ✅ |
+| UI | Entrée dans un champ ne déclenche plus le premier bouton de la fenêtre (c'était « ? » : l'aide s'ouvrait) | ✅ 🧪 |
+| UI | `ToolDialog.fit_height()` : plus de champs écrasés (5 fenêtres) | ✅ 🧪 |
+| UI | Fenêtre principale < 560 px : barre latérale en icônes, barre d'actions en icônes, accueil sur 1 colonne | ✅ 🧪 |
+| UI | Cartes : description entière, nom en « … » si la place manque, pastilles jamais étirées, boutons ☆ ? en 24 px | ✅ 🧪 |
+| OUT | **Brick Wall** (5 appareils, 6 formats, objets ou faces, usure, mortier, sculptées, Houdini) | ✅ 🧪 |
+| INST | Étagère de 7 boutons (`core/shelf_defaults.py`, lu par l'installeur) + « Remettre les boutons d'étagère » | ✅ 🧪 |
+| DOC | `docs/HOUDINI_BRIQUES.md` ; aperçu interactif publié en page privée claude.ai | ✅ |
+
+### Étagère : boutons en plus ou outils décomposés ? (décision)
+- **Pas de décomposition.**
+  - Couper Assign+ ou Scene Doctor en petits boutons multiplie les portes et fait perdre le contexte
+    (aperçu, options, résultat).
+  - La v0.16 a justement réuni 3 outils de shader en un seul.
+- **Gestes d'un clic** (Freeze, Pivot bas, Combiner...) : ils restent dans la barre d'épingles de la
+  toolbox, qui est personnalisable, fonctionne en dock et se range.
+- **Étagère** : elle sert quand la toolbox est fermée. Elle porte donc les 2 portes d'entrée et les 5
+  outils quotidiens d'un artiste d'environnement.
+- **Tout le reste** : clic droit sur une carte > « Ajouter à l'étagère ».
+
+### Problèmes potentiels repérés
+| Domaine | Risque | Problème possible | Prévention / parade |
+|---|---|---|---|
+| OUT | 🟠 | Brick Wall : coin de deux murs, les briques se croisent dans l'angle | Écrit dans l'aide et la doc. Harpage au backlog (P2) |
+| OUT | 🟠 | Brick Wall : `MFnMesh.create` / color set peuvent différer selon la version de Maya | Color set dans try : jamais bloquant. Statut 🧪 |
+| OUT | 🟢 | Brick Wall : des milliers d'instances sculptées alourdissent la scène | Blocs par défaut (un mesh). La doc pousse à faire les variantes dans Houdini |
+| UI | 🟠 | L'audit tourne hors Maya (PySide6, police différente) : une coupure de 2 px peut passer | Tolérances de 2 à 3 px. Les vrais retours viendront des tests dans Maya |
+| UI | 🟢 | `fit_height` agrandit une fenêtre au-delà de l'écran | Plafonné à la hauteur d'écran disponible moins 60 px |
+| INST | 🟢 | La mise à jour par « Recharger » ne pose pas les nouveaux boutons d'étagère | Paramètres > Interface > Remettre les boutons d'étagère, ou re-glisser l'installeur |
+
+### Idées de micro-gains
+- ✅ Wetness : « ↺ 0.8 » au lieu de « 0.8 », on voit que c'est un retour à la valeur conseillée.
+- ✅ Brick Wall : mur sélectionné + 🎲 = nouveau tirage immédiat, avec les mêmes réglages relus sur le mur.
+- ✅ Brick Wall : changer une dimension passe le format sur « Sur mesure », tout seul.
+- Brick Wall : coller le chemin du .json exporté dans le presse-papier, pour Houdini.
+- Brick Wall : bouton « Sélectionner les briques abîmées » (faces du mesh par color set).
+
 ## Itération 0.17.0 - 2026-12-07 : phase 4 (la toolbox apprend de l'usage) + aperçu interactif
 
 Demandes de Jérémie : « go fais la phase 4 et micro gains aussi, on charbonne l'UX » ; « ça va pas peser
@@ -976,6 +1024,7 @@ Repris et réordonné à chaque itération. Un point fait passe dans l'itératio
 | P2 | Porter en Qt les 4 grosses fenêtres restantes, une par version : SetDress Organizer, Thumb Cam, Texture Builder, Material Unifier |
 | P3 | Sections repliables dans les longues fenêtres, panneau d'aide plus haut |
 | P3 | Restauration de la fenêtre dockée au redémarrage de Maya |
+| P3 | Quick Sets / Model Check : fenêtre moins haute à vide (audit C4 : 47-49 % vide avant résultats) |
 
 ### Outils
 | Prio | Amélioration |
@@ -989,6 +1038,9 @@ Repris et réordonné à chaque itération. Un point fait passe dans l'itératio
 | P3 | Export par Asset : format .abc |
 | P2 | Calques lighting / set dress dans une barre au-dessus du time slider (propositions faites, en attente de choix) |
 | P2 | Grid Fill : remplir plusieurs trous d'un coup (une arête par trou) |
+| P1 | Brick Wall : retours du premier mur dans Maya (blocs, faces, sculptées, export Houdini) |
+| P2 | Brick Wall : harpage des coins (deux murs qui se croisent), rangs de chant, linteaux et arcs |
+| P3 | Brick Wall : appareil en chevrons / à bâtons rompus pour les sols |
 | P2 | NGon Fixer : aperçu avant conversion (faces colorées) |
 | P2 | Smart Assign UDIM : option « un seul shader UDIM <UDIM> » en plus d'un shader par tuile |
 | P3 | Presets JSON pour Anti-tiling, Light Scatter, Thumb Cam (même système que Wetness) |
