@@ -1864,7 +1864,8 @@ def sync_nomenclature():
 sync_nomenclature()
 
 
-def launch():
+def launch_cmds():
+    """Ancienne fenetre cmds (repli). La fenetre Toolbox est launch()."""
     sync_nomenclature()
     print("\n" + "=" * 70)
     print("Arnold Texture Builder - version %s" % VERSION)
@@ -2056,3 +2057,323 @@ def launch():
     cmds.text(label="", height=6)
 
     cmds.showWindow(WINDOW)
+
+
+# =========================================================================
+# FENETRE QT (Toolbox v0.23) : meme moteur (scan_textures / preview_matching /
+# run). L'ancienne fenetre reste : launch_cmds().
+# =========================================================================
+CS_LABELS = ("sRGB", "ACEScg", "Rec709", "Raw")
+MODES_UI = (("update", u"Mettre à jour l'existant (non destructif)"),
+            ("replace", u"Reconstruire à neuf"),
+            ("skip", u"Ignorer les shaders déjà construits"))
+FLAG_TEXT = {"emissive": u"émissif", "transparent": u"verre / opacité", "both": u"émissif + verre",
+             "leak": u"coulures"}
+
+
+def detect_spaces():
+    spaces = available_spaces()
+    return {lab: get_colorspace(lab.lower(), spaces) for lab in CS_LABELS}
+
+
+def _hex(rgb):
+    return "#%02x%02x%02x" % tuple(int(max(0.0, min(1.0, c)) * 255) for c in rgb)
+
+
+class _Tee(object):
+    """Copie les print du moteur dans le journal de la fenetre (la console garde tout)."""
+    def __init__(self, out, sink):
+        self.out, self.sink = out, sink
+
+    def write(self, text):
+        try:
+            self.out.write(text)
+        except Exception:
+            pass
+        self.sink(text)
+
+    def flush(self):
+        try:
+            self.out.flush()
+        except Exception:
+            pass
+
+
+def launch():
+    """Point d'entree Toolbox : fenetre Qt au gabarit (v0.23)."""
+    import sys as _sys
+    from jerem_toolbox.core import prefs
+    from jerem_toolbox.core.qt import QtCore, QtGui, QtWidgets
+    from jerem_toolbox.ui import style
+    from jerem_toolbox.ui.widgets import (ToolDialog, big_button, button, label, recent_button,
+                                          remember_recent)
+
+    sync_nomenclature()
+
+    class Builder(ToolDialog):
+        TOOL_ID = "texture_builder"
+        DEFAULT_SIZE = (560, 820)
+
+        def build(self, layout):
+            self.sets = {}
+            self.skipped = []
+            self.setAcceptDrops(True)
+            row = QtWidgets.QHBoxLayout()
+            self.folder = QtWidgets.QLineEdit(prefs.get("texture_builder_dir", "") or "")
+            self.folder.setPlaceholderText(u"Dossier de textures (ou glisse-le ici)")
+            self.folder.returnPressed.connect(self._scan)
+            row.addWidget(self.folder, 1)
+            row.addWidget(recent_button(self.folder, "texture_builder", self._scan))
+            row.addWidget(button(u"Parcourir…", self._browse, kind="flat"))
+            layout.addLayout(row)
+            self.info = label(u"", "faint")
+            layout.addWidget(self.info)
+
+            head = QtWidgets.QHBoxLayout()
+            self.count = label(u"Matériaux détectés", "h2", wrap=False)
+            head.addWidget(self.count, 1)
+            self.filter = QtWidgets.QLineEdit()
+            self.filter.setPlaceholderText(u"Filtrer…")
+            self.filter.setFixedWidth(150)
+            self.filter.textChanged.connect(self._apply_filter)
+            head.addWidget(self.filter)
+            layout.addLayout(head)
+            self.list = QtWidgets.QTreeWidget()
+            self.list.setHeaderLabels([u"Matériau", u"Maps", u"État"])
+            self.list.setRootIsDecorated(False)
+            self.list.setAlternatingRowColors(True)
+            self.list.setUniformRowHeights(True)
+            self.list.header().setStretchLastSection(True)
+            self.list.setColumnWidth(0, 200)
+            self.list.setColumnWidth(1, 180)
+            self.list.itemChanged.connect(lambda *_: self._paint_count())
+            self.list.setMinimumHeight(150)
+            layout.addWidget(self.list, 3)
+            leg = QtWidgets.QHBoxLayout()
+            leg.setSpacing(10)
+            for flag in ("emissive", "transparent", "both", "leak"):
+                leg.addWidget(label(u"<span style='color:%s'>●</span> %s"
+                                    % (_hex(flag_color(flag)), FLAG_TEXT[flag]), "faint", wrap=False))
+            leg.addStretch(1)
+            sel = QtWidgets.QHBoxLayout()
+            sel.addLayout(leg, 1)
+            sel.addWidget(button(u"Tout", lambda: self._check_all(True), kind="flat"))
+            sel.addWidget(button(u"Aucun", lambda: self._check_all(False), kind="flat"))
+            layout.addLayout(sel)
+
+            form = QtWidgets.QFormLayout()
+            form.setHorizontalSpacing(10)
+            self.detected = detect_spaces()
+            self.cs = QtWidgets.QComboBox()
+            self.cs.setMinimumHeight(30)
+            self.cs.addItems([lab for lab in CS_LABELS if self.detected.get(lab)] or list(CS_LABELS))
+            i = self.cs.findText(prefs.get("texture_builder_cs", "sRGB") or "sRGB")
+            self.cs.setCurrentIndex(max(i, 0))
+            self.cs.currentTextChanged.connect(lambda t: prefs.set("texture_builder_cs", t))
+            self.cs.setToolTip(u"Colorspace des maps couleur (basecolor / emissive). Le reste est en Raw.")
+            form.addRow(u"Maps couleur", self.cs)
+            self.mode = QtWidgets.QComboBox()
+            self.mode.setMinimumHeight(30)
+            for key, text in MODES_UI:
+                self.mode.addItem(text, key)
+            keys = [k for k, _t in MODES_UI]
+            cur = prefs.get("texture_builder_mode", DEFAULT_REBUILD_MODE)
+            self.mode.setCurrentIndex(keys.index(cur) if cur in keys else 0)
+            self.mode.currentIndexChanged.connect(lambda i: prefs.set("texture_builder_mode", keys[i]))
+            form.addRow(u"Si le shader existe", self.mode)
+            layout.addLayout(form)
+            self.reassign = self._opt(u"Réassigner la géométrie FBX sur les nouveaux shaders", "reassign", True)
+            self.cleanup = self._opt(u"Nettoyer la scène à la fin (phong FBX, SG vides, orphelins)", "cleanup", True)
+            self.maketx = find_maketx()
+            self.tx = self._opt(u"Générer les .tx (maketx) à côté des sources", "tx", False)
+            self.tx.setEnabled(bool(self.maketx))
+            self.tx.setToolTip(u"Les file nodes restent sur les sources : Arnold substitue le .tx au rendu."
+                               if self.maketx else u"maketx introuvable (MtoA chargé ?).")
+            for cb in (self.reassign, self.cleanup, self.tx):
+                layout.addWidget(cb)
+
+            layout.addWidget(button(u"Tester la correspondance (ne modifie rien)", self._preview,
+                                    tip=u"Quel matériau de la scène chaque jeu de textures va capter."))
+            layout.addWidget(big_button(u"CONSTRUIRE LES SHADERS", self._build,
+                                        tip=u"Cochés seulement, ou tous si rien n'est coché. Un clic = un Ctrl+Z."))
+            self.log = QtWidgets.QPlainTextEdit()
+            self.log.setReadOnly(True)
+            self.log.setLineWrapMode(QtWidgets.QPlainTextEdit.NoWrap)
+            f = QtGui.QFont("Consolas")
+            f.setStyleHint(QtGui.QFont.Monospace)
+            self.log.setFont(f)
+            self.log.setPlaceholderText(u"Le compte rendu du test et de la construction s'affiche ici.")
+            self.log.setMinimumHeight(70)
+            layout.addWidget(self.log, 1)
+            self.add_more(u"Ancienne fenêtre (cmds)", launch_cmds, separator=True)
+            self._paint_info()
+            if self.folder.text() and os.path.isdir(self.folder.text()):
+                QtCore.QTimer.singleShot(0, self._scan)
+
+        # ---------------------------------------------------------------- outils
+        def _opt(self, text, key, default):
+            cb = QtWidgets.QCheckBox(text)
+            cb.setChecked(bool(prefs.get("texture_builder_" + key, default)))
+            cb.toggled.connect(lambda on: prefs.set("texture_builder_" + key, bool(on)))
+            return cb
+
+        def _paint_info(self):
+            cs = u" · ".join(u"%s %s" % (lab, u"✓" if self.detected.get(lab) else u"✗") for lab in CS_LABELS)
+            tx = u"maketx ✓" if self.maketx else u"maketx introuvable"
+            extra = u" · %d fichier(s) écarté(s)" % len(self.skipped) if self.skipped else u""
+            self.info.setText(u"OCIO : %s · %s%s" % (cs, tx, extra))
+
+        def _browse(self):
+            d = QtWidgets.QFileDialog.getExistingDirectory(self, u"Dossier de textures", self.folder.text())
+            if d:
+                self.folder.setText(d)
+                self._scan()
+
+        def dragEnterEvent(self, e):
+            if e.mimeData().hasUrls():
+                e.acceptProposedAction()
+
+        def dropEvent(self, e):
+            for u in e.mimeData().urls():
+                p = u.toLocalFile()
+                if p:
+                    self.folder.setText(p if os.path.isdir(p) else os.path.dirname(p))
+                    self._scan()
+                    return
+
+        def _scan(self):
+            folder = self.folder.text().strip()
+            if not os.path.isdir(folder):
+                self.status(u"Dossier introuvable : %s" % folder, "warn")
+                return
+            prefs.set("texture_builder_dir", folder)
+            remember_recent("texture_builder", folder)
+            self.sets, self.skipped = scan_textures(folder)
+            self.list.blockSignals(True)
+            self.list.clear()
+            for mat in sorted(self.sets):
+                maps = self.sets[mat]
+                flag = flag_class(mat, maps)
+                try:
+                    tokens = status_tokens(mat, maps)
+                except Exception:
+                    tokens = []
+                it = QtWidgets.QTreeWidgetItem([mat, u", ".join(sorted(maps)), u" ".join(tokens)])
+                it.setFlags(it.flags() | QtCore.Qt.ItemIsUserCheckable)
+                it.setCheckState(0, QtCore.Qt.Unchecked)
+                it.setData(0, QtCore.Qt.UserRole, mat)
+                it.setToolTip(1, u"\n".join(u"%s : %s" % (k, os.path.basename(v) if isinstance(v, str) else v)
+                                            for k, v in sorted(maps.items())))
+                if flag:
+                    col = QtGui.QColor(_hex(flag_color(flag)))
+                    it.setForeground(2, QtGui.QBrush(col.lighter(170)))
+                    it.setIcon(0, self._dot(col))
+                    it.setToolTip(0, FLAG_TEXT.get(flag, u""))
+                self.list.addTopLevelItem(it)
+            self.list.blockSignals(False)
+            self._apply_filter(self.filter.text())
+            self._paint_info()
+            self._paint_count()
+            if self.sets:
+                self.status(u"%d jeu(x) de textures trouvé(s)." % len(self.sets), "ok")
+            else:
+                self.status(u"Aucun jeu de textures exploitable dans ce dossier.", "warn")
+
+        def _dot(self, col):
+            pm = QtGui.QPixmap(12, 12)
+            pm.fill(QtCore.Qt.transparent)
+            p = QtGui.QPainter(pm)
+            p.setRenderHint(QtGui.QPainter.Antialiasing)
+            p.setBrush(col)
+            p.setPen(QtCore.Qt.NoPen)
+            p.drawEllipse(1, 1, 10, 10)
+            p.end()
+            return QtGui.QIcon(pm)
+
+        def _items(self):
+            return [self.list.topLevelItem(i) for i in range(self.list.topLevelItemCount())]
+
+        def _apply_filter(self, text):
+            t = (text or u"").lower()
+            for it in self._items():
+                it.setHidden(bool(t) and t not in it.text(0).lower() and t not in it.text(2).lower())
+
+        def _check_all(self, on):
+            st = QtCore.Qt.Checked if on else QtCore.Qt.Unchecked
+            self.list.blockSignals(True)
+            for it in self._items():
+                if not it.isHidden():
+                    it.setCheckState(0, st)
+            self.list.blockSignals(False)
+            self._paint_count()
+
+        def _targets(self):
+            picked = [it.data(0, QtCore.Qt.UserRole) for it in self._items()
+                      if it.checkState(0) == QtCore.Qt.Checked]
+            return sorted(picked) if picked else sorted(self.sets)
+
+        def _paint_count(self):
+            n = len(self.sets)
+            c = sum(1 for it in self._items() if it.checkState(0) == QtCore.Qt.Checked)
+            self.count.setText(u"Matériaux détectés : %d%s" % (n, u" · %d coché(s)" % c if c else u" · tous"))
+
+        def _capture(self, fn, *a):
+            self.log.clear()
+            old = _sys.stdout
+            _sys.stdout = _Tee(old, lambda t: (self.log.moveCursor(QtGui.QTextCursor.End),
+                                               self.log.insertPlainText(t)))
+            try:
+                return fn(*a)
+            finally:
+                _sys.stdout = old
+
+        def _preview(self):
+            if not self.sets:
+                self.status(u"Choisis d'abord un dossier de textures.", "warn")
+                return
+            try:
+                self._capture(preview_matching, self._targets(), self.sets)
+                self.status(u"Test terminé : rien n'a été modifié.", "ok")
+            except Exception as e:
+                self.status(u"Erreur : %s" % e, "error")
+
+        def _build(self):
+            if not self.sets:
+                self.status(u"Choisis d'abord un dossier de textures.", "warn")
+                return
+            lab = self.cs.currentText()
+            cs_color = self.detected.get(lab)
+            cs_raw = self.detected.get("Raw") or "Raw"
+            if lab in ("sRGB", "Rec709") and not cs_color:
+                self.status(u"Colorspace '%s' absent de la config OCIO." % lab, "warn")
+            try:
+                if not cmds.pluginInfo("mtoa", q=True, loaded=True):
+                    cmds.loadPlugin("mtoa")
+            except Exception:
+                self.status(u"MtoA (Arnold) indisponible.", "error")
+                return
+            targets = self._targets()
+            try:
+                self._capture(run, targets, self.sets, cs_color, cs_raw, self.reassign.isChecked(),
+                              self.cleanup.isChecked(), self.tx.isChecked() and bool(self.maketx),
+                              self.mode.currentData())
+                self.status(u"%d shader(s) traité(s). Ctrl+Z pour annuler." % len(targets), "ok")
+                self._scan_keep()
+            except Exception as e:
+                self.status(u"Erreur : %s (détail dans le journal)" % e, "error")
+
+        def _scan_keep(self):
+            """Relit les états (BUILT...) sans perdre les coches."""
+            on = set(m for m in self._targets()) if any(
+                it.checkState(0) == QtCore.Qt.Checked for it in self._items()) else set()
+            log = self.log.toPlainText()
+            self._scan()
+            self.list.blockSignals(True)
+            for it in self._items():
+                if it.data(0, QtCore.Qt.UserRole) in on:
+                    it.setCheckState(0, QtCore.Qt.Checked)
+            self.list.blockSignals(False)
+            self._paint_count()
+            self.log.setPlainText(log)
+
+    return Builder.launch()
