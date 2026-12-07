@@ -45,6 +45,16 @@ EXAMPLES = [
                u"MUR_tourne (tourné puis freezé) : construire, les briques suivent le mur.",
                u"MURETS_grp : sélectionne le groupe, construire : un mur par muret.",
                u"Usure, Abîmées, 🎲 Nouveau tirage ; ⋯ > Harpage des coins pour comparer."]},
+    {"id": "breakup_edges_demo", "title": u"Breakup Edges : bâtiment + cube", "level": u"Simple",
+     "tools": ["breakup_edges"], "file": None, "builder": "breakup_edges",
+     "why": u"Le breakup de ton breakup_edges.ma, prêt à rendre : un bâtiment qui partage UN shader (comme ta "
+            u"scène), et un cube parti de lambert1 (shader créé par l'outil).",
+     "steps": [u"Regarde par exemple_cam, lance l'IPR Arnold : arêtes usées sur le bâtiment et le cube.",
+               u"Sélectionne le bâtiment, ouvre Breakup Edges : les curseurs règlent son breakup en direct.",
+               u"Essaie Léger puis Abîmé ; coche « bruit large ».",
+               u"Hypershade : batiment_SH -> batiment_SH_brk_bump : le même réseau que ton fichier.",
+               u"Retirer sur le cube, puis AJOUTER à nouveau.",
+               u"Refais-le sur ton asset : sélection, Moyen, AJOUTER."]},
     {"id": "crash_test", "title": u"Scène reçue sale : Santé et Scene Doctor", "level": u"Standard",
      "tools": ["health", "scene_doctor", "model_check"], "file": None, "builder": "crash_test",
      "why": u"Une scène pleine de problèmes volontaires : apprendre à la remettre propre en quelques clics.",
@@ -121,6 +131,11 @@ def open_example(eid):
         cmds.file(new=True, force=True)
         build_brick_wall_demo()
         return True, u"Scène construite : MAISON_geo, MUR_A / MUR_B, MUR_tourne, MURETS_grp."
+    if ex["builder"] == "breakup_edges":
+        from jerem_toolbox.tools.shading import breakup_edges
+        cmds.file(new=True, force=True)
+        breakup_edges.build_example()
+        return True, u"Scène construite : batiment_grp (batiment_SH), cube_geo (cube_SH), regarde par exemple_cam."
     if ex["builder"] == "crash_test":
         from jerem_toolbox.tools.pipeline import crash_test
         cmds.file(new=True, force=True)

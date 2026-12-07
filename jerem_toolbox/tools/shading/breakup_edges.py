@@ -173,7 +173,7 @@ def make_shader_for(targets):
     from jerem_toolbox.core import nomenclature, shading
     cmds = _cmds()
     base = targets[0].split(".")[0].split("|")[-1]
-    for sfx in ("Shape", nomenclature.suffix("mesh") or "_mesh"):
+    for sfx in ("Shape", nomenclature.suffix("mesh") or "_mesh", "_geo"):
         if base.endswith(sfx):
             base = base[:-len(sfx)]
     name = base + (nomenclature.suffix("material") or "_SH")
@@ -279,6 +279,65 @@ def apply_to_selection(values, create_missing=True):
         for s in shaders:
             lines.append(add(s, values))
     return shaders, lines
+
+
+def _box(cmds, name, w, h, d, pos, parent=None):
+    n = cmds.polyCube(name=name, width=w, height=h, depth=d)[0]
+    cmds.xform(n, translation=pos)
+    if parent:
+        n = cmds.parent(n, parent)[0]
+    return n
+
+
+def build_example():
+    """Scène d'exemple (scène neuve déjà ouverte) : un bâtiment qui partage UN shader avec breakup, comme
+    dans breakup_edges.ma (2 shapes sur le même SG), et un cube à côté, parti de lambert1 (shader créé par
+    l'outil). Sol, ciel, soleil, caméra. Retour : la liste des shaders."""
+    from jerem_toolbox.core import shading
+    from jerem_toolbox.core.maya_utils import ensure_arnold
+    cmds = _cmds()
+    ensure_arnold()
+    grp = cmds.group(empty=True, name="batiment_grp")
+    parts = [
+        _box(cmds, "batiment_corps_geo", 600, 900, 400, (0, 450, 0), grp),          # le volume
+        _box(cmds, "batiment_corniche_geo", 660, 40, 460, (0, 920, 0), grp),        # corniche du toit
+        _box(cmds, "batiment_socle_geo", 640, 80, 440, (0, 40, 0), grp),            # socle
+        _box(cmds, "batiment_pilastre_G_geo", 50, 820, 30, (-275, 450, 215), grp),  # pilastres
+        _box(cmds, "batiment_pilastre_D_geo", 50, 820, 30, (275, 450, 215), grp),
+    ]
+    for i, y in enumerate((300, 600)):                                             # bandeaux d'étage
+        parts.append(_box(cmds, "batiment_bandeau_%d_geo" % (i + 1), 620, 20, 420, (0, y, 0), grp))
+    for i, x in enumerate((-150, 150)):                                            # appuis de fenêtre
+        for j, y in enumerate((180, 480, 780)):
+            parts.append(_box(cmds, "batiment_appui_%d%d_geo" % (i + 1, j + 1), 120, 12, 30, (x, y, 210), grp))
+    bat = cmds.shadingNode("aiStandardSurface", asShader=True, name="batiment_SH")
+    cmds.setAttr(bat + ".baseColor", 0.55, 0.5, 0.44, type="double3")
+    cmds.setAttr(bat + ".specularRoughness", 0.6)
+    shading.force_assign(parts, shading.sg_of(bat))
+    add(bat, with_preset("moyen"))
+
+    cube = _box(cmds, "cube_geo", 100, 100, 100, (550, 50, 150))                     # parti de lambert1
+    cube_sh = make_shader_for([cube])
+    add(cube_sh, with_preset("moyen"))
+
+    ground = cmds.polyPlane(name="sol_geo", width=3000, height=3000, subdivisionsX=1, subdivisionsY=1)[0]
+    try:
+        sky = cmds.shadingNode("aiSkyDomeLight", asLight=True, name="ciel_lgt")
+        sky_shape = (cmds.listRelatives(sky, shapes=True, fullPath=True) or [sky])[0]
+        cmds.setAttr(sky_shape + ".intensity", 0.6)
+    except Exception:
+        pass
+    sun = cmds.directionalLight(name="soleil_lgtShape", intensity=2.5)
+    sun_t = (cmds.listRelatives(sun, parent=True) or [sun])[0]
+    cmds.xform(sun_t, rotation=(-40, 35, 0))
+    cam, _shape = cmds.camera(name="exemple_cam", focalLength=50)
+    cmds.xform(cam, translation=(900, 450, 1500), rotation=(-8, 28, 0))
+    try:
+        cmds.setAttr("defaultRenderGlobals.currentRenderer", "arnold", type="string")
+    except Exception:
+        pass
+    cmds.select(clear=True)
+    return [bat, cube_sh, ground]
 
 
 # =========================================================================== fenêtre

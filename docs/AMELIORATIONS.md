@@ -29,6 +29,20 @@ Il complète les autres fichiers sans les répéter :
 
 ---
 
+## Itération 0.25.1 - 2026-12-07 : exemple Breakup Edges
+
+Demande : « fais-moi un exemple comme dans la scène que je t'ai filée, et sur un cube aussi à côté ».
+
+| Domaine | Amélioration | Statut |
+|---|---|---|
+| DOC | Exemple « Breakup Edges : bâtiment + cube » (Pipeline > Exemples), construit dans Maya | ✅ 🧪 |
+| OUT | Bâtiment de 17 pièces sur UN shader (comme sa scène : plusieurs shapes, un SG) ; cube parti de lambert1 | ✅ 🧪 |
+| OUT | Nom du shader créé : le suffixe _geo est retiré aussi (cube_geo -> cube_SH) | ✅ |
+
+| Domaine | Risque | Problème possible | Prévention / parade |
+|---|---|---|---|
+| OUT | 🟢 | Lumières / caméra de l'exemple pas idéales pour juger l'usure | Réglables ; l'IPR suffit pour comparer Léger / Moyen / Abîmé |
+
 ## Itération 0.25.0 - 2026-12-07 : Breakup Edges
 
 Demande de Jérémie (fichier breakup_edges.ma) : « tu arriverais à le décortiquer pour me le mettre en tool, à

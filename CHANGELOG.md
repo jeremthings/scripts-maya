@@ -3,6 +3,16 @@
 Format : [version] - date. Sections : Ajouté / Modifié / Corrigé / Retiré.
 Versionnement : voir docs/CONVENTIONS.md.
 
+## [0.25.1] - 2026-12-07
+
+### Ajouté
+- Exemple **Breakup Edges : bâtiment + cube** (Pipeline > Exemples) : un bâtiment dont toutes les pièces
+  partagent UN shader avec le breakup de ton fichier (préréglage Moyen), un cube à côté parti de lambert1
+  (shader créé par l'outil), sol, ciel, soleil et caméra exemple_cam.
+
+### Modifié
+- Breakup Edges : le shader créé pour un objet `xxx_geo` s'appelle `xxx_SH` (suffixe _geo retiré).
+
 ## [0.25.0] - 2026-12-07
 
 ### Ajouté

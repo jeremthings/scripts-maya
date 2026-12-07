@@ -464,3 +464,4 @@ Sur une COPIE d'une vraie scène, avec tes layers (n'importe quels noms).
 | 30.3 | Un objet en lambert1, AJOUTER | aiStandardSurface créé à son nom, avec le breakup | |
 | 30.4 | Retirer | Réseau supprimé, normal map rebranchée sur le shader | |
 | 30.5 | Ctrl+Z après AJOUTER | Tout annulé d'un coup | |
+| 30.6 | Exemples > Breakup Edges : bâtiment + cube, IPR par exemple_cam | Arêtes usées sur le bâtiment et le cube | cube_SH créé, breakup sur les deux |
