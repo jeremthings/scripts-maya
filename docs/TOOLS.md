@@ -57,6 +57,7 @@ Chaque fiche répond à trois questions : **ce que ça fait**, **quand l'utilise
   - [Maya Clipboard](#maya-clipboard) - Copier-coller propre entre scènes Maya (sans pasted__ ni namespaces).
   - [Path Mapper](#path-mapper) - Remappe tous les chemins de la scène (textures, StandIns, caches, IES, références) avec une table De -> Vers.
   - [StandIn Tools](#standin-tools) - Exporte en .ass, remplace par des StandIns, met à jour les versions, boucle les séquences.
+  - [Rapport de modifs](#scene-diff) - Ce qui a vraiment changé entre ta scène et une version d'avant : objets, déplacements, shaders, lumières, caméras, références, rendu. En clair, trié par importance.
   - [Enchaînements](#chains) - Enchaîne plusieurs outils en un clic (et un seul Ctrl+Z) : tes recettes, automatisées.
   - [Paramètres](#settings) - Adapte la toolbox à tes habitudes : nomenclature (_SH ou _MAT...), colorspaces, hiérarchie, sécurité, dossiers, export, interface. + passe de nettoyage des noms.
   - [Exemples](#examples) - Des scènes de démonstration et leur démarche : Render Passes (9 cas Arnold), Brick Wall (coins, faces, mur freezé), scène sale à réparer.
@@ -816,6 +817,24 @@ Exporte en .ass, remplace par des StandIns, met à jour les versions, boucle les
 > **À savoir** : Par défaut le .ass contient la géométrie et les shaders (pas de lights ni de caméra). « Recentrer à l'origine » : le StandIn reprend la position de l'objet. Les .ass écrits restent sur le disque ; Ctrl+Z annule ce qui change dans la scène.
 
 <sub>Module `jerem_toolbox.tools.pipeline.standin_tools.show` · origine : ASS_increment 1.0.2 + nb_assExporter + nb_ass_loop (entonnoir v0.6)</sub>
+
+<a id="scene-diff"></a>
+
+### <img src="../jerem_toolbox/resources/icons/scene_diff.png" width="22"> Rapport de modifs
+
+Ce qui a vraiment changé entre ta scène et une version d'avant : objets, déplacements, shaders, lumières, caméras, références, rendu. En clair, trié par importance.
+
+- **Niveau** : 🟢 Sûr - ne détruit rien
+- **Quand l'utiliser** : Avant de livrer, en fin de journée, ou quand « quelque chose a changé » et tu ne sais pas quoi.
+- **Comment** :
+
+  1. Ouvre ta scène : la version d'avant est proposée d'office (shot_v012 -> shot_v011).  
+  2. [COMPARER] : le fichier d'avant est lu par Maya en fond, ta scène n'est pas touchée.  
+  3. Lis les familles ; « Seulement les majeures » cache les petits gestes. Double-clic = sélectionner l'objet. ⋯ : exporter en HTML (dossier _rapports) ou copier en texte.  
+
+> **À savoir** : 🧪 Objets suivis par UUID : un objet renommé ou rangé ailleurs reste le même. Le contenu des références n'est pas comparé (seulement leur chemin). Choisir la version sauvée de la scène elle-même = voir tes modifs non sauvées. Aussi en étape d'Enchaînements (Fin de journée).
+
+<sub>Module `jerem_toolbox.tools.pipeline.scene_diff.show` · origine : Demande Jérémie (v0.27) : « des rapports de modifs légers et lisibles »</sub>
 
 <a id="chains"></a>
 

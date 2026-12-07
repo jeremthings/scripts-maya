@@ -681,6 +681,21 @@ TOOLS = [
                u"restent sur le disque ; Ctrl+Z annule ce qui change dans la scène.",
          origin=u"ASS_increment 1.0.2 + nb_assExporter + nb_ass_loop (entonnoir v0.6)",
          keywords="standin ass arnold export version loop boucle proxy alleger dso"),
+    Tool("scene_diff", "Rapport de modifs", "pipeline",
+         T + "pipeline.scene_diff", "show", "scene_diff",
+         short=u"Ce qui a vraiment changé entre ta scène et une version d'avant : objets, déplacements, "
+               u"shaders, lumières, caméras, références, rendu. En clair, trié par importance.",
+         when=u"Avant de livrer, en fin de journée, ou quand « quelque chose a changé » et tu ne sais pas quoi.",
+         how=u"1. Ouvre ta scène : la version d'avant est proposée d'office (shot_v012 -> shot_v011).\n"
+             u"2. [COMPARER] : le fichier d'avant est lu par Maya en fond, ta scène n'est pas touchée.\n"
+             u"3. Lis les familles ; « Seulement les majeures » cache les petits gestes. Double-clic = "
+             u"sélectionner l'objet. ⋯ : exporter en HTML (dossier _rapports) ou copier en texte.",
+         level="safe",
+         notes=u"🧪 Objets suivis par UUID : un objet renommé ou rangé ailleurs reste le même. Le contenu des "
+               u"références n'est pas comparé (seulement leur chemin). Choisir la version sauvée de la scène "
+               u"elle-même = voir tes modifs non sauvées. Aussi en étape d'Enchaînements (Fin de journée).",
+         origin=u"Demande Jérémie (v0.27) : « des rapports de modifs légers et lisibles »",
+         keywords="diff rapport modifs changements comparer version avant apres difference historique"),
     Tool("chains", "Enchaînements", "pipeline",
          T + "pipeline.chains", "show", "chains",
          short=u"Enchaîne plusieurs outils en un clic (et un seul Ctrl+Z) : tes recettes, "
@@ -984,6 +999,7 @@ QUESTIONS = {
     "path_mapper": u"Comment remapper tous mes chemins d'un coup ?",
     "standin_tools": u"Comment passer ces assets en StandIns et les tenir à jour ?",
     "chains": u"Comment faire ma recette habituelle en un seul clic ?",
+    "scene_diff": u"Qu'est-ce qui a changé depuis ma version d'avant ?",
     "settings": u"Comment adapter la toolbox à mes habitudes ?",
     "labo": u"Comment lancer mes propres scripts à l'essai ?",
     "crash_test": u"Comment éprouver la toolbox sur une scène piégée ?",

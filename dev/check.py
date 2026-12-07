@@ -1327,6 +1327,76 @@ try:
     check(len(_f) == 7 and _f["noise2"] == "x_brk_noise27" and _f["round"] == "x_brk_round7",
           "breakup : shader dupliqué retrouvé par ses branchements")
     _be._cmds = _old_cmds
+    # v0.27 : Rapport de modifs (diff de deux relevés)
+    from jerem_toolbox.tools.pipeline import scene_diff as _sd
+    _o = {"file": "/p/shot_v011.ma", "objects": {
+        "u1": {"name": "|set|rock_geo", "kind": "mesh", "parent": "|set", "t": [0, 0, 0], "r": [0, 0, 0],
+               "s": [1, 1, 1], "vis": True, "faces": 100, "verts": 102, "shaders": ["rock_SH"]},
+        "u2": {"name": "|old_geo", "kind": "mesh", "parent": "", "t": [0, 0, 0], "r": [0, 0, 0], "s": [1, 1, 1],
+               "vis": True, "faces": 6, "verts": 8, "shaders": []},
+        "u3": {"name": "|sun", "kind": "light", "parent": "", "t": [0, 0, 0], "r": [0, 0, 0], "s": [1, 1, 1],
+               "vis": True, "attrs": {"intensity": 2.0}},
+        "u5": {"name": "|tiny", "kind": "mesh", "parent": "", "t": [0, 0, 0], "r": [0, 0, 0], "s": [1, 1, 1],
+               "vis": True, "faces": 6, "verts": 8, "shaders": []}},
+        "shaders": {"rock_SH": {"type": "aiStandardSurface", "attrs": {"baseColor": [0.5, 0.5, 0.5],
+                                                                       "coat": 0.0},
+                                "inputs": {}, "textures": ["/t/rock_diff.tx"]}},
+        "refs": {"treeRN": "/lib/tree_v1.ma"}, "layers": ["beauty"], "settings": {u"moteur": "arnold"}}
+    import copy as _copy
+    _n = _copy.deepcopy(_o)
+    _n["file"] = "/p/shot_v012.ma"
+    _n["objects"]["u1"].update(name="|props|rocher_geo", parent="|props", t=[120, 0, 0], faces=150,
+                               shaders=["stone_SH"])
+    del _n["objects"]["u2"]
+    _n["objects"]["u3"]["attrs"]["intensity"] = 3.0
+    _n["objects"]["u4"] = {"name": "|new_geo", "kind": "mesh", "parent": "", "t": [0, 0, 0], "r": [0, 0, 0],
+                           "s": [1, 1, 1], "vis": True, "faces": 6, "verts": 8, "shaders": []}
+    _n["objects"]["u5"]["t"] = [0.2, 0, 0]
+    _n["shaders"]["rock_SH"]["attrs"]["baseColor"] = [0.6, 0.5, 0.5]
+    _n["shaders"]["rock_SH"]["attrs"]["coat"] = 0.1
+    _n["shaders"]["rock_SH"]["textures"] = ["/t/rock_diff_v2.tx"]
+    _n["refs"]["treeRN"] = "/lib/tree_v2.ma"
+    _n["layers"] = ["beauty", "ombres"]
+    _rep = _sd.diff(_o, _n)
+    _txt = _sd.render_text(_rep)
+    for _w in (u"renommé : rock_geo -> rocher_geo", u"rangé ailleurs : set -> props", u"déplacé de 120",
+               u"topologie : 100 -> 150", u"rock_SH -> stone_SH", u"old_geo", u"new_geo", u"intensité : 2 -> 3",
+               u"rock_diff_v2.tx", u"tree_v1.ma -> tree_v2.ma", u"ombres", u"couleur de base"):
+        check(_w in _txt, u"rapport : « %s » trouvé" % _w)
+    _mv = dict((i["name"], i) for _k, _t, _its in _rep["sections"] for i in _its if _k == "moves")
+    check(_mv["tiny"]["major"] is False and _mv["rocher_geo"]["major"] is True,
+          "rapport : petit déplacement = mineur, 120 = majeur")
+    check(not [i for _k, _t, _its in _rep["sections"] for i in _its if "coat" in i["detail"] and i["major"]],
+          "rapport : réglage secondaire de shader = mineur")
+    check(_sd.diff(_o, _copy.deepcopy(_o))["summary"]["total"] == 0, "rapport : même scène = aucune différence")
+    check("<html" in _sd.render_html(_rep) and "rocher_geo" in _sd.render_html(_rep), "rapport : HTML")
+    check(_sd.previous_version("/p/shot_v012.ma", ["shot_v009.ma", "shot_v011.mb", "shot_v012.ma", "shot_v013.ma",
+                                                   "autre_v011.ma", "shot_v011_lgt.ma"]) == "/p/shot_v011.mb",
+          "rapport : version d'avant trouvée (même nom, numéro plus petit)")
+    check(_sd.previous_version("/p/shot_v001.ma", ["shot_v001.ma"]) is None, "rapport : pas de version d'avant")
+    check(_sd.versions("/p/a_v3.ma", ["a_v1.ma", "a_v2.ma", "a_v3.ma", "b_v1.ma"]) == ["/p/a_v2.ma", "/p/a_v1.ma"],
+          "rapport : versions listées, récente d'abord")
+    check(_sd.fmt(0.5) == "0.5" and _sd.fmt([1.0, 0.25]) == "(1, 0.25)" and _sd.fmt(True) == u"oui",
+          "rapport : valeurs lisibles")
+    # v0.27 : Enchaînements - mes scripts
+    check(CH.resolve_path("{mes_scripts}/a.py", "/home/x/scripts") == "/home/x/scripts/a.py"
+          and CH.short_path("/home/x/scripts/sub/a.py", "/home/x/scripts") == "{mes_scripts}/sub/a.py",
+          "enchaînements : {mes_scripts} aller-retour")
+    check(CH.resolve_path("{exemples}/bonjour.mel").endswith("data/scripts_exemples/bonjour.mel"),
+          "enchaînements : {exemples}")
+    check(CH.script_result(None) == ("ok", u"fait") and CH.script_result(False)[0] == "stop"
+          and CH.script_result(("warn", "x")) == ("warn", "x") and CH.script_result("12 faces") == ("ok", "12 faces"),
+          "enchaînements : retour d'un script")
+    check(CH.guess_function_in("x=1\ndef main():\n  pass\ndef run(s):\n  pass") == "run"
+          and CH.guess_function_in("global proc string jtbA() {}", mel=True) == "jtbA"
+          and CH.guess_function_in("print(1)") == "", "enchaînements : fonction devinée")
+    check(len(CH.script_warnings({"steps": [{"step": "script", "params": {"path": "x.py"}},
+                                            {"step": "freeze", "params": {}}]})) == 1,
+          "enchaînements : import d'un collègue -> scripts signalés")
+    check(sorted(CH.list_scripts(CH.EXAMPLES_DIR)) == ["arreter_si_vide.py", "bonjour.mel", "compter_selection.py"],
+          "enchaînements : exemples de scripts fournis")
+    check(all(os.path.isfile(CH.resolve_path(s["params"]["path"])) for c in CH.load_all() if c["builtin"]
+              for s in c["steps"] if s["step"] == "script"), "enchaînements : scripts des recettes fournies présents")
     # v0.24 : Render Layers (lecture « ce que Maya rend » + écriture JTB_ ordonnée)
     from jerem_toolbox.tools.lighting import render_layers as _rl
     _ss = _rl.shape_state
