@@ -14,7 +14,7 @@ Format : une entrée par session, la plus récente en haut.
 > Dernière mise à jour : v0.15.0 (roadmap UX phases 1 et 2 : barre épinglable, Accueil, Santé), 2026-12-07.
 
 ### État
-- Version **0.15.0** sur `main` (Jérémie crée les tags / releases ; la session ne peut pas pousser de tags).
+- Version **0.15.1** sur `main` (Jérémie crée les tags / releases ; la session ne peut pas pousser de tags).
 - **40 outils + 21 actions rapides + 9 bascules de vue**, barre SETS (Quick Sets), 9 catégories : Scène & Clean, Set Dress,
   Shading, Modeling & UV, Lighting, Pipeline, Labo 🧪 (+ Favoris, Récents).
   v0.15 : la barre latérale affiche Accueil + 6 catégories (Labo rangé en bas de Pipeline) ; une seule
@@ -80,6 +80,32 @@ Format : une entrée par session, la plus récente en haut.
 - P2 : paramètres par projet (JSON à côté de la scène) ; préfixes de nomenclature.
 - P2 : Assign+ glisser des textures de l'explorateur, pipette de shader ; Labo : compteur de lancements.
 - P2 : tests automatiques dans mayapy sur la scène Crash Test.
+
+---
+
+## 2026-12-07 : v0.15.1, lisibilité grâce aux skills apportés
+
+**Question.** « Possible d'améliorer l'interface ou les icônes avec ces skills ? » Jérémie a
+apporté deux skills : palette de couleurs et favicon.
+
+**Ce qui s'applique (et a été fait).**
+- La **formule de contraste WCAG** du skill palette : les textes discrets étaient à 2.5-3.3:1, le
+  texte blanc du gros bouton à 2.3:1 et le rouge à 3.5:1 sur les cartes. Tout est maintenant à
+  4.5:1 ou plus, et `check.py` le garantit.
+- La règle « **tester à 16×16, simplifier** » du skill favicon : un rendu à taille réelle a montré
+  3 icônes trop chargées, qui sont simplifiées.
+
+**Ce qui ne s'applique pas** : Tailwind, les fichiers .ico, le manifest, l'icône iOS et les
+vérificateurs en ligne. C'est du web, et le studio est hors ligne.
+
+**Testé.** `check.py` est OK (nouveau test de contraste). Les captures ont été relues avant /
+après.
+`dev/ui_preview.py` plantait parfois à la sortie (segfault de PySide6 hors écran pendant le
+démontage). C'était déjà le cas en v0.14, vérifié sur l'ancien commit. Les captures étaient
+pourtant écrites. Le script de dev sort maintenant directement ; la toolbox n'est pas concernée.
+
+**Non testé (🧪).** Le rendu des couleurs dans Maya (le thème de Maya peut influer sur certains
+widgets).
 
 ---
 

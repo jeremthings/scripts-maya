@@ -17,14 +17,34 @@ C = {
     "card_hover": "#464646",
     "line": "#4A4A4A",
     "text": "#E6E6E6",
-    "text_dim": "#A8A8A8",
-    "text_faint": "#7A7A7A",
+    "text_dim": "#BDBDBD",     # v0.15 : contrastes AA (>= 4.5:1 sur fond et cartes, voir contrast())
+    "text_faint": "#A0A0A0",
     "accent": "#4FC1A6",
     "safe": "#6CC17A",
     "edit": "#E5A54B",
-    "danger": "#E06C75",
+    "danger": "#EB8A92",
     "info": "#61AFEF",
 }
+
+# Dégradé du gros bouton : texte blanc lisible (>= 4.5:1) sur les deux bouts.
+BIG_GRADIENT = ("#16759F", "#1F7A66")
+BIG_GRADIENT_HOVER = ("#1B84B2", "#238A73")
+
+
+def _lum(hex_color):
+    h = hex_color.lstrip("#")
+    out = []
+    for i in (0, 2, 4):
+        c = int(h[i:i + 2], 16) / 255.0
+        out.append(c / 12.92 if c <= 0.03928 else ((c + 0.055) / 1.055) ** 2.4)
+    return 0.2126 * out[0] + 0.7152 * out[1] + 0.0722 * out[2]
+
+
+def contrast(fg, bg):
+    """Rapport de contraste WCAG (1 à 21). Texte normal : 4.5 minimum (AA)."""
+    a, b = sorted((_lum(fg), _lum(bg)), reverse=True)
+    return (a + 0.05) / (b + 0.05)
+
 
 LEVEL_LABEL = {
     "safe": u"SÛR",

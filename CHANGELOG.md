@@ -3,6 +3,23 @@
 Format : [version] - date. Sections : Ajouté / Modifié / Corrigé / Retiré.
 Versionnement : voir docs/CONVENTIONS.md.
 
+## [0.15.1] - 2026-12-07
+
+### Modifié
+- **Lisibilité, contrastes WCAG AA** : tous les textes atteignent au moins 4.5:1 sur le fond et sur
+  les cartes. La méthode vient du skill « palette de couleurs » apporté par Jérémie.
+  - Textes atténués : #A8A8A8 -> #BDBDBD.
+  - Textes discrets (aides, rubriques, légendes) : #7A7A7A -> #A0A0A0. Avant, ils étaient à 2.5-3.3:1.
+  - Rouge « erreur » plus clair : il passait sous 4:1 sur les cartes.
+  - Gros bouton (VÉRIFIER, IMPORTER...) : le dégradé est plus profond. Le texte blanc était à
+    2.3:1, il est maintenant à 5:1.
+- **Icônes testées à 16 px** (règle du skill « favicon ») : Santé (cœur + coche), X-Ray (arêtes
+  cachées en pointillés) et Origine (mire) sont simplifiées.
+
+### Ajouté
+- `style.contrast()` et un test `check.py` : une couleur de texte trop faible fait échouer la
+  vérification.
+
 ## [0.15.0] - 2026-12-07
 
 ### Ajouté

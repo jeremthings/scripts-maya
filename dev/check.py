@@ -299,6 +299,14 @@ check(set(_HL.FAST) <= set(c.id for c in __import__("jerem_toolbox.tools.scene.s
 from jerem_toolbox.ui import main_window as _MW
 check(_MW.CATEGORY_ALIASES["labo"] == "pipeline" and _MW.CATEGORY_ALIASES["favorites"] == _MW.HOME,
       "accueil : anciens ids de categorie rediriges")
+# v0.15 : lisibilité (WCAG AA) : chaque couleur de texte >= 4.5:1 sur le fond et les cartes
+from jerem_toolbox.ui import style as _ST
+_bad = ["%s/%s %.1f" % (k, b, _ST.contrast(_ST.C[k], bc))
+        for k in ("text", "text_dim", "text_faint", "accent", "safe", "edit", "danger", "info")
+        for b, bc in (("fond", _ST.C["bg"]), ("carte", "#363636")) if _ST.contrast(_ST.C[k], bc) < 4.5]
+_bad += ["blanc/gros bouton %s %.1f" % (c, _ST.contrast("#FFFFFF", c)) for c in _ST.BIG_GRADIENT
+         if _ST.contrast("#FFFFFF", c) < 4.5]
+check(not _bad, "contrastes insuffisants (WCAG AA 4.5:1) : %r" % _bad)
 from jerem_toolbox.tools.pipeline import chains as CH  # noqa: E402
 for _s in CH.STEPS:
     check(callable(getattr(CH, _s.func, None)), "etape sans fonction %s" % _s.id)

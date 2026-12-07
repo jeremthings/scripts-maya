@@ -29,6 +29,30 @@ Il complète les autres fichiers sans les répéter :
 
 ---
 
+## Itération 0.15.1 - 2026-12-07 : lisibilité (contrastes AA, icônes à 16 px)
+
+Question de Jérémie : « possible d'améliorer l'interface ou les icônes avec ces skills ? » (skills
+« palette de couleurs » et « favicon »). La plupart de ces skills visent le web (Tailwind, .ico,
+manifest, iOS), ce qui ne s'applique pas à Qt dans Maya. Deux méthodes en ont été reprises.
+
+### Améliorations faites
+| Domaine | Amélioration | Statut |
+|---|---|---|
+| UI | Audit WCAG des couleurs de texte : text_faint à 2.5-3.3:1, gros bouton à 2.3:1, rouge à 3.5:1 -> tous à 4.5:1 ou plus, sans changer l'ambiance (même teintes, plus claires) | ✅ (mesuré) |
+| UI | Icônes vues à leur vraie taille (16 et 22 px) : 3 trop chargées, simplifiées (Santé, X-Ray, Origine) | ✅ |
+| CODE | `style.contrast()` + test check.py : une couleur de texte sous 4.5:1 casse la vérification | ✅ |
+
+### Problèmes potentiels repérés
+| Domaine | Risque | Problème possible | Prévention / parade |
+|---|---|---|---|
+| UI | 🟢 | Hiérarchie moins marquée entre texte atténué et discret | Écart gardé (#BDBDBD / #A0A0A0) + tailles et graisses différentes |
+| UI | 🟢 | Couleurs écrites en dur dans un outil (hors `style.C`) qui échappent au test | Passe faite sur l'UI principale ; reste : outils cmds intégrés (backlog) |
+
+### Idées de micro-gains
+- Une rampe de teintes par catégorie (fond de carte légèrement teinté) pour se repérer en un regard.
+
+---
+
 ## Itération 0.15.0 - 2026-12-07 : phases 1 et 2 de la feuille de route UX
 
 Demande : « fais la phase 1 et 2 de la roadmap, bien par rapport à mon workflow ; ne touche rien au

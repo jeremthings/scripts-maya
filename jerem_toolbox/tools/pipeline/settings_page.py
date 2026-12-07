@@ -326,7 +326,7 @@ def show(section=None):
             lines = []
             for name, kind in SAMPLES:
                 new = nomenclature.expected(name, kind, self.conv)
-                col = "#6CC17A" if new != name else "#7A7A7A"
+                col = "#6CC17A" if new != name else "#A0A0A0"
                 lines.append(u"%s &nbsp;→&nbsp; <span style='color:%s'><b>%s</b></span>" % (name, col, new))
             self.examples.setText(u"<br>".join(lines))
 

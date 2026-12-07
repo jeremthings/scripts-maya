@@ -51,7 +51,7 @@ HIDDEN_CATEGORIES = ("labo",)          # rangé en bas de la page Pipeline (moin
 MAIN_QSS = style.QSS + """
 QWidget#jtbHeader { background: #232323; border-bottom: 1px solid #1A1A1A; }
 QLabel#appTitle { font-size: 14px; font-weight: 700; letter-spacing: 1px; }
-QLabel#appVersion { color: #7A7A7A; font-size: 11px; }
+QLabel#appVersion { color: #A0A0A0; font-size: 11px; }
 QLineEdit#search { background: #1E1E1E; border-radius: 12px; padding: 5px 12px; }
 QWidget#quickBar { background: #262626; border-bottom: 1px solid #1A1A1A; }
 QToolButton#quick {
@@ -61,10 +61,10 @@ QToolButton#quick {
 QToolButton#quick:hover { background: #3A3A3A; border-color: #505050; color: white; }
 QToolButton#quick:pressed { background: #2F6F60; }
 QWidget#winBar { background: #2A2A2A; border-bottom: 1px solid #1A1A1A; }
-QLabel#winBarLabel { color: #6F6F6F; font-size: 9px; font-weight: 700; letter-spacing: 1px; padding: 0 6px 0 2px; }
+QLabel#winBarLabel { color: #A0A0A0; font-size: 9px; font-weight: 700; letter-spacing: 1px; padding: 0 6px 0 2px; }
 QToolButton#winBtn {
     background: transparent; border: 1px solid transparent; border-radius: 5px;
-    padding: 2px 3px; color: #A8A8A8; font-size: 9px;
+    padding: 2px 3px; color: #BDBDBD; font-size: 9px;
 }
 QToolButton#winBtn:hover { background: #3A3A3A; border-color: #505050; color: white; }
 QToolButton#winBtn::menu-indicator { image: none; }
@@ -80,7 +80,7 @@ QWidget#cardsHost { background: #2B2B2B; }
 QFrame#card { background: #363636; border: 1px solid #424242; border-radius: 8px; }
 QFrame#card:hover { background: #3F3F3F; border-color: #5A5A5A; }
 QLabel#cardName { font-size: 13px; font-weight: 600; color: #F0F0F0; }
-QLabel#cardShort { color: #A8A8A8; }
+QLabel#cardShort { color: #BDBDBD; }
 QToolButton#cardBtn { background: transparent; border: none; border-radius: 4px; padding: 2px; }
 QToolButton#cardBtn:hover { background: #4A4A4A; }
 QTextBrowser#helpPanel { background: #232323; border: none; border-top: 1px solid #1A1A1A; padding: 8px 14px; }
@@ -91,7 +91,7 @@ QToolButton#barMenu {
 }
 QToolButton#barMenu:hover { background: #3A3A3A; border-color: #5A5A5A; color: white; }
 QToolButton#barMenu::menu-indicator { image: none; }
-QLabel#sectionTitle { color: #7A7A7A; font-size: 10px; font-weight: 700; letter-spacing: 1px; padding-top: 6px; }
+QLabel#sectionTitle { color: #A0A0A0; font-size: 10px; font-weight: 700; letter-spacing: 1px; padding-top: 6px; }
 QLabel#gifPanel { background: #232323; border-top: 1px solid #1A1A1A; border-left: 1px solid #1A1A1A; }
 """
 
@@ -778,7 +778,7 @@ class MainWindow(MayaQWidgetDockableMixin, QtWidgets.QWidget):
     # ------------------------------------------------------------------ aide
     def _idle_help(self):
         self.help_panel.setHtml(
-            u"<span style='color:#8a8a8a'>Survole un outil pour savoir <b>quand</b> l'utiliser. "
+            u"<span style='color:#A0A0A0'>Survole un outil pour savoir <b>quand</b> l'utiliser. "
             u"Clique pour l'ouvrir. <b>?</b> = aide complète. Pastilles : "
             u"<span style='color:%s'>SÛR</span> ne détruit rien, "
             u"<span style='color:%s'>MODIFIE</span> annulable par Ctrl+Z, "
@@ -805,7 +805,7 @@ class MainWindow(MayaQWidgetDockableMixin, QtWidgets.QWidget):
         cat = registry.get_category(tool.category)
         self.help_panel.setHtml(
             u"<b style='color:%s'>%s</b> &nbsp; <span style='color:#bdbdbd'>%s</span><br>"
-            u"<span style='color:#8a8a8a'>Quand :</span> %s"
+            u"<span style='color:#A0A0A0'>Quand :</span> %s"
             % (cat.color if cat else "#fff", tool.name, tool.short, tool.when))
 
     def _open_docs(self):

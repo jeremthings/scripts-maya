@@ -43,13 +43,14 @@ def button(text, slot=None, kind=None, tip=None, icon=None, min_width=None):
 
 LOAD_QSS = ("QProgressBar#loadBar{background:#1E1E1E;border:none;border-radius:8px;color:#CFCFCF;font-size:10px;"
             "text-align:center;}QProgressBar#loadBar::chunk{border-radius:8px;background:qlineargradient("
-            "x1:0,y1:0,x2:1,y2:0,stop:0 #39B6F0, stop:1 #4FC1A6);}")
+            "x1:0,y1:0,x2:1,y2:0,stop:0 %s, stop:1 %s);}" % style.BIG_GRADIENT)
 
 BIG_QSS = ("QPushButton{border:none;border-radius:8px;color:white;font-size:14px;font-weight:700;"
            "letter-spacing:1px;padding:12px;background:qlineargradient(x1:0,y1:0,x2:1,y2:0,"
-           "stop:0 #39B6F0, stop:1 #4FC1A6);} QPushButton:hover{background:qlineargradient("
-           "x1:0,y1:0,x2:1,y2:0,stop:0 #4CC4FA, stop:1 #62D3B8);} QPushButton:pressed{"
-           "background:#2F8FB8;} QPushButton:disabled{background:#3A3A3A;color:#777;}")
+           "stop:0 %s, stop:1 %s);} QPushButton:hover{background:qlineargradient("
+           "x1:0,y1:0,x2:1,y2:0,stop:0 %s, stop:1 %s);} QPushButton:pressed{"
+           "background:#12648A;} QPushButton:disabled{background:#3A3A3A;color:#777;}"
+           % (style.BIG_GRADIENT + style.BIG_GRADIENT_HOVER))
 
 
 def big_button(text, slot=None, tip=None):
@@ -80,7 +81,7 @@ class StatBox(QtWidgets.QFrame):
         self.value.setStyleSheet("font-size:18px;font-weight:700;color:#E6E6E6;")
         cap = QtWidgets.QLabel(caption)
         cap.setAlignment(QtCore.Qt.AlignCenter)
-        cap.setStyleSheet("font-size:9px;color:#8A8A8A;letter-spacing:1px;")
+        cap.setStyleSheet("font-size:9px;color:#A0A0A0;letter-spacing:1px;")
         v.addWidget(self.value)
         v.addWidget(cap)
 
@@ -311,10 +312,10 @@ def help_html(tool):
     ]
     if tool.notes:
         parts.append("<h3>A savoir</h3><p>%s</p>" % tool.notes)
-    parts.append("<p style='color:#8a8a8a'>Niveau : <b>%s</b> - %s</p>" % (
+    parts.append("<p style='color:#A0A0A0'>Niveau : <b>%s</b> - %s</p>" % (
         style.LEVEL_LABEL.get(tool.level, tool.level), style.LEVEL_TIP.get(tool.level, "")))
     if tool.origin:
-        parts.append("<p style='color:#6f6f6f;font-size:10px'>Origine : %s<br>Module : %s</p>"
+        parts.append("<p style='color:#A0A0A0;font-size:10px'>Origine : %s<br>Module : %s</p>"
                      % (tool.origin, tool.dotted))
     return "".join(parts)
 

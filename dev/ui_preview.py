@@ -135,3 +135,8 @@ def main():
 
 if __name__ == "__main__":
     main()
+    # PySide6 hors écran plante parfois en démontant les widgets à la sortie de Python, une fois
+    # toutes les captures écrites (déjà le cas en v0.14, script de dev seulement) : sortie directe.
+    sys.stdout.flush()
+    sys.stderr.flush()
+    os._exit(0)
