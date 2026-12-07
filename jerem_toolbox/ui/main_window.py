@@ -51,7 +51,7 @@ HIDDEN_CATEGORIES = ("labo",)          # rangé en bas de la page Pipeline (moin
 MAIN_QSS = style.QSS + """
 QWidget#jtbHeader { background: #232323; border-bottom: 1px solid #1A1A1A; }
 QLabel#appTitle { font-size: 14px; font-weight: 700; letter-spacing: 1px; }
-QLabel#appVersion { color: #A0A0A0; font-size: 11px; }
+QLabel#appVersion { color: #A8A8A8; font-size: 11px; }
 QLineEdit#search { background: #1E1E1E; border-radius: 12px; padding: 5px 12px; }
 QWidget#quickBar { background: #262626; border-bottom: 1px solid #1A1A1A; }
 QToolButton#quick {
@@ -61,7 +61,7 @@ QToolButton#quick {
 QToolButton#quick:hover { background: #3A3A3A; border-color: #505050; color: white; }
 QToolButton#quick:pressed { background: #2F6F60; }
 QWidget#winBar { background: #2A2A2A; border-bottom: 1px solid #1A1A1A; }
-QLabel#winBarLabel { color: #A0A0A0; font-size: 9px; font-weight: 700; letter-spacing: 1px; padding: 0 6px 0 2px; }
+QLabel#winBarLabel { color: #A8A8A8; font-size: 9px; font-weight: 700; letter-spacing: 1px; padding: 0 6px 0 2px; }
 QToolButton#winBtn {
     background: transparent; border: 1px solid transparent; border-radius: 5px;
     padding: 2px 3px; color: #BDBDBD; font-size: 9px;
@@ -91,7 +91,7 @@ QToolButton#barMenu {
 }
 QToolButton#barMenu:hover { background: #3A3A3A; border-color: #5A5A5A; color: white; }
 QToolButton#barMenu::menu-indicator { image: none; }
-QLabel#sectionTitle { color: #A0A0A0; font-size: 10px; font-weight: 700; letter-spacing: 1px; padding-top: 6px; }
+QLabel#sectionTitle { color: #A8A8A8; font-size: 10px; font-weight: 700; letter-spacing: 1px; padding-top: 6px; }
 QLabel#gifPanel { background: #232323; border-top: 1px solid #1A1A1A; border-left: 1px solid #1A1A1A; }
 """
 
@@ -174,10 +174,10 @@ class ToolCard(QtWidgets.QFrame):
         col = QtWidgets.QVBoxLayout()
         col.setSpacing(2)
         top = QtWidgets.QHBoxLayout()
-        name = QtWidgets.QLabel(tool.name)
+        name = _ElidedLabel(tool.name)          # dock étroit : « … » au lieu de pousser la carte hors champ
         name.setObjectName("cardName")
-        top.addWidget(name)
-        top.addStretch(1)
+        name.setToolTip(tool.name)
+        top.addWidget(name, 1)
         top.addWidget(level_badge(tool.level))
         col.addLayout(top)
         short = QtWidgets.QLabel(tool.short)
@@ -201,11 +201,21 @@ class ToolCard(QtWidgets.QFrame):
         side.addStretch(1)
         h.addLayout(side)
 
+    def resizeEvent(self, event):
+        """Description sur 3 lignes dans un dock étroit : la carte grandit au lieu de rogner le texte."""
+        super(ToolCard, self).resizeEvent(event)
+        lay = self.layout()
+        if lay is not None and lay.hasHeightForWidth():
+            need = lay.totalHeightForWidth(self.width())
+            if need != self.minimumHeight():
+                self.setMinimumHeight(need)
+
     def _small_btn(self, icon, tip):
         b = QtWidgets.QToolButton()
         b.setObjectName("cardBtn")
         b.setIcon(_icon(icon))
         b.setIconSize(QtCore.QSize(16, 16))
+        b.setFixedSize(24, 24)           # cible de clic constante (audit G3)
         b.setToolTip(tip)
         b.setCursor(QtCore.Qt.PointingHandCursor)
         return b
@@ -364,6 +374,7 @@ class MainWindow(MayaQWidgetDockableMixin, QtWidgets.QWidget):
         self.sidebar = QtWidgets.QListWidget()
         self.sidebar.setObjectName("sidebar")
         self.sidebar.setFixedWidth(150)
+        self.sidebar.setHorizontalScrollBarPolicy(QtCore.Qt.ScrollBarAlwaysOff)
         self.sidebar.setIconSize(QtCore.QSize(18, 18))
         self._fill_sidebar()
         self.sidebar.currentRowChanged.connect(self._on_category)
@@ -402,6 +413,41 @@ class MainWindow(MayaQWidgetDockableMixin, QtWidgets.QWidget):
         if settings.get("health_auto"):
             QtCore.QTimer.singleShot(600, _auto_health)   # après l'affichage : la fenêtre ne rame pas
 
+    # ------------------------------------------------------------------ dock étroit (v0.17.1)
+    NARROW = 560
+
+    def _narrow(self):
+        return self.width() < self.NARROW
+
+    def resizeEvent(self, event):
+        super(MainWindow, self).resizeEvent(event)
+        narrow = self._narrow()
+        if narrow == getattr(self, "_was_narrow", None) or not hasattr(self, "sidebar"):
+            return
+        self._was_narrow = narrow
+        self._apply_narrow(narrow)
+
+    def _apply_narrow(self, narrow):
+        """Sous 560 px (panneau docké contre le viewport) : barre latérale en icônes, titre masqué,
+        barre d'actions en icônes, catégories de l'accueil sur une colonne. Rien n'est caché pour de bon :
+        chaque libellé reste en infobulle."""
+        self._title.setVisible(not narrow)
+        self._ver.setVisible(not narrow)
+        self.sidebar.setFixedWidth(48 if narrow else 150)
+        for i in range(self.sidebar.count()):
+            it = self.sidebar.item(i)
+            full = it.data(QtCore.Qt.UserRole + 1)
+            if full is None:
+                full = it.text()
+                it.setData(QtCore.Qt.UserRole + 1, full)
+                it.setData(QtCore.Qt.UserRole + 2, it.toolTip())
+            it.setText(u"" if narrow else full)
+            it.setToolTip((u"<b>%s</b><br>%s" % (full, it.data(QtCore.Qt.UserRole + 2))) if narrow
+                          else it.data(QtCore.Qt.UserRole + 2))
+        self._rebuild_bar()
+        if not self.search.text().strip():
+            self._on_category(self.sidebar.currentRow())
+
     # ------------------------------------------------------------------ header
     def _header(self):
         w = QtWidgets.QWidget()
@@ -417,7 +463,9 @@ class MainWindow(MayaQWidgetDockableMixin, QtWidgets.QWidget):
         title = QtWidgets.QLabel("JEREM TOOLBOX")
         title.setObjectName("appTitle")
         h.addWidget(title)
+        self._title = title
         ver = QtWidgets.QLabel("v" + jerem_toolbox.__version__)
+        self._ver = ver
         ver.setObjectName("appVersion")
         ver.setToolTip(u"Jerem Toolbox v%s\nChargée depuis : %s" % (jerem_toolbox.__version__,
                                                                    jerem_toolbox.ROOT_DIR))
@@ -432,6 +480,7 @@ class MainWindow(MayaQWidgetDockableMixin, QtWidgets.QWidget):
         sc.activated.connect(lambda: (self.search.setFocus(), self.search.selectAll()))
         self.search.returnPressed.connect(self._open_first_result)
         self.search.setClearButtonEnabled(True)
+        self.search.setMinimumWidth(120)
         self.search.textChanged.connect(self._on_search)
         h.addWidget(self.search, 1)
         self.health_pill = QtWidgets.QToolButton()
@@ -471,7 +520,7 @@ class MainWindow(MayaQWidgetDockableMixin, QtWidgets.QWidget):
             b = QtWidgets.QToolButton()
             b.setObjectName("quick")
             # au-delà de 8 épingles : icônes seules (libellé en infobulle), la barre tient dans un dock étroit
-            b.setToolButtonStyle(QtCore.Qt.ToolButtonIconOnly if len(self.pins) > 8
+            b.setToolButtonStyle(QtCore.Qt.ToolButtonIconOnly if len(self.pins) > 8 or self._narrow()
                                  else QtCore.Qt.ToolButtonTextUnderIcon)
             b.setIcon(_icon(icon))
             b.setIconSize(QtCore.QSize(22, 22))
@@ -497,7 +546,7 @@ class MainWindow(MayaQWidgetDockableMixin, QtWidgets.QWidget):
     def _menu_button(self, text, icon, tip, fill):
         b = QtWidgets.QToolButton()
         b.setObjectName("barMenu")
-        b.setToolButtonStyle(QtCore.Qt.ToolButtonTextUnderIcon)
+        b.setToolButtonStyle(QtCore.Qt.ToolButtonIconOnly if self._narrow() else QtCore.Qt.ToolButtonTextUnderIcon)
         b.setIcon(_icon(icon))
         b.setIconSize(QtCore.QSize(18, 18))
         b.setText(text + u" ▾")
@@ -762,7 +811,8 @@ class MainWindow(MayaQWidgetDockableMixin, QtWidgets.QWidget):
             b.setCursor(QtCore.Qt.PointingHandCursor)
             b.setStyleSheet("QPushButton{text-align:left;padding:7px 10px;border-left:3px solid %s;}" % c.color)
             b.clicked.connect(lambda *_, i=c.id: self.select_category(i))
-            grid.addWidget(b, n // 2, n % 2)
+            cols = 1 if self._narrow() else 2
+            grid.addWidget(b, n // cols, n % cols)
         v.addLayout(grid)
         v.addStretch(1)
 
@@ -773,6 +823,7 @@ class MainWindow(MayaQWidgetDockableMixin, QtWidgets.QWidget):
         if hint:
             e = QtWidgets.QLabel(hint)
             e.setObjectName("faint")
+            e.setWordWrap(True)
             v.addWidget(e)
 
     def _open_first_result(self):
@@ -854,7 +905,7 @@ class MainWindow(MayaQWidgetDockableMixin, QtWidgets.QWidget):
     # ------------------------------------------------------------------ aide
     def _idle_help(self):
         self.help_panel.setHtml(
-            u"<span style='color:#A0A0A0'>Survole un outil pour savoir <b>quand</b> l'utiliser. "
+            u"<span style='color:#A8A8A8'>Survole un outil pour savoir <b>quand</b> l'utiliser. "
             u"Clique pour l'ouvrir. <b>?</b> = aide complète. Pastilles : "
             u"<span style='color:%s'>SÛR</span> ne détruit rien, "
             u"<span style='color:%s'>MODIFIE</span> annulable par Ctrl+Z, "
@@ -881,7 +932,7 @@ class MainWindow(MayaQWidgetDockableMixin, QtWidgets.QWidget):
         cat = registry.get_category(tool.category)
         self.help_panel.setHtml(
             u"<b style='color:%s'>%s</b> &nbsp; <span style='color:#bdbdbd'>%s</span><br>"
-            u"<span style='color:#A0A0A0'>Quand :</span> %s"
+            u"<span style='color:#A8A8A8'>Quand :</span> %s"
             % (cat.color if cat else "#fff", tool.name, tool.short, tool.when))
 
     def _open_docs(self):

@@ -1192,6 +1192,15 @@ try:
         _d.close()
     except Exception as e:  # noqa
         errors.append("UI Assign+ onglets : %s: %s" % (type(e).__name__, e))
+    # Audit UI/UX automatique (v0.17.1) : champs écrasés, textes coupés, débordements, Entrée qui
+    # déclenche un bouton, anglais, contrastes... dans CHAQUE fenêtre, chaque onglet, et la fenêtre
+    # principale à 640 et 420 px. Rapport complet : python dev/audit_ui.py
+    import audit_ui as _audit
+    _n_err, _n_warn, _res = _audit.run(errors_only=True, verbose=False)
+    for _tid, _items in sorted(_res.items()):
+        for _sev, _code, _msg in _items:
+            if _sev == "E":
+                errors.append(u"audit UI %s %s : %s" % (_tid, _code, _msg))
 except ImportError:
     print("(PySide absent : test UI saute)")
 except Exception as e:  # noqa

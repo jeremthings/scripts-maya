@@ -515,7 +515,7 @@ def show():
             v.addWidget(label(u"Transforms", "section"))
             v.addLayout(grid_buttons([
                 (u"Freeze T/R/S", qa.freeze_transforms, u"Gèle les transforms (les valeurs passent à 0/1)."),
-                (u"Reset T/R/S", reset_transforms, u"Remet translate/rotate à 0 et scale à 1."),
+                (u"Remise à zéro T/R/S", reset_transforms, u"Remet translate/rotate à 0 et scale à 1."),
                 (u"Supprimer l'historique", qa.delete_history, u"Delete history sur la sélection."),
                 (u"Ungroup (garde la position)", ungroup_keep, u"Défait le groupe sans déplacer les enfants."),
                 (u"Lock T/R/S", lambda: set_lock(True), u"Verrouille translate/rotate/scale."),

@@ -867,7 +867,7 @@ QUESTIONS = {
     "transform_tools": u"Comment poser, aligner ou varier mes objets vite ?",
     "asset_layout": u"Comment passer mes assets en revue un par un ?",
     "color_tags": u"Comment repérer mes groupes d'un coup d'oeil ?",
-    "texture_builder": u"Comment transformer un dossier de textures en shaders Arnold ?",
+    "texture_builder": u"Comment créer mes shaders Arnold depuis mes textures ?",
     "assign_by_name": u"Quel shader va sur quel mesh, automatiquement ?",
     "assign_plus": u"Comment mettre un shader sur ces objets, quoi qu'il arrive ?",
     "material_unifier": u"Comment nettoyer et fusionner les matériaux d'un import ?",

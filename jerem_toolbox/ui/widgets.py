@@ -24,6 +24,7 @@ from jerem_toolbox.ui import style
 
 def button(text, slot=None, kind=None, tip=None, icon=None, min_width=None):
     b = QtWidgets.QPushButton(text)
+    b.setAutoDefault(False)          # v0.17.1 : Entrée dans un champ ne « clique » plus ce bouton
     if kind:
         b.setProperty("kind", kind)
     if tip:
@@ -56,6 +57,7 @@ BIG_QSS = ("QPushButton{border:none;border-radius:8px;color:white;font-size:14px
 def big_button(text, slot=None, tip=None):
     """Le bouton principal d'un outil (degrade), un seul par fenetre."""
     b = QtWidgets.QPushButton(text)
+    b.setAutoDefault(False)
     b.setStyleSheet(BIG_QSS)
     b.setCursor(QtCore.Qt.PointingHandCursor)
     b.setMinimumHeight(44)
@@ -81,7 +83,7 @@ class StatBox(QtWidgets.QFrame):
         self.value.setStyleSheet("font-size:18px;font-weight:700;color:#E6E6E6;")
         cap = QtWidgets.QLabel(caption)
         cap.setAlignment(QtCore.Qt.AlignCenter)
-        cap.setStyleSheet("font-size:9px;color:#A0A0A0;letter-spacing:1px;")
+        cap.setStyleSheet("font-size:9px;color:#A8A8A8;letter-spacing:1px;")
         v.addWidget(self.value)
         v.addWidget(cap)
 
@@ -296,6 +298,7 @@ def level_badge(level):
     lb.setStyleSheet(
         "QLabel { color: %s; border: 1px solid %s; border-radius: 8px;"
         " padding: 1px 7px; font-size: 10px; font-weight: 700; }" % (color, color))
+    lb.setSizePolicy(QtWidgets.QSizePolicy.Fixed, QtWidgets.QSizePolicy.Fixed)   # jamais étirée (v0.17.1)
     return lb
 
 
@@ -312,10 +315,10 @@ def help_html(tool):
     ]
     if tool.notes:
         parts.append("<h3>A savoir</h3><p>%s</p>" % tool.notes)
-    parts.append("<p style='color:#A0A0A0'>Niveau : <b>%s</b> - %s</p>" % (
+    parts.append("<p style='color:#A8A8A8'>Niveau : <b>%s</b> - %s</p>" % (
         style.LEVEL_LABEL.get(tool.level, tool.level), style.LEVEL_TIP.get(tool.level, "")))
     if tool.origin:
-        parts.append("<p style='color:#A0A0A0;font-size:10px'>Origine : %s<br>Module : %s</p>"
+        parts.append("<p style='color:#A8A8A8;font-size:10px'>Origine : %s<br>Module : %s</p>"
                      % (tool.origin, tool.dotted))
     return "".join(parts)
 
@@ -481,6 +484,40 @@ class ToolDialog(QtWidgets.QDialog):
     # -- a surcharger -------------------------------------------------------
     def build(self, layout):
         pass
+
+    def keyPressEvent(self, event):
+        """Entrée / Retour ne déclenchent AUCUN bouton par défaut (bug v0.17 : Entrée dans un champ
+        texte ouvrait l'aide, premier bouton créé). Échap ferme toujours la fenêtre."""
+        if event.key() in (QtCore.Qt.Key_Return, QtCore.Qt.Key_Enter):
+            event.accept()
+            return
+        super(ToolDialog, self).keyPressEvent(event)
+
+    def showEvent(self, event):
+        for b in self.findChildren(QtWidgets.QPushButton):     # boutons créés hors des helpers
+            b.setAutoDefault(False)
+            b.setDefault(False)
+        super(ToolDialog, self).showEvent(event)
+        if not self.embedded:
+            self.fit_height()
+
+    def fit_height(self):
+        """Grandit la fenêtre si ses textes sur plusieurs lignes demandent plus de place que
+        DEFAULT_SIZE (sinon Qt écrase les champs : bug vu sur Grid Fill / NGon Fixer, v0.17.1).
+        Ne rapetisse jamais, ne dépasse pas l'écran."""
+        lay = self.layout()
+        if lay is None or not lay.hasHeightForWidth():
+            return
+        need = lay.totalHeightForWidth(self.width())
+        if need <= self.height():
+            return
+        try:
+            scr = (self.screen() if hasattr(self, "screen") else None) or QtWidgets.QApplication.primaryScreen()
+            need = min(need, scr.availableGeometry().height() - 60)
+        except Exception:
+            pass
+        if need > self.height():
+            self.resize(self.width(), need)
 
     # -- utilitaires --------------------------------------------------------
     def _header(self):

@@ -251,7 +251,8 @@ def show(section=None):
             hh.setSectionResizeMode(1, QtWidgets.QHeaderView.ResizeToContents)
             hh.setSectionResizeMode(2, QtWidgets.QHeaderView.Stretch)
             self.table.verticalHeader().setVisible(False)
-            self.table.setMinimumHeight(372)
+            self.table.verticalHeader().setDefaultSectionSize(30)   # v0.17.1 : champs plus écrasés
+            self.table.setMinimumHeight(30 * len(nomenclature.KINDS) + 32)
             self.combos = {}
             self.alias_edits = {}
             for r, (kind, lab) in enumerate(nomenclature.KINDS):
@@ -279,7 +280,7 @@ def show(section=None):
             for i, (key, txt) in enumerate(nomenclature.RULE_LABELS):
                 cb = QtWidgets.QCheckBox(txt)
                 cb.toggled.connect(lambda val, k=key: self._rule(k, val))
-                grid.addWidget(cb, i // 2, i % 2)
+                grid.addWidget(cb, i, 0)       # une règle par ligne : plus de texte coupé à droite
                 self.rule_cbs[key] = cb
             v.addLayout(grid)
             self.pad = QtWidgets.QSpinBox()
@@ -331,7 +332,7 @@ def show(section=None):
             lines = []
             for name, kind in SAMPLES:
                 new = nomenclature.expected(name, kind, self.conv)
-                col = "#6CC17A" if new != name else "#A0A0A0"
+                col = "#6CC17A" if new != name else "#A8A8A8"
                 lines.append(u"%s &nbsp;→&nbsp; <span style='color:%s'><b>%s</b></span>" % (name, col, new))
             self.examples.setText(u"<br>".join(lines))
 

@@ -1750,9 +1750,9 @@ def show():
             self.controls[key] = sp
             widgets = [lb, sl, sp]
             if rec is not None:
-                rb = button(u"%g" % rec, lambda sp=sp, rec=rec: sp.setValue(rec), kind="flat",
+                rb = button(u"↺ %g" % rec, lambda sp=sp, rec=rec: sp.setValue(rec), kind="flat",
                             tip=u"Valeur conseillée : clic pour l'appliquer.")
-                rb.setFixedWidth(52)
+                rb.setFixedWidth(58)
                 g.addWidget(rb, r, 3)
                 widgets.append(rb)
             return widgets

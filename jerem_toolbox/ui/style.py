@@ -18,7 +18,7 @@ C = {
     "line": "#4A4A4A",
     "text": "#E6E6E6",
     "text_dim": "#BDBDBD",     # v0.15 : contrastes AA (>= 4.5:1 sur fond et cartes, voir contrast())
-    "text_faint": "#A0A0A0",
+    "text_faint": "#A8A8A8",  # v0.17.1 : 4.64:1 sur les cartes (audit A1)
     "accent": "#4FC1A6",
     "safe": "#6CC17A",
     "edit": "#E5A54B",
