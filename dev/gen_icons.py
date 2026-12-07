@@ -125,6 +125,8 @@ GLYPHS = {
                   'M9 4v5.3M15.5 9.3v5.3M6 9.3v5.3M12 14.6V20M18 14.6V20M15 4v5.3"/>',
     "render_passes": '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M9 4v16M15 4v16" opacity=".6"/>'
                      '<circle cx="12" cy="12" r="1.4"/><circle cx="18" cy="16.5" r="1.4"/><circle cx="6" cy="16.5" r="1.4" opacity=".55"/>',
+    "examples": '<path d="M4 5.5A1.5 1.5 0 0 1 5.5 4h13A1.5 1.5 0 0 1 20 5.5v13a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 18.5z"/>'
+                '<path d="M10 9l5 3-5 3z"/><path d="M4 8h16" opacity=".55"/>',
     "grid_fill": '<circle cx="12" cy="12" r="8.5" stroke-dasharray="2.4 1.6"/><path d="M8 6.5v11M12 3.5v17M16 6.5v11M6.5 8h11M3.5 12h17M6.5 16h11" opacity=".75"/>',
     "crash_test": '<path d="M9 3h6M10 3v6l-5.5 9.5A1.7 1.7 0 0 0 6 21h12a1.7 1.7 0 0 0 1.5-2.5L14 9V3"/><path d="M7.5 15h9" opacity=".7"/><circle cx="11" cy="18" r=".8"/><circle cx="14" cy="17" r=".6"/>',
     "model_check": '<path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z" opacity=".55"/><path d="M8 12.2l2.7 2.7L16.5 9"/>',

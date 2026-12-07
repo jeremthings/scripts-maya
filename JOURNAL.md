@@ -11,11 +11,11 @@ Format : une entrée par session, la plus récente en haut.
 ## EN ATTENTE (à relire en premier après une coupure)
 
 > Mémoire de travail qui survit aux coupures de session. Mise à jour à chaque itération.
-> Dernière mise à jour : v0.20.0 (Render Passes : atmosphère, AOV, StandIn, attrape-ombres, scène exemple ; v0.19.0 : coins harpés, Render Passes 🧪 ; v0.18.2 : ré-audit complet, test singe, Brick Wall sans crash ; v0.18.1 : Save +1 toutes conventions ; v0.18.0 : audit UI automatique, étagère 7 boutons, Brick Wall + Houdini), 2026-12-07.
+> Dernière mise à jour : v0.21.0 (tes propres passes : nom + départ, générateurs ; outil Exemples ; v0.20.0 : Render Passes : atmosphère, AOV, StandIn, attrape-ombres, scène exemple ; v0.19.0 : coins harpés, Render Passes 🧪 ; v0.18.2 : ré-audit complet, test singe, Brick Wall sans crash ; v0.18.1 : Save +1 toutes conventions ; v0.18.0 : audit UI automatique, étagère 7 boutons, Brick Wall + Houdini), 2026-12-07.
 
 ### État
-- Version **0.20.0** sur `main` (Jérémie crée les tags / releases ; la session ne peut pas pousser de tags).
-- **42 outils (v0.19 : Render Passes 🧪 ; v0.18 : Brick Wall) + 21 actions rapides + 9 bascules de vue**, barre SETS (Quick Sets), 9 catégories : Scène & Clean, Set Dress,
+- Version **0.21.0** sur `main` (Jérémie crée les tags / releases ; la session ne peut pas pousser de tags).
+- **43 outils (v0.21 : Exemples ; v0.19 : Render Passes 🧪 ; v0.18 : Brick Wall) + 21 actions rapides + 9 bascules de vue**, barre SETS (Quick Sets), 9 catégories : Scène & Clean, Set Dress,
   Shading, Modeling & UV, Lighting, Pipeline, Labo 🧪 (+ Favoris, Récents).
   v0.15 : la barre latérale affiche Accueil + 6 catégories (Labo rangé en bas de Pipeline) ; une seule
   barre d'actions épinglable (pins.py) ; pastille + fenêtre Santé (health.py).
@@ -93,6 +93,23 @@ Format : une entrée par session, la plus récente en haut.
 - P2 : tests automatiques dans mayapy sur la scène Crash Test.
 
 ---
+
+## 2026-12-07 : v0.21.0, tes propres passes + outil Exemples
+
+- **Demande :** charger les exemples depuis la toolbox ; ne pas être enfermé dans des passes toutes
+  faites (« je fais ma popote ») : créer les siennes, plus facilement.
+- **Décisions :**
+  - Le geste principal devient : sélection, nom, départ, Créer. Les préréglages restent, rangés dans
+    « Modèles » comme points de départ.
+  - Le nom est deviné depuis la sélection (pas imposé) ; une sélection dans un groupe compte pour le
+    groupe, puisque Jérémie range par dossiers.
+  - Les lumières restent allumées par défaut dans une nouvelle pass (sauf départ vide) : la pass noire
+    est le piège n° 1.
+  - Exemples = un outil à part (Pipeline) : chaque carte dit le pourquoi, la démarche, et ouvre l'outil.
+    Ouvrir une scène demande toujours d'enregistrer avant.
+- **Testé hors Maya :** check.py (11 nouveaux tests), audit UI à 0 erreur sur 35 fenêtres, singe à
+  548 clics et 0 bug, captures relues (tableau vide guidé, 3 passes faites main, fenêtre Exemples).
+- **Non testé :** ouverture des scènes d'exemple dans Maya, Render Setup réel (TESTS §26, 🧪).
 
 ## 2026-12-07 : v0.20.0, Render Passes : tous les cas Arnold + scène d'exemple
 

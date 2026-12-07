@@ -1,0 +1,239 @@
+# -*- coding: utf-8 -*-
+"""
+Exemples (v0.21) : des scènes de démonstration à charger depuis la toolbox, chacune avec SA démarche.
+
+Le but n'est pas de travailler dans ces scènes, mais de voir une façon de faire : ouvrir l'exemple,
+suivre les étapes, puis refaire la même chose sur sa propre scène. Rien n'est imposé à ta scène :
+« Ouvrir la scène » propose toujours d'enregistrer la scène en cours avant.
+
+Chaque exemple : un fichier .ma du dossier exemple/ (à côté de jerem_toolbox/), ou un « constructeur »
+qui fabrique la scène dans Maya (toujours disponible, même si le dossier exemple/ n'a pas été copié).
+"""
+from __future__ import print_function
+
+import os
+
+TOOL = "Exemples"
+
+# (id, titre, niveau, outils montrés, à quoi ça sert, démarche, fichier relatif à exemple/, constructeur)
+EXAMPLES = [
+    {"id": "render_passes_mine", "title": u"Render Passes sur TA scène", "level": u"Simple",
+     "tools": ["render_passes"], "file": None, "builder": None,
+     "why": u"La démarche à suivre sur ta propre scène : tes groupes, tes noms, tes passes.",
+     "steps": [u"Ouvre ta scène, puis Render Passes.",
+               u"« Remplir avec la scène » : une ligne par groupe du haut, une par lumière.",
+               u"Sélectionne ton sujet (ex : le perso) dans Maya, tape « CHARS », départ « Sélection "
+               u"visible, reste en matte », « + Créer ma pass ».",
+               u"Laisse le nom vide : il est deviné depuis la sélection (CHAR_grp -> CHAR).",
+               u"Clique les cases pour affiner, règle atmosphère / AOV sous les pastilles.",
+               u"Lis les alertes, APPLIQUER, puis « Rendre la pass »."]},
+    {"id": "render_passes_demo", "title": u"Render Passes : 9 cas Arnold", "level": u"Complexe",
+     "tools": ["render_passes"], "file": "render_passes/scene_render_passes.ma", "builder": "render_passes",
+     "why": u"Voir chaque type de pass rendu : beauty, matte, ombres au sol, brouillard seul, utilitaires, "
+            u"lumière solo, StandIn en matte, FX.",
+     "steps": [u"Ouvre la scène, puis Render Passes : 9 passes déjà prêtes (c'est une démo, pas un modèle "
+               u"imposé).",
+               u"APPLIQUER, puis « Rendre la pass » sur chacune.",
+               u"Compare avec exemple/render_passes/LISEZMOI.md (rendu attendu, ce qu'Arnold reçoit).",
+               u"Change une case ou l'atmosphère d'une pass, réapplique, rends : vois la différence."]},
+    {"id": "brick_wall_demo", "title": u"Brick Wall : coins, faces, mur freezé", "level": u"Standard",
+     "tools": ["brick_wall"], "file": None, "builder": "brick_wall",
+     "why": u"Les 4 situations qui posent problème d'habitude : maison (faces), murs en L, mur tourné "
+            u"puis freezé, groupe de murets.",
+     "steps": [u"MAISON_geo : sélectionne ses 4 faces de côté, Brick Wall, CONSTRUIRE : 4 coins harpés.",
+               u"MUR_A + MUR_B (en L) : sélectionne les deux objets, construire : 1 coin harpé.",
+               u"MUR_tourne (tourné puis freezé) : construire, les briques suivent le mur.",
+               u"MURETS_grp : sélectionne le groupe, construire : un mur par muret.",
+               u"Usure, Abîmées, 🎲 Nouveau tirage ; ⋯ > Harpage des coins pour comparer."]},
+    {"id": "crash_test", "title": u"Scène reçue sale : Santé et Scene Doctor", "level": u"Standard",
+     "tools": ["health", "scene_doctor", "model_check"], "file": None, "builder": "crash_test",
+     "why": u"Une scène pleine de problèmes volontaires : apprendre à la remettre propre en quelques clics.",
+     "steps": [u"Regarde la pastille Santé en haut de la toolbox : clique-la.",
+               u"Scene Doctor : lis chaque carte, « Tout réparer (sûr) », puis les réparations manuelles.",
+               u"Model Check sur un asset avant de le livrer.",
+               u"Suis docs/TESTS.md pour le reste."]},
+]
+
+
+def get(eid):
+    return next((e for e in EXAMPLES if e["id"] == eid), None)
+
+
+def examples_dir():
+    """Dossier exemple/ à côté du paquet jerem_toolbox (là où le zip a été copié)."""
+    import jerem_toolbox
+    return os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(jerem_toolbox.__file__))), "exemple")
+
+
+def example_file(ex):
+    if not ex.get("file"):
+        return None
+    path = os.path.join(examples_dir(), *ex["file"].split("/"))
+    return path if os.path.isfile(path) else None
+
+
+# =========================================================================== Maya
+def _cmds():
+    import maya.cmds as cmds
+    return cmds
+
+
+def build_brick_wall_demo():
+    """Maison (cube), murs en L, mur tourné puis freezé, groupe de murets. Scène neuve déjà ouverte."""
+    cmds = _cmds()
+    house = cmds.polyCube(name="MAISON_geo", width=400, height=250, depth=300)[0]
+    cmds.xform(house, translation=(0, 125, 0))
+    a = cmds.polyCube(name="MUR_A", width=400, height=200, depth=30)[0]
+    cmds.xform(a, translation=(700, 100, -135))
+    b = cmds.polyCube(name="MUR_B", width=30, height=200, depth=300)[0]
+    cmds.xform(b, translation=(885, 100, 0))
+    t = cmds.polyCube(name="MUR_tourne", width=350, height=180, depth=25)[0]
+    cmds.xform(t, translation=(0, 90, 600), rotation=(0, 30, 0))
+    cmds.makeIdentity(t, apply=True, translate=True, rotate=True, scale=True)
+    murets = []
+    for i in range(3):
+        m = cmds.polyCube(name="muret_%d" % (i + 1), width=150, height=80, depth=25)[0]
+        cmds.xform(m, translation=(600 + i * 190, 40, 600))
+        murets.append(m)
+    cmds.group(murets, name="MURETS_grp")
+    cmds.select(clear=True)
+    return [house, a, b, t, "MURETS_grp"]
+
+
+def open_example(eid):
+    """Ouvre l'exemple (fichier .ma, sinon constructeur). La scène en cours doit avoir été gérée AVANT
+    (l'interface demande). Retour : (ok, message)."""
+    cmds = _cmds()
+    ex = get(eid)
+    if ex is None:
+        return False, u"Exemple inconnu : %s" % eid
+    path = example_file(ex)
+    if path:
+        cmds.file(path, open=True, force=True)
+        return True, u"Scène ouverte : %s" % path
+    if ex["builder"] == "render_passes":
+        from jerem_toolbox.tools.lighting import render_passes as rp
+        cmds.file(new=True, force=True)
+        folder = os.path.join(cmds.internalVar(userAppDir=True), "jerem_toolbox", "exemple_render_passes")
+        rp.build_example_scene(folder)
+        return True, u"Scène construite dans Maya (dossier exemple/ introuvable). StandIn : %s" % folder
+    if ex["builder"] == "brick_wall":
+        cmds.file(new=True, force=True)
+        build_brick_wall_demo()
+        return True, u"Scène construite : MAISON_geo, MUR_A / MUR_B, MUR_tourne, MURETS_grp."
+    if ex["builder"] == "crash_test":
+        from jerem_toolbox.tools.pipeline import crash_test
+        cmds.file(new=True, force=True)
+        crash_test.build(new_scene=False)
+        return True, u"Scène Crash Test construite."
+    return False, u"Cet exemple n'a pas de scène : suis la démarche sur ta propre scène."
+
+
+# =========================================================================== interface
+def show(select=None):
+    from jerem_toolbox.core.qt import QtCore, QtWidgets
+    from jerem_toolbox import launcher, registry
+    from jerem_toolbox.ui import style
+    from jerem_toolbox.ui.widgets import ToolDialog, button, label, row, rgba
+
+    LEVEL_COLOR = {u"Simple": style.C["safe"], u"Standard": style.C["info"], u"Complexe": style.C["edit"]}
+
+    class Examples(ToolDialog):
+        TOOL_ID = "examples"
+        DEFAULT_SIZE = (640, 640)
+
+        def build(self, layout):
+            layout.addWidget(label(u"Une scène de démonstration et sa démarche : regarde comment faire, puis "
+                                   u"refais-le sur ta scène. Rien n'est imposé à tes fichiers.", "faint"))
+            scroll = QtWidgets.QScrollArea()
+            scroll.setWidgetResizable(True)
+            scroll.setFrameShape(QtWidgets.QFrame.NoFrame)
+            host = QtWidgets.QWidget()
+            host.setObjectName("jtbPage")
+            v = QtWidgets.QVBoxLayout(host)
+            v.setContentsMargins(0, 0, 4, 0)
+            v.setSpacing(10)
+            for ex in EXAMPLES:
+                v.addWidget(self._card(ex))
+            v.addStretch(1)
+            scroll.setWidget(host)
+            layout.addWidget(scroll, 1)
+            self.add_more(u"Ouvrir le dossier des exemples", self._open_folder)
+
+        def _card(self, ex):
+            col = LEVEL_COLOR.get(ex["level"], style.C["accent"])
+            card = QtWidgets.QFrame()
+            card.setObjectName("exCard")
+            card.setStyleSheet("QFrame#exCard{background:%s;border:1px solid %s;border-left:4px solid %s;"
+                               "border-radius:8px;}" % (style.C["card"], style.C["line"], col))
+            v = QtWidgets.QVBoxLayout(card)
+            v.setContentsMargins(12, 10, 12, 10)
+            v.setSpacing(6)
+            lvl = label(ex["level"].upper(), None, False)
+            lvl.setStyleSheet("color:%s;background:%s;border-radius:8px;padding:1px 8px;font-size:10px;"
+                              "font-weight:700;" % (col, rgba(col, 0.15)))
+            v.addLayout(row(label(ex["title"], "h2", False), None, lvl))
+            v.addWidget(label(ex["why"], "dim"))
+            names = [registry.get_tool(t).name for t in ex["tools"] if registry.get_tool(t)]
+            v.addWidget(label(u"Outils : " + u", ".join(names), "faint"))
+            steps = label(u"".join(u"<p style='margin:2px 0'><b>%d.</b> %s</p>" % (i + 1, s)
+                                   for i, s in enumerate(ex["steps"])), "dim")
+            steps.setTextFormat(QtCore.Qt.RichText)
+            steps.setVisible(False)
+            more = button(u"Démarche ▾", None, kind="flat", tip=u"Les étapes, une par une.")
+            more.clicked.connect(lambda *_: (steps.setVisible(not steps.isVisible()),
+                                             more.setText(u"Démarche ▴" if steps.isVisible() else u"Démarche ▾")))
+            btns = [more]
+            if ex["file"] or ex["builder"]:
+                btns.append(button(u"Ouvrir la scène", lambda e=ex: self._open(e), kind="primary",
+                                   tip=u"Ouvre la scène d'exemple (propose d'enregistrer la tienne avant)."))
+            first = ex["tools"][0]
+            btns.append(button(u"Ouvrir %s" % (registry.get_tool(first).name if registry.get_tool(first) else first),
+                               lambda t=first: launcher.run_tool(t), kind="flat"))
+            v.addLayout(row(*(btns + [None])))
+            v.addWidget(steps)
+            return card
+
+        def _open(self, ex):
+            cmds = _cmds()
+            try:
+                dirty = cmds.file(query=True, modified=True)
+            except Exception:
+                dirty = False
+            if dirty:
+                box = QtWidgets.QMessageBox(self)
+                box.setWindowTitle(TOOL)
+                box.setText(u"Ta scène a des changements non enregistrés. Les enregistrer avant d'ouvrir l'exemple ?")
+                save = box.addButton(u"Enregistrer", QtWidgets.QMessageBox.AcceptRole)
+                box.addButton(u"Ne pas enregistrer", QtWidgets.QMessageBox.DestructiveRole)
+                cancel = box.addButton(u"Annuler", QtWidgets.QMessageBox.RejectRole)
+                box.exec_()
+                if box.clickedButton() is cancel or box.clickedButton() is None:
+                    return
+                if box.clickedButton() is save:
+                    try:
+                        cmds.file(save=True)
+                    except Exception as e:  # noqa : scène jamais enregistrée -> on n'ouvre rien
+                        self.status(u"Enregistrement impossible (%s) : enregistre-la toi-même d'abord." % e, "warn")
+                        return
+            try:
+                ok, msg = open_example(ex["id"])
+            except Exception as e:  # noqa
+                import traceback
+                traceback.print_exc()
+                self.status(u"Exemple non ouvert : %s (détail dans le Script Editor)." % e, "error")
+                return
+            self.status(msg + (u"  Suis la « Démarche »." if ok else u""), "ok" if ok else "warn")
+            if ok:
+                try:
+                    launcher.run_tool(ex["tools"][0])
+                except Exception:
+                    pass
+
+        def _open_folder(self):
+            from jerem_toolbox.tools.pipeline import workflow
+            if not workflow.open_path(examples_dir()):
+                self.status(u"Dossier exemple/ introuvable à côté de la toolbox : copie tout le zip. Les "
+                            u"exemples à constructeur marchent quand même.", "warn")
+
+    return Examples.launch()

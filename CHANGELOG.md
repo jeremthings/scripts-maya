@@ -3,6 +3,26 @@
 Format : [version] - date. Sections : Ajouté / Modifié / Corrigé / Retiré.
 Versionnement : voir docs/CONVENTIONS.md.
 
+## [0.21.0] - 2026-12-07
+
+### Ajouté
+- **Render Passes : tes propres passes, plus vite.** Plus besoin de partir d'un préréglage :
+  - ligne de création : un **nom** (vide = deviné depuis la sélection : `CHAR_grp` donne `CHAR`), un
+    **départ** (tout visible ; sélection visible et reste en matte ou absent ; sélection en ombres
+    seules ; tout absent ; copie de la pass en focus) et **+ Créer ma pass** (ou Entrée) ;
+  - un objet sélectionné dans un groupe compte pour son groupe ; un élément inconnu est ajouté au tableau ;
+  - clic droit sur une ligne : **Nouvelle pass : X seul** ;
+  - **Modèles** (bouton discret) : les préréglages deviennent des points de départ facultatifs, avec
+    **Générer** : une pass par lumière, une pass par élément ;
+  - tableau vide : 2 étapes affichées pour démarrer.
+- **Nouvel outil Exemples** (Pipeline) : des scènes de démonstration et leur démarche pas à pas,
+  ouvertes depuis la toolbox : Render Passes sur TA scène (sans scène), Render Passes 9 cas Arnold,
+  Brick Wall (coins, faces, mur freezé), scène reçue sale (Santé, Scene Doctor). Rien n'est imposé à tes
+  fichiers : on te demande d'enregistrer avant d'ouvrir.
+
+### Modifié
+- Render Passes : « + Pass » remplacé par « + Créer ma pass » et le menu Modèles ; ⋯ mène aux Exemples.
+
 ## [0.20.0] - 2026-12-07
 
 ### Ajouté

@@ -1312,6 +1312,27 @@ try:
     _p2["states"]["|L"] = "on"
     check(any(u"attrape-ombres sans" in _t for _l, _t in _rp.validate(_m2)), "passes : attrape-ombres seul signalé")
     check(_rp.cycle("shadow") == "catcher" and _rp.cycle("catcher") == "off", "passes : 5 états dans l'ordre")
+    # v0.21 : passes de l'artiste (nom + départ), sélection dans un groupe, générateurs ; Exemples
+    _m3 = _rp.new_model()
+    _rp.add_items(_m3, _rp.EXAMPLE_ITEMS)
+    _n, _u = _rp.items_for_selection(_m3, ["|CHAR_grp|hero_body", "|LIGHTS_grp|key_light", "|cam1"])
+    check(_n == ["|CHAR_grp", "|LIGHTS_grp|key_light"] and _u == ["|cam1"], "passes : sélection dans un groupe")
+    check(_rp.guess_pass_name(_m3, ["CHAR_grp", "SET_grp"]) == "CHAR_SET", "passes : nom deviné")
+    _pc3 = _rp.new_custom_pass(_m3, "mes persos", "sel_matte", ["|CHAR_grp"])
+    check(_pc3["name"] == "MES_PERSOS" and _pc3["states"]["|CHAR_grp"] == "on" and _pc3["states"]["|SET_grp"] == "matte"
+          and _pc3["states"]["|LIGHTS_grp|key_light"] == "on", "passes : pass de l'artiste (sélection / reste matte)")
+    check(all(_v == "off" for _v in _rp.new_custom_pass(_m3, "x", "none")["states"].values()), "passes : départ vide")
+    _cp3 = _rp.new_custom_pass(_m3, "", "copy", copy_from=_pc3)
+    check(_cp3["states"] == _pc3["states"] and _cp3["name"] != _pc3["name"], "passes : copie de la pass en focus")
+    _lg = _rp.passes_per_light(_m3)
+    check(len(_lg) == 3 and sum(1 for _k, _v in _lg[0]["states"].items() if "LIGHTS" in _k and _v == "on") == 1,
+          "passes : une pass par lumière (elle seule allumée)")
+    check(len(_rp.passes_per_item(_m3)) == 6, "passes : une pass solo par élément")
+    from jerem_toolbox.tools.pipeline import examples as _exs
+    for _e in _exs.EXAMPLES:
+        check(all(registry.get_tool(_t) for _t in _e["tools"]) and _e["steps"], "exemples : %s incomplet" % _e["id"])
+        check(not _e["file"] or _exs.example_file(_e), "exemples : fichier absent pour %s" % _e["id"])
+        check(_e["builder"] in (None, "render_passes", "brick_wall", "crash_test"), "exemples : constructeur inconnu")
     import gen_exemple_ma as _gem
     _txt_ma, _mod = _gem.build()
     check(not _gem.lint(_txt_ma), "exemple .ma : forme valide (%s)" % _gem.lint(_txt_ma)[:2])

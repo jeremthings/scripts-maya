@@ -1,4 +1,4 @@
-# Jerem Toolbox - les outils (v0.20.0)
+# Jerem Toolbox - les outils (v0.21.0)
 
 > Fichier généré par `dev/gen_docs.py` depuis `jerem_toolbox/registry.py`. Ne pas éditer à la main.
 
@@ -58,6 +58,7 @@ Chaque fiche répond à trois questions : **ce que ça fait**, **quand l'utilise
   - [StandIn Tools](#standin-tools) - Exporte en .ass, remplace par des StandIns, met à jour les versions, boucle les séquences.
   - [Enchaînements](#chains) - Enchaîne plusieurs outils en un clic (et un seul Ctrl+Z) : tes recettes, automatisées.
   - [Paramètres](#settings) - Adapte la toolbox à tes habitudes : nomenclature (_SH ou _MAT...), colorspaces, hiérarchie, sécurité, dossiers, export, interface. + passe de nettoyage des noms.
+  - [Exemples](#examples) - Des scènes de démonstration et leur démarche : Render Passes (9 cas Arnold), Brick Wall (coins, faces, mur freezé), scène sale à réparer.
   - [Crash Test](#crash-test) - Crée une scène neuve pleine de problèmes volontaires pour éprouver la toolbox.
 - **Labo 🧪** - Tes scripts à l'essai : lancés depuis la toolbox, sans être intégrés.
   - [Labo](#labo) - Tes propres scripts (.py / .mel) à l'essai : liste, description, lancer, étagère, éditer.
@@ -628,12 +629,12 @@ Exposure +/- en stops, sélection de toutes les lights, area light -> plane, lig
 - **Quand l'utiliser** : Dès qu'un plan a plus d'un layer (persos / décor / FX, matte, ombres) : on voit toutes les passes d'un coup d'œil au lieu de fouiller les collections de Render Setup.
 - **Comment** :
 
-  1. Sélectionne tes groupes et tes lumières, [+ Sélection] (ou ⋯ > Remplir avec la scène).  
-  2. [+ Pass] : simples (Beauty, Personnages, Décor), standards (Ombres, Atmosphère seule, Utilitaires) ou complexes (Lumière solo, FX, Vide). La sélection sert de sujet.  
-  3. Clique une case : ● Visible > ◐ Matte > ◌ Ombres seules > ▢ Attrape-ombres > · Absent. Plusieurs cases : sélectionne-les, puis la légende ou les touches 1 à 5.  
-  4. Sous les pastilles, réglages Arnold de la pass en focus : atmosphère et motion blur (comme la scène / oui / non), [AOV] (tous, ou seulement ceux cochés).  
-  5. Lis les alertes (pass sans lumière, AOV ou atmosphère absents, StandIn sans .ass, moteur pas sur Arnold, caméras...).  
-  6. [APPLIQUER AUX RENDER LAYERS] : un layer rp_<pass> par pass. [Rendre la pass] pour vérifier. Tous les cas d'un coup : ⋯ > Créer la scène exemple, ou exemple/render_passes/.  
+  1. Ajoute TES éléments : sélectionne tes groupes et lumières, [+ Sélection] (ou [Remplir avec la scène]). Un objet dans un groupe compte pour son groupe.  
+  2. Ta pass : tape un nom (vide = deviné depuis la sélection : CHAR_grp -> CHAR), choisis un départ (tout visible, sélection visible et reste matte ou absent, sélection en ombres seules, vide, copie de la pass en focus), [+ Créer ma pass] (ou Entrée).  
+  3. Clic droit sur une ligne : « Nouvelle pass : X seul ». [Modèles] : des points de départ si tu veux (Beauty, Ombres, Utilitaires...), et Générer : une pass par lumière / par élément.  
+  4. Clique une case : ● Visible > ◐ Matte > ◌ Ombres seules > ▢ Attrape-ombres > · Absent. Plusieurs cases : sélectionne-les, puis la légende ou les touches 1 à 5.  
+  5. Réglages Arnold de la pass en focus : atmosphère, motion blur, [AOV]. Lis les alertes.  
+  6. [APPLIQUER AUX RENDER LAYERS] : un layer rp_<pass> par pass. [Rendre la pass] pour vérifier. Une démarche guidée : Pipeline > Exemples.  
 
 > **À savoir** : Expérimental (🧪). Le tableau est enregistré dans la scène (noeud JTB_renderPasses). Réappliquer remplace seulement les layers rp_ créés par l'outil : tes layers faits à la main ne sont jamais touchés (⋯ > Importer les render layers existants pour les voir). Matte = override aiMatte (+ overrideMatte sur les StandIns) ; Ombres seules = primaryVisibility 0 ; Attrape-ombres = shader aiShadowMatte (+ overrideShaders sur les StandIns) ; atmosphère / motion blur = ignoreAtmosphere / ignoreMotionBlur dans le layer ; AOV = collection AOV du layer (les absents sont créés).
 
@@ -833,6 +834,24 @@ Adapte la toolbox à tes habitudes : nomenclature (_SH ou _MAT...), colorspaces,
 > **À savoir** : Les outils qui CRÉENT (Texture Builder, Ingest, Smart Assign, Material Unifier, Shader Library, StandIn Tools, Grouper), RENOMMENT (Renamer) et CONTRÔLENT (Scene Doctor, Model Check) suivent la nomenclature. Chaque réglage dit quels outils l'utilisent.
 
 <sub>Module `jerem_toolbox.tools.pipeline.settings_page.show` · origine : Demande Jérémie (v0.8) : « une section paramètres pour adapter les trucs génériques »</sub>
+
+<a id="examples"></a>
+
+### <img src="../jerem_toolbox/resources/icons/examples.png" width="22"> Exemples
+
+Des scènes de démonstration et leur démarche : Render Passes (9 cas Arnold), Brick Wall (coins, faces, mur freezé), scène sale à réparer.
+
+- **Niveau** : 🟢 Sûr - ne détruit rien
+- **Quand l'utiliser** : Pour voir une façon de faire avant de l'appliquer à ta scène, ou montrer un outil à quelqu'un.
+- **Comment** :
+
+  1. Choisis une carte, lis « Démarche ».  
+  2. [Ouvrir la scène] : la toolbox propose d'enregistrer ta scène avant, puis ouvre l'exemple et l'outil concerné.  
+  3. Suis les étapes, puis refais pareil sur TA scène (rien n'est imposé à tes fichiers).  
+
+> **À savoir** : Les scènes viennent du dossier exemple/ (à côté de jerem_toolbox/). S'il n'a pas été copié, la scène est construite dans Maya. Rien n'est écrit dans ton projet.
+
+<sub>Module `jerem_toolbox.tools.pipeline.examples.show` · origine : Demande de Jérémie : « charger les exemples de workflow depuis le tool » (v0.21)</sub>
 
 <a id="crash-test"></a>
 

@@ -2,7 +2,7 @@
 
 <h1 align="center">Jerem Toolbox</h1>
 <p align="center"><b>La boîte à outils Maya du set dress, du nettoyage de scène et des shaders Arnold.</b><br>
-Maya 2022 (Python 3.7 / PySide2), compatible 2023-2025 · Arnold (MtoA) · v0.20.0</p>
+Maya 2022 (Python 3.7 / PySide2), compatible 2023-2025 · Arnold (MtoA) · v0.21.0</p>
 
 ---
 
@@ -89,6 +89,7 @@ haut de la toolbox. Détails et installation studio : [docs/INSTALL.md](docs/INS
 | [docs/CONVENTIONS.md](docs/CONVENTIONS.md) | Conventions de noms, versionnement, ajouter un outil |
 | [docs/INVENTAIRE.md](docs/INVENTAIRE.md) | D'où vient chaque outil : script d'origine -> outil actuel, ou pourquoi il a été écarté |
 | [docs/TESTS.md](docs/TESTS.md) | **Scénarios de test rapides** sur la scène Crash Test |
+| **Pipeline > Exemples** (dans la toolbox) | Ouvre les scènes d'exemple avec leur démarche pas à pas, et l'outil qui va avec |
 | [exemple/render_passes/](exemple/render_passes/LISEZMOI.md) | **Scène d'exemple Render Passes** : 9 passes, des cas simples aux complexes (matte, ombres, atmosphère, AOV, StandIn) |
 | [docs/RECETTES.md](docs/RECETTES.md) | **Workflows complets** : asset externe, kit FBX, scène reçue, set dress, pluie, rendu, livraison |
 | [docs/OSL.md](docs/OSL.md) | Analyse des shaders OSL : lesquels valent le coup |

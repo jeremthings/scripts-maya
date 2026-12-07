@@ -391,3 +391,16 @@ Le détail de chaque cas est dans `exemple/render_passes/LISEZMOI.md`.
 | 25.13 | Renomme rochers.ass, rouvre Render Passes | Alerte rouge « StandIn ... introuvable » | |
 | 25.14 | Render Settings > Common > moteur = Maya Software | Alerte rouge « moteur de rendu » | |
 | 25.15 | Batch render (Render > Batch Render) | Un dossier d'images par layer rp_ | AOV par layer différents |
+
+## 26. Tes propres passes, Exemples (10 min) - v0.21
+
+| # | Fais | Tu dois voir | Piège à vérifier |
+|---|---|---|---|
+| 26.1 | Pipeline > Exemples | 4 cartes, Démarche dépliable | |
+| 26.2 | « Render Passes : 9 cas Arnold » > Ouvrir la scène, avec une scène modifiée ouverte | Question Enregistrer / Ne pas enregistrer / Annuler | Annuler ne ferme rien |
+| 26.3 | Sur TA scène, Render Passes > Remplir avec la scène | Tes groupes du haut + tes lumières | |
+| 26.4 | Sélectionne un mesh DANS un de tes groupes, nom vide, départ « Sélection visible, reste en matte », + Créer ma pass | Pass au nom du groupe, le groupe Visible, le reste Matte, lumières allumées | |
+| 26.5 | Clic droit sur une lumière > Nouvelle pass : X seul | LGT_<lumière>, elle seule allumée | |
+| 26.6 | Modèles > Générer > Une pass par lumière | Une pass par lumière | Ctrl+Z annule tout d'un coup |
+| 26.7 | Départ « Copie de la pass en focus » | Même tableau, nom différent | |
+| 26.8 | APPLIQUER | Un layer rp_ par pass créée | Tes layers à toi intacts |

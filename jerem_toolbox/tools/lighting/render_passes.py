@@ -156,6 +156,86 @@ def add_pass(model, key="beauty", name=None, selected=()):
     return p
 
 
+START_MODES = [
+    ("all", u"Tout visible"),
+    ("sel_matte", u"Sélection visible, reste en matte"),
+    ("sel_off", u"Sélection visible, reste absent"),
+    ("sel_shadow", u"Sélection en ombres seules, reste visible"),
+    ("none", u"Tout absent (je coche ensuite)"),
+    ("copy", u"Copie de la pass en focus"),
+]
+
+
+def items_for_selection(model, selected):
+    """Sélection Maya (noms longs) -> noeuds du tableau. Un objet DANS un groupe du tableau compte pour
+    ce groupe ; retour (noeuds du tableau, sélection qui ne correspond à rien)."""
+    nodes, unknown = [], []
+    for s in selected or ():
+        hit = [it["node"] for it in model["items"] if s == it["node"] or s.startswith(it["node"] + "|")]
+        if hit:
+            best = max(hit, key=len)                 # le plus précis (une lumière dans LIGHTS_grp)
+            if best not in nodes:
+                nodes.append(best)
+        else:
+            unknown.append(s)
+    return nodes, unknown
+
+
+def guess_pass_name(model, labels):
+    """Nom deviné depuis la sélection : CHAR_grp -> CHAR ; plusieurs -> CHAR_SET ; rien -> PASS."""
+    parts = []
+    for lb in labels[:2]:
+        n = re.sub(r"(?i)[_\-]?(grp|group|geo|lgt|light)$", "", lb.split("|")[-1]) or lb
+        parts.append(n)
+    return unique_name(model, "_".join(parts) if parts else "PASS")
+
+
+def new_custom_pass(model, name, mode="all", selected=(), copy_from=None):
+    """Pass de l'artiste : SON nom, un point de départ simple. Les lumières restent allumées (sauf
+    « Tout absent ») : une pass ne sort jamais noire par surprise."""
+    sel = set(selected or ())
+    if mode == "copy" and copy_from is not None:
+        p = json.loads(json.dumps(copy_from))
+        p["name"] = unique_name(model, name or copy_from["name"])
+        p["color"] = PALETTE[len(model["passes"]) % len(PALETTE)]
+        model["passes"].append(p)
+        return p
+    rest, chosen = {"all": ("on", "on"), "sel_matte": ("matte", "on"), "sel_off": ("off", "on"),
+                    "sel_shadow": ("on", "shadow"), "none": ("off", "off")}.get(mode, ("on", "on"))
+    p = {"name": unique_name(model, name or "PASS"), "color": PALETTE[len(model["passes"]) % len(PALETTE)],
+         "enabled": True, "default": "off", "states": {}, "atmosphere": "scene", "motion_blur": "scene",
+         "aovs": None}
+    for it in model["items"]:
+        if is_light(it):
+            p["states"][it["node"]] = "off" if mode == "none" else "on"
+        else:
+            p["states"][it["node"]] = chosen if it["node"] in sel else rest
+    model["passes"].append(p)
+    return p
+
+
+def solo_pass(model, node):
+    """L'élément seul (visible), tout le reste en matte, lumières allumées."""
+    it = next(i for i in model["items"] if i["node"] == node)
+    if is_light(it):
+        p = new_custom_pass(model, "LGT_" + it["label"], "all")
+        for other in model["items"]:
+            if is_light(other):
+                p["states"][other["node"]] = "on" if other["node"] == node else "off"
+        return p
+    return new_custom_pass(model, guess_pass_name(model, [it["label"]]), "sel_matte", [node])
+
+
+def passes_per_light(model):
+    """Une pass par lumière (elle seule allumée) : les contributions à additionner en compo."""
+    return [solo_pass(model, it["node"]) for it in list(model["items"]) if is_light(it)]
+
+
+def passes_per_item(model):
+    """Une pass solo par élément (lui visible, le reste en matte)."""
+    return [solo_pass(model, it["node"]) for it in list(model["items"]) if not is_light(it)]
+
+
 def duplicate_pass(model, index):
     src = model["passes"][index]
     p = json.loads(json.dumps(src))
@@ -218,9 +298,12 @@ def validate(model, existing=None, scene=None):
     out = []
     items, passes = model["items"], [p for p in model["passes"] if p.get("enabled", True)]
     if not items:
-        return [("info", u"Ajoute des éléments : sélectionne des groupes ou des lumières, puis « + Sélection ».")]
+        return [("info", u"1. Ajoute TES éléments : « Remplir avec la scène » (groupes du haut + lumières), "
+                         u"ou sélectionne-les puis « + Sélection »."),
+                ("info", u"2. Tape le nom de ta pass, choisis un départ, « + Créer ma pass ».")]
     if not passes:
-        return [("info", u"Ajoute une pass avec « + Pass ».")]
+        return [("info", u"Tape le nom de ta pass (ou laisse vide : deviné depuis la sélection), choisis un départ, "
+                         u"« + Créer ma pass ». Les Modèles donnent des points de départ tout faits.")]
     sc = scene or {}
     if sc.get("renderer") not in (None, "arnold"):
         out.append(("error", u"Le moteur de rendu est « %s » : Render Settings > Arnold." % sc["renderer"]))
@@ -952,13 +1035,13 @@ def show():
             tag.setStyleSheet("color:%s;" % STATE_INFO["matte"][2])
             layout.addWidget(tag)
 
-            # ---- passes : pastilles colorées + « + Pass »
+            # ---- passes : TES passes (nom + départ), modèles en option, pastilles colorées
             head = QtWidgets.QHBoxLayout()
             head.addWidget(label(u"Passes", "h2", False))
             head.addStretch(1)
-            self.add_btn = button(u"+ Pass", None, kind="primary",
-                                  tip=u"Nouvelle pass : cas simples (Beauty, Personnages, Décor), standards (Ombres, "
-                          u"Atmosphère, Utilitaires) ou complexes (Lumière solo, FX, Vide).")
+            self.add_btn = button(u"Modèles", None, kind="flat",
+                                  tip=u"Points de départ tout faits, appliqués à TES éléments (ta sélection = le "
+                                      u"sujet) : Ombres, Atmosphère seule, Utilitaires... et générateurs.")
             menu = QtWidgets.QMenu(self.add_btn)
             level = None
             for key, lvl, txt, _b, _r, _c, _o in PRESETS:
@@ -967,9 +1050,28 @@ def show():
                     level = lvl
                 a = menu.addAction(txt)
                 a.triggered.connect(lambda *_, k=key: self._new_pass(k))
+            menu.addSection(u"Générer")
+            menu.addAction(u"Une pass par lumière (elle seule allumée)", lambda: self._generate("lights"))
+            menu.addAction(u"Une pass solo par élément (lui visible, le reste en matte)",
+                           lambda: self._generate("items"))
             self.add_btn.setMenu(menu)
             head.addWidget(self.add_btn)
             layout.addLayout(head)
+            mk = QtWidgets.QHBoxLayout()
+            mk.setSpacing(6)
+            self.new_name = QtWidgets.QLineEdit()
+            self.new_name.setPlaceholderText(u"Nom de ta pass (vide = deviné depuis la sélection)")
+            self.new_name.returnPressed.connect(self._create)
+            self.new_mode = QtWidgets.QComboBox()
+            for key, txt in START_MODES:
+                self.new_mode.addItem(txt, key)
+            self.new_mode.setToolTip(u"Point de départ. « Sélection » = ce qui est sélectionné dans Maya (un objet "
+                                     u"dans un groupe compte pour le groupe ; un objet absent du tableau y est ajouté).")
+            mk.addWidget(self.new_name, 3)
+            mk.addWidget(self.new_mode, 2)
+            mk.addWidget(button(u"+ Créer ma pass", self._create, kind="primary",
+                                tip=u"Crée la pass avec ce nom et ce départ (Entrée dans le champ marche aussi)."))
+            layout.addLayout(mk)
             self.chips_host = QtWidgets.QWidget()
             self.chips = FlowLayout(self.chips_host, spacing=6)
             layout.addWidget(self.chips_host)
@@ -1074,7 +1176,9 @@ def show():
                           tip=u"Chaque layer devient une colonne du tableau (au mieux).")
             self.add_more(u"Retirer les layers créés par l'outil", self._remove, separator=True)
             self.add_more(u"Vider le tableau", self._clear)
-            self.add_more(u"Créer la scène exemple (tous les cas)...", self._example, separator=True,
+            self.add_more(u"Exemples et démarches (toolbox)...", lambda: __import__(
+                "jerem_toolbox.launcher", fromlist=["run_tool"]).run_tool("examples"), separator=True)
+            self.add_more(u"Créer la scène exemple (tous les cas)...", self._example,
                           tip=u"Nouvelle scène : persos, décor, sol, caisses, StandIn, FX, 3 lumières, brouillard, "
                               u"AOV, et 9 passes du plus simple au plus complexe.")
             self._refresh()
@@ -1090,7 +1194,7 @@ def show():
             for i in range(len(m["passes"])):
                 self.chips.addWidget(PassChip(self, i))
             if not m["passes"]:
-                self.chips.addWidget(label(u"Aucune pass : « + Pass » pour commencer.", "faint", False))
+                self.chips.addWidget(label(u"Aucune pass : tape un nom, choisis un départ, « + Créer ma pass ».", "faint", False))
             t = self.table
             t.blockSignals(True)
             t.clear()
@@ -1239,8 +1343,56 @@ def show():
             except Exception:
                 return []
 
+        def _selection_items(self):
+            """Sélection Maya -> noeuds du tableau ; ce qui n'y est pas encore est ajouté (micro-gain)."""
+            nodes, unknown = items_for_selection(self.model, self._selected_nodes())
+            if unknown:
+                try:
+                    added = add_items(self.model, [describe(n) for n in unknown if "." not in n])
+                except Exception:
+                    added = []
+                nodes += [it["node"] for it in added]
+            return nodes
+
+        def _create(self):
+            mode = self.new_mode.currentData()
+            sel = self._selection_items() if mode.startswith("sel") else []
+            if mode.startswith("sel") and not sel:
+                self.status(u"Sélectionne d'abord le sujet dans Maya (ou choisis « Tout visible »).", "warn")
+                return
+            name = self.new_name.text().strip()
+            if not name:
+                labels = [it["label"] for it in self.model["items"] if it["node"] in sel]
+                name = guess_pass_name(self.model, labels) if labels else "PASS"
+            src = self.model["passes"][self.focus] if (mode == "copy" and self.model["passes"]) else None
+            p = new_custom_pass(self.model, name, mode, sel, copy_from=src)
+            self.new_name.clear()
+            self.focus = len(self.model["passes"]) - 1
+            self._changed()
+            self.status(u"Pass %s créée (%s). Règle les cases, puis APPLIQUER." % (p["name"], self.new_mode.currentText()),
+                        "ok")
+
+        def _generate(self, what):
+            if not self.model["items"]:
+                self.status(u"Ajoute d'abord des éléments (+ Sélection ou Remplir avec la scène).", "warn")
+                return
+            made = passes_per_light(self.model) if what == "lights" else passes_per_item(self.model)
+            if not made:
+                self.status(u"Aucune lumière dans le tableau : ajoute-les avec + Sélection." if what == "lights"
+                            else u"Aucun élément (hors lumières) dans le tableau.", "warn")
+                return
+            self.focus = len(self.model["passes"]) - 1
+            self._changed()
+            self.status(u"%d pass(es) créée(s) : %s." % (len(made), u", ".join(p["name"] for p in made[:6])), "ok")
+
+        def _solo(self, r):
+            p = solo_pass(self.model, self.model["items"][r]["node"])
+            self.focus = len(self.model["passes"]) - 1
+            self._changed()
+            self.status(u"Pass %s créée." % p["name"], "ok")
+
         def _new_pass(self, preset):
-            add_pass(self.model, preset, selected=self._selected_nodes())
+            add_pass(self.model, preset, selected=self._selection_items())
             self.focus = len(self.model["passes"]) - 1
             self._changed()
             self.status(u"Pass %s ajoutée. Clique les cases pour régler chaque élément."
@@ -1383,6 +1535,9 @@ def show():
             it = self.model["items"][r]
             menu = QtWidgets.QMenu(self)
             menu.addAction(u"Sélectionner dans Maya", lambda: self._select_item(r))
+            menu.addAction(u"Nouvelle pass : %s seul%s" % (it["label"], u"e allumée" if is_light(it) else u" (reste en matte)"),
+                           lambda: self._solo(r))
+            menu.addSeparator()
             for st in STATES:
                 if is_light(it) and st not in LIGHT_STATES:
                     continue

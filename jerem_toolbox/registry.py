@@ -529,17 +529,12 @@ TOOLS = [
                u"alertes Arnold, puis les layers Maya d'un coup.",
          when=u"Dès qu'un plan a plus d'un layer (persos / décor / FX, matte, ombres) : on voit toutes "
               u"les passes d'un coup d'œil au lieu de fouiller les collections de Render Setup.",
-         how=u"1. Sélectionne tes groupes et tes lumières, [+ Sélection] (ou ⋯ > Remplir avec la scène).\n"
-             u"2. [+ Pass] : simples (Beauty, Personnages, Décor), standards (Ombres, Atmosphère seule, "
-             u"Utilitaires) ou complexes (Lumière solo, FX, Vide). La sélection sert de sujet.\n"
-             u"3. Clique une case : ● Visible > ◐ Matte > ◌ Ombres seules > ▢ Attrape-ombres > · Absent. "
-             u"Plusieurs cases : sélectionne-les, puis la légende ou les touches 1 à 5.\n"
-             u"4. Sous les pastilles, réglages Arnold de la pass en focus : atmosphère et motion blur "
-             u"(comme la scène / oui / non), [AOV] (tous, ou seulement ceux cochés).\n"
-             u"5. Lis les alertes (pass sans lumière, AOV ou atmosphère absents, StandIn sans .ass, moteur "
-             u"pas sur Arnold, caméras...).\n"
-             u"6. [APPLIQUER AUX RENDER LAYERS] : un layer rp_<pass> par pass. [Rendre la pass] pour "
-             u"vérifier. Tous les cas d'un coup : ⋯ > Créer la scène exemple, ou exemple/render_passes/.",
+         how=u"1. Ajoute TES éléments : sélectionne tes groupes et lumières, [+ Sélection] (ou [Remplir avec la scène]). Un objet dans un groupe compte pour son groupe.\n"
+             u"2. Ta pass : tape un nom (vide = deviné depuis la sélection : CHAR_grp -> CHAR), choisis un départ (tout visible, sélection visible et reste matte ou absent, sélection en ombres seules, vide, copie de la pass en focus), [+ Créer ma pass] (ou Entrée).\n"
+             u"3. Clic droit sur une ligne : « Nouvelle pass : X seul ». [Modèles] : des points de départ si tu veux (Beauty, Ombres, Utilitaires...), et Générer : une pass par lumière / par élément.\n"
+             u"4. Clique une case : ● Visible > ◐ Matte > ◌ Ombres seules > ▢ Attrape-ombres > · Absent. Plusieurs cases : sélectionne-les, puis la légende ou les touches 1 à 5.\n"
+             u"5. Réglages Arnold de la pass en focus : atmosphère, motion blur, [AOV]. Lis les alertes.\n"
+             u"6. [APPLIQUER AUX RENDER LAYERS] : un layer rp_<pass> par pass. [Rendre la pass] pour vérifier. Une démarche guidée : Pipeline > Exemples.",
          level="edit",
          notes=u"Expérimental (🧪). Le tableau est enregistré dans la scène (noeud JTB_renderPasses). "
                u"Réappliquer remplace seulement les layers rp_ créés par l'outil : tes layers faits à la "
@@ -716,6 +711,20 @@ TOOLS = [
                u"par l'entonnoir et devient un vrai outil.",
          origin=u"Proposé pendant l'entonnoir (tension.osl, nb_camOverscan) ; demandé par Jérémie (v0.9)",
          keywords="labo lab test experimental script perso python mel sandbox essai"),
+    Tool("examples", "Exemples", "pipeline",
+         T + "pipeline.examples", "show", "examples",
+         short=u"Des scènes de démonstration et leur démarche : Render Passes (9 cas Arnold), Brick Wall "
+               u"(coins, faces, mur freezé), scène sale à réparer.",
+         when=u"Pour voir une façon de faire avant de l'appliquer à ta scène, ou montrer un outil à quelqu'un.",
+         how=u"1. Choisis une carte, lis « Démarche ».\n"
+             u"2. [Ouvrir la scène] : la toolbox propose d'enregistrer ta scène avant, puis ouvre l'exemple "
+             u"et l'outil concerné.\n"
+             u"3. Suis les étapes, puis refais pareil sur TA scène (rien n'est imposé à tes fichiers).",
+         level="safe",
+         notes=u"Les scènes viennent du dossier exemple/ (à côté de jerem_toolbox/). S'il n'a pas été copié, "
+               u"la scène est construite dans Maya. Rien n'est écrit dans ton projet.",
+         origin=u"Demande de Jérémie : « charger les exemples de workflow depuis le tool » (v0.21)",
+         keywords="exemple exemples demo demonstration tutoriel workflow apprendre scene montrer"),
     Tool("crash_test", "Crash Test", "pipeline",
          T + "pipeline.crash_test", "show", "crash_test",
          short=u"Crée une scène neuve pleine de problèmes volontaires pour éprouver la toolbox.",
@@ -936,6 +945,7 @@ QUESTIONS = {
     "ngon_fixer": u"Comment me débarrasser de ces n-gons ?",
     "grid_fill": u"Comment boucher ce trou avec des quads propres ?",
     "model_check": u"Est-ce que ce modèle est livrable ?",
+    "examples": u"Comment on s'en sert, sur un exemple ?",
     "render_passes": u"Qu'est-ce qui sort dans chaque pass de rendu ?",
     "brick_wall": u"Comment transformer ce volume en vrai mur de briques ?",
     "anti_tiling": u"Comment casser la répétition de cette texture ?",
@@ -987,6 +997,7 @@ JARGON = {
     "ngon_fixer": "plus de 4 cotes ngones triangles bizarre",
     "grid_fill": "trou boucher fermer",
     "model_check": "livrer pret publier qc verifier",
+    "examples": "exemple demo tuto tutoriel montrer apprendre comment faire workflow scene type modele",
     "render_passes": "render layer calque rendu pass passes perdu collection matte trou noir holdout "
                      "ombre seule shadow persos decor fond separer compo",
     "brick_wall": "brique briques mur muret maconnerie facade pignon cheminee pave paves parpaing "

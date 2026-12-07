@@ -29,6 +29,37 @@ Il complète les autres fichiers sans les répéter :
 
 ---
 
+## Itération 0.21.0 - 2026-12-07 : tes propres passes + outil Exemples
+
+Demande de Jérémie : « est-ce qu'on peut loader les exemples de workflow depuis le tool ? [...] les passes
+que tu crées sont fictives ; moi j'ai mes dossiers, je fais ma popote, je ne veux pas être rigged par des
+render passes déjà écrites, je veux créer les miennes, mais plus facilement ».
+
+### Améliorations faites
+| Domaine | Amélioration | Statut |
+|---|---|---|
+| OUT | Render Passes : créer SA pass (nom + départ), nom deviné depuis la sélection | ✅ 🧪 |
+| OUT | Sélection d'un enfant = son groupe du tableau ; éléments inconnus ajoutés automatiquement | ✅ 🧪 |
+| OUT | Générateurs : une pass par lumière, une pass par élément ; « X seul » au clic droit | ✅ 🧪 |
+| OUT | Outil Exemples : 4 démarches, scènes construites ou ouvertes, proposition d'enregistrer avant | ✅ 🧪 |
+| UI | Préréglages rangés dans « Modèles » (facultatifs) ; ligne de création toujours visible ; tableau vide guidé en 2 étapes | ✅ |
+| UI | Cartes d'exemple : niveau coloré, démarche dépliable, Ouvrir la scène / Ouvrir l'outil | ✅ |
+| CODE | 11 tests : sélection, nom deviné, départs, copie, générateurs, cohérence des exemples (outils, fichiers) | ✅ |
+| DOC | TESTS §26, fiche Render Passes réécrite, fiche Exemples | ✅ |
+
+### Problèmes potentiels repérés
+| Domaine | Risque | Problème possible | Prévention / parade |
+|---|---|---|---|
+| OUT | 🔴 | Ouvrir un exemple ferme la scène en cours | Question Enregistrer / Ne pas enregistrer / Annuler avant tout |
+| OUT | 🟠 | Deux passes au même nom (nom deviné identique) | Le nom reçoit un suffixe s'il existe (unique_name) ; alerte « même nom de layer » en plus |
+| OUT | 🟠 | « Une pass par élément » sur une grosse scène crée des dizaines de passes | Générer agit sur les éléments du TABLEAU (tes groupes), pas sur chaque mesh ; Ctrl+Z annule |
+| OUT | 🟢 | Le nom deviné garde un suffixe inutile (seuls `_grp`, `_geo`, `_lgt`... sont retirés) | Le champ est éditable avant de créer |
+
+### Idées de micro-gains
+- Render Passes : glisser une ligne sur une pastille de pass = la passer en Visible dans cette pass.
+- Render Passes : retenir le dernier départ choisi.
+- Exemples : un exemple « Set dress d'une rue » (Scatter + Organizer) quand Jérémie l'aura validé.
+
 ## Itération 0.20.0 - 2026-12-07 : Render Passes, tous les cas Arnold + scène d'exemple
 
 Demande de Jérémie : « dans les render layers on peut override l'atmosphérique, choisir les AOV pour chaque
