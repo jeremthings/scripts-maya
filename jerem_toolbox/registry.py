@@ -71,7 +71,7 @@ CATEGORIES = [
     Category("pipeline", u"Pipeline", "#61AFEF", "cat_pipeline",
              u"Sauver, exporter, organiser, checklists de livraison."),
     Category("labo", u"Labo 🧪", "#C3A6FF", "cat_labo",
-             u"Tes scripts à l'essai : lancés depuis la toolbox, sans être intégrés."),
+             u"Tes scripts à l'essai, et le banc d'essai de la toolbox (Crash Test)."),
 ]
 
 TOOLS = [
@@ -733,7 +733,7 @@ TOOLS = [
                u"la scène est construite dans Maya. Rien n'est écrit dans ton projet.",
          origin=u"Demande de Jérémie : « charger les exemples de workflow depuis le tool » (v0.21)",
          keywords="exemple exemples demo demonstration tutoriel workflow apprendre scene montrer"),
-    Tool("crash_test", "Crash Test", "pipeline",
+    Tool("crash_test", "Crash Test", "labo",
          T + "pipeline.crash_test", "show", "crash_test",
          short=u"Crée une scène neuve pleine de problèmes volontaires pour éprouver la toolbox.",
          when=u"Après une mise à jour de la toolbox, ou pour apprendre les outils sans risque.",

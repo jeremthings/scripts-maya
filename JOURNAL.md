@@ -11,10 +11,10 @@ Format : une entrée par session, la plus récente en haut.
 ## EN ATTENTE (à relire en premier après une coupure)
 
 > Mémoire de travail qui survit aux coupures de session. Mise à jour à chaque itération.
-> Dernière mise à jour : v0.22.0 (Render Passes lit et modifie TES render layers, clay, shadow catcher, sets ; v0.21.2 : licence MIT ; v0.21.1 : tailles Quick Sets / Model Check ; v0.21.0 : tes propres passes : nom + départ, générateurs ; outil Exemples ; v0.20.0 : Render Passes : atmosphère, AOV, StandIn, attrape-ombres, scène exemple ; v0.19.0 : coins harpés, Render Passes 🧪 ; v0.18.2 : ré-audit complet, test singe, Brick Wall sans crash ; v0.18.1 : Save +1 toutes conventions ; v0.18.0 : audit UI automatique, étagère 7 boutons, Brick Wall + Houdini), 2026-12-07.
+> Dernière mise à jour : v0.23.0 (passage Qt terminé : Organizer, Thumb Cam, Texture Builder, Material Unifier ; Crash Test dans Labo ; v0.22.0 : Render Passes lit et modifie TES render layers, clay, shadow catcher, sets ; v0.21.2 : licence MIT ; v0.21.1 : tailles Quick Sets / Model Check ; v0.21.0 : tes propres passes : nom + départ, générateurs ; outil Exemples ; v0.20.0 : Render Passes : atmosphère, AOV, StandIn, attrape-ombres, scène exemple ; v0.19.0 : coins harpés, Render Passes 🧪 ; v0.18.2 : ré-audit complet, test singe, Brick Wall sans crash ; v0.18.1 : Save +1 toutes conventions ; v0.18.0 : audit UI automatique, étagère 7 boutons, Brick Wall + Houdini), 2026-12-07.
 
 ### État
-- Version **0.22.0** sur `main` (Jérémie crée les tags / releases ; la session ne peut pas pousser de tags).
+- Version **0.23.0** sur `main` (Jérémie crée les tags / releases ; la session ne peut pas pousser de tags).
 - **43 outils (v0.21 : Exemples ; v0.19 : Render Passes 🧪 ; v0.18 : Brick Wall) + 21 actions rapides + 9 bascules de vue**, barre SETS (Quick Sets), 9 catégories : Scène & Clean, Set Dress,
   Shading, Modeling & UV, Lighting, Pipeline, Labo 🧪 (+ Favoris, Récents).
   v0.15 : la barre latérale affiche Accueil + 6 catégories (Labo rangé en bas de Pipeline) ; une seule
@@ -50,7 +50,9 @@ Format : une entrée par session, la plus récente en haut.
   choisir : linteaux et arcs, ou rangs de chant ?
 - **Render Passes v0.22 (🧪)** : ouvrir l'outil sur SA scène (Render_FG / MG / BG...) : les cases
   sont-elles justes ? Sinon ⋯ > Copier le diagnostic et me coller le Script Editor. Puis un changement +
-  APPLIQUER (collections JTB_). Suite prévue : passage Qt des 4 grosses fenêtres + rangement / Labo.
+  APPLIQUER (collections JTB_).
+- **Fenêtres portées en Qt v0.23 (🧪)** : Organizer, Thumb Cam, Texture Builder, Material Unifier
+  (TESTS §28). Un souci : ⋯ > Ancienne fenêtre en attendant le correctif.
 - **Render Passes (v0.19-0.20, 🧪)** : premier essai dans Maya avec `exemple/render_passes/` (TESTS §25).
   Les grandes inconnues : l'API renderSetup (AOV par layer) et le .ma écrit sans Maya. Veut-il une
   caméra par pass, ou une pass par lumière automatique ? Ses briques sculptées sont-elles couchées sur X ?
@@ -90,12 +92,30 @@ Format : une entrée par session, la plus récente en haut.
   Jérémie dit en avoir besoin souvent.
 
 ### Backlog notable (détail : docs/AMELIORATIONS.md)
-- P2 : passer en Qt les 4 dernières fenêtres cmds (Organizer, Thumb Cam, Texture Builder, Unifier), une par version.
+- P3 : retirer le code des anciennes fenêtres cmds une fois les fenêtres Qt validées en studio.
 - P2 : paramètres par projet (JSON à côté de la scène) ; préfixes de nomenclature.
 - P2 : Assign+ glisser des textures de l'explorateur, pipette de shader ; Labo : compteur de lancements.
 - P2 : tests automatiques dans mayapy sur la scène Crash Test.
 
 ---
+
+## 2026-12-07 : v0.23.0, passage Qt terminé
+
+- **Demande :** « finis le passage Qt, tous les outils bien rangés et/ou dans le Labo », puis « go fais le
+  passage Qt maintenant ».
+- **Décisions :**
+  - Règle v0.16 gardée : moteur inchangé, fenêtre Qt au gabarit, ancienne fenêtre dans ⋯.
+  - Organizer et Thumb Cam lisaient leurs contrôles cmds par clé : un crochet `QT` branche les widgets Qt
+    sur ces mêmes lectures (`_ui`, `_log`, `_opt`...), sans toucher au reste du moteur.
+  - Texture Builder et Material Unifier avaient la fenêtre dans `launch()` / `main()` : nouvelle fenêtre
+    qui appelle directement `scan_textures / preview_matching / run` et
+    `build_sanitize_plan / run_sanitize / build_plan / run_build` (fonction `analyse()` ajoutée).
+  - Les `print` des moteurs sont recopiés dans la fenêtre (`widgets.run_logged`), la console garde tout.
+  - Rangement : Crash Test va dans Labo ; le reste des catégories est cohérent (rien d'autre déplacé).
+- **Testé hors Maya :** check.py OK (fenêtres construites, audit UI, test singe : il a trouvé un crochet
+  Thumb Cam resté branché sur une fenêtre détruite, corrigé), vermin 3.7, captures relues (journal trop
+  haut dans Texture Builder et carré de couleur invisible dans Thumb Cam, corrigés).
+- **Non testé :** les 4 fenêtres dans Maya (TESTS §28, 🧪).
 
 ## 2026-12-07 : v0.22.0, Render Passes lit et modifie TES render layers
 

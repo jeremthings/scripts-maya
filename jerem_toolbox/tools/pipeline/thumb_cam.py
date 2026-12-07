@@ -2345,8 +2345,10 @@ def show():
 
         def _paint_color(self):
             c = QtGui.QColor.fromRgbF(*[min(max(x, 0.0), 1.0) for x in self._rgb])
-            self.col.setStyleSheet("QPushButton{background:%s;border:1px solid %s;border-radius:6px;}"
-                                   % (c.name(), style.C["line"]))
+            self.col.setStyleSheet("QPushButton{background:%s;border:2px solid %s;border-radius:6px;}"
+                                   "QPushButton:hover{border-color:%s;}"
+                                   % (c.name(), style.C["text_faint"],
+                                      style.C["accent"]))
 
         def _pick_color(self):
             c = QtWidgets.QColorDialog.getColor(QtGui.QColor.fromRgbF(*self._rgb), self, u"Couleur du fond")

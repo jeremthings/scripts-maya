@@ -29,6 +29,42 @@ Il complète les autres fichiers sans les répéter :
 
 ---
 
+## Itération 0.23.0 - 2026-12-07 : plus aucune grosse fenêtre cmds (passage Qt)
+
+Demande de Jérémie : « finis le passage Qt, tous les outils bien rangés et/ou dans le Labo » puis « go fais le
+passage Qt maintenant ». Les 4 dernières grandes fenêtres Maya (cmds) passent au gabarit Toolbox, moteur inchangé.
+
+### Améliorations faites
+| Domaine | Amélioration | Statut |
+|---|---|---|
+| UI | SetDress Organizer : carte cible + verrou, onglets SetDress / Lighting, actions en grille, journal intégré | ✅ 🧪 |
+| UI | Thumb Cam : onglets Caméra / Lumières / Sortie / Batch-Turntable, curseurs + champs, couleur de fond cliquable | ✅ 🧪 |
+| UI | Texture Builder : la fenêtre s'ouvre tout de suite (plus de boîte « dossier » avant), liste colorée filtrable | ✅ 🧪 |
+| UI | Material Unifier : onglets Nettoyage / Construction, noms éditables, autres candidats au clic droit | ✅ 🧪 |
+| OUT | Texture Builder : choix du mode (mettre à jour / reconstruire / ignorer), promis par la fiche mais absent | ✅ 🧪 |
+| OUT | Réglages mémorisés : Thumb Cam (tous), Texture Builder (dossier, colorspace, mode, options), Unifier (portée, options) | ✅ 🧪 |
+| OUT | Texture Builder : glisser un dossier sur la fenêtre ; dossiers récents (▾) pour Texture Builder et Unifier | ✅ 🧪 |
+| OUT | Compte rendu des moteurs (print) copié dans la fenêtre, la console garde tout | ✅ 🧪 |
+| CODE | Moteurs intacts ; crochets `QT` (Organizer, Thumb Cam) ; anciennes fenêtres dans ⋯ (`show_cmds`, `launch_cmds`, `main_cmds`) | ✅ |
+| CODE | `widgets.log_panel / run_logged / dot_icon` partagés ; `CMDS_WINDOW_TOOLS` réduit à Maya Clipboard | ✅ |
+| CODE | check.py : les `kind=` de shadingNode du moteur ne sont plus pris pour des boutons | ✅ |
+| INST | Crash Test rangé dans Labo 🧪 (banc d'essai), plus dans Pipeline | ✅ |
+
+### Problèmes potentiels repérés
+| Domaine | Risque | Problème possible | Prévention / parade |
+|---|---|---|---|
+| OUT | 🟠 | Thumb Cam : la fenêtre Qt fermée sans closeEvent laisse le moteur lire des widgets détruits | `_qt_reset` sur `destroyed` + RuntimeError rattrapé : retour aux valeurs par défaut (trouvé par le test singe) |
+| OUT | 🟠 | Texture Builder relit le dernier dossier à l'ouverture : lent sur un gros dossier réseau | Scan différé après l'affichage ; si gênant, passer à un bouton ↻ (à confirmer en studio) |
+| OUT | 🟠 | Material Unifier analyse la scène à chaque ouverture / changement de portée | Même analyse que l'ancienne fenêtre (elle le faisait aussi) ; ↻ Analyser pour relire |
+| OUT | 🟢 | Un réglage mémorisé surprend (ex. isoler la cible resté coché) | Les cases sont visibles dans leur onglet ; ancienne fenêtre dispo dans ⋯ |
+| CODE | 🟢 | Deux fenêtres (Qt + ancienne) ouvertes en même temps : Thumb Cam lit la Qt | Voulu : la fenêtre Toolbox gagne ; fermer l'une ou l'autre |
+
+### Idées de micro-gains
+- Thumb Cam : glisser une HDRI sur la fenêtre ; préréglages sauvegardés (même système que Wetness).
+- Texture Builder : double-clic sur une ligne = sélectionner les objets qui recevront ce shader.
+- Material Unifier : Entrée dans le filtre = cocher toutes les lignes visibles.
+- Organizer : raccourci clavier A = AUTO quand la fenêtre a le focus.
+
 ## Itération 0.22.0 - 2026-12-07 : Render Passes lit et modifie TES render layers
 
 Demande de Jérémie (captures de son Render Setup : Render_FG / MG / BG, FogCard, Searchlight, Volume, ClayOverride,
@@ -1230,7 +1266,8 @@ Repris et réordonné à chaque itération. Un point fait passe dans l'itératio
 | P2 | GIF d'aperçu pour Ingest, Anti-tiling, Grouper, barres MAYA / VUE |
 | P1 | Retours de Jérémie sur la nouvelle barre / l'Accueil / la Santé (v0.15) avant la phase 3 |
 | P1 | Retours de Jérémie sur le gabarit v0.16 (⋯, Assign+ à onglets, fenêtres portées) |
-| P2 | Porter en Qt les 4 grosses fenêtres restantes, une par version : SetDress Organizer, Thumb Cam, Texture Builder, Material Unifier |
+| P1 | Retours de Jérémie sur les 4 fenêtres portées en v0.23 (Organizer, Thumb Cam, Texture Builder, Unifier) |
+| P3 | Retirer le code des anciennes fenêtres cmds quand les fenêtres Qt auront tourné en studio |
 | P3 | Sections repliables dans les longues fenêtres, panneau d'aide plus haut |
 | P3 | Restauration de la fenêtre dockée au redémarrage de Maya |
 | P3 | Quick Sets / Model Check : fenêtre moins haute à vide (audit C4 : 47-49 % vide avant résultats) |

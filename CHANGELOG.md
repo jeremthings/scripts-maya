@@ -3,6 +3,23 @@
 Format : [version] - date. Sections : Ajouté / Modifié / Corrigé / Retiré.
 Versionnement : voir docs/CONVENTIONS.md.
 
+## [0.23.0] - 2026-12-07
+
+### Modifié
+- **Passage Qt terminé** : les 4 dernières grandes fenêtres Maya passent au gabarit Toolbox (même moteur,
+  l'ancienne fenêtre reste dans ⋯ > Ancienne fenêtre) :
+  - **SetDress Organizer** : carte cible + verrou, onglets SetDress / Lighting, options mémorisées, journal ;
+  - **Thumb Cam** : onglets Caméra / Lumières / Sortie / Batch-Turntable, curseurs + champs, tous les
+    réglages mémorisés, couleur de fond cliquable ;
+  - **Texture Builder** : s'ouvre sans demander de dossier, dossier mémorisé (récents ▾, glisser-déposer),
+    liste colorée (émissif, verre, coulures) filtrable, cocher / décocher, compte rendu dans la fenêtre ;
+  - **Material Unifier** : portée et dossier en haut, onglets Nettoyage / Construction avec compteurs,
+    nom final modifiable (double-clic) et autres candidats au clic droit, compte rendu dans la fenêtre.
+- **Crash Test** rangé dans **Labo 🧪** (banc d'essai de la toolbox).
+
+### Ajouté
+- Texture Builder : choix du mode si le shader existe (mettre à jour / reconstruire / ignorer).
+
 ## [0.22.0] - 2026-12-07
 
 ### Ajouté

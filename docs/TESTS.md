@@ -423,3 +423,18 @@ Sur une copie de ta vraie scène (Render_FG / MG / BG...).
 | 27.10 | Sélectionne un set Maya, + Sélection | Une ligne ⧉ avec tous ses membres | |
 | 27.11 | Barre SETS : Alt+clic sur un set avec une sélection ; clic molette sur un autre | Ajouté au set ; set supprimé, Ctrl+Z le ramène | Le contenu n'est jamais supprimé |
 | 27.12 | Clic droit sur [+] de la barre SETS > Prendre mes sets Maya | Tes sets apparaissent en pastilles | |
+
+## 28. Les 4 fenêtres passées en Qt (15 min) - v0.23
+
+| # | Fais | Tu dois voir | Piège à vérifier |
+|---|---|---|---|
+| 28.1 | SetDress Organizer, sélectionne un dossier | Carte « Cible / Portée » à jour en moins d'une seconde | Verrou : la cible reste quand tu sélectionnes dedans |
+| 28.2 | AUTO, puis onglet Lighting > AUTO LIGHTING | Même résultat que l'ancienne fenêtre ; journal rempli ; un Ctrl+Z par clic | |
+| 28.3 | Thumb Cam, sélectionne un asset, Créer / cadrer, bouge Azimut | La caméra suit le curseur en direct | Lumières qui suivent la caméra |
+| 28.4 | Sortie : dossier, format png ; RENDU ARNOLD | Image écrite, nommée d'après l'asset | Ferme / rouvre : tes réglages sont restés |
+| 28.5 | Batch sur un groupe de 3 assets | 3 images | Couleur de sortie choisie respectée |
+| 28.6 | Texture Builder : glisse ton dossier de textures sur la fenêtre | Liste colorée (émissif rouge, verre vert, coulures bleu) | Rouvre : le dossier est mémorisé |
+| 28.7 | Tester la correspondance, puis CONSTRUIRE (mode « mettre à jour ») | Compte rendu dans la fenêtre ; shaders créés ; Ctrl+Z annule | |
+| 28.8 | Material Unifier après un import FBX | Onglet Nettoyage : doublons regroupés (×) | Clic droit sur un nom : les autres candidats |
+| 28.9 | NETTOYER ET FUSIONNER, puis onglet Construction > CONSTRUIRE | Un matériau par nom ; shaders construits | Un seul Ctrl+Z pour tout le nettoyage |
+| 28.10 | ⋯ > Ancienne fenêtre dans chacun | L'ancienne fenêtre cmds s'ouvre encore | |

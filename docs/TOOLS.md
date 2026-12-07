@@ -1,4 +1,4 @@
-# Jerem Toolbox - les outils (v0.22.0)
+# Jerem Toolbox - les outils (v0.23.0)
 
 > Fichier généré par `dev/gen_docs.py` depuis `jerem_toolbox/registry.py`. Ne pas éditer à la main.
 
@@ -59,9 +59,9 @@ Chaque fiche répond à trois questions : **ce que ça fait**, **quand l'utilise
   - [Enchaînements](#chains) - Enchaîne plusieurs outils en un clic (et un seul Ctrl+Z) : tes recettes, automatisées.
   - [Paramètres](#settings) - Adapte la toolbox à tes habitudes : nomenclature (_SH ou _MAT...), colorspaces, hiérarchie, sécurité, dossiers, export, interface. + passe de nettoyage des noms.
   - [Exemples](#examples) - Des scènes de démonstration et leur démarche : Render Passes (9 cas Arnold), Brick Wall (coins, faces, mur freezé), scène sale à réparer.
-  - [Crash Test](#crash-test) - Crée une scène neuve pleine de problèmes volontaires pour éprouver la toolbox.
-- **Labo 🧪** - Tes scripts à l'essai : lancés depuis la toolbox, sans être intégrés.
+- **Labo 🧪** - Tes scripts à l'essai, et le banc d'essai de la toolbox (Crash Test).
   - [Labo](#labo) - Tes propres scripts (.py / .mel) à l'essai : liste, description, lancer, étagère, éditer.
+  - [Crash Test](#crash-test) - Crée une scène neuve pleine de problèmes volontaires pour éprouver la toolbox.
 - **Actions rapides** (barre du haut)
   - History - Supprime l'historique de construction de la sélection.
   - Freeze - Gèle translate / rotate / scale de la sélection.
@@ -853,28 +853,11 @@ Des scènes de démonstration et leur démarche : Render Passes (9 cas Arnold), 
 
 <sub>Module `jerem_toolbox.tools.pipeline.examples.show` · origine : Demande de Jérémie : « charger les exemples de workflow depuis le tool » (v0.21)</sub>
 
-<a id="crash-test"></a>
-
-### <img src="../jerem_toolbox/resources/icons/crash_test.png" width="22"> Crash Test
-
-Crée une scène neuve pleine de problèmes volontaires pour éprouver la toolbox.
-
-- **Niveau** : 🟢 Sûr - ne détruit rien
-- **Quand l'utiliser** : Après une mise à jour de la toolbox, ou pour apprendre les outils sans risque.
-- **Comment** :
-
-  1. [Crash Test] : confirme (tu peux sauver la scène en cours).  
-  2. Suis docs/TESTS.md ou la checklist « Test de la toolbox ».  
-
-> **À savoir** : Ferme la scène courante (après confirmation). Rien n'est écrit sur le disque.
-
-<sub>Module `jerem_toolbox.tools.pipeline.crash_test.show` · origine : Nouvel outil (scénarios de test de la v0.5)</sub>
-
 ---
 
 ## Labo 🧪
 
-_Tes scripts à l'essai : lancés depuis la toolbox, sans être intégrés._
+_Tes scripts à l'essai, et le banc d'essai de la toolbox (Crash Test)._
 
 <a id="labo"></a>
 
@@ -894,6 +877,23 @@ Tes propres scripts (.py / .mel) à l'essai : liste, description, lancer, étag�
 > **À savoir** : 🧪 Les scripts du Labo ne sont pas vérifiés par la toolbox. Un clic = un Ctrl+Z pour ce que le script fait dans la scène, si ses commandes sont annulables. Ils restent dans TON dossier (Paramètres > Dossiers), jamais dans le dépôt public. Un script devenu indispensable passe par l'entonnoir et devient un vrai outil.
 
 <sub>Module `jerem_toolbox.tools.labo.labo.show` · origine : Proposé pendant l'entonnoir (tension.osl, nb_camOverscan) ; demandé par Jérémie (v0.9)</sub>
+
+<a id="crash-test"></a>
+
+### <img src="../jerem_toolbox/resources/icons/crash_test.png" width="22"> Crash Test
+
+Crée une scène neuve pleine de problèmes volontaires pour éprouver la toolbox.
+
+- **Niveau** : 🟢 Sûr - ne détruit rien
+- **Quand l'utiliser** : Après une mise à jour de la toolbox, ou pour apprendre les outils sans risque.
+- **Comment** :
+
+  1. [Crash Test] : confirme (tu peux sauver la scène en cours).  
+  2. Suis docs/TESTS.md ou la checklist « Test de la toolbox ».  
+
+> **À savoir** : Ferme la scène courante (après confirmation). Rien n'est écrit sur le disque.
+
+<sub>Module `jerem_toolbox.tools.pipeline.crash_test.show` · origine : Nouvel outil (scénarios de test de la v0.5)</sub>
 
 ---
 
