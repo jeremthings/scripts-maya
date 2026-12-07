@@ -3,6 +3,21 @@
 Format : [version] - date. Sections : Ajouté / Modifié / Corrigé / Retiré.
 Versionnement : voir docs/CONVENTIONS.md.
 
+## [0.26.0] - 2026-12-07
+
+### Ajouté
+- Breakup Edges : **Mix** optionnel (case à cocher) : un curseur 0 → 1 qui dose tout l'effet (intensité et
+  arrondi) sans perdre tes réglages ; à 0, plus d'effet mais le réseau reste.
+- Breakup Edges : en sélectionnant un mesh, **son preset est surligné** (Léger / Moyen / Abîmé), sinon
+  « Réglages perso ».
+
+### Modifié
+- Breakup Edges : bouger un curseur ne change que ce réglage sur chaque shader sélectionné (les autres
+  gardent leurs propres valeurs).
+
+### Corrigé
+- Breakup Edges : un glissé de curseur = un seul Ctrl+Z (avant : une annulation par pas).
+
 ## [0.25.1] - 2026-12-07
 
 ### Ajouté

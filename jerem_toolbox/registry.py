@@ -244,12 +244,15 @@ TOOLS = [
          how=u"1. Sélectionne des objets, des faces ou des shaders (Hypershade).\n"
              u"2. Choisis Léger / Moyen / Abîmé, ajuste les curseurs.\n"
              u"3. [AJOUTER LE BREAKUP]. Ensuite, sélectionner l'objet suffit : les curseurs règlent en direct.\n"
-             u"[Retirer] remet la normale d'origine.",
+             u"[Retirer] remet la normale d'origine.\n"
+             u"Pour baisser tout l'effet d'un coup : coche « Mix » et descends le curseur (0 = plus d'effet). "
+             u"Le preset du mesh sélectionné est surligné.",
          level="edit",
          notes=u"🧪 Arnold uniquement (aiCurvature, aiNoise, aiRoundCorners). Ta normal map ou ton bump déjà "
                u"branché est gardé sous le breakup. Objet sans shader (lambert1) : un aiStandardSurface est "
                u"créé et nommé selon la nomenclature (option dans ⋯). Un clic = un Ctrl+Z. Bruits en espace "
-               u"monde : la taille des éclats est en cm.",
+               u"monde : la taille des éclats est en cm. Un glissé de curseur = un Ctrl+Z ; un curseur ne change que "
+               u"son réglage sur chaque shader sélectionné.",
          origin=u"Décortiqué du breakup_edges.ma de Jérémie (v0.25)",
          keywords="breakup edges usure arete eclat curvature courbure bump noise bruit round corners abime wear"),
     Tool("assign_by_name", "Smart Assign", "shading",

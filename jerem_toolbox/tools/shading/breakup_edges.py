@@ -20,6 +20,8 @@ TOOL = "Breakup Edges"
 TAG = "jtbBreakup"          # sur chaque noeud créé : le shader servi
 ORIG = "jtbBreakupOrig"     # sur le bump : la source d'origine de normalCamera ("" = rien)
 SUFFIX = "_brk"
+# sur le bump : les réglages artiste AVANT le mix (sinon le mix à 0 les effacerait)
+META = ("jtbDepth", "jtbRound", "jtbMix")
 
 # valeurs artiste (unités de la scène, cm)
 DEFAULTS = {
@@ -32,9 +34,12 @@ DEFAULTS = {
     "softness": 0.6,     # douceur (écart input_max - input_min)
     "round_on": True,    # arêtes arrondies (aiRoundCorners)
     "round": 1.0,        # rayon d'arrondi
+    "mix_on": False,     # dosage global activé (sinon l'effet est à 100 %)
+    "mix": 1.0,          # dosage global 0 -> 1 : multiplie l'intensité et l'arrondi
 }
 LIMITS = {"depth": (0.0, 2.0), "width": (0.1, 50.0), "fine": (0.5, 100.0), "large": (1.0, 300.0),
-          "threshold": (0.0, 1.0), "softness": (0.02, 1.0), "round": (0.0, 10.0)}
+          "threshold": (0.0, 1.0), "softness": (0.02, 1.0), "round": (0.0, 10.0),
+          "mix": (0.0, 1.0)}
 PRESETS = [
     ("leger", u"Léger", {"depth": 0.2, "width": 2.5, "softness": 0.8, "round": 0.5}),
     ("moyen", u"Moyen (ton fichier)", {}),
@@ -75,6 +80,7 @@ def spec(values):
     hi = clamp("threshold", v["threshold"] + v["softness"] / 2.0)
     if hi - lo < 0.01:
         hi = min(lo + 0.01, 1.0)
+    m = clamp("mix", v["mix"]) if v["mix_on"] else 1.0
     fine = 1.0 / max(v["fine"], 1e-4)
     large = 1.0 / max(v["large"], 1e-4)
     return {
@@ -85,8 +91,12 @@ def spec(values):
                    "offset": (1.0, 0.0, 0.0), "coord_space": 0},
         "layer": {"enable2": True, "operation2": LAYER_OP, "enable3": bool(v["large_on"]), "operation3": LAYER_OP},
         "range": {"input_min": lo, "input_max": hi, "output_min": 0.5, "output_max": 0.0, "smoothstep": True},
-        "round": {"radius": float(v["round"]) if v["round_on"] else 0.0, "self_only": True},
-        "bump": {"bumpDepth": float(v["depth"]), "provide3d": True},
+        "round": {"radius": float(v["round"]) * m if v["round_on"] else 0.0, "self_only": True},
+        "bump": {"bumpDepth": float(v["depth"]) * m, "provide3d": True,
+                 # mémoire des réglages (jtbRound < 0 = arrondi coupé, jtbMix < 0 = mix coupé)
+                 "jtbDepth": float(v["depth"]),
+                 "jtbRound": float(v["round"]) if v["round_on"] else -float(v["round"]),
+                 "jtbMix": m if v["mix_on"] else -1.0},
     }
 
 
@@ -115,6 +125,44 @@ def values_from_attrs(a):
         v["round"] = r if r > 0 else DEFAULTS["round"]
     except (KeyError, TypeError, ValueError):
         pass
+    b = a.get("bump", {}) if isinstance(a, dict) else {}
+    try:                                    # v0.26 : réglages d'avant le mix (absents sur un réseau 0.25)
+        if "jtbMix" in b:
+            mx = float(b["jtbMix"])
+            v["mix_on"], v["mix"] = mx >= 0, (mx if mx >= 0 else 1.0)
+        if "jtbDepth" in b:
+            v["depth"] = float(b["jtbDepth"])
+        if "jtbRound" in b:
+            r = float(b["jtbRound"])
+            v["round_on"] = r > 0
+            v["round"] = abs(r) if r else DEFAULTS["round"]
+    except (TypeError, ValueError):
+        pass
+    return v
+
+
+PRESET_KEYS = ("depth", "width", "fine", "large_on", "threshold", "softness", "round_on", "round")
+
+
+def preset_of(values):
+    """Clé du preset qui correspond à ces réglages, None si retouchés (« perso »). Le mix est
+    à part : un preset dosé à 50 % reste ce preset. (Pur : testé.)"""
+    v = dict(DEFAULTS)
+    v.update(values or {})
+    for key, _label, _vals in PRESETS:
+        p = with_preset(key)
+        keys = PRESET_KEYS + (("large",) if p["large_on"] else ())
+        if all(abs(float(v[k]) - float(p[k])) <= 0.011 * max(1.0, abs(float(p[k]))) for k in keys):
+            return key
+    return None
+
+
+def changed_values(current, key, value):
+    """Réglages d'un shader après avoir touché UN curseur : ses autres réglages restent les siens.
+    (Pur : testé.)"""
+    v = dict(DEFAULTS)
+    v.update(current or {})
+    v[key] = bool(value) if key.endswith("_on") else clamp(key, value)
     return v
 
 
@@ -229,10 +277,18 @@ def read(shader):
     return values_from_attrs(a)
 
 
+def _ensure_meta(cmds, bump):
+    for attr in META:
+        if not cmds.attributeQuery(attr, node=bump, exists=True):
+            cmds.addAttr(bump, longName=attr, attributeType="double")
+
+
 def update(shader, values):
     """Règle un breakup existant (sliders en direct)."""
     cmds = _cmds()
     nodes = find(shader)
+    if "bump" in nodes:
+        _ensure_meta(cmds, nodes["bump"])
     sp = spec(values)
     for role, node in nodes.items():
         for attr, val in sp[role].items():
@@ -253,6 +309,8 @@ def add(shader, values):
         n = cmds.shadingNode(TYPES[role], asUtility=True, name=names[role])
         cmds.addAttr(n, longName=TAG, dataType="string")
         cmds.setAttr(n + "." + TAG, shader, type="string")
+        if role == "bump":
+            _ensure_meta(cmds, n)
         for attr, val in sp[role].items():
             _set(cmds, n, attr, val)
         nodes[role] = n
@@ -383,7 +441,7 @@ def show():
 
     class Breakup(ToolDialog):
         TOOL_ID = "breakup_edges"
-        DEFAULT_SIZE = (430, 600)
+        DEFAULT_SIZE = (430, 660)
 
         def build(self, layout):
             self.vals = dict(DEFAULTS)
@@ -404,33 +462,38 @@ def show():
             layout.addWidget(card)
 
             pr = QtWidgets.QHBoxLayout()
+            self.preset_btns = {}
             for key, text, _v in PRESETS:
-                pr.addWidget(button(text, lambda *_a, k=key: self._preset(k), kind="flat"))
+                b = button(text, lambda *_a, k=key: self._preset(k), kind="flat",
+                           tip=u"Surligné = le preset du shader sélectionné.")
+                b.setCheckable(True)
+                self.preset_btns[key] = b
+                pr.addWidget(b)
             layout.addLayout(pr)
+            self.preset_lbl = label(u"", "dim")
+            layout.addWidget(self.preset_lbl)
+
+            # dosage global, optionnel : la case fait apparaître le curseur
+            self.mix_on = QtWidgets.QCheckBox(u"Mix : doser tout l'effet de 0 à 1")
+            self.mix_on.setToolTip(u"0 = plus d'effet (les noeuds restent), 1 = tes réglages tels quels. "
+                                   u"Agit sur l'intensité et l'arrondi ; tes autres réglages ne bougent pas.")
+            self.mix_on.toggled.connect(self._mix_toggled)
+            layout.addWidget(self.mix_on)
+            self.mix_grid = QtWidgets.QWidget()
+            mg = QtWidgets.QGridLayout(self.mix_grid)
+            mg.setContentsMargins(0, 0, 0, 0)
+            mg.setHorizontalSpacing(8)
+            mg.setColumnStretch(1, 1)
+            mg.setColumnMinimumWidth(0, 140)
+            self._slider_row(mg, 0, ("mix", u"Mix", 2, u"Dosage global de l'effet."))
+            layout.addWidget(self.mix_grid)
 
             g = QtWidgets.QGridLayout()
             g.setHorizontalSpacing(8)
             g.setColumnStretch(1, 1)
-            for r, (key, text, dec, tip) in enumerate(SLIDERS):
-                lo, hi = LIMITS[key]
-                lb = label(text, wrap=False)
-                lb.setToolTip(tip)
-                sl = QtWidgets.QSlider(QtCore.Qt.Horizontal)
-                sl.setRange(0, 1000)
-                sp = QtWidgets.QDoubleSpinBox()
-                sp.setMinimumHeight(30)
-                sp.setRange(lo, hi)
-                sp.setDecimals(dec)
-                sp.setFixedWidth(80)
-                sp.setSingleStep((hi - lo) / 100.0)
-                sl.valueChanged.connect(lambda n, sp=sp, lo=lo, hi=hi: sp.setValue(lo + (hi - lo) * n / 1000.0))
-                sp.valueChanged.connect(lambda val, sl=sl, lo=lo, hi=hi, key=key: (
-                    sl.blockSignals(True), sl.setValue(int((val - lo) / (hi - lo) * 1000)), sl.blockSignals(False),
-                    self._changed(key, val)))
-                g.addWidget(lb, r, 0)
-                g.addWidget(sl, r, 1)
-                g.addWidget(sp, r, 2)
-                self.spins[key] = (sp, sl)
+            g.setColumnMinimumWidth(0, 140)
+            for r, row in enumerate(SLIDERS):
+                self._slider_row(g, r, row)
             layout.addLayout(g)
             self.large_on = QtWidgets.QCheckBox(u"Ajouter un bruit large (grandes zones abîmées)")
             self.large_on.toggled.connect(lambda on: self._changed("large_on", on))
@@ -458,39 +521,126 @@ def show():
             self._timer.start(700)
             self._tick()
 
+        def _slider_row(self, g, r, row):
+            key, text, dec, tip = row
+            lo, hi = LIMITS[key]
+            lb = label(text, wrap=False)
+            lb.setToolTip(tip)
+            sl = QtWidgets.QSlider(QtCore.Qt.Horizontal)
+            sl.setRange(0, 1000)
+            sp = QtWidgets.QDoubleSpinBox()
+            sp.setMinimumHeight(30)
+            sp.setRange(lo, hi)
+            sp.setDecimals(dec)
+            sp.setFixedWidth(80)
+            sp.setSingleStep((hi - lo) / 100.0)
+            sl.valueChanged.connect(lambda n, sp=sp, lo=lo, hi=hi: sp.setValue(lo + (hi - lo) * n / 1000.0))
+            sp.valueChanged.connect(lambda val, sl=sl, lo=lo, hi=hi, key=key: (
+                sl.blockSignals(True), sl.setValue(int((val - lo) / (hi - lo) * 1000)), sl.blockSignals(False),
+                self._changed(key, val)))
+            # un glissé de curseur = un seul Ctrl+Z
+            sl.sliderPressed.connect(self._drag_start)
+            sl.sliderReleased.connect(self._drag_end)
+            g.addWidget(lb, r, 0)
+            g.addWidget(sl, r, 1)
+            g.addWidget(sp, r, 2)
+            self.spins[key] = (sp, sl)
+
+        def _drag_start(self):
+            if not getattr(self, "_drag", False):
+                try:
+                    _cmds().undoInfo(openChunk=True, chunkName="breakupEdgesTune")
+                    self._drag = True
+                except Exception:
+                    self._drag = False
+
+        def _drag_end(self):
+            if getattr(self, "_drag", False):
+                self._drag = False
+                try:
+                    _cmds().undoInfo(closeChunk=True)
+                except Exception:
+                    pass
+
+        def closeEvent(self, event):
+            self._drag_end()
+            super(Breakup, self).closeEvent(event)
+
+        def _highlight(self, keys, prefix=u""):
+            """keys = preset de chaque shader (None = retouché). Surligne le preset commun."""
+            keys = list(keys)
+            names = dict((k, t) for k, t, _v in PRESETS)
+            common = keys[0] if keys and all(k == keys[0] for k in keys) else u"*"
+            for k, b in self.preset_btns.items():
+                b.setChecked(k == common)
+            if not keys:
+                txt = u""
+            elif common == u"*":
+                txt = u"Presets différents : " + u", ".join(sorted(set(names.get(k, u"perso") for k in keys)))
+            elif common is None:
+                txt = u"Réglages perso (retouchés)"
+            else:
+                txt = u"Preset : " + names[common]
+            mix = self.vals.get("mix", 1.0)
+            if keys and self.vals.get("mix_on") and mix < 1.0:
+                txt += u"  ·  mix %d %%" % round(mix * 100)
+            self.preset_lbl.setText(prefix + txt if txt else u"")
+
+        def _mix_toggled(self, on):
+            self.mix_grid.setVisible(bool(on))
+            self._changed("mix_on", on)
+
         def _show_values(self, v):
             self._loading = True
             try:
                 for key, (sp, _sl) in self.spins.items():
-                    sp.setValue(float(v[key]))
+                    sp.setValue(float(v.get(key, DEFAULTS[key])))
                 self.large_on.setChecked(bool(v["large_on"]))
                 self.round_on.setChecked(bool(v["round_on"]))
+                self.mix_on.setChecked(bool(v.get("mix_on")))
+                self.mix_grid.setVisible(bool(v.get("mix_on")))
             finally:
                 self._loading = False
-            self.vals = dict(v)
+            self.vals = dict(DEFAULTS)
+            self.vals.update(v)
 
         def _changed(self, key, val):
             if self._loading:
                 return
-            self.vals[key] = bool(val) if key.endswith("_on") else float(val)
+            self.vals = changed_values(self.vals, key, val)
             prefs.set("breakup_values", self.vals)
-            self._live()
+            self._live(key)
+            self._highlight([preset_of(self.vals)])
 
-        def _live(self):
+        def _live(self, key=None):
+            """key = le curseur touché : chaque shader garde ses autres réglages.
+            key None (preset) : tous les réglages affichés."""
+            from jerem_toolbox.core.maya_utils import undo_chunk
             try:
                 shaders, _bare = shaders_from_selection()
                 live = [s for s in shaders if find(s)]
-                for s in live:
-                    update(s, self.vals)
-                if live:
-                    self.status(u"Réglé en direct sur %d shader(s)." % len(live), "info")
+                if not live:
+                    return
+
+                def go():
+                    for s in live:
+                        update(s, changed_values(read(s), key, self.vals[key]) if key else self.vals)
+                if getattr(self, "_drag", False):
+                    go()                    # déjà dans le bloc d'annulation du glissé
+                else:
+                    with undo_chunk("breakupEdgesTune"):
+                        go()
+                self.status(u"Réglé en direct sur %d shader(s)." % len(live), "info")
             except Exception:
                 pass
 
         def _preset(self, key):
-            self._show_values(with_preset(key))
+            v = with_preset(key)
+            v["mix_on"], v["mix"] = self.vals.get("mix_on", False), self.vals.get("mix", 1.0)   # le mix reste
+            self._show_values(v)
             prefs.set("breakup_values", self.vals)
             self._live()
+            self._highlight([key])
 
         def _tick(self):
             try:
@@ -508,13 +658,18 @@ def show():
             if not shaders and not bare:
                 self.target.setText(u"Cible : sélectionne des objets ou des shaders")
                 self.detail.setText(u"")
+                self._highlight([])
                 return
             self.target.setText(u"Cible : %d shader(s)%s" % (len(shaders), u" + %d objet(s) sans shader" % len(bare)
                                                                 if bare else u""))
             self.detail.setText(u", ".join(s.split("|")[-1] for s in shaders[:4]) + (u"…" if len(shaders) > 4 else u"")
                                 + (u"  ·  %d avec breakup (les curseurs les règlent)" % len(done) if done else u""))
             if done:
-                self._show_values(read(done[0]))
+                got = [read(s) for s in done]
+                self._show_values(got[0])
+                self._highlight([preset_of(v) for v in got])
+            else:
+                self._highlight([preset_of(self.vals)], u"À l'ajout : ")
 
         def _add(self):
             try:

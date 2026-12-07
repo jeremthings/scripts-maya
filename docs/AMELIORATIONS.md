@@ -29,6 +29,31 @@ Il complète les autres fichiers sans les répéter :
 
 ---
 
+## Itération 0.26.0 - 2026-12-07 : Breakup Edges, mix et preset surligné
+
+Demandes : « si je veux réduire l'effet drastiquement, je peux avoir un mix 0 à 1 ? », « je peux choisir de mettre
+le mix ou non », « quand je sélectionne un mesh, me surligner le preset que je lui ai mis ».
+
+| Domaine | Amélioration | Statut |
+|---|---|---|
+| UI | Case « Mix : doser tout l'effet de 0 à 1 » : cochée, elle fait apparaître le curseur Mix | ✅ 🧪 |
+| OUT | Le mix multiplie intensité et arrondi ; à 0 plus d'effet mais les noeuds et les réglages restent | ✅ 🧪 |
+| UI | Sélection d'un mesh : son preset est surligné (Léger / Moyen / Abîmé), sinon « Réglages perso » ; plusieurs shaders différents : listés | ✅ 🧪 |
+| OUT | Un curseur touché ne change QUE ce réglage sur chaque shader sélectionné (avant : tous les réglages affichés étaient recopiés) | ✅ 🧪 |
+| OUT | Un glissé de curseur = un seul Ctrl+Z (bloc d'annulation ouvert à l'appui, fermé au relâché) | ✅ 🧪 |
+| CODE | Réglages d'avant le mix gardés sur le bump (jtbDepth / jtbRound / jtbMix) ; réseau 0.25 relu sans eux ; 10 tests | ✅ |
+| UI | Bouton flat cochable surligné (style global `kind="flat"]:checked`) | ✅ |
+
+| Domaine | Risque | Problème possible | Prévention / parade |
+|---|---|---|---|
+| CODE | 🟠 | Bloc d'annulation ouvert au glissé et jamais fermé (fenêtre fermée en plein glissé) | Fermé au relâché ET à la fermeture de la fenêtre ; drapeau _drag |
+| OUT | 🟢 | Un réseau 0.25 réglé en 0.26 reçoit les attributs jtb* au premier réglage | Ajoutés à la volée (_ensure_meta), relecture tolérante |
+| OUT | 🟢 | Preset reconnu à 1 % près : un réglage retouché d'un cheveu affiche encore le preset | Voulu (arrondis des curseurs) |
+
+### Idées de micro-gains
+- Mémoriser ses propres presets (« Mon usure ») à côté des trois.
+- Alerte « ce shader sert aussi à N autres objets » dans la carte cible.
+
 ## Itération 0.25.1 - 2026-12-07 : exemple Breakup Edges
 
 Demande : « fais-moi un exemple comme dans la scène que je t'ai filée, et sur un cube aussi à côté ».
@@ -1347,6 +1372,7 @@ Repris et réordonné à chaque itération. Un point fait passe dans l'itératio
 ### Outils
 | Prio | Amélioration |
 |---|---|
+| P2 | Breakup Edges : alerte « shader partagé par N objets » ; aiNormalMap ajouté tout seul si une texture est branchée en direct (proposés v0.26) |
 | P1 | Retours du premier test Maya (tous les outils marqués 🧪) |
 | P3 | Shader Library : option « retirer les AOV du SG » à l'import |
 | P2 | Anti-tiling : rotation par quarts de tour (briques, planches) |

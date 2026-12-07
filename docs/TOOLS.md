@@ -1,4 +1,4 @@
-# Jerem Toolbox - les outils (v0.25.1)
+# Jerem Toolbox - les outils (v0.26.0)
 
 > Fichier généré par `dev/gen_docs.py` depuis `jerem_toolbox/registry.py`. Ne pas éditer à la main.
 
@@ -314,8 +314,9 @@ Usure d'arêtes procédurale (courbure + bruit + bump + arêtes arrondies) ajout
   2. Choisis Léger / Moyen / Abîmé, ajuste les curseurs.  
   3. [AJOUTER LE BREAKUP]. Ensuite, sélectionner l'objet suffit : les curseurs règlent en direct.  
   [Retirer] remet la normale d'origine.  
+  Pour baisser tout l'effet d'un coup : coche « Mix » et descends le curseur (0 = plus d'effet). Le preset du mesh sélectionné est surligné.  
 
-> **À savoir** : 🧪 Arnold uniquement (aiCurvature, aiNoise, aiRoundCorners). Ta normal map ou ton bump déjà branché est gardé sous le breakup. Objet sans shader (lambert1) : un aiStandardSurface est créé et nommé selon la nomenclature (option dans ⋯). Un clic = un Ctrl+Z. Bruits en espace monde : la taille des éclats est en cm.
+> **À savoir** : 🧪 Arnold uniquement (aiCurvature, aiNoise, aiRoundCorners). Ta normal map ou ton bump déjà branché est gardé sous le breakup. Objet sans shader (lambert1) : un aiStandardSurface est créé et nommé selon la nomenclature (option dans ⋯). Un clic = un Ctrl+Z. Bruits en espace monde : la taille des éclats est en cm. Un glissé de curseur = un Ctrl+Z ; un curseur ne change que son réglage sur chaque shader sélectionné.
 
 <sub>Module `jerem_toolbox.tools.shading.breakup_edges.show` · origine : Décortiqué du breakup_edges.ma de Jérémie (v0.25)</sub>
 

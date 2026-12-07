@@ -126,6 +126,7 @@ QToolButton#moreBtn:hover { background: #3F3F3F; border-color: #5A5A5A; }
 QToolButton#moreBtn::menu-indicator { image: none; width: 0; }
 QPushButton[kind="flat"] { background: transparent; border: 1px solid #4A4A4A; color: #CFCFCF; }
 QPushButton[kind="flat"]:hover { background: #3F3F3F; border-color: #555555; }
+QPushButton[kind="flat"]:checked { background: #2F6F60; border-color: %(accent)s; color: white; font-weight: 600; }
 QToolButton {
     background: transparent; border: 1px solid %(line)s; border-radius: 4px; padding: 3px 6px;
     color: #CFCFCF;

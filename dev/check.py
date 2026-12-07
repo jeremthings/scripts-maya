@@ -1264,6 +1264,28 @@ try:
                                                                           "softness", "round")),
               "breakup : relecture des réglages (%s)" % _k)
     check(_be.spec({"round_on": False})["round"]["radius"] == 0.0, "breakup : arêtes arrondies coupées")
+    # v0.26 : mix global optionnel, réglage d'un seul curseur
+    _m = _be.spec({"mix_on": True, "mix": 0.5})
+    check(abs(_m["bump"]["bumpDepth"] - 0.2) < 1e-6 and abs(_m["round"]["radius"] - 0.5) < 1e-6
+          and abs(_m["curv"]["radius"] - 5.0) < 1e-6, "breakup : mix 0.5 = moitié intensité et arrondi, reste intact")
+    check(_be.spec({"mix_on": False, "mix": 0.0})["bump"]["bumpDepth"] == 0.4, "breakup : mix coupé = effet entier")
+    _z = _be.values_from_attrs(_be.spec({"mix_on": True, "mix": 0.0, "depth": 0.7, "round": 2.0}))
+    check(_z["mix_on"] and _z["mix"] == 0.0 and abs(_z["depth"] - 0.7) < 1e-6 and abs(_z["round"] - 2.0) < 1e-6
+          and _z["round_on"], "breakup : mix à 0 ne perd pas les réglages")
+    _o = _be.values_from_attrs(_be.spec({"round_on": False, "round": 3.0}))
+    check(not _o["round_on"] and abs(_o["round"] - 3.0) < 1e-6 and not _o["mix_on"],
+          "breakup : arrondi coupé relu avec sa valeur")
+    _old = {"bump": {"bumpDepth": 0.3, "provide3d": True}, "curv": {"radius": 4.0}}
+    check(_be.values_from_attrs(_old)["depth"] == 0.3, "breakup : réseau 0.25 (sans mémoire) relu")
+    _cv = _be.changed_values(_be.with_preset("abime"), "softness", 0.9)
+    check(_cv["softness"] == 0.9 and _cv["depth"] == 0.8 and _cv["width"] == 9.0,
+          "breakup : un curseur touché ne change que lui")
+    check(_be.changed_values({}, "mix", 5)["mix"] == 1.0, "breakup : mix borné à 1")
+    check([_be.preset_of(_be.values_from_attrs(_be.spec(_be.with_preset(_k)))) for _k, _l, _v in _be.PRESETS]
+          == [_k for _k, _l, _v in _be.PRESETS], "breakup : preset reconnu à la relecture du shader")
+    check(_be.preset_of(_cv) is None, "breakup : preset retouché -> perso")
+    check(_be.preset_of(dict(_be.with_preset("leger"), mix_on=True, mix=0.3)) == "leger",
+          "breakup : un preset dosé au mix reste ce preset")
     check(_be.node_names("ns:Rock_SH")["bump"] == "Rock_SH_brk_bump", "breakup : noms sans namespace")
     check(set(r for l in _be.LINKS for r in (l[0], l[2])) == set(_be.ROLES), "breakup : tous les noeuds branchés")
     _G = {"mix": [], "a_SH": ["n"], "b_SH": ["n"], "flat": []}

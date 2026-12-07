@@ -455,7 +455,7 @@ Sur une COPIE d'une vraie scène, avec tes layers (n'importe quels noms).
 | 29.8 | + Layer « test », départ Tout en clay | Layer créé, colonne en ◆ Clay | |
 | 29.9 | Sélectionne un objet dans Maya > Ma sélection | Le tableau se déplie jusqu'à lui | |
 
-## 30. Breakup Edges (10 min) - v0.25
+## 30. Breakup Edges (15 min) - v0.25-0.26
 
 | # | Fais | Tu dois voir | Piège à vérifier |
 |---|---|---|---|
@@ -465,3 +465,6 @@ Sur une COPIE d'une vraie scène, avec tes layers (n'importe quels noms).
 | 30.4 | Retirer | Réseau supprimé, normal map rebranchée sur le shader | |
 | 30.5 | Ctrl+Z après AJOUTER | Tout annulé d'un coup | |
 | 30.6 | Exemples > Breakup Edges : bâtiment + cube, IPR par exemple_cam | Arêtes usées sur le bâtiment et le cube | cube_SH créé, breakup sur les deux |
+| 30.7 | Coche « Mix », descends le curseur Mix à 0 puis remonte à 1 | L'usure disparaît puis revient, réglages intacts | Les noeuds _brk restent à 0 |
+| 30.8 | Applique Abîmé sur un mesh, Léger sur un autre, sélectionne-les l'un après l'autre | Le bon preset surligné à chaque fois ; retouché = « Réglages perso » | |
+| 30.9 | Glisse un curseur longuement, puis Ctrl+Z | Revient d'un coup à la valeur d'avant le glissé | Pas 50 Ctrl+Z |
