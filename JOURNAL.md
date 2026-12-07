@@ -11,10 +11,10 @@ Format : une entrée par session, la plus récente en haut.
 ## EN ATTENTE (à relire en premier après une coupure)
 
 > Mémoire de travail qui survit aux coupures de session. Mise à jour à chaque itération.
-> Dernière mise à jour : v0.18.0 (audit UI automatique, étagère 7 boutons, Brick Wall + Houdini), 2026-12-07.
+> Dernière mise à jour : v0.18.1 (Save +1 toutes conventions ; v0.18.0 : audit UI automatique, étagère 7 boutons, Brick Wall + Houdini), 2026-12-07.
 
 ### État
-- Version **0.18.0** sur `main` (Jérémie crée les tags / releases ; la session ne peut pas pousser de tags).
+- Version **0.18.1** sur `main` (Jérémie crée les tags / releases ; la session ne peut pas pousser de tags).
 - **41 outils (v0.18 : Brick Wall) + 21 actions rapides + 9 bascules de vue**, barre SETS (Quick Sets), 9 catégories : Scène & Clean, Set Dress,
   Shading, Modeling & UV, Lighting, Pipeline, Labo 🧪 (+ Favoris, Récents).
   v0.15 : la barre latérale affiche Accueil + 6 catégories (Labo rangé en bas de Pipeline) ; une seule
@@ -90,6 +90,20 @@ Format : une entrée par session, la plus récente en haut.
 - P2 : tests automatiques dans mayapy sur la scène Crash Test.
 
 ---
+
+## 2026-12-07 : v0.18.1, Save +1 toutes conventions
+
+- **Question de Jérémie :** Save +1 reconnaît-il 0001, v0001, 001 ?
+- **Réponse honnête :** non, seulement `_vNNN` en fin de nom. `shot_0001` aurait donné `shot_0001_v001`.
+- **Nouveau `split_version` :**
+  - la dernière `vNNN` délimitée, n'importe où dans le nom ;
+  - sinon, des chiffres seuls en fin de nom après un séparateur ;
+  - sinon, `_v001`.
+- **Décision :** des chiffres collés au nom (`level2`) ne sont pas une version, pour ne pas abîmer un nom
+  d'asset.
+- **Testé :** 12 cas dans check.py. **Non testé :** la sauvegarde réelle dans Maya (🧪).
+- Journal des améliorations publié en page lisible, mode nuit :
+  https://claude.ai/artifact/FdhQxudPEARRRxzgDNJEPv
 
 ## 2026-12-07 : v0.18.0, audit UI automatique, étagère, Brick Wall
 

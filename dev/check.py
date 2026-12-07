@@ -99,6 +99,13 @@ check(workflow.next_version_path(d + "/shot_v003.ma") == d.replace("\\", "/") + 
 check(workflow.next_version_path(d + "/shot.mb").endswith("/shot_v001.mb"), "version initiale")
 open(os.path.join(d, "shot_v004.ma"), "w").close()
 check(workflow.next_version_path(d + "/shot_v003.ma").endswith("shot_v005.ma"), "jamais d'ecrasement")
+for _a, _b in (("shot_v0001", "shot_v0002"), ("shot_V012", "shot_V013"), ("shot.v01", "shot.v02"),
+               ("v003_shot", "v004_shot"), ("shot_v003_lighting", "shot_v004_lighting"),
+               ("shot_v2_v009", "shot_v2_v010"), ("shot_0001", "shot_0002"), ("shot.001", "shot.002"),
+               ("shot-12", "shot-13"), ("shot_v999", "shot_v1000"), ("rev_shot", "rev_shot_v001"),
+               ("level2", "level2_v001")):
+    _got = os.path.basename(workflow.next_version_path(d + "/zz_" + _a + ".mb"))
+    check(_got == "zz_" + _b + ".mb", "Save +1 : %s -> %s (obtenu %s)" % (_a, _b, _got))
 
 # 4b. Ingest : detection des maps, cles de materiaux, extraction zip protegee
 from jerem_toolbox.tools.pipeline import ingest as ING  # noqa: E402

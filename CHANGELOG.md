@@ -3,6 +3,19 @@
 Format : [version] - date. Sections : Ajouté / Modifié / Corrigé / Retiré.
 Versionnement : voir docs/CONVENTIONS.md.
 
+## [0.18.1] - 2026-12-07
+
+### Corrigé
+- **Save +1 reconnaît toutes les conventions de version** et garde le nombre de chiffres :
+  - avec un v : `_v003`, `_V0012`, `.v01` ;
+  - version au début ou au milieu : `v003_shot`, `shot_v003_lighting` ;
+  - sans v : `shot_0001`, `shot.001`, `shot-12`.
+
+  Avant, seul `_vNNN` en fin de nom était reconnu : `shot_0001` devenait `shot_0001_v001`.
+
+### Ajouté
+- Journal des améliorations publié en page lisible, en mode nuit, avec la frise des 32 itérations.
+
 ## [0.18.0] - 2026-12-07
 
 ### Ajouté

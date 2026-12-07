@@ -545,7 +545,10 @@ TOOLS = [
          short=u"Sauve la scène en version suivante : scene_v003.ma -> scene_v004.ma.",
          when=u"Avant toute opération lourde (nettoyage, fusion de matériaux) et "
               u"régulièrement.",
-         how=u"Un clic. Si la scène n'a pas de _vNNN, _v001 est ajouté.",
+         how=u"Un clic. Reconnaît toutes les conventions, en gardant le nombre de chiffres : "
+             u"shot_v003, shot_V0012, shot.v01, v003_shot, shot_v003_lighting (la dernière « vNNN »), "
+             u"et sans v : shot_0001, shot.001. Sans numéro : _v001 est ajouté. Jamais d'écrasement : "
+             u"si la version suivante existe, il prend la première libre.",
          level="safe", quick=True,
          origin=u"workflow/save_incremental.py",
          keywords="save sauver version incrementer"),

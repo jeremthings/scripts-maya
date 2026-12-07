@@ -17,20 +17,33 @@ import maya.cmds as cmds
 from jerem_toolbox.core.maya_utils import info, warn
 
 TOOL = "Workflow"
-VERSION_RE = re.compile(r"([._-]v)(\d+)$", re.IGNORECASE)
+# v0.18 : toutes les conventions courantes, nombre de chiffres gardé (001, 0001, 1...) :
+#   shot_v003 · shot_V0012 · shot.v01 · v003_shot · shot_v003_lighting (version au milieu : la DERNIÈRE « vNNN »)
+#   shot_0001 · shot.001 · shot-12 (chiffres seuls à la fin, sans v)
+VERSION_V_RE = re.compile(r"(^|[._-])([vV])(\d+)(?=$|[._-])")
+VERSION_NUM_RE = re.compile(r"([._-])(\d+)$")
+
+
+def split_version(name):
+    """'shot_v003_lgt' -> ('shot_v', 3, 3, '_lgt') ; 'shot_0001' -> ('shot_', 1, 4, '') ;
+    sans version -> (name + '_v', 0, 3, ''). (préfixe, numéro, chiffres, suffixe)"""
+    found = list(VERSION_V_RE.finditer(name))
+    if found:
+        m = found[-1]
+        return name[:m.start(3)], int(m.group(3)), len(m.group(3)), name[m.end(3):]
+    m = VERSION_NUM_RE.search(name)
+    if m:
+        return name[:m.start(2)], int(m.group(2)), len(m.group(2)), ""
+    return name + "_v", 0, 3, ""
 
 
 def next_version_path(path):
     folder = os.path.dirname(path)
     name, ext = os.path.splitext(os.path.basename(path))
-    m = VERSION_RE.search(name)
-    if m:
-        base, sep, num, pad = name[:m.start()], m.group(1), int(m.group(2)), len(m.group(2))
-    else:
-        base, sep, num, pad = name, "_v", 0, 3
+    base, num, pad, tail = split_version(name)
     while True:
         num += 1
-        candidate = os.path.join(folder, "%s%s%0*d%s" % (base, sep, pad, num, ext))
+        candidate = os.path.join(folder, "%s%0*d%s%s" % (base, pad, num, tail, ext))
         if not os.path.exists(candidate):
             return candidate.replace("\\", "/")
 

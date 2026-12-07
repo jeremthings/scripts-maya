@@ -1,4 +1,4 @@
-# Jerem Toolbox - les outils (v0.18.0)
+# Jerem Toolbox - les outils (v0.18.1)
 
 > Fichier généré par `dev/gen_docs.py` depuis `jerem_toolbox/registry.py`. Ne pas éditer à la main.
 
@@ -653,7 +653,7 @@ Sauve la scène en version suivante : scene_v003.ma -> scene_v004.ma.
 - **Quand l'utiliser** : Avant toute opération lourde (nettoyage, fusion de matériaux) et régulièrement.
 - **Comment** :
 
-  Un clic. Si la scène n'a pas de _vNNN, _v001 est ajouté.  
+  Un clic. Reconnaît toutes les conventions, en gardant le nombre de chiffres : shot_v003, shot_V0012, shot.v01, v003_shot, shot_v003_lighting (la dernière « vNNN »), et sans v : shot_0001, shot.001. Sans numéro : _v001 est ajouté. Jamais d'écrasement : si la version suivante existe, il prend la première libre.  
 
 <sub>Module `jerem_toolbox.tools.pipeline.workflow.save_incremental` · origine : workflow/save_incremental.py</sub>
 

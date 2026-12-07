@@ -29,6 +29,26 @@ Il complète les autres fichiers sans les répéter :
 
 ---
 
+## Itération 0.18.1 - 2026-12-07 : Save +1 toutes conventions
+
+Question de Jérémie : « est-ce que le Save +1 reconnaît 0001, v0001, 001 ? » Réponse : non, seulement
+`_vNNN` en fin de nom. C'est corrigé.
+
+### Améliorations faites
+| Domaine | Amélioration | Statut |
+|---|---|---|
+| OUT | Save +1 : `vNNN` n'importe où (la dernière), chiffres seuls en fin de nom, nombre de chiffres gardé, séparateurs `_ . -`, casse du V gardée | ✅ 🧪 |
+| CODE | 12 cas testés dans check.py (dont v999 -> v1000, `level2` qui n'est PAS une version) | ✅ |
+| DOC | Journal des améliorations en page lisible (mode nuit, frise des itérations) | ✅ |
+
+### Problèmes potentiels repérés
+| Domaine | Risque | Problème possible | Prévention / parade |
+|---|---|---|---|
+| OUT | 🟠 | Un nom finissant par des chiffres qui ne sont pas une version (`rue_2048`) est incrémenté (`rue_2049`) | Seulement s'il y a un séparateur avant (`level2` intact). Le nom sauvé est affiché. Ctrl+Z n'existe pas pour un fichier : l'ancien reste sur le disque, rien n'est écrasé |
+
+### Idées de micro-gains
+- Save +1 : afficher « v003 -> v004 » dans le message, et un clic sur le message ouvre le dossier.
+
 ## Itération 0.18.0 - 2026-12-07 : audit UI automatique, étagère, Brick Wall
 
 Demandes de Jérémie :
