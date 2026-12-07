@@ -317,6 +317,93 @@ def update(shader, values):
     return bool(nodes)
 
 
+def check_applied(shader, values):
+    """Relit les noeuds après un réglage : liste des « noeud.attr » que Maya n'a pas pris."""
+    cmds = _cmds()
+    sp = spec(values)
+    bad = []
+    for role, node in find(shader).items():
+        for attr, want in sp[role].items():
+            if not cmds.attributeQuery(attr, node=node, exists=True):
+                continue
+            try:
+                got = cmds.getAttr("%s.%s" % (node, attr))
+            except Exception:
+                continue
+            if isinstance(got, list) and got and isinstance(got[0], tuple):
+                got = got[0]
+            w = want if isinstance(want, (list, tuple)) else (want,)
+            g = got if isinstance(got, (list, tuple)) else (got,)
+            try:
+                if any(abs(float(a) - float(b)) > 1e-3 for a, b in zip(w, g)):
+                    bad.append(u"%s.%s" % (node, attr))
+            except (TypeError, ValueError):
+                pass
+    return bad
+
+
+def readout_text(shader):
+    """Ligne courte « ce qui est VRAIMENT sur les noeuds » (relu dans Maya)."""
+    cmds = _cmds()
+    n = find(shader)
+    if "bump" not in n:
+        return u""
+    g = lambda node, a: cmds.getAttr("%s.%s" % (node, a))
+    parts = [u"relief %.2f" % g(n["bump"], "bumpDepth")]
+    if "curv" in n:
+        parts.append(u"usure %.1f cm" % g(n["curv"], "radius"))
+    if "range" in n:
+        parts.append(u"seuil %.2f-%.2f" % (g(n["range"], "input_min"), g(n["range"], "input_max")))
+    if "round" in n:
+        parts.append(u"arrondi %.2f cm" % g(n["round"], "radius"))
+    return u"Sur %s : %s" % (shader.split("|")[-1], u" · ".join(parts))
+
+
+def diagnostic(shaders, bare):
+    cmds = _cmds()
+    out = [u"[%s] DIAGNOSTIC" % TOOL, u"  shaders trouvés : %s" % (shaders or u"aucun"),
+           u"  objets sans shader : %s" % (bare or u"aucun"), u"  ignorés : %s" % (LAST_SKIPPED or u"aucun")]
+    for s in shaders:
+        src = cmds.listConnections(s + ".normalCamera", source=True, destination=False, plugs=True) or []
+        out.append(u"  - %s.normalCamera <- %s" % (s, src[0] if src else u"(rien)"))
+        nodes = find(s)
+        if not nodes:
+            out.append(u"      pas de breakup (cherché : %s_brk_*)" % node_names(s)["bump"].rsplit("_", 1)[0])
+            continue
+        for role in ROLES:
+            node = nodes.get(role)
+            if not node:
+                out.append(u"      %-6s MANQUANT" % role)
+                continue
+            vals = []
+            for attr in spec({})[role]:
+                try:
+                    vals.append(u"%s=%s" % (attr, cmds.getAttr("%s.%s" % (node, attr))))
+                except Exception:
+                    vals.append(u"%s=?" % attr)
+            locked = [a for a in spec({})[role] if cmds.attributeQuery(a, node=node, exists=True)
+                      and cmds.getAttr("%s.%s" % (node, a), lock=True)]
+            out.append(u"      %-6s %s  %s%s" % (role, node, u" ".join(vals),
+                                                u"  VERROUILLÉ : %s" % locked if locked else u""))
+        out.append(u"      réglages relus : %s" % read(s))
+    return u"\n".join(out)
+
+
+def open_ipr():
+    """Ouvre l'Arnold RenderView (l'usure ne se voit qu'au rendu). True si ouverte."""
+    try:
+        from mtoa.ui import arnoldmenu
+        arnoldmenu.arnoldMtoARenderView()
+        return True
+    except Exception:
+        pass
+    try:
+        _cmds().arnoldRenderView(mode="open")
+        return True
+    except Exception:
+        return False
+
+
 def add(shader, values):
     """Construit le réseau sur ce shader (ou le règle s'il existe déjà). Retour : texte de compte rendu."""
     cmds = _cmds()
@@ -478,8 +565,11 @@ def show():
             cl.setContentsMargins(12, 8, 12, 8)
             self.target = label(u"Cible : sélectionne des objets ou des shaders", "h2", wrap=False)
             self.detail = label(u"", "dim")
+            self.readout = label(u"", "faint")
+            self.readout.setToolTip(u"Relu sur les noeuds du shader après chaque réglage : la preuve que ça bouge.")
             cl.addWidget(self.target)
             cl.addWidget(self.detail)
+            cl.addWidget(self.readout)
             layout.addWidget(card)
 
             pr = QtWidgets.QHBoxLayout()
@@ -530,9 +620,13 @@ def show():
             row = QtWidgets.QHBoxLayout()
             row.addWidget(button(u"Retirer", self._remove, kind="flat",
                                  tip=u"Supprime le réseau et rebranche la normale d'origine."))
+            row.addWidget(button(u"Voir en IPR", self._ipr, kind="flat",
+                                 tip=u"Ouvre l'Arnold RenderView : l'usure ne se voit pas dans le viewport."))
             row.addWidget(button(u"Sélectionner les noeuds", self._select_nodes, kind="flat",
                                  tip=u"Pour les ouvrir dans l'Hypershade."))
             layout.addLayout(row)
+            self.add_more(u"Diagnostic (Script Editor)", self._diagnostic,
+                          tip=u"Ce que l'outil trouve sur la sélection et les valeurs sur les noeuds.")
             self.create = self.add_option(u"Créer un aiStandardSurface pour les objets sans shader", True,
                                           prefs.get("breakup_create", True),
                                           on_change=lambda on: prefs.set("breakup_create", on))
@@ -555,10 +649,10 @@ def show():
             sp.setDecimals(dec)
             sp.setFixedWidth(80)
             sp.setSingleStep((hi - lo) / 100.0)
-            sl.valueChanged.connect(lambda n, sp=sp, lo=lo, hi=hi: sp.setValue(lo + (hi - lo) * n / 1000.0))
-            sp.valueChanged.connect(lambda val, sl=sl, lo=lo, hi=hi, key=key: (
-                sl.blockSignals(True), sl.setValue(int((val - lo) / (hi - lo) * 1000)), sl.blockSignals(False),
-                self._changed(key, val)))
+            # v0.26.2 : les slots relisent la VALEUR DU WIDGET au lieu de l'argument du signal
+            # (PySide2 : valueChanged de QDoubleSpinBox a aussi une version texte « 0,40 »)
+            sl.valueChanged.connect(self._from_slider(key, sp, sl, lo, hi))
+            sp.valueChanged.connect(self._from_spin(key, sp, sl, lo, hi))
             # un glissé de curseur = un seul Ctrl+Z
             sl.sliderPressed.connect(self._drag_start)
             sl.sliderReleased.connect(self._drag_end)
@@ -566,6 +660,20 @@ def show():
             g.addWidget(sl, r, 1)
             g.addWidget(sp, r, 2)
             self.spins[key] = (sp, sl)
+
+        def _from_slider(self, key, sp, sl, lo, hi):
+            def slot(*_a):
+                sp.setValue(lo + (hi - lo) * sl.value() / 1000.0)
+            return slot
+
+        def _from_spin(self, key, sp, sl, lo, hi):
+            def slot(*_a):
+                val = float(sp.value())
+                sl.blockSignals(True)
+                sl.setValue(int(round((val - lo) / (hi - lo) * 1000)))
+                sl.blockSignals(False)
+                self._changed(key, val)
+            return slot
 
         def _drag_start(self):
             if not getattr(self, "_drag", False):
@@ -646,15 +754,24 @@ def show():
                                 u"Rien de sélectionné : ces réglages serviront au prochain ajout.", "warn")
                     return
 
+                wrong = []
+
                 def go():
                     for s in live:
-                        update(s, changed_values(read(s), key, self.vals[key]) if key else self.vals)
+                        v = changed_values(read(s), key, self.vals[key]) if key else self.vals
+                        update(s, v)
+                        wrong.extend(check_applied(s, v))
                 if getattr(self, "_drag", False):
                     go()                    # déjà dans le bloc d'annulation du glissé
                 else:
                     with undo_chunk("breakupEdgesTune"):
                         go()
-                self.status(u"Réglé en direct sur %d shader(s)." % len(live), "info")
+                if wrong:
+                    self.status(u"Maya a refusé : %s (verrouillé ? référencé ?)" % u", ".join(wrong[:3]), "error")
+                else:
+                    self.status(u"Réglé en direct sur %d shader(s) ✓ : l'usure se voit en IPR Arnold, "
+                                u"pas dans le viewport." % len(live), "ok")
+                self._readout(live[0])
             except Exception as e:                  # plus de silence : on veut savoir pourquoi
                 import traceback
                 traceback.print_exc()
@@ -694,8 +811,10 @@ def show():
                 got = [read(s) for s in done]
                 self._show_values(got[0])
                 self._highlight([preset_of(v) for v in got])
+                self._readout(done[0])
             else:
                 self._highlight([preset_of(self.vals)], u"À l'ajout : ")
+                self.readout.setText(u"")
 
         def _add(self):
             try:
@@ -727,6 +846,26 @@ def show():
             self._sel = None
             self.status(u"Breakup retiré de %d shader(s)." % n if n else u"Aucun breakup sur la sélection.",
                         "ok" if n else "warn")
+
+        def _readout(self, shader):
+            try:
+                self.readout.setText(readout_text(shader))
+            except Exception:
+                self.readout.setText(u"")
+
+        def _ipr(self):
+            ok = open_ipr()
+            self.status(u"RenderView ouverte : lance l'IPR (▶) si besoin." if ok else
+                        u"RenderView introuvable (MtoA chargé ?) : Arnold > Render.", "info" if ok else "warn")
+
+        def _diagnostic(self):
+            try:
+                shaders, bare = shaders_from_selection()
+            except Exception as e:
+                print(u"[%s] diagnostic : sélection illisible : %s" % (TOOL, e))
+                return
+            print(diagnostic(shaders, bare))
+            self.status(u"Diagnostic écrit dans le Script Editor.", "info")
 
         def _select_nodes(self):
             try:
