@@ -29,6 +29,26 @@ Il complète les autres fichiers sans les répéter :
 
 ---
 
+## Itération 0.31.1 - 2026-12-07 : ré-audit Fog Card (animer d'un coup)
+
+Demande : « tu as ré-audité pour être sûr que tout marche bien ? ». Le code de la 0.31.0 a tourné contre une
+mini-scène simulée (groupes, sous-groupes, noms en double, shape sélectionnée, mesh avec Orig, vieille carte) :
+15 cas, 2 défauts trouvés et corrigés, 3 risques levés.
+
+| Domaine | Amélioration | Statut |
+|---|---|---|
+| OUT | Corrigé : deux cartes de même nom dans deux groupes recevaient le MÊME tirage (bougeaient ensemble) | ✅ |
+| OUT | Corrigé : une sélection SANS carte (une caméra...) animait toute la scène ; maintenant rien, avec un message | ✅ |
+| OUT | ANIMER respecte la case « toutes les cartes de la scène » | ✅ |
+| OUT | Carte d'un ancien outil sans décalage / dérive : message « ⋯ > Mettre à jour le shader des cartes » au lieu d'un échec muet | ✅ 🧪 |
+| CODE | Corrigé : la protection anti-crash de la lecture des cartes avait sauté (décorateur déplacé par erreur) | ✅ |
+| CODE | Recherche des cartes en UN appel Maya (ls dag) : plus de ralenti en cliquant dans le viewport avec un gros groupe sélectionné ; noms en double sans erreur « plus d'un objet » | ✅ |
+
+| Domaine | Risque | Problème possible | Prévention / parade |
+|---|---|---|---|
+| OUT | 🟢 | Renommer ou déplacer une carte change son tirage | Relancer ANIMER (même seed) : les autres ne bougent pas |
+| CODE | 🟢 | La mini-scène simulée n'est pas Maya | TESTS §37 à faire dans Maya ; 🧪 maintenu |
+
 ## Itération 0.31.0 - 2026-12-07 : Fog Card : retrouver ses anciennes cartes et les animer d'un coup
 
 Demandes : « est-ce que ça peut reconnaître mes fog cards dans la scène, ou d'un groupe que je sélectionne, ou
@@ -39,7 +59,7 @@ certaines, ce serait sympa » ; « ça crée de l'offset ».
 | Domaine | Amélioration | Statut |
 |---|---|---|
 | OUT | Cartes reconnues dans la sélection ET dans les groupes sélectionnés (descendants), même marqueur que l'outil d'origine : les vieilles cartes sont retrouvées | ✅ 🧪 |
-| OUT | [ANIMER LES CARTES] : sélection, groupes ou toute la scène ; vitesse au hasard entre deux bornes + décalage dans le temps (0 à 10 s) par carte ; seed | ✅ 🧪 |
+| OUT | [ANIMER LES CARTES] : sélection, groupes ou toute la scène ; vitesse au hasard entre deux bornes + décalage de phase par carte ; seed | ✅ 🧪 |
 | OUT | Tirage stable : le hasard d'une carte ne dépend que de son nom (ajouter une carte ne change pas les autres) | ✅ |
 | OUT | Direction ↑ → ↓ ← ou un angle : sens où file le bruit dans la nappe (le contour ondule toujours sur place) | ✅ 🧪 |
 | OUT | [Convertir en fog cards] : tes propres planes (ou leur groupe) deviennent des nappes, gardent place, forme et UV | ✅ 🧪 |

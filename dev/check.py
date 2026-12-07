@@ -1556,6 +1556,8 @@ try:
           and _t1["a"] != _t1["b"] and _t1 != _fc.tirages(["a", "b", "c"], 0.2, 0.6, 4),
           "fog : tirages au hasard stables par carte, bornés, changent avec la seed")
     check(_fc.tirages(["a"], 0.7, 0.3)["a"][0] <= 0.7, "fog : min/max inversés tolérés")
+    check(len(set(_fc.tirages(["g1|fogCard1", "g2|fogCard1"], 0, 1).values())) == 2,
+          "fog : deux cartes de même nom dans deux groupes = deux tirages")
     check(_fc.taille_carte((300, 2, 100)) == (300, 100) and _fc.taille_carte((0, 0, 0)) == (1, 1),
           "fog : taille de carte devinée depuis la boîte")
     check(_fc.vitesse_de({"flowSpeed": 0.3}) == 0.5 and _fc.vitesse_de({"flowSpeed": 9}) == 1.0,

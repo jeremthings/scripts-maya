@@ -3,6 +3,17 @@
 Format : [version] - date. Sections : Ajouté / Modifié / Corrigé / Retiré.
 Versionnement : voir docs/CONVENTIONS.md.
 
+## [0.31.1] - 2026-12-07
+
+### Corrigé
+- Fog Card : deux cartes de même nom dans deux groupes ne bougent plus en même temps.
+- Fog Card : une sélection sans carte n'anime plus toute la scène.
+- Fog Card : relecture des cartes protégée contre les erreurs ; plus de ralenti avec un gros groupe sélectionné.
+
+### Modifié
+- Fog Card : ANIMER suit la case « toutes les cartes de la scène » ; message clair pour les cartes d'un
+  ancien outil.
+
 ## [0.31.0] - 2026-12-07
 
 ### Ajouté

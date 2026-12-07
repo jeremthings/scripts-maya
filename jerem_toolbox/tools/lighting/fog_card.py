@@ -706,35 +706,75 @@ def construire_shader(ctl):
 # ---------------------------------------------------------------------------
 # actions sur des cartes existantes
 
-def _transforms(selection=None):
-    """Les transforms d'une sélection, et tout ce que contiennent les groupes sélectionnés."""
-    sel = cmds.ls(selection if selection is not None else cmds.ls(selection=True), long=False) or []
+def _racines(selection=None):
+    """Les transforms sélectionnés (chemins longs) : une shape ou une face sélectionnée donne son objet."""
+    sel = cmds.ls(selection if selection is not None else cmds.ls(selection=True), objectsOnly=True, long=True) or []
     out = []
     for s in sel:
-        if not cmds.objExists(s):
-            continue
-        t = s if cmds.nodeType(s) == "transform" else (cmds.listRelatives(s, parent=True) or [s])[0]
-        for x in [t] + (cmds.listRelatives(t, allDescendents=True, type="transform") or []):
-            if x not in out:
-                out.append(x)
+        if cmds.nodeType(s) != "transform":
+            s = (cmds.listRelatives(s, parent=True, fullPath=True) or [None])[0]
+        if s and s not in out:
+            out.append(s)
     return out
+
+
+def _sous(racines, **filtre):
+    """Tout ce qui est sous les racines (elles comprises), en UN appel Maya : rapide même sur un gros groupe
+    (la fenêtre relit la sélection à chaque clic dans le viewport)."""
+    return cmds.ls(racines, dag=True, long=True, **filtre) or [] if racines else []
+
+
+def _court(longs):
+    """Chemins longs -> noms courts uniques (ceux de cmds.ls), sans « Plus d'un objet porte ce nom »."""
+    return [(cmds.ls(x) or [x])[0] for x in longs]
+
+
+def _marquees():
+    return set(cmds.ls("*." + MARQUEUR, recursive=True, objectsOnly=True, long=True) or [])
 
 
 def cartes(selection=None):
     """Les fog cards d'une sélection (un groupe sélectionné donne toutes celles qu'il contient). Les cartes de
     l'outil d'origine (EasyFogMaya) sont reconnues : même marqueur."""
-    return [t for t in _transforms(selection) if cmds.attributeQuery(MARQUEUR, node=t, exists=True)]
+    racines = _racines(selection)
+    if not racines:
+        return []
+    marquees = _marquees()
+    vus = []
+    for t in _sous(racines, type="transform"):
+        if t in marquees and t not in vus:
+            vus.append(t)
+    return _court(vus)
+
+
+def _meshes_longs(selection=None):
+    racines = _racines(selection)
+    if not racines:
+        return []
+    shapes = _sous(racines, type="mesh", noIntermediate=True)
+    parents = cmds.listRelatives(shapes, parent=True, fullPath=True) or [] if shapes else []
+    marquees = _marquees()
+    out = []
+    for t in parents:
+        if t not in marquees and t not in out:
+            out.append(t)
+    return out
 
 
 def meshes_a_convertir(selection=None):
     """Les meshes de la sélection (groupes compris) qui ne sont pas encore des fog cards."""
-    out = []
-    for t in _transforms(selection):
-        if cmds.attributeQuery(MARQUEUR, node=t, exists=True):
-            continue
-        if cmds.listRelatives(t, shapes=True, type="mesh", noIntermediate=True):
-            out.append(t)
-    return out
+    return _court(_meshes_longs(selection))
+
+
+def compter_a_convertir(selection=None):
+    """Combien de meshes à convertir (sans rien nommer : pour le compteur de la fenêtre)."""
+    return len(_meshes_longs(selection))
+
+
+def sans_direction(liste):
+    """Cartes d'un ancien outil sans décalage ni dérive : à « mettre à jour » pour que tout marche."""
+    return [c for c in liste if not (cmds.attributeQuery("timeOffset", node=c, exists=True)
+                                     and cmds.attributeQuery("detailDriftX", node=c, exists=True))]
 
 
 def regler_texture(ctl, cle, fichier, ratio=True):
@@ -1316,14 +1356,15 @@ def regler_simple(attr, valeur, cibles=None):
 
 
 def tirages(noms, vmin, vmax, graine=1):
-    """Pour chaque carte : (vitesse au hasard entre vmin et vmax, décalage dans le temps 0..10 s). Même seed
+    """Pour chaque carte : (vitesse au hasard entre vmin et vmax, décalage de phase 0..10). Même seed
     = même tirage, et le tirage d'une carte ne dépend que de SON nom (ajouter une carte ne change pas les
     autres). Pur, testé."""
     import zlib
     lo, hi = sorted((max(0.0, min(1.0, float(vmin))), max(0.0, min(1.0, float(vmax)))))
     out = {}
     for n in noms:
-        rng = random.Random((zlib.crc32(n.split("|")[-1].encode("utf-8")) & 0xffffffff) ^ (int(graine) * 7919))
+        # le chemin entier : deux « fogCard1 » dans deux groupes = deux tirages
+        rng = random.Random((zlib.crc32(n.encode("utf-8")) & 0xffffffff) ^ (int(graine) * 7919))
         out[n] = (round(lo + (hi - lo) * rng.random(), 4), round(10.0 * rng.random(), 3))
     return out
 
@@ -1332,7 +1373,12 @@ def animer_tout(cibles=None, vmin=0.3, vmax=0.7, graine=1):
     """Anime d'un coup les cartes (sélection, groupes compris ; rien de sélectionné = toutes celles de la
     scène) : Animation cochée, vitesse au hasard entre vmin et vmax, décalage dans le temps au hasard (elles ne
     bougent pas en même temps). Chaque carte garde sa direction. Rend {carte: (vitesse, décalage)}."""
-    liste = cartes(cibles) if cibles is not None else (cartes() or toutes_les_cartes())
+    if cibles is not None:
+        liste = cartes(cibles)
+    elif cmds.ls(selection=True):
+        liste = cartes()                            # une sélection sans carte n'anime PAS toute la scène
+    else:
+        liste = toutes_les_cartes()
     faits = tirages(liste, vmin, vmax, graine)
     for ctl, (v, decal) in faits.items():
         regler("animate", True, [ctl])
@@ -1692,7 +1738,7 @@ def show():
                 it.setSelected(c in sel)
             self.cards.blockSignals(False)
             self._loading = False
-            nsel, nmesh = len(cartes()), len(meshes_a_convertir())
+            nsel, nmesh = len(cartes()), compter_a_convertir()
             self.sel_info.setText(u"%d carte(s) dans la scène · sélection : %d carte(s)%s" % (
                 self.cards.count(), nsel, (u", %d mesh(es) à convertir" % nmesh) if nmesh else u""))
             self._read()
@@ -1712,11 +1758,11 @@ def show():
             except RuntimeError:                     # fenêtre détruite
                 pass
 
-        @sur
         def _cibles(self):
             """Les cartes réglées : toutes celles de la scène si la case est cochée, sinon la sélection."""
             return toutes_les_cartes() if self.all.isChecked() else None
 
+        @sur
         def _read(self):
             sel = cartes(self._cibles())
             self.box.setEnabled(bool(sel))
@@ -1767,9 +1813,15 @@ def show():
         @sur
         def _animate_all(self):
             with undo_chunk("fogAnimateAll"):
-                faits = animer_tout(None, self.vmin.value(), self.vmax.value(), self.seed.value())
+                faits = animer_tout(self._cibles(), self.vmin.value(), self.vmax.value(), self.seed.value())
             if not faits:
-                self.status(u"Aucune fog card dans la sélection ni dans la scène.", "warn")
+                self.status(u"Aucune fog card dans la sélection (ni dans la scène si rien n'est sélectionné).",
+                            "warn")
+                return
+            vieilles = sans_direction(list(faits))
+            if vieilles:
+                self.status(u"%d carte(s) d'un ancien outil : ⋯ > Mettre à jour le shader des cartes, puis relance ANIMER "
+                            u"(sinon pas de décalage)." % len(vieilles), "warn")
                 return
             vs = [v for v, _d in faits.values()]
             self._read()
