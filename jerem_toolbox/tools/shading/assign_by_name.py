@@ -112,6 +112,11 @@ def apply(plan):
 
 
 def show():
+    return dialog_class().launch()
+
+
+def dialog_class():
+    """La classe de fenêtre (aussi intégrée comme onglet dans Assign+, v0.16)."""
     from jerem_toolbox.core import prefs
     from jerem_toolbox.core.qt import QtGui, QtWidgets
     from jerem_toolbox.tools.shading import udim_assign
@@ -277,4 +282,4 @@ def show():
             self.status(u"%d mesh(es) remis comme avant." % n if n else
                         u"Rien à remettre : sélectionne un mesh traité par tuile.", "ok" if n else "info")
 
-    return AssignByName.launch()
+    return AssignByName

@@ -433,21 +433,30 @@ class ToolDialog(QtWidgets.QDialog):
     DEFAULT_SIZE = (520, 600)
     _instances = {}
 
-    def __init__(self, parent=None):
+    def __init__(self, parent=None, embedded=False):
+        """embedded=True : la fenêtre devient un simple panneau (onglet d'une autre fenêtre, ex. les
+        modes d'Assign+) : ni en-tête ni « Quand », marges nulles, même moteur et mêmes boutons."""
         super(ToolDialog, self).__init__(parent or maya_main_window())
         self.tool = registry.get_tool(self.TOOL_ID) if self.TOOL_ID else None
+        self.embedded = embedded
         self.setObjectName("jtbDialog")
-        self.setWindowFlags(self.windowFlags() | QtCore.Qt.Window)
-        self.setAttribute(QtCore.Qt.WA_DeleteOnClose, True)
-        self.setStyleSheet(style.QSS)
+        if embedded:
+            self.setWindowFlags(QtCore.Qt.Widget)
+        else:
+            self.setWindowFlags(self.windowFlags() | QtCore.Qt.Window)
+            self.setAttribute(QtCore.Qt.WA_DeleteOnClose, True)
+            self.setStyleSheet(style.QSS)
+            self.resize(*self.DEFAULT_SIZE)
         self.setWindowTitle(self.tool.name if self.tool else "Jerem Toolbox")
-        self.resize(*self.DEFAULT_SIZE)
 
         outer = QtWidgets.QVBoxLayout(self)
-        outer.setContentsMargins(14, 12, 14, 10)      # échelle commune : 4 / 8 / 12 / 14 px
+        if embedded:
+            outer.setContentsMargins(0, 10, 0, 0)
+        else:
+            outer.setContentsMargins(14, 12, 14, 10)  # échelle commune : 4 / 8 / 12 / 14 px
         outer.setSpacing(10)
 
-        if self.tool:
+        if self.tool and not embedded:
             outer.addLayout(self._header())
             when = label(u"<b>Quand :</b> " + self.tool.when, "when")
             outer.addWidget(when)

@@ -1150,6 +1150,18 @@ try:
                 _d.close()
         except Exception as e:  # noqa
             errors.append("UI %s : %s: %s" % (_t.id, type(e).__name__, e))
+    # Assign+ = porte unique (v0.16) : chaque onglet se construit, intégré, sans en-tête en double
+    try:
+        from jerem_toolbox.tools.shading import assign_plus as _ap
+        _d = _ap.show("library")
+        check(_d.modes.currentIndex() == 2 and "library" in _d._embedded, "Assign+ : onglet Bibliothèque")
+        _d.modes.setCurrentIndex(1)
+        check("by_name" in _d._embedded and _d._embedded["by_name"].embedded, "Assign+ : onglet Par nom")
+        check(_d.repair.isChecked() and _d.more_btn.isVisibleTo(_d), "Assign+ : réglages dans ⋯")
+        check(_ap.mode_index("zzz") == 0, "Assign+ : mode inconnu -> Sélection")
+        _d.close()
+    except Exception as e:  # noqa
+        errors.append("UI Assign+ onglets : %s: %s" % (type(e).__name__, e))
 except ImportError:
     print("(PySide absent : test UI saute)")
 except Exception as e:  # noqa

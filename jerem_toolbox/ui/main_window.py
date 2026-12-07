@@ -650,7 +650,8 @@ class MainWindow(MayaQWidgetDockableMixin, QtWidgets.QWidget):
             self._show_home()
         else:
             c = registry.get_category(cid)
-            v = self._show_cards(c.name, c.tagline, c.color, registry.tools_in(cid))
+            v = self._show_cards(c.name, c.tagline, c.color,
+                                 [t for t in registry.tools_in(cid) if t.id not in registry.INSIDE])
             if cid == "pipeline":                      # Labo rangé ici : tes scripts à l'essai
                 for lab in HIDDEN_CATEGORIES:
                     lc = registry.get_category(lab)

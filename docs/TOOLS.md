@@ -27,7 +27,7 @@ Chaque fiche répond à trois questions : **ce que ça fait**, **quand l'utilise
 - **Shading** - Reconstruire les shaders Arnold, contrôler textures et colorspaces.
   - [Arnold Texture Builder](#texture-builder) - Construit un aiStandardSurface par jeu de textures d'un dossier, avec colorspaces justes et correcteurs exposés.
   - [Smart Assign](#assign-by-name) - Assigne les shaders tout seul : par nom de mesh (Facade_MAT -> Facade_MESH) ou un shader par tuile UDIM, avec les bons colorspaces.
-  - [Assign+](#assign-plus) - Assigne ce qui est sélectionné QUOI QU'IL ARRIVE : shader, SG ou textures (Hypershade) sur objets ou faces (viewport). Répare tout seul « Connection not made ».
+  - [Assign+](#assign-plus) - LA porte pour mettre un shader : la sélection QUOI QU'IL ARRIVE (répare « Connection not made »), par nom / UDIM (Smart Assign), ou depuis ta Bibliothèque.
   - [Material Unifier](#material-unifier) - Nettoie les matériaux après un import FBX : noms canoniques, fusion des doublons (Wood1, Wood2... -> Wood), puis construction Arnold.
   - [Texture & Colorspace Manager](#texture-manager) - Tableau de tous les file nodes : chemin, fichier manquant, colorspace, UDIM, filtre. Correction en lot + repath.
   - [Roughness Gamma](#roughness-gamma) - Monte / baisse la roughness des shaders sélectionnés en un clic (gamma de l'aiColorCorrect).
@@ -321,7 +321,7 @@ Assigne les shaders tout seul : par nom de mesh (Facade_MAT -> Facade_MESH) ou u
 
 ### <img src="../jerem_toolbox/resources/icons/assign_plus.png" width="22"> Assign+
 
-Assigne ce qui est sélectionné QUOI QU'IL ARRIVE : shader, SG ou textures (Hypershade) sur objets ou faces (viewport). Répare tout seul « Connection not made ».
+LA porte pour mettre un shader : la sélection QUOI QU'IL ARRIVE (répare « Connection not made »), par nom / UDIM (Smart Assign), ou depuis ta Bibliothèque.
 
 - **Niveau** : 🟠 Modifie la scène - Ctrl+Z annule tout le clic
 - **Quand l'utiliser** : Chaque fois que tu assignes un shader à la main, et surtout quand Maya refuse (« Connection not made », mesh qui reste gris après un combine / duplicate / import).
@@ -331,6 +331,7 @@ Assigne ce qui est sélectionné QUOI QU'IL ARRIVE : shader, SG ou textures (Hyp
   2. Viewport / Outliner : ajoute (Shift) les objets, groupes ou faces.  
   3. [ASSIGNER (FORCÉ)]. Textures seules = un aiStandardSurface créé et branché.  
   Sans fenêtre : Plus > Assign+ (ou un raccourci clavier : clic droit sur la carte).  
+  Onglets : « Par nom / UDIM » = Smart Assign, « Bibliothèque » = Shader Library (la fenêtre se souvient du dernier onglet). Réglages et réparations : menu ⋯.  
 
 > **À savoir** : Si Maya refuse : déverrouillage, coupure des connexions de shading fantômes / emmêlées (instObjGroups), passage par lambert1, puis la cible. Refuse proprement un SG de dôme / de light et un objet référencé (à corriger dans le fichier source). Un seul Ctrl+Z. Smart Assign et Shader Library utilisent le même moteur.
 

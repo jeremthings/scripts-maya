@@ -356,6 +356,11 @@ def import_entry(entry, assign=False):
 
 # =========================================================================== UI
 def show():
+    return dialog_class().launch()
+
+
+def dialog_class():
+    """La classe de fenêtre (aussi intégrée comme onglet dans Assign+, v0.16)."""
     from jerem_toolbox.core.qt import QtCore, QtGui, QtWidgets, qexec
     from jerem_toolbox.ui import style
     from jerem_toolbox.ui.widgets import ToolDialog, big_button, button, label, row
@@ -552,4 +557,4 @@ def show():
                 prefs.set(TEXROOT_PREF, p[0])
                 self.status(u"Textures cherchées aussi dans : %s" % p[0], "ok")
 
-    return Library.launch()
+    return Library

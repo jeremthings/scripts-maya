@@ -259,14 +259,16 @@ TOOLS = [
          keywords="assigner assign shader mesh nom substance udim tuile tile smart"),
     Tool("assign_plus", "Assign+", "shading",
          T + "shading.assign_plus", "show", "assign_plus",
-         short=u"Assigne ce qui est sélectionné QUOI QU'IL ARRIVE : shader, SG ou textures (Hypershade) "
-               u"sur objets ou faces (viewport). Répare tout seul « Connection not made ».",
+         short=u"LA porte pour mettre un shader : la sélection QUOI QU'IL ARRIVE (répare « Connection "
+               u"not made »), par nom / UDIM (Smart Assign), ou depuis ta Bibliothèque.",
          when=u"Chaque fois que tu assignes un shader à la main, et surtout quand Maya refuse "
               u"(« Connection not made », mesh qui reste gris après un combine / duplicate / import).",
          how=u"1. Hypershade : sélectionne le shader, le shading group ou juste les TEXTURES.\n"
              u"2. Viewport / Outliner : ajoute (Shift) les objets, groupes ou faces.\n"
              u"3. [ASSIGNER (FORCÉ)]. Textures seules = un aiStandardSurface créé et branché.\n"
-             u"Sans fenêtre : Plus > Assign+ (ou un raccourci clavier : clic droit sur la carte).",
+             u"Sans fenêtre : Plus > Assign+ (ou un raccourci clavier : clic droit sur la carte).\n"
+             u"Onglets : « Par nom / UDIM » = Smart Assign, « Bibliothèque » = Shader Library "
+             u"(la fenêtre se souvient du dernier onglet). Réglages et réparations : menu ⋯.",
          level="edit",
          notes=u"Si Maya refuse : déverrouillage, coupure des connexions de shading fantômes / emmêlées "
                u"(instObjGroups), passage par lambert1, puis la cible. Refuse proprement un SG de dôme / "
@@ -910,6 +912,11 @@ def get_tool(tool_id):
         if t.id == tool_id:
             return t
     return None
+
+
+# Outils devenus des onglets d'un autre (v0.16) : plus de carte dans leur catégorie (une seule porte),
+# mais toujours trouvables par la recherche, épinglables et lançables seuls (étagères existantes).
+INSIDE = {"assign_by_name": "assign_plus", "shader_library": "assign_plus"}
 
 
 def tools_in(cat_id):

@@ -13,6 +13,10 @@ Assign+ - assigner ce qui est sélectionné, QUOI QU'IL ARRIVE (mieux que l'Hype
     - SG de dôme / light, objet référencé -> refusé avec l'explication (rien n'est cassé).
 
 Un seul Ctrl+Z pour tout. Le moteur (core/shading.py) sert aussi Smart Assign, Shader Library...
+
+v0.16 : Assign+ est LA porte pour « mettre un shader ». Trois onglets :
+    Sélection (ci-dessus) · Par nom / UDIM (Smart Assign) · Bibliothèque (Shader Library).
+Les deux derniers restent aussi des outils à part (recherche, étagère, épingles).
 """
 from __future__ import print_function
 
@@ -31,16 +35,73 @@ def quick():
     return level != "error"
 
 
-def show():
+MODES = [("select", u"Sélection"), ("by_name", u"Par nom / UDIM"), ("library", u"Bibliothèque")]
+MODE_PREF = "assign_plus_mode"
+TIPS = [u"Ce qui est sélectionné (shader / SG / textures) sur les objets ou faces sélectionnés, "
+        u"quoi qu'il arrive.",
+        u"Smart Assign : chaque shader sur le mesh du même nom, ou un shader par tuile UDIM.",
+        u"Shader Library : tes shaders rangés, importés et assignés en un clic."]
+
+
+def mode_index(mode):
+    """Index d'onglet d'un mode ("select", "by_name", "library") ; inconnu = 0."""
+    for i, (m, _t) in enumerate(MODES):
+        if m == mode:
+            return i
+    return 0
+
+
+def show(mode=None):
     import maya.cmds as cmds
+    from jerem_toolbox.core import prefs
     from jerem_toolbox.core.qt import QtCore, QtWidgets
-    from jerem_toolbox.ui.widgets import ToolDialog, big_button, button, label, row, stat_box
+    from jerem_toolbox.ui.widgets import ToolDialog, big_button, label, row, stat_box
 
     class AssignPlus(ToolDialog):
         TOOL_ID = "assign_plus"
-        DEFAULT_SIZE = (520, 560)
+        DEFAULT_SIZE = (640, 600)
 
-        def build(self, layout):
+        def build(self, outer):
+            self.modes = QtWidgets.QTabWidget()
+            self.modes.setDocumentMode(True)
+            outer.addWidget(self.modes, 1)
+            page = QtWidgets.QWidget()
+            layout = QtWidgets.QVBoxLayout(page)
+            layout.setContentsMargins(0, 10, 0, 0)
+            layout.setSpacing(10)
+            self.modes.addTab(page, MODES[0][1])
+            self._embedded = {}
+            for m, text in MODES[1:]:
+                self.modes.addTab(QtWidgets.QWidget(), text)
+            for i, tip in enumerate(TIPS):
+                self.modes.setTabToolTip(i, tip)
+            self.modes.currentChanged.connect(self._on_mode)
+            self._build_select(layout)
+
+        def _on_mode(self, i):
+            """Les onglets Par nom / Bibliothèque ne sont construits qu'au premier clic (ouverture rapide)."""
+            mode = MODES[i][0]
+            prefs.set(MODE_PREF, mode)
+            if i == 0 or mode in self._embedded:
+                return
+            self.loading(0, 1, u"Ouverture de « %s »..." % MODES[i][1])
+            try:
+                if mode == "by_name":
+                    from jerem_toolbox.tools.shading.assign_by_name import dialog_class
+                else:
+                    from jerem_toolbox.tools.shading.shader_library import dialog_class
+                panel = dialog_class()(self, embedded=True)
+                self._embedded[mode] = panel
+                self.modes.blockSignals(True)
+                self.modes.removeTab(i)
+                self.modes.insertTab(i, panel, MODES[i][1])
+                self.modes.setTabToolTip(i, TIPS[i])
+                self.modes.setCurrentIndex(i)
+                self.modes.blockSignals(False)
+            finally:
+                self.loading(1, 1)
+
+        def _build_select(self, layout):
             layout.addWidget(label(u"1. Hypershade : sélectionne le shader, le shading group ou les "
                                    u"textures.   2. Viewport : ajoute (Shift) les objets ou les faces.", "faint"))
             self.s_src = stat_box(u"SOURCE")
@@ -52,26 +113,26 @@ def show():
             layout.addWidget(self.tgt_label)
             layout.addWidget(big_button(u"ASSIGNER (FORCÉ)", self._assign,
                                         tip=u"Assigne ; si Maya refuse, répare puis réassigne. Un seul Ctrl+Z."))
-            self.repair = QtWidgets.QCheckBox(u"Réparer si Maya refuse (connexions fantômes, verrous, lambert1)")
-            self.repair.setChecked(True)
-            self.rebuild = QtWidgets.QCheckBox(u"Dernier recours : reconstruire le mesh (copie propre, même nom)")
-            self.rebuild.setChecked(True)
-            self.rebuild.setToolTip(u"Seulement si tout le reste a échoué : le mesh est remplacé par une copie "
-                                    u"propre (même nom, parent, position, UV). Pas sur les instances.")
-            self.from_tex = QtWidgets.QCheckBox(u"Textures seules : créer un aiStandardSurface")
-            self.from_tex.setChecked(True)
-            layout.addWidget(self.repair)
-            layout.addWidget(self.rebuild)
-            layout.addWidget(self.from_tex)
+            # réglages (gabarit v0.16) : rangés dans « ⋯ », tous cochés par défaut = le cas normal
+            self.repair = self.add_more(u"Réparer si Maya refuse (connexions fantômes, verrous, lambert1)")
+            self.rebuild = self.add_more(u"Dernier recours : reconstruire le mesh (copie propre, même nom)",
+                                         tip=u"Seulement si tout le reste a échoué : le mesh est remplacé par "
+                                             u"une copie propre (même nom, parent, position, UV). Pas sur les "
+                                             u"instances.")
+            self.from_tex = self.add_more(u"Textures seules : créer un aiStandardSurface")
+            for act in (self.repair, self.rebuild, self.from_tex):
+                act.setCheckable(True)
+                act.setChecked(True)
+            self.add_more(u"Remettre la sélection sur lambert1 (réparer)", self._reset, separator=True,
+                          tip=u"Coupe les assignations cassées des objets sélectionnés et les pose sur "
+                              u"lambert1, pour repartir propre.")
+            self.add_more(u"Démêler les assignations (entier + par face)", self._untangle,
+                          tip=u"Objets branchés à la fois en entier ET par face : garde le par-face, "
+                              u"retire le reste.")
             self.report = QtWidgets.QListWidget()
             self.report.addItem(u"Le détail de la dernière assignation s'affichera ici.")
+            self.report.addItem(u"Maya refuse encore ? ⋯ > Remettre sur lambert1, ou Démêler.")
             layout.addWidget(self.report, 1)
-            layout.addLayout(row(button(u"Remettre sur lambert1 (réparer)", self._reset, kind="flat",
-                                        tip=u"Coupe les assignations cassées des objets sélectionnés et les "
-                                            u"pose sur lambert1, pour repartir propre."),
-                                 button(u"Démêler les assignations", self._untangle, kind="flat",
-                                        tip=u"Objets branchés à la fois en entier ET par face : garde le "
-                                            u"par-face, retire le reste."), None))
             self._timer = QtCore.QTimer(self)
             self._timer.timeout.connect(self._update)
             self._timer.start(600)
@@ -142,4 +203,8 @@ def show():
             self._timer.stop()
             super(AssignPlus, self).closeEvent(e)
 
-    return AssignPlus.launch()
+    dlg = AssignPlus.launch()
+    want = mode_index(mode if mode else prefs.get(MODE_PREF, "select"))
+    if want:
+        dlg.modes.setCurrentIndex(want)
+    return dlg
