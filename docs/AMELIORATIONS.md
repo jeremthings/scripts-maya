@@ -29,6 +29,19 @@ Il complète les autres fichiers sans les répéter :
 
 ---
 
+## Itération 0.21.1 - 2026-12-07 : tailles de fenêtre
+
+### Améliorations faites
+| Domaine | Amélioration | Statut |
+|---|---|---|
+| UI | Quick Sets 420×400 et Model Check 560×620 : plus de demi-fenêtre vide à l'ouverture (audit C4 levé) | ✅ |
+
+### Problèmes potentiels repérés
+| Domaine | Risque | Problème possible | Prévention / parade |
+|---|---|---|---|
+| UI | 🟢 | Avec beaucoup de résultats, Model Check paraît plus court | La liste défile ; la taille choisie est retenue d'une ouverture à l'autre |
+| INST | 🟠 | Dépôt public sans fichier LICENSE = tous droits réservés par défaut | Question posée à Jérémie (MIT / tous droits réservés) ; notices tierces déjà dans THIRD_PARTY.md |
+
 ## Itération 0.21.0 - 2026-12-07 : tes propres passes + outil Exemples
 
 Demande de Jérémie : « est-ce qu'on peut loader les exemples de workflow depuis le tool ? [...] les passes

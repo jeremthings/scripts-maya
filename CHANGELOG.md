@@ -3,6 +3,12 @@
 Format : [version] - date. Sections : Ajouté / Modifié / Corrigé / Retiré.
 Versionnement : voir docs/CONVENTIONS.md.
 
+## [0.21.1] - 2026-12-07
+
+### Modifié
+- Quick Sets (400 px au lieu de 460) et Model Check (620 px au lieu de 720) s'ouvrent moins hauts : moins
+  de vide sous le contenu à l'ouverture (audit UI, remarque C4).
+
 ## [0.21.0] - 2026-12-07
 
 ### Ajouté

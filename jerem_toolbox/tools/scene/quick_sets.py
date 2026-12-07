@@ -314,7 +314,7 @@ def show():
 
     class QuickSets(SetsMixin, ToolDialog):
         TOOL_ID = "quick_sets"
-        DEFAULT_SIZE = (420, 460)
+        DEFAULT_SIZE = (420, 400)
 
         def build(self, layout):
             layout.addWidget(big_button(u"+  NOUVEAU SET DEPUIS LA SÉLECTION", self.create_set,

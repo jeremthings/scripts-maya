@@ -792,7 +792,7 @@ def show():
 
     class ModelCheck(ToolDialog):
         TOOL_ID = "model_check"
-        DEFAULT_SIZE = (560, 720)
+        DEFAULT_SIZE = (560, 620)
 
         def build(self, layout):
             """Écran pensé « où regarder » : 1 bouton, 1 verdict, seulement les problèmes (du plus
