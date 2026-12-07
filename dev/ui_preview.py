@@ -81,6 +81,17 @@ def main():
                 for i in range(1, dlg.nav.count()):
                     dlg.nav.setCurrentRow(i)
                     grab(dlg, "tool_settings_%d" % i)
+            if tid == "model_check":
+                MC = __import__("jerem_toolbox.tools.modeling.model_check", fromlist=["x"])
+                dlg.trs = ["|bat_A|mur_mesh", "|bat_A|toit_mesh"]
+                dlg.results = {"unknown_nodes": ["mtoa_ghost"], "ngons": {"|bat_A|toit_meshShape": [3, 8, 9]},
+                               "history": ["|bat_A|mur_mesh"], "hidden": ["|bat_A|toit_mesh"],
+                               "intermediate": ["|bat_A|mur_mesh"], "triangles": {"|bat_A|toit_meshShape": [1]}}
+                dlg._render()
+                grab(dlg, "tool_model_check_results")
+                dlg.show_ok.setChecked(True)
+                grab(dlg, "tool_model_check_ok")
+                dlg.show_ok.setChecked(False)
             if tid == "wetness":
                 dlg.layers = [{"name": u"Pied de mur", "type": "height", "mode": "add", "opacity": 0.9},
                               {"name": u"Taches perso", "type": "texture", "mode": "multiply", "opacity": 0.6,

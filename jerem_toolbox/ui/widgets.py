@@ -267,6 +267,73 @@ def preview_label(tool_id, width=320):
     return lb
 
 
+DOC_FILES = [(u"Les outils", "TOOLS.md"), (u"Tests à faire", "TESTS.md"), (u"Installation", "INSTALL.md"),
+             (u"Feuille de route UX", "ROADMAP_UX.md")]
+
+
+def show_docs(parent=None, name="TOOLS.md"):
+    """Lecteur de documentation intégré : lit les .md de docs/ (hors ligne). Aucun lien externe
+    ne s'ouvre (pas de navigateur au studio) ; les liens entre docs locales restent cliquables."""
+    import os
+    import re
+    import jerem_toolbox
+    docs = os.path.join(jerem_toolbox.ROOT_DIR, "docs")
+    dlg = QtWidgets.QDialog(parent)
+    dlg.setWindowTitle(u"Jerem Toolbox - documentation")
+    dlg.resize(760, 720)
+    v = QtWidgets.QVBoxLayout(dlg)
+    pick = QtWidgets.QComboBox()
+    for title, fn in DOC_FILES:
+        if os.path.isfile(os.path.join(docs, fn)):
+            pick.addItem(title, fn)
+    find = QtWidgets.QLineEdit()
+    find.setPlaceholderText(u"Chercher dans la page (Entrée = suivant)")
+    v.addLayout(row(pick, find))
+    view = QtWidgets.QTextBrowser()
+    view.setOpenExternalLinks(False)
+    view.setOpenLinks(False)
+    view.setSearchPaths([docs])
+
+    def load(fn):
+        path = os.path.join(docs, fn)
+        try:
+            with open(path, "rb") as f:
+                text = f.read().decode("utf-8")
+        except (IOError, OSError):
+            text = u"Introuvable : %s" % path
+        if hasattr(view, "setMarkdown"):
+            # le Markdown de Qt avale la page sur du HTML mêlé (<a id>, <sub>, <img>) ou un « <nom> »
+            # du texte pris pour une balise : on retire les balises et on échappe le reste
+            text = re.sub(r"</?(?:a|sub|sup|img|br|details|summary)\b[^>\n]*>", "", text)
+            text = text.replace("<", "&lt;")
+            view.document().setBaseUrl(QtCore.QUrl.fromLocalFile(path))
+            view.setMarkdown(text)
+        else:
+            view.setPlainText(text)
+
+    def link(url):
+        target = url.toString()
+        if target.startswith("#"):
+            view.scrollToAnchor(target[1:])
+        elif target.endswith(".md") and "://" not in target:
+            i = pick.findData(os.path.basename(target))
+            if i >= 0:
+                pick.setCurrentIndex(i)
+        else:
+            QtWidgets.QToolTip.showText(QtGui.QCursor.pos(), u"Lien externe : pas d'ouverture (hors ligne).")
+
+    view.anchorClicked.connect(link)
+    pick.currentIndexChanged.connect(lambda *_: load(pick.currentData()))
+    find.returnPressed.connect(lambda: view.find(find.text()) or (
+        view.moveCursor(QtGui.QTextCursor.Start), view.find(find.text())))
+    v.addWidget(view, 1)
+    i = pick.findData(name)
+    pick.setCurrentIndex(max(0, i))
+    load(pick.currentData() or name)
+    dlg.show()
+    return dlg
+
+
 def show_help(tool, parent=None):
     dlg = QtWidgets.QDialog(parent or maya_main_window())
     dlg.setObjectName("jtbDialog")

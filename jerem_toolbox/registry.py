@@ -404,24 +404,29 @@ TOOLS = [
          keywords="grid fill trou hole boucher fermer capuchon cap quad"),
     Tool("model_check", "Model Check", "modeling",
          T + "modeling.model_check", "show", "model_check",
-         short=u"Contrôle qualité d'un modèle : 27 contrôles (noms, transforms, topologie, UV), "
-               u"jusqu'à la face fautive.",
+         short=u"Sanity check d'un modèle : 39 contrôles (scène, noms, transforms, topologie, UV). "
+               u"Un verdict, seulement les problèmes, Voir / Corriger sur chaque ligne.",
          when=u"Avant de livrer ou publier un asset, après un import, après une retopo ; quand "
               u"un rendu, un smooth ou un export fait n'importe quoi sur un objet.",
          how=u"1. Sélectionne l'asset (ou rien = toute la scène).\n"
-             u"2. Choisis un profil (Asset set dress, Livraison modeling, Temps réel, Essentiel).\n"
-             u"3. [VÉRIFIER] : chaque contrôle passe au vert ✔ ou donne un nombre.\n"
-             u"4. Clic sur une ligne = les faces / arêtes / objets en cause sont sélectionnés.\n"
-             u"5. [Réparer] quand c'est possible, sinon le bouton → ouvre l'outil qui règle ça.",
+             u"2. [VÉRIFIER]. Le verdict dit tout de suite si c'est propre.\n"
+             u"3. Seuls les problèmes s'affichent, les erreurs en haut : [Voir] sélectionne les "
+             u"objets / faces / arêtes en cause, [Corriger] répare (un Ctrl+Z), [→ outil] ouvre "
+             u"l'outil qui règle ça.\n"
+             u"4. [Corriger le sûr] : tout ce qui ne change rien de visible (nodes inconnus, shapes "
+             u"orphelines, noms de shapes, groupes vides), en un seul Ctrl+Z.",
          level="safe",
-         notes=u"Ne modifie rien tant que tu ne cliques pas sur Réparer (un Ctrl+Z). Coche / "
-               u"décoche les contrôles, clic droit = gravité, [Sauver...] = ton profil (JSON). "
-               u"Rapport JSON pour une livraison. Scene Doctor = santé de la SCÈNE ; Model Check "
-               u"= qualité de la GÉOMÉTRIE. Les contrôles communs utilisent la même règle.",
+         notes=u"Ne modifie rien tant que tu ne cliques pas sur Corriger. Profil « Sanity check "
+               u"complet » par défaut (tout sauf le chevauchement d'UV, lent) ; autres profils : "
+               u"Asset set dress, Livraison modeling, Temps réel, Essentiel. Menu ⋯ : régler les "
+               u"contrôles (cases, gravités), sauver ton profil (JSON), rapport JSON. Scene Doctor = "
+               u"santé de la SCÈNE ; Model Check = qualité du MODÈLE.",
          origin=u"modelChecker de Jakob Kousholt (MIT, docs/THIRD_PARTY.md) : liste de contrôles ; "
-                u"moteur, profils, réparations et interface réécrits",
+                u"contrôles de scène inspirés du script « Check Asset » apporté par Jérémie (idées "
+                u"seulement, aucun code repris) ; moteur, profils, réparations et interface réécrits",
          keywords="model checker qc quality controle qualite topologie lamina manifold uv overlap "
-                  "pole triangle ngon livraison"),
+                  "pole triangle ngon livraison sanity check asset contrainte animation inconnu unknown "
+                  "cache hidden normales camera lumiere render layer"),
     Tool("anti_tiling", "Anti-tiling & OSL", "shading",
          T + "shading.anti_tiling", "show", "anti_tiling",
          short=u"Casse la répétition des textures : rotation / décalage d'UV aléatoires par "
@@ -700,6 +705,19 @@ QUICK_ACTIONS += [
          when=u"À chaque fois que tu groupes des objets en set dress.",
          how=u"Sélectionne, clique : Barrel_01, Barrel_02 -> Barrel_grp.", level="edit",
          quick=True, keywords="group grouper ctrl+g grp"),
+    Tool("qa_combine", "Combiner", "scene",
+         T + "scene.quick_actions", "smart_combine", "qa_combine",
+         short=u"Combine en mieux : un seul mesh, nommé comme le PREMIER sélectionné, rangé à sa place, "
+               u"sans groupe ni transform vide, historique supprimé, pivot recentré.",
+         when=u"Quand tu fusionnes les morceaux d'un objet (canette + couvercle + languette) et que tu ne "
+              u"veux pas l'outliner pollué par les groupes et transforms vides du Combine de Maya.",
+         how=u"Sélectionne d'abord l'objet dont tu veux garder le nom, puis les autres (ou un groupe), "
+             u"clique. Un seul Ctrl+Z.",
+         level="edit", quick=True,
+         notes=u"Les objets venant d'une référence sont refusés. Les UV sets sont fusionnés par nom. "
+               u"Les shaders sont conservés par face.",
+         origin=u"Demande Jérémie (v0.14, « Smart Combine ») ; code original",
+         keywords="combine combiner fusion fusionner merge unite polyunite outliner propre"),
     Tool("qa_copy_names", "Copier les noms", "scene",
          T + "scene.quick_actions", "copy_names", "qa_copy_names",
          short=u"Copie les noms de la sélection dans le presse-papier (un par ligne).",

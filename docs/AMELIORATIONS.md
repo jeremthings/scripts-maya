@@ -29,6 +29,44 @@ Il complète les autres fichiers sans les répéter :
 
 ---
 
+## Itération 0.14.0 - 2026-12-07 : sanity check, doc hors ligne, Combiner, feuille de route UX
+
+Demandes : « un model sanity check nickel chrome », « un truc vraiment neat en design », « trop de
+boutons, je devrais savoir direct où regarder », « pas d'internet au studio, pas d'ouverture de
+Chrome », puis « ajoute ce script » (Smart Combine) et « tiens à jour le tableau des améliorations ».
+
+### Améliorations faites
+| Domaine | Amélioration | Statut |
+|---|---|---|
+| OUT | Model Check : groupe **Scène** (11 contrôles : nodes inconnus, contraintes, animation, expressions, plusieurs shapes, shapes orphelines, objets cachés, normales verrouillées, lumières, caméras, render layers), 39 contrôles au total | 🧪 |
+| OUT | Profil **Sanity check complet** par défaut (tout sauf le chevauchement d'UV, lent) | 🧪 |
+| OUT | **Corriger le sûr** : nodes inconnus, shapes orphelines, noms de shapes, groupes vides, en un Ctrl+Z | 🧪 |
+| UI | Model Check redessiné : verdict coloré, 3 compteurs, une carte par problème (Voir / Corriger / → outil), OK masqués, réglages dans « ⋯ » | 🧪 |
+| OUT | **Combiner** (action rapide + étape d'enchaînement) : nom du 1er sélectionné, rangé sous son parent, sans groupe ni transform vide, historique supprimé, pivot recentré | 🧪 |
+| UI | Documentation **dans Maya** : lecteur intégré (TOOLS, TESTS, INSTALL, ROADMAP_UX), recherche dans la page, liens externes bloqués | 🧪 |
+| CODE | Garde-fou `check.py` : aucun `webbrowser`, `QDesktopServices`, `openUrl`, `urllib`, `requests` dans la toolbox | ✅ |
+| CODE | Tests purs : profil sanity, `safe_fixable`, `combine_plan` | ✅ |
+| DOC | `docs/ROADMAP_UX.md` : diagnostic des boutons, charte en 7 principes, phases 1 à 4 | ✅ |
+
+### Problèmes potentiels repérés
+| Domaine | Risque | Problème possible | Prévention / parade |
+|---|---|---|---|
+| OUT | 🟠 | Combiner : shaders par face perdus si les objets ont des SG instanciés différemment | polyUnite garde les assignations par face ; à vérifier au 1er test |
+| OUT | 🟠 | Combiner sous un groupe vidé par le combine : parent supprimé | Le parent est vérifié (`objExists`) ; sinon le mesh reste à la racine |
+| OUT | 🟢 | Combiner d'objets référencés | Refusé avec un message clair |
+| OUT | 🟠 | Contrôle « normales verrouillées » lent sur un très gros mesh | API OpenMaya (pas de boucle cmds) ; désactivable dans « ⋯ » |
+| OUT | 🔴 | « Corriger le sûr » supprime un node inconnu encore utile (plugin absent sur CE poste seulement) | Gravité « erreur » expliquée sur la carte ; un seul Ctrl+Z ; Snapshot conseillé |
+| UI | 🟢 | Le lecteur de doc n'affiche pas les GIF animés | Les fiches restent lisibles ; images fixes OK |
+| INST | 🟢 | Une future « vérification de mise à jour » par GitHub violerait la règle hors ligne | Backlog réécrit : comparaison avec le dossier réseau du studio |
+
+### Idées de micro-gains
+- Model Check se relance tout seul après un [Corriger].
+- Recherche : Entrée = lancer le premier résultat.
+- Clic milieu sur une carte = l'épingler dans la barre.
+- Combiner : option « garder le pivot du 1er » (au lieu de recentrer) si le besoin revient.
+
+---
+
 ## Itération 0.13.3 - 2026-12-02 : la pluie suit l'orientation du bâtiment
 
 Retour : « le toit du fond va de gauche à droite au lieu de haut en bas, même en world » puis
@@ -788,7 +826,10 @@ Repris et réordonné à chaque itération. Un point fait passe dans l'itératio
 |---|---|
 | P3 | GIF illustratifs gardés (choix de Jérémie) ; une vraie capture perso peut les remplacer (Documents/maya/jerem_toolbox/previews/) |
 | P2 | GIF d'aperçu pour Ingest, Anti-tiling, Grouper, barres MAYA / VUE |
-| P2 | Barres MAYA / VUE configurables (choisir ses boutons) |
+| P1 | ROADMAP_UX phase 1 : une barre de 6 boutons épinglables (fusion MAYA / Fenêtres / VUE), accueil Récents + Favoris, 6 catégories |
+| P1 | ROADMAP_UX phase 2 : pastille Santé + hub (Scene Doctor, Model Check, Checklist) au design de Model Check |
+| P2 | ROADMAP_UX phase 3 : gabarit unique des fenêtres ; Assign+ = porte unique « mettre un shader » |
+| P3 | ROADMAP_UX phase 4 : compteur d'usage local (jamais de réseau) |
 | P3 | Habillage commun des outils intégrés (en-tête Quand / ? / pastille) |
 | P3 | Sections repliables dans les longues fenêtres, panneau d'aide plus haut |
 | P3 | Restauration de la fenêtre dockée au redémarrage de Maya |
@@ -800,9 +841,8 @@ Repris et réordonné à chaque itération. Un point fait passe dans l'itératio
 | P3 | Shader Library : option « retirer les AOV du SG » à l'import |
 | P2 | Anti-tiling : rotation par quarts de tour (briques, planches) |
 | P3 | Place Decals / Cables (ancienne toolbox) si le besoin revient |
-| P1 | Entonnoir : Decal Painter, puis greffes P2 (Combiner, Brancher la sélection, renommer les file nodes, namespaces) |
+| P1 | Entonnoir : Decal Painter, puis greffes P2 (renommer les file nodes, namespaces) ; Combiner fait en 0.14 |
 | P2 | Passer en Qt les 13 outils en fenêtres cmds (habillés en v0.7), en commençant par les petits : Color Tags, Asset Layout, Roughness Gamma, Maya Clipboard |
-| P2 | Enchaînements : étape « Combiner » quand la greffe existe |
 | P2 | Ingest par lot : option « un Ctrl+Z par asset » pour les très gros lots |
 | P3 | Export par Asset : format .abc |
 | P2 | Calques lighting / set dress dans une barre au-dessus du time slider (propositions faites, en attente de choix) |
@@ -838,7 +878,7 @@ Repris et réordonné à chaque itération. Un point fait passe dans l'itératio
 ### Installation & pipeline
 | Prio | Amélioration |
 |---|---|
-| P2 | Bouton « Vérifier les mises à jour » (compare `VERSION` local / GitHub) |
+| P2 | Bouton « Vérifier les mises à jour » : compare `VERSION` local / dossier réseau du studio (**jamais internet**) |
 | P3 | Installation par module Maya (`.mod`) pour les studios |
 
 ### Documentation

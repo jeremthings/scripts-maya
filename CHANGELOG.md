@@ -3,6 +3,31 @@
 Format : [version] - date. Sections : Ajouté / Modifié / Corrigé / Retiré.
 Versionnement : voir docs/CONVENTIONS.md.
 
+## [0.14.0] - 2026-12-07
+
+### Ajouté
+- **Model Check, sanity check complet** : 11 contrôles de scène en plus, soit 39 en tout. Ils
+  couvrent les nodes inconnus, les contraintes, l'animation, les expressions, les shapes multiples
+  ou orphelines, les objets cachés, les normales verrouillées, les lumières, les caméras et les
+  render layers. Le profil « Sanity check complet » est utilisé par défaut.
+- **Corriger le sûr** : répare en un seul Ctrl+Z tout ce qui ne change rien de visible.
+- **Combiner** (action rapide, menu ⋯, et étape d'enchaînement) :
+  - le résultat est un seul mesh, nommé comme le premier sélectionné et rangé à sa place ;
+  - il ne laisse aucun groupe ni transform vide ;
+  - l'historique est supprimé et le pivot recentré.
+- **Documentation dans Maya** : un lecteur intégré, hors ligne, avec recherche dans la page.
+- `docs/ROADMAP_UX.md` : la feuille de route « moins de boutons, savoir où regarder ».
+
+### Modifié
+- **Model Check redessiné** :
+  - un verdict coloré et trois compteurs ;
+  - une carte par problème, triée par gravité, avec [Voir] et [Corriger] ou [→ outil] ;
+  - ce qui est OK est masqué, et les réglages sont dans « ⋯ ».
+
+### Retiré
+- L'ouverture de la documentation dans le navigateur : il n'y a pas d'internet au studio. La
+  toolbox n'ouvre plus jamais de navigateur, et `check.py` le vérifie.
+
 ## [0.13.3] - 2026-12-02
 
 ### Modifié

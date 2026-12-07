@@ -11,11 +11,11 @@ Format : une entrée par session, la plus récente en haut.
 ## EN ATTENTE (à relire en premier après une coupure)
 
 > Mémoire de travail qui survit aux coupures de session. Mise à jour à chaque itération.
-> Dernière mise à jour : v0.13.3 (la pluie suit l'orientation du bâtiment), 2026-12-02.
+> Dernière mise à jour : v0.14.0 (sanity check, doc hors ligne, Combiner, roadmap UX), 2026-12-07.
 
 ### État
-- Version **0.13.3** sur `main` (Jérémie crée les tags / releases ; la session ne peut pas pousser de tags).
-- **39 outils + 20 actions rapides + 9 bascules de vue**, barre SETS (Quick Sets), 9 catégories : Scène & Clean, Set Dress,
+- Version **0.14.0** sur `main` (Jérémie crée les tags / releases ; la session ne peut pas pousser de tags).
+- **39 outils + 21 actions rapides + 9 bascules de vue**, barre SETS (Quick Sets), 9 catégories : Scène & Clean, Set Dress,
   Shading, Modeling & UV, Lighting, Pipeline, Labo 🧪 (+ Favoris, Récents).
 - **Rien n'a encore tourné dans Maya** : Jérémie commence ses tests (docs/TESTS.md, sections 1 à 13,
   scène Pipeline > Crash Test, checklist « Test de la toolbox »). Tout reste 🧪 jusqu'à ses retours.
@@ -58,11 +58,16 @@ Format : une entrée par session, la plus récente en haut.
 - **Pluie 0.12.1/0.12.2** : confirmer : plus de fatal error en IPR, sélection gardée, et l'aperçu du
   masque visible (sinon : ce que dit la barre d'état / le Script Editor).
 
+- **Roadmap UX (docs/ROADMAP_UX.md)** : valider les phases 1 (barre de 6 boutons épinglables,
+  accueil Récents + Favoris, 6 catégories) et 2 (pastille Santé + hub) avant de coder.
+- **Règle absolue : studio HORS LIGNE**, jamais de navigateur ni de réseau (check.py bloque).
+- Pluie : quel aperçu montre les traînées sur les toits ? Agrandir le panneau des réglages de calque (AO) ?
+
 ### Entonnoir des anciens scripts (VALIDÉ, docs/INVENTAIRE.md § 4)
 - Faits : Path Mapper (0.7), StandIn Tools (0.7), Brancher la sélection / Connect_textures (0.10,
   dans Assign+), Ingest par lot (absorbe jj_convert_FBX_ABC), « Tout le caché » (part de nb_cleanup).
 - **Suivant : Decal Painter** (jj_place_decals, 795 l. : poser des decals en cliquant sur la surface).
-- Puis greffes P2 : Combiner (combine_shapes_into_one, action rapide + étape), renommer les file
+- Puis greffes P2 (Combiner FAIT en 0.14) : renommer les file
   nodes d'après le fichier + indice pixels (nb_colorspace), fusion de tous les namespaces (nb_cleanup).
 - Labo (fait 0.9) : Jérémie y dépose nb_camOverscan ; tension.osl va dans son dossier OSL.
 - Écartés : vertex_move, jj_bottomPivot, jj_unparent.
@@ -72,6 +77,49 @@ Format : une entrée par session, la plus récente en haut.
 - P2 : paramètres par projet (JSON à côté de la scène) ; préfixes de nomenclature.
 - P2 : Assign+ glisser des textures de l'explorateur, pipette de shader ; Labo : compteur de lancements.
 - P2 : tests automatiques dans mayapy sur la scène Crash Test.
+
+---
+
+## 2026-12-07 : v0.14.0, sanity check « nickel chrome », doc hors ligne, Combiner
+
+**Demandes.** Jérémie a apporté le script « Check Asset v1.2.1 » et demandé :
+- un sanity check complet ;
+- une interface « neat » ;
+- une feuille de route « trop de boutons » ;
+- aucune ouverture de Chrome (pas d'internet au studio) ;
+- puis le « Smart Combine » (une image seulement) ;
+- et de tenir à jour le tableau des améliorations.
+
+**Décisions.**
+- **Check Asset : licence inconnue.** Seules les idées de contrôles ont été reprises. Aucun code
+  n'a été copié, et l'origine le note dans le registre.
+- **Model Check** est refait autour du résultat :
+  - un verdict, des cartes, Voir / Corriger ;
+  - les réglages sont passés dans « ⋯ », et l'arbre de configuration est une page à part.
+- **Corriger le sûr** ne répare que ce qui ne change rien de visible : nodes inconnus, shapes
+  orphelines, noms de shapes, groupes vides.
+- **Combiner** est écrit de zéro d'après l'image : polyUnite, puis suppression de l'historique et
+  des transforms vidés, reparentage sous le parent du premier sélectionné, nom du premier, et
+  shape renommée. Il va dans le menu ⋯ de la barre (pas de bouton de plus, vu la demande « trop
+  de boutons ») et devient aussi une étape d'enchaînement.
+- **Doc** : un lecteur QTextBrowser + setMarkdown dans Maya ; `webbrowser` est supprimé.
+  `check.py` interdit maintenant tout accès navigateur ou réseau dans le paquet.
+- **Roadmap UX** : seule la phase 0 est faite. Les phases 1 et 2 attendent la validation de
+  Jérémie, parce qu'elles déplacent des boutons qu'il connaît.
+
+**Testé.**
+- `check.py` est OK : profil sanity, `safe_fixable`, `combine_plan`, garde-fou hors ligne, et
+  construction de toutes les fenêtres Qt.
+- La capture de Model Check (`ui_preview.py model_check`, PySide6 offscreen) a été relue. Le
+  vidage de la liste plantait sur un élément sans widget ; c'est corrigé.
+- vermin 3.7 est OK.
+- Le lecteur de doc a été testé hors Maya (PySide6) : la page TOOLS s'affichait tronquée, parce que le Markdown de Qt avale le texte sur le HTML mêlé (`<a id>`, `<sub>`, `<nom>`). Ces balises sont maintenant retirées ou échappées, et la page complète a été vérifiée sur une capture. Les liens du sommaire (#ancre) peuvent ne pas défiler : la recherche dans la page les remplace.
+
+**Non testé (🧪).** Rien n'a tourné dans Maya :
+- les 11 contrôles de scène ;
+- Combiner : polyUnite, reparentage, shaders par face ;
+- le lecteur de doc dans Maya 2022 (setMarkdown demande Qt 5.14 et Maya 2022 a Qt 5.15 :
+  normalement OK ; sinon il retombe sur le texte brut).
 
 ---
 

@@ -200,6 +200,55 @@ def group_smart():
     return grp
 
 
+def combine_plan(names, parents):
+    """Pur (testable hors Maya) : nom final et parent du mesh combiné.
+    names = noms courts dans l'ordre de sélection ; parents = parent (chemin long ou None) de chacun.
+    Le résultat garde le nom du PREMIER sélectionné et va sous son parent."""
+    base = (names[0].split("|")[-1].split(":")[-1] if names else "") or "combined"
+    return base, (parents[0] if parents else None)
+
+
+@undoable
+def smart_combine():
+    """Combine en mieux (v0.14) : un seul mesh, nommé comme le premier sélectionné, rangé à sa
+    place dans l'outliner, sans groupe ni transform vide, historique supprimé, pivot recentré."""
+    sel = cmds.ls(selection=True, long=True, transforms=True) or []
+    meshes = []
+    for node in sel:
+        for shp in cmds.listRelatives(node, allDescendents=True, fullPath=True, type="mesh",
+                                      noIntermediate=True) or []:
+            tr = cmds.listRelatives(shp, parent=True, fullPath=True)[0]
+            if tr not in meshes:
+                meshes.append(tr)
+    if len(meshes) < 2:
+        warn(u"Sélectionne au moins 2 objets mesh (ou un groupe qui en contient).", TOOL)
+        return None
+    if any(is_referenced(m) for m in meshes):
+        warn(u"Un des objets vient d'une référence : import ou duplique-le d'abord.", TOOL)
+        return None
+    first = sel[0]
+    parent = (cmds.listRelatives(first, parent=True, fullPath=True) or [None])[0]
+    name, parent = combine_plan([short_name(first)], [parent])
+    # ce qui sera vidé par le combine : les transforms d'origine et leurs groupes
+    olds = set(meshes) | set(sel)
+    res = cmds.polyUnite(meshes, constructionHistory=True, mergeUVSets=True, centerPivot=True)[0]
+    cmds.delete(res, constructionHistory=True)
+    # supprime les transforms d'origine devenus vides (et les groupes vidés)
+    for node in sorted(olds, key=lambda n: -n.count("|")):
+        if cmds.objExists(node) and not (cmds.listRelatives(node, children=True, fullPath=True) or []):
+            cmds.delete(node)
+    if parent and cmds.objExists(parent):
+        res = cmds.parent(res, parent)[0]
+    res = cmds.rename(res, naming.legalize(name))
+    cmds.xform(res, centerPivots=True)
+    for shp in cmds.listRelatives(res, shapes=True, fullPath=True) or []:
+        cmds.rename(shp, short_name(res) + "Shape")
+    cmds.select(res, replace=True)
+    info(u"%d objet(s) combinés en '%s' (historique supprimé, pivot recentré)." % (len(meshes), short_name(res)),
+         TOOL)
+    return res
+
+
 def _clipboard(text):
     from jerem_toolbox.core.qt import QtWidgets
     QtWidgets.QApplication.clipboard().setText(text)

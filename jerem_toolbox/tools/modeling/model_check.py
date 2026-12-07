@@ -40,7 +40,7 @@ class Check(object):
     def __init__(self, id, label, group, kind, help, fix=None, fix_label="", link=None, slow=False):
         self.id = id
         self.label = label
-        self.group = group          # Noms | Général | Topologie | UV
+        self.group = group          # Scène | Noms | Général | Topologie | UV
         self.kind = kind            # nodes | face | edge | vtx | map
         self.help = help
         self.fix = fix              # nom d'une fonction de ce module : fix_<...>(items) -> int
@@ -50,6 +50,37 @@ class Check(object):
 
 
 CHECKS = [
+    # ------------------------------------------------------------------ scène (v0.14 : sanity check)
+    Check("unknown_nodes", u"Nodes inconnus (plugin absent)", u"Scène", "nodes",
+          u"Nodes d'un plugin absent (toute la scène) : erreurs à l'ouverture chez les autres, "
+          u"sauvegarde en .ma parfois bloquée.", fix="fix_unknown_nodes", fix_label=u"Supprimer"),
+    Check("constraints", u"Contraintes", u"Scène", "nodes",
+          u"Parent / point / orient / aim / scale constraints sur les objets : la position dépend "
+          u"d'un autre objet.", fix="fix_delete_nodes", fix_label=u"Supprimer"),
+    Check("animation", u"Animation (clés)", u"Scène", "nodes",
+          u"Objets avec des clés d'animation : un asset statique ne doit pas bouger.",
+          fix="fix_animation", fix_label=u"Supprimer les clés"),
+    Check("expressions", u"Expressions", u"Scène", "nodes",
+          u"Expressions branchées sur les objets : calcul caché à chaque image.",
+          fix="fix_delete_nodes", fix_label=u"Supprimer"),
+    Check("multi_shapes", u"Plusieurs shapes sous un objet", u"Scène", "nodes",
+          u"Un transform qui porte plusieurs meshes visibles : exports et assignations imprévisibles."),
+    Check("intermediate", u"Shapes intermédiaires orphelines", u"Scène", "nodes",
+          u"Restes « ShapeOrig » d'un ancien déformeur, branchés nulle part : poids mort.",
+          fix="fix_intermediate", fix_label=u"Supprimer"),
+    Check("hidden", u"Objets cachés", u"Scène", "nodes",
+          u"Meshes cachés (visibility à 0) : oubliés dans la livraison ou rendus par erreur.",
+          fix="fix_unhide", fix_label=u"Afficher"),
+    Check("locked_normals", u"Normales verrouillées", u"Scène", "nodes",
+          u"Normales figées (import FBX, Set Normal) : le lissage et les arêtes dures ne répondent plus.",
+          fix="fix_unlock_normals", fix_label=u"Déverrouiller"),
+    Check("lights", u"Lumières dans l'asset", u"Scène", "nodes",
+          u"Lumières sous la sélection (ou dans la scène) : un asset modeling n'en contient pas.",
+          fix="fix_delete_nodes", fix_label=u"Supprimer"),
+    Check("cameras", u"Caméras en plus", u"Scène", "nodes",
+          u"Caméras autres que persp / top / front / side.", fix="fix_delete_nodes", fix_label=u"Supprimer"),
+    Check("render_layers", u"Render layers", u"Scène", "nodes",
+          u"Render Setup layers dans la scène (toute la scène) : à vider pour une livraison modeling."),
     # ------------------------------------------------------------------ noms
     Check("trailing_numbers", u"Nom qui finit par un chiffre", u"Noms", "nodes",
           u"pCube1, rock12 : noms par défaut ou copies. Renomme-les (Renamer).", link="renamer"),
@@ -120,7 +151,22 @@ CHECKS = [
           u"UV exactement sur 0 ou 1 : risque de fuite de la tuile voisine."),
 ]
 BY_ID = {c.id: c for c in CHECKS}
-GROUPS = (u"Noms", u"Général", u"Topologie", u"UV")
+GROUPS = (u"Scène", u"Noms", u"Général", u"Topologie", u"UV")
+# « Tout corriger » : seulement ce qui ne peut rien casser (rien de visible ne change)
+SAFE_FIXES = ("unknown_nodes", "intermediate", "shape_names", "empty_groups")
+SCENE_EXTRA = {   # profils : contrôles de scène ajoutés en v0.14 (gravité)
+    u"Asset set dress": {"unknown_nodes": "error", "constraints": "warn", "animation": "warn",
+                         "expressions": "warn", "multi_shapes": "warn", "intermediate": "info",
+                         "hidden": "info", "locked_normals": "info"},
+    u"Livraison modeling (strict)": {"unknown_nodes": "error", "constraints": "error", "animation": "error",
+                                     "expressions": "error", "multi_shapes": "error", "intermediate": "warn",
+                                     "hidden": "warn", "locked_normals": "warn", "lights": "error",
+                                     "cameras": "warn", "render_layers": "warn"},
+    u"Temps réel / jeu": {"unknown_nodes": "error", "constraints": "error", "animation": "warn",
+                          "expressions": "error", "multi_shapes": "error", "intermediate": "warn",
+                          "hidden": "warn", "locked_normals": "info"},
+    u"Essentiel (rapide)": {"unknown_nodes": "error", "multi_shapes": "warn"},
+}
 
 # profil = {id: gravite} ; absent = desactive
 PROFILES = {
@@ -146,7 +192,18 @@ PROFILES = {
         "duplicate_names": "warn", "history": "warn", "ngons": "warn", "lamina": "error",
         "zero_area": "error", "non_manifold": "error", "missing_uvs": "error"},
 }
-DEFAULT_PROFILE = u"Asset set dress"
+for _name, _extra in SCENE_EXTRA.items():
+    PROFILES[_name].update(_extra)
+# « Sanity check complet » : TOUT, sauf le contrôle lent (chevauchement d'UV) et les deux contrôles
+# de shader opposés (on garde « sans shader »).
+PROFILES[u"Sanity check complet"] = dict(
+    {c.id: "warn" for c in CHECKS if not c.slow and c.id != "has_shader"},
+    **{"unknown_nodes": "error", "lamina": "error", "zero_area": "error", "zero_length": "error",
+       "non_manifold": "error", "missing_uvs": "error", "multi_shapes": "error", "duplicate_names": "error",
+       "triangles": "info", "poles": "info", "hard_edges": "info", "on_border": "info", "trailing_numbers": "info",
+       "pivot_origin": "info", "layers": "info", "render_layers": "info", "cameras": "info", "lights": "info",
+       "hidden": "info"})
+DEFAULT_PROFILE = u"Sanity check complet"
 FACE_CHECKS = ("triangles", "ngons", "lamina", "zero_area", "non_starlike", "missing_uvs", "cross_border")
 EDGE_CHECKS = ("open_edges", "hard_edges", "zero_length", "non_manifold")
 
@@ -318,6 +375,84 @@ def _node_checks(trs, enabled):
     return res
 
 
+LIGHT_TYPES = ("aiAreaLight", "aiSkyDomeLight", "aiMeshLight", "aiPhotometricLight", "aiLightPortal")
+CONSTRAINT_TYPES = ("parentConstraint", "pointConstraint", "orientConstraint", "scaleConstraint",
+                    "aimConstraint", "poleVectorConstraint", "geometryConstraint", "normalConstraint",
+                    "tangentConstraint")
+
+
+def _scene_checks(trs, enabled):
+    """Hygiène de scène (v0.14). Limité aux objets visés quand il y a une sélection."""
+    import maya.cmds as cmds
+    from jerem_toolbox.core.maya_utils import is_referenced
+    res = {}
+    under = _groups_under(trs)                     # None = toute la scène
+
+    def objs_and_shapes(t):
+        return [t] + (cmds.listRelatives(t, shapes=True, fullPath=True) or [])
+
+    if "unknown_nodes" in enabled:
+        res["unknown_nodes"] = [n for n in cmds.ls(type=["unknown", "unknownDag", "unknownTransform"]) or []
+                                if not is_referenced(n)]
+    if "constraints" in enabled:
+        cons = set()
+        for t in trs:
+            cons.update(cmds.listRelatives(t, type=list(CONSTRAINT_TYPES), fullPath=True) or [])
+            cons.update(cmds.listConnections(t, type="constraint", source=True, destination=False) or [])
+        res["constraints"] = sorted(cons)
+    if "animation" in enabled:
+        res["animation"] = [t for t in trs if cmds.listConnections(objs_and_shapes(t), type="animCurve",
+                                                                    source=True, destination=False)]
+    if "expressions" in enabled:
+        ex = set()
+        for t in trs:
+            ex.update(cmds.listConnections(objs_and_shapes(t), type="expression") or [])
+        res["expressions"] = sorted(ex)
+    if "multi_shapes" in enabled:
+        res["multi_shapes"] = [t for t in trs if len(cmds.listRelatives(t, shapes=True, noIntermediate=True,
+                                                                        type="mesh") or []) > 1]
+    if "intermediate" in enabled:
+        res["intermediate"] = [t for t in trs if _orphan_intermediates(t)]
+    if "hidden" in enabled:
+        res["hidden"] = [t for t in trs if not cmds.getAttr(t + ".visibility")]
+    if "locked_normals" in enabled:
+        res["locked_normals"] = [t for t in trs if any(_has_locked_normals(sh) for sh in cmds.listRelatives(
+            t, shapes=True, fullPath=True, noIntermediate=True, type="mesh") or [])]
+    if "lights" in enabled:
+        shapes = (cmds.ls(lights=True, long=True) or []) + (cmds.ls(type=list(LIGHT_TYPES), long=True) or [])
+        tr = sorted({(cmds.listRelatives(s, parent=True, fullPath=True) or [s])[0] for s in shapes})
+        res["lights"] = [t for t in tr if under is None or t in under]
+    if "cameras" in enabled:
+        cams = [c for c in cmds.ls(type="camera", long=True) or []
+                if not cmds.camera(c, query=True, startupCamera=True)]
+        tr = sorted({(cmds.listRelatives(c, parent=True, fullPath=True) or [c])[0] for c in cams})
+        res["cameras"] = [t for t in tr if under is None or t in under]
+    if "render_layers" in enabled:
+        res["render_layers"] = [n for n in cmds.ls(type="renderSetupLayer") or [] if not is_referenced(n)]
+    return res
+
+
+def _orphan_intermediates(t):
+    import maya.cmds as cmds
+    out = []
+    for sh in cmds.listRelatives(t, shapes=True, fullPath=True) or []:
+        if cmds.getAttr(sh + ".intermediateObject") and not cmds.listConnections(
+                sh, source=False, destination=True):
+            out.append(sh)
+    return out
+
+
+def _has_locked_normals(shape):
+    import maya.api.OpenMaya as om
+    try:
+        sl = om.MSelectionList()
+        sl.add(shape)
+        fn = om.MFnMesh(sl.getDagPath(0))
+        return any(fn.isNormalLocked(i) for i in range(fn.numNormals))
+    except RuntimeError:
+        return False
+
+
 def _mesh_checks(shape, enabled, res):
     """Une seule passe faces / arêtes / sommets / UV pour toutes les vérifications actives."""
     import maya.api.OpenMaya as om
@@ -403,6 +538,7 @@ def run(profile=None, roots=None):
     trs = targets(roots)
     enabled = set(profile)
     results = _node_checks(trs, enabled)
+    results.update(_scene_checks(trs, enabled))
     for t in trs:
         for sh in cmds.listRelatives(t, shapes=True, fullPath=True, noIntermediate=True, type="mesh") or []:
             _mesh_checks(sh, enabled, results)
@@ -493,6 +629,86 @@ def fix_freeze(result):
     return n
 
 
+def fix_delete_nodes(result):
+    """Contraintes, expressions, lumières, caméras : supprime les noeuds listés."""
+    import maya.cmds as cmds
+    nodes = [n for n in result or [] if cmds.objExists(n)]
+    if nodes:
+        cmds.delete(nodes)
+    return len(nodes)
+
+
+def fix_unknown_nodes(result):
+    import maya.cmds as cmds
+    nodes = [n for n in result or [] if cmds.objExists(n)]
+    for n in nodes:
+        try:
+            cmds.lockNode(n, lock=False)
+        except RuntimeError:
+            pass
+    if nodes:
+        cmds.delete(nodes)
+    for plug in cmds.unknownPlugin(query=True, list=True) or []:     # plugins fantômes de la scène
+        try:
+            cmds.unknownPlugin(plug, remove=True)
+        except RuntimeError:
+            pass
+    return len(nodes)
+
+
+def fix_animation(result):
+    import maya.cmds as cmds
+    n = 0
+    for t in _objects(result):
+        curves = cmds.listConnections([t] + (cmds.listRelatives(t, shapes=True, fullPath=True) or []),
+                                      type="animCurve", source=True, destination=False) or []
+        if curves:
+            cmds.delete(list(set(curves)))
+            n += 1
+    return n
+
+
+def fix_intermediate(result):
+    import maya.cmds as cmds
+    shapes = [sh for t in _objects(result) for sh in _orphan_intermediates(t)]
+    if shapes:
+        cmds.delete(shapes)
+    return len(shapes)
+
+
+def fix_unhide(result):
+    import maya.cmds as cmds
+    objs = _objects(result)
+    for t in objs:
+        cmds.setAttr(t + ".visibility", 1)
+    return len(objs)
+
+
+def fix_unlock_normals(result):
+    import maya.cmds as cmds
+    n = 0
+    for t in _objects(result):
+        for sh in cmds.listRelatives(t, shapes=True, fullPath=True, noIntermediate=True, type="mesh") or []:
+            cmds.polyNormalPerVertex(sh + ".vtx[*]", unFreezeNormal=True)
+            n += 1
+    return n
+
+
+def safe_fixable(results):
+    """Ids que « Tout corriger (sûr) » peut traiter maintenant. Pur, testé."""
+    return [cid for cid in SAFE_FIXES if count(results.get(cid))]
+
+
+def fix_all_safe(results):
+    """Corrige tout ce qui est sûr en un seul Ctrl+Z. Retourne {id: n}."""
+    from jerem_toolbox.core.maya_utils import undo_chunk
+    done = {}
+    with undo_chunk("modelCheckFixSafe"):
+        for cid in safe_fixable(results):
+            done[cid] = globals()[BY_ID[cid].fix](results[cid]) or 0
+    return done
+
+
 def fix_pivot_origin(result):
     import maya.cmds as cmds
     objs = _objects(result)
@@ -560,7 +776,7 @@ def show():
     from jerem_toolbox.core import prefs, settings_io
     from jerem_toolbox.core.qt import QtCore, QtGui, QtWidgets
     from jerem_toolbox.ui import style
-    from jerem_toolbox.ui.widgets import ToolDialog, big_button, button, label, row, stat_box
+    from jerem_toolbox.ui.widgets import ToolDialog, big_button, button, label, rgba, row, stat_box
 
     SEV_TXT = {"error": u"Erreur", "warn": u"À vérifier", "info": u"Info"}
     SEV_COL = {"error": style.C["danger"], "warn": style.C["edit"], "info": style.C["text_dim"]}
@@ -570,6 +786,8 @@ def show():
         DEFAULT_SIZE = (560, 720)
 
         def build(self, layout):
+            """Écran pensé « où regarder » : 1 bouton, 1 verdict, seulement les problèmes (du plus
+            grave au moins grave), Voir / Corriger sur chaque ligne. Réglages et rapport : menu ⋯."""
             self.results, self.trs = {}, []
             self.sel_label = label("", "faint")
             layout.addWidget(self.sel_label)
@@ -577,17 +795,50 @@ def show():
             self.profile.setToolTip(u"Quels contrôles tournent, et avec quelle gravité.")
             self._fill_profiles(prefs.get("model_check_profile", DEFAULT_PROFILE))
             self.profile.activated.connect(lambda *_: self._load_profile())
-            layout.addLayout(row(label(u"Profil", "dim", False), self.profile,
-                                 button(u"Sauver...", self._save_profile, kind="flat",
-                                        tip=u"Garde les cases cochées et les gravités sous un nom."),
-                                 button(u"Suppr.", self._delete_profile, kind="flat")))
+            more = button(u"⋯", None, kind="flat", tip=u"Régler les contrôles, profils, rapport.")
+            more.setFixedWidth(40)
+            more.setStyleSheet("QPushButton::menu-indicator{image:none;width:0px;}")
+            m = QtWidgets.QMenu(more)
+            m.addAction(u"Régler les contrôles (cases, gravités)...").triggered.connect(
+                lambda *_: self._show_config(True))
+            m.addSeparator()
+            m.addAction(u"Sauver ce profil...").triggered.connect(lambda *_: self._save_profile())
+            m.addAction(u"Supprimer ce profil").triggered.connect(lambda *_: self._delete_profile())
+            m.addSeparator()
+            m.addAction(u"Exporter le rapport (JSON)...").triggered.connect(lambda *_: self._report())
+            more.setMenu(m)
+            layout.addLayout(row(label(u"Profil", "dim", False), self.profile, more))
             layout.addWidget(big_button(u"VÉRIFIER", self._run,
                                         tip=u"Sélection (avec ses enfants), sinon toute la scène."))
+            self.verdict = QtWidgets.QLabel()
+            self.verdict.setObjectName("mcVerdict")
+            self.verdict.setWordWrap(True)
+            layout.addWidget(self.verdict)
             self.s_err = stat_box(u"ERREURS")
             self.s_warn = stat_box(u"À VÉRIFIER")
             self.s_ok = stat_box(u"OK")
             layout.addLayout(row(self.s_err, self.s_warn, self.s_ok))
+            self.safe_btn = button(u"", self._fix_safe, kind="primary")
+            self.show_ok = QtWidgets.QCheckBox(u"Afficher aussi ce qui est OK")
+            self.show_ok.toggled.connect(lambda *_: self._render())
+            layout.addLayout(row(self.safe_btn, None, self.show_ok))
 
+            self.stack = QtWidgets.QStackedWidget()
+            scroll = QtWidgets.QScrollArea()
+            scroll.setWidgetResizable(True)
+            scroll.setFrameShape(QtWidgets.QFrame.NoFrame)
+            host = QtWidgets.QWidget()
+            host.setObjectName("jtbPage")
+            self.res_layout = QtWidgets.QVBoxLayout(host)
+            self.res_layout.setContentsMargins(0, 0, 4, 0)
+            self.res_layout.setSpacing(6)
+            scroll.setWidget(host)
+            self.stack.addWidget(scroll)
+
+            cfg = QtWidgets.QWidget()
+            cv = QtWidgets.QVBoxLayout(cfg)
+            cv.setContentsMargins(0, 0, 0, 0)
+            cv.addLayout(row(button(u"← Résultats", lambda: self._show_config(False), kind="flat"), None))
             self.tree = QtWidgets.QTreeWidget()
             self.tree.setColumnCount(4)
             self.tree.setHeaderLabels([u"Contrôle", u"Gravité", u"Nombre", u""])
@@ -600,18 +851,135 @@ def show():
                 hh.setSectionResizeMode(col, QtWidgets.QHeaderView.ResizeToContents)
             self.tree.itemClicked.connect(self._clicked)
             self.tree.itemChanged.connect(self._toggled)
-            layout.addWidget(self.tree, 1)
-            layout.addWidget(label(u"Clic sur une ligne = sélectionne les objets / faces / arêtes en "
-                                   u"cause. Case décochée = contrôle ignoré. Clic droit = gravité.",
-                                   "faint"))
             self.tree.setContextMenuPolicy(QtCore.Qt.CustomContextMenu)
             self.tree.customContextMenuRequested.connect(self._menu)
-            layout.addLayout(row(None, button(u"Exporter le rapport (JSON)...", self._report, kind="flat")))
+            cv.addWidget(self.tree, 1)
+            cv.addWidget(label(u"Case décochée = contrôle ignoré. Clic droit = gravité. "
+                               u"Garde tes réglages : ⋯ > Sauver ce profil.", "faint"))
+            self.stack.addWidget(cfg)
+            layout.addWidget(self.stack, 1)
             self._build_tree()
+            self._render()
             self._timer = QtCore.QTimer(self)
             self._timer.timeout.connect(self._update_sel)
             self._timer.start(800)
             self._update_sel()
+
+        # ---------------------------------------------------------- résultats (cartes)
+        def _show_config(self, on):
+            self.stack.setCurrentIndex(1 if on else 0)
+
+        def _clear_results(self):
+            while self.res_layout.count():
+                it = self.res_layout.takeAt(0)
+                w = it.widget() if it is not None else None
+                if w is not None:
+                    w.setParent(None)                      # disparaît tout de suite
+                    w.deleteLater()
+
+        def _set_verdict(self, text, col):
+            self.verdict.setText(text)
+            self.verdict.setStyleSheet(
+                "#mcVerdict{font-size:15px;font-weight:700;color:%s;background:%s;border-radius:8px;"
+                "padding:10px 12px;}" % (col, rgba(col, 0.12)))
+
+        def _render(self):
+            self._clear_results()
+            prof = self.current
+            if not self.results:
+                per = [u"%s %d" % (g, len([c for c in prof if BY_ID[c].group == g])) for g in GROUPS]
+                self._set_verdict(u"Prêt : %d contrôles  ·  %s" % (len(prof), u"  ·  ".join(per)),
+                                  style.C["text_dim"])
+                self.res_layout.addWidget(label(
+                    u"Sélectionne un asset (ou rien = toute la scène) puis VÉRIFIER. Seuls les "
+                    u"problèmes s'affichent, les plus graves en haut.", "faint"))
+                self.safe_btn.hide()
+                self.res_layout.addStretch(1)
+                return
+            rank = {"error": 0, "warn": 1, "info": 2}
+            bad = sorted([c for c in prof if count(self.results.get(c))],
+                         key=lambda c: (rank[prof[c]], GROUPS.index(BY_ID[c].group)))
+            ok = [c for c in prof if c not in bad]
+            s = summarize(self.results, prof)
+            self.s_err.set_value(s["error"])
+            self.s_warn.set_value(s["warn"])
+            self.s_ok.set_value(s["ok"])
+            if s["error"]:
+                self._set_verdict(u"✖  %d erreur(s) à corriger%s" % (
+                    s["error"], u"  ·  %d à vérifier" % s["warn"] if s["warn"] else u""), style.C["danger"])
+            elif s["warn"]:
+                self._set_verdict(u"●  %d point(s) à vérifier  ·  aucune erreur" % s["warn"], style.C["edit"])
+            else:
+                self._set_verdict(u"✔  Modèle propre : %d contrôles OK sur %d objet(s)" % (
+                    len(prof), len(self.trs)), style.C["safe"])
+            for cid in bad:
+                self.res_layout.addWidget(self._card(cid, prof[cid]))
+            if ok and self.show_ok.isChecked():
+                self.res_layout.addWidget(label(u"OK", "dim"))
+                for cid in ok:
+                    lb = label(u"✔  " + BY_ID[cid].label, "faint")
+                    lb.setToolTip(BY_ID[cid].help)
+                    self.res_layout.addWidget(lb)
+            elif ok:
+                self.res_layout.addWidget(label(u"✔  %d contrôle(s) OK masqué(s)." % len(ok), "faint"))
+            self.res_layout.addStretch(1)
+            safe = safe_fixable(self.results)
+            self.safe_btn.setVisible(bool(safe))
+            if safe:
+                self.safe_btn.setText(u"Corriger le sûr (%d)" % len(safe))
+                self.safe_btn.setToolTip(u"Un seul Ctrl+Z, rien de visible ne change :\n- " +
+                                         u"\n- ".join(BY_ID[c].label for c in safe))
+
+        def _card(self, cid, sev):
+            c = BY_ID[cid]
+            n = count(self.results.get(cid))
+            col = SEV_COL[sev]
+            f = QtWidgets.QFrame()
+            f.setObjectName("mcCard")
+            f.setAttribute(QtCore.Qt.WA_StyledBackground, True)
+            f.setStyleSheet("#mcCard{background:%s;border:1px solid %s;border-left:3px solid %s;"
+                            "border-radius:6px;}" % (rgba(col, 0.07), rgba(col, 0.25), col))
+            h = QtWidgets.QHBoxLayout(f)
+            h.setContentsMargins(10, 6, 6, 6)
+            v = QtWidgets.QVBoxLayout()
+            v.setSpacing(1)
+            title = QtWidgets.QLabel(u"<b>%s</b> &nbsp;<span style='color:%s'>%d</span> &nbsp;"
+                                     u"<span style='color:%s;font-size:10px'>%s · %s</span>" % (
+                                         c.label, col, n, style.C["text_faint"], SEV_TXT[sev], c.group))
+            title.setStyleSheet("background:transparent;")
+            v.addWidget(title)
+            hl = QtWidgets.QLabel(c.help)
+            hl.setWordWrap(True)
+            hl.setStyleSheet("color:%s;font-size:11px;background:transparent;" % style.C["text_dim"])
+            v.addWidget(hl)
+            h.addLayout(v, 1)
+            h.addWidget(button(u"Voir", lambda i=cid: self._select(i), kind="flat",
+                               tip=u"Sélectionne les objets / faces / arêtes en cause."))
+            if c.fix:
+                h.addWidget(button(c.fix_label, lambda i=cid: self._fix(i), kind="flat",
+                                   tip=u"Répare ce contrôle (un seul Ctrl+Z)."))
+            elif c.link:
+                from jerem_toolbox import registry
+                t = registry.get_tool(c.link)
+                h.addWidget(button(u"→ " + (t.name if t else c.link), lambda i=cid, l=c.link: self._open(i, l),
+                                   kind="flat", tip=u"Sélectionne les éléments et ouvre l'outil qui règle ça."))
+            return f
+
+        def _stale(self):
+            if self.results:
+                self.results = {}
+                self._render()
+                self.status(u"Réglages changés : relance VÉRIFIER.", "info")
+
+        def _select(self, cid):
+            n = select_result(cid, self.results.get(cid))
+            self.status(u"%s : %d élément(s) sélectionné(s)." % (BY_ID[cid].label, n), "warn" if n else "ok")
+
+        def _fix_safe(self):
+            done = fix_all_safe(self.results)
+            self._run()
+            self.status(u"Corrigé (un seul Ctrl+Z) : " + u", ".join(
+                u"%s %d" % (BY_ID[c].label, n) for c, n in done.items()), "ok")
 
         # ---------------------------------------------------------- profils
         def _all_profiles(self):
@@ -633,6 +1001,7 @@ def show():
             self.current = resolve_profile(self._all_profiles().get(name, {}))
             self.results = {}
             self._build_tree()
+            self._render()
             self.status(u"Profil « %s » : %d contrôle(s)." % (name, len(self.current)), "info")
 
         def _save_profile(self):
@@ -719,6 +1088,7 @@ def show():
             else:
                 self.current.pop(cid, None)
             self._paint(cid)
+            self._stale()
 
         def _menu(self, pos):
             it = self.tree.itemAt(pos)
@@ -743,6 +1113,7 @@ def show():
             self.items[cid].setCheckState(0, QtCore.Qt.Checked if sev else QtCore.Qt.Unchecked)
             self.tree.blockSignals(False)
             self._paint(cid)
+            self._stale()
 
         # ---------------------------------------------------------- actions
         def _update_sel(self):
@@ -763,6 +1134,8 @@ def show():
             self.s_ok.set_value(s["ok"])
             for cid in self.items:
                 self._paint(cid)
+            self._render()
+            self._show_config(False)
             lvl = "error" if s["error"] else ("warn" if s["warn"] else "ok")
             self.status(u"%d objet(s) contrôlé(s) : %d erreur(s), %d à vérifier, %d OK." % (
                 len(self.trs), s["error"], s["warn"], s["ok"]), lvl)
@@ -770,9 +1143,7 @@ def show():
         def _clicked(self, it, col):
             cid = it.data(0, QtCore.Qt.UserRole)
             if cid and cid in self.results:
-                n = select_result(cid, self.results[cid])
-                self.status(u"%s : %d élément(s) sélectionné(s)." % (BY_ID[cid].label, n),
-                            "warn" if n else "ok")
+                self._select(cid)
 
         def _fix(self, cid):
             n = fix(cid, self.results.get(cid))

@@ -18,9 +18,7 @@ Clic sur une carte = lance l'outil. Etoile = favori. ? = aide complete.
 """
 from __future__ import print_function
 
-import os
 import unicodedata
-import webbrowser
 
 import maya.cmds as cmds
 
@@ -376,7 +374,7 @@ class MainWindow(MayaQWidgetDockableMixin, QtWidgets.QWidget):
         for icon, tip, slot in (("settings_flat", u"Paramètres : nomenclature, colorspaces, hiérarchie...",
                                  lambda: launcher.run_tool("settings")),
                                 ("checklist", u"Checklists", lambda: launcher.run_tool("checklist")),
-                                ("docs", u"Documentation complète (navigateur)", self._open_docs),
+                                ("docs", u"Documentation complète (dans Maya, hors ligne)", self._open_docs),
                                 ("reload", u"Recharger la toolbox (après une mise à jour)",
                                  launcher.reload_toolbox)):
             b = QtWidgets.QToolButton()
@@ -686,13 +684,9 @@ class MainWindow(MayaQWidgetDockableMixin, QtWidgets.QWidget):
             % (cat.color if cat else "#fff", tool.name, tool.short, tool.when))
 
     def _open_docs(self):
-        path = os.path.join(jerem_toolbox.ROOT_DIR, "docs", "TOOLS.md")
-        html = os.path.join(jerem_toolbox.ROOT_DIR, "docs", "index.html")
-        target = html if os.path.isfile(html) else path
-        if os.path.isfile(target):
-            webbrowser.open("file:///" + target.replace("\\", "/"))
-        else:
-            cmds.warning("[Toolbox] Documentation introuvable : %s" % target)
+        """Documentation DANS Maya (v0.14) : jamais de navigateur ni d'internet (studio hors ligne)."""
+        from jerem_toolbox.ui.widgets import show_docs
+        self._docs = show_docs(self)
 
 
 # =========================================================================== API

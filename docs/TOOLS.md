@@ -1,4 +1,4 @@
-# Jerem Toolbox - les outils (v0.13.3)
+# Jerem Toolbox - les outils (v0.14.0)
 
 > Fichier généré par `dev/gen_docs.py` depuis `jerem_toolbox/registry.py`. Ne pas éditer à la main.
 
@@ -39,7 +39,7 @@ Chaque fiche répond à trois questions : **ce que ça fait**, **quand l'utilise
   - [UV Straighten](#uv-tools) - Redresse les îles UV en un clic (bandes droites, courbes, en arc), range, trie, tourne, vérifie au damier et transfère les UV.
   - [NGon Fixer](#ngon-fixer) - Trouve les faces de 5 côtés et plus et les convertit en quads, en un clic.
   - [Grid Fill](#grid-fill) - Bouche un trou avec une grille de quads propre, aperçu en direct.
-  - [Model Check](#model-check) - Contrôle qualité d'un modèle : 27 contrôles (noms, transforms, topologie, UV), jusqu'à la face fautive.
+  - [Model Check](#model-check) - Sanity check d'un modèle : 39 contrôles (scène, noms, transforms, topologie, UV). Un verdict, seulement les problèmes, Voir / Corriger sur chaque ligne.
 - **Lighting** - Poser, disperser et régler les lights rapidement.
   - [Light Scatter](#light-scatter) - Disperse des lights Arnold sur des meshes (centre, surface, vertices) avec couleurs en température, dégradé ou palette.
   - [Light Tools](#light-tools) - Exposure +/- en stops, sélection de toutes les lights, area light -> plane, light groups AOV.
@@ -68,6 +68,7 @@ Chaque fiche répond à trois questions : **ce que ça fait**, **quand l'utilise
   - Isoler - Isole / désisole la sélection dans le viewport actif.
   - Snapshot - Copie de secours de la scène dans _snapshots/, sans changer de fichier.
   - Grouper - Ctrl+G en mieux : groupe nommé d'après la sélection (_grp), pivot en bas au centre.
+  - Combiner - Combine en mieux : un seul mesh, nommé comme le PREMIER sélectionné, rangé à sa place, sans groupe ni transform vide, historique supprimé, pivot recentré.
   - Copier les noms - Copie les noms de la sélection dans le presse-papier (un par ligne).
   - Copier le chemin de la scène - Copie le chemin complet de la scène dans le presse-papier.
   - Copier ⇄ - Copie la sélection vers le presse-papier INTER-SCÈNES (aucune fenêtre).
@@ -524,21 +525,20 @@ Bouche un trou avec une grille de quads propre, aperçu en direct.
 
 ### <img src="../jerem_toolbox/resources/icons/model_check.png" width="22"> Model Check
 
-Contrôle qualité d'un modèle : 27 contrôles (noms, transforms, topologie, UV), jusqu'à la face fautive.
+Sanity check d'un modèle : 39 contrôles (scène, noms, transforms, topologie, UV). Un verdict, seulement les problèmes, Voir / Corriger sur chaque ligne.
 
 - **Niveau** : 🟢 Sûr - ne détruit rien
 - **Quand l'utiliser** : Avant de livrer ou publier un asset, après un import, après une retopo ; quand un rendu, un smooth ou un export fait n'importe quoi sur un objet.
 - **Comment** :
 
   1. Sélectionne l'asset (ou rien = toute la scène).  
-  2. Choisis un profil (Asset set dress, Livraison modeling, Temps réel, Essentiel).  
-  3. [VÉRIFIER] : chaque contrôle passe au vert ✔ ou donne un nombre.  
-  4. Clic sur une ligne = les faces / arêtes / objets en cause sont sélectionnés.  
-  5. [Réparer] quand c'est possible, sinon le bouton → ouvre l'outil qui règle ça.  
+  2. [VÉRIFIER]. Le verdict dit tout de suite si c'est propre.  
+  3. Seuls les problèmes s'affichent, les erreurs en haut : [Voir] sélectionne les objets / faces / arêtes en cause, [Corriger] répare (un Ctrl+Z), [→ outil] ouvre l'outil qui règle ça.  
+  4. [Corriger le sûr] : tout ce qui ne change rien de visible (nodes inconnus, shapes orphelines, noms de shapes, groupes vides), en un seul Ctrl+Z.  
 
-> **À savoir** : Ne modifie rien tant que tu ne cliques pas sur Réparer (un Ctrl+Z). Coche / décoche les contrôles, clic droit = gravité, [Sauver...] = ton profil (JSON). Rapport JSON pour une livraison. Scene Doctor = santé de la SCÈNE ; Model Check = qualité de la GÉOMÉTRIE. Les contrôles communs utilisent la même règle.
+> **À savoir** : Ne modifie rien tant que tu ne cliques pas sur Corriger. Profil « Sanity check complet » par défaut (tout sauf le chevauchement d'UV, lent) ; autres profils : Asset set dress, Livraison modeling, Temps réel, Essentiel. Menu ⋯ : régler les contrôles (cases, gravités), sauver ton profil (JSON), rapport JSON. Scene Doctor = santé de la SCÈNE ; Model Check = qualité du MODÈLE.
 
-<sub>Module `jerem_toolbox.tools.modeling.model_check.show` · origine : modelChecker de Jakob Kousholt (MIT, docs/THIRD_PARTY.md) : liste de contrôles ; moteur, profils, réparations et interface réécrits</sub>
+<sub>Module `jerem_toolbox.tools.modeling.model_check.show` · origine : modelChecker de Jakob Kousholt (MIT, docs/THIRD_PARTY.md) : liste de contrôles ; contrôles de scène inspirés du script « Check Asset » apporté par Jérémie (idées seulement, aucun code repris) ; moteur, profils, réparations et interface réécrits</sub>
 
 ---
 
@@ -828,6 +828,7 @@ Boutons de la barre du haut : un clic, sur la sélection, un seul Ctrl+Z.
 | **Isoler** | Isole / désisole la sélection dans le viewport actif. | Pour travailler sur un asset au milieu d'un gros set. |
 | **Snapshot** | Copie de secours de la scène dans _snapshots/, sans changer de fichier. | Juste avant une opération risquée (nettoyage, fusion, gros renommage). Proposé automatiquement avant les outils 'SAUVEGARDE AVANT'. |
 | **Grouper** | Ctrl+G en mieux : groupe nommé d'après la sélection (_grp), pivot en bas au centre. | À chaque fois que tu groupes des objets en set dress. |
+| **Combiner** | Combine en mieux : un seul mesh, nommé comme le PREMIER sélectionné, rangé à sa place, sans groupe ni transform vide, historique supprimé, pivot recentré. | Quand tu fusionnes les morceaux d'un objet (canette + couvercle + languette) et que tu ne veux pas l'outliner pollué par les groupes et transforms vides du Combine de Maya. |
 | **Copier les noms** | Copie les noms de la sélection dans le presse-papier (un par ligne). | Pour un mail, un ticket, une note de review, un script. |
 | **Copier le chemin de la scène** | Copie le chemin complet de la scène dans le presse-papier. | Pour envoyer la scène à quelqu'un ou la noter dans un ticket. |
 | **Copier ⇄** | Copie la sélection vers le presse-papier INTER-SCÈNES (aucune fenêtre). | Pour envoyer des objets vers une autre scène, ou un autre Maya ouvert. |

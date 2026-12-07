@@ -1,0 +1,125 @@
+# Feuille de route UX : « savoir tout de suite où regarder »
+
+Demande de Jérémie (v0.14) : « j'ai l'impression d'avoir beaucoup trop de boutons, je m'y perds un
+peu alors que ça devrait être super utile au quotidien ; je devrais savoir direct où regarder ».
+Contrainte studio : **pas d'internet, jamais de navigateur** (la doc s'ouvre dans Maya depuis la v0.14).
+
+Statut : 📋 proposition à valider. Rien de cette feuille de route n'est codé sauf la phase 0.
+
+---
+
+## 1. Diagnostic (état avant la v0.14)
+
+Avant de voir le premier outil, la fenêtre empile **5 bandeaux** :
+
+| Bandeau | Contenu | Boutons |
+|---|---|---|
+| En-tête | recherche + doc / recharger / paramètres / récents | 5 |
+| Actions rapides (MAYA) | Doctor, Save +1, Snapshot, History, Freeze, pivots, Origine, Grouper, Noms + « ⋯ » | 11 |
+| Fenêtres Maya | Outliner, Hypershade, Render View... | ~8 |
+| VUE | 9 bascules d'affichage | 9 |
+| SETS | Quick Sets | variable |
+
+Ensuite viennent une barre latérale de 9 catégories, une grille de **39 cartes** et un panneau d'aide
+avec un GIF. Au total, **plus de 40 éléments cliquables sont visibles en même temps**.
+
+Les problèmes, par ordre d'impact :
+1. **Tout se ressemble** : une action d'un clic (Freeze) et un outil d'une heure (Wetness) ont le
+   même poids visuel.
+2. **Doublons de sens** :
+   - Scene Doctor, Model Check et Checklists répondent tous à « est-ce que c'est propre ? » ;
+   - Assign+, Smart Assign et Shader Library répondent tous à « mettre un shader ».
+3. **Les réglages passent avant les résultats** dans plusieurs fenêtres : il faut lire avant de
+   pouvoir cliquer.
+4. **Rien ne dit l'état de la scène** : il faut penser à lancer Doctor.
+
+## 2. Principes (la charte, à appliquer à chaque écran)
+
+1. **Une question par écran.** Le titre de chaque fenêtre est la question à laquelle elle répond.
+2. **Un gros bouton.** Il est déjà dans `docs/DESIGN.md` et sera vérifié partout.
+3. **Les résultats avant les réglages.** Les réglages vont dans un menu « ⋯ » ou un volet repliable.
+   Le modèle à suivre est Model Check v0.14 (voir § 5).
+4. **Au plus 7 boutons visibles par bandeau.** Le reste passe dans « ⋯ ».
+5. **Seulement ce qui demande une action.** Ce qui est OK est masqué, avec un compteur
+   (« ✔ 31 OK masqués »).
+6. **Couleur = gravité, toujours la même** : rouge = à corriger, orange = à vérifier, gris = info,
+   vert = propre.
+7. **Hors ligne.** Aide, doc et mises à jour passent par le disque ou le réseau du studio, jamais
+   par internet (`dev/check.py` le bloque).
+
+## 3. Phases
+
+### Phase 0 : fait en v0.14 ✅
+- Model Check refait selon la charte (verdict, cartes, Voir / Corriger, « Corriger le sûr »).
+- Documentation lue **dans Maya** : lecteur intégré, recherche dans la page, aucun lien externe.
+- Le garde-fou `check.py` interdit navigateur et réseau dans la toolbox.
+- « Combiner » arrive en action rapide (dans le menu ⋯ : pas de bouton de plus dans la barre).
+
+### Phase 1 : désencombrer l'accueil (P1, ~1 itération)
+| Changement | Avant -> après |
+|---|---|
+| Fusionner les bandeaux MAYA, Fenêtres et VUE en **une barre de 6 boutons épinglables** + « ⋯ » | 28 -> 7 boutons visibles |
+| **Épingler** : clic droit sur n'importe quelle action -> « Épingler dans la barre » | barre à soi, sans réglage |
+| SETS repliable (fermé par défaut s'il est vide) | un bandeau de moins |
+| Accueil = **Récents + Favoris** (6 cartes), catégories en dessous | la journée commence là où elle s'est arrêtée |
+| 9 catégories -> 6 : Scène, Set dress, Shading, Modeling, Lumière, Pipeline. Labo passe dans « ⋯ ». | moins de lecture |
+| Cartes « actions d'un clic » plus petites que les cartes « outils à fenêtre » | les poids visuels se distinguent |
+
+### Phase 2 : un hub « Santé » (P1-P2)
+- **Une pastille dans l'en-tête** : ✔ / ● n / ✖ n. Elle est calculée sur les contrôles rapides
+  seulement, à l'ouverture et à la sauvegarde. Clic = le hub.
+- **Le hub** a trois onglets, avec le même design de cartes que Model Check :
+  - **Scène** (Scene Doctor),
+  - **Modèle** (Model Check),
+  - **Avant livraison** (Checklist).
+- Les trois outils restent appelables seuls (enchaînements, scripts), mais l'artiste n'a plus qu'**une
+  porte d'entrée** pour « est-ce que c'est propre ? ».
+
+### Phase 3 : un gabarit unique pour les fenêtres (P2)
+- Le gabarit commun :
+  - en-tête « question + pastille de sécurité + ? » ;
+  - le gros bouton ;
+  - les résultats ;
+  - « ⋯ » pour les réglages, les presets et l'export.
+- **Assign+ = porte unique pour « mettre un shader »**. Smart Assign et la Shader Library
+  deviennent des onglets ou des modes.
+- Passer en Qt les 13 fenêtres cmds restantes, les plus petites d'abord (backlog P2).
+
+### Phase 4 : la toolbox apprend de l'usage (P2-P3)
+- **Compteur d'usage local** : un JSON dans le dossier prefs, **jamais de réseau**.
+  - Les outils jamais utilisés après 30 jours glissent dans « ⋯ ».
+  - Les plus utilisés sont proposés à l'épinglage.
+- Une recherche qui comprend le métier : « canette » -> Combiner, « sale » -> Santé, etc.
+  Le champ `keywords` du registre existe déjà.
+
+## 4. Gains attendus et risques
+
+| Gain | Mesure |
+|---|---|
+| Moins de lecture à l'ouverture | > 40 éléments visibles -> ~15 |
+| Un seul endroit pour « c'est propre ? » | 3 outils -> 1 hub |
+| Moins de clics sur les gestes du quotidien | barre épinglée = 1 clic, sans chercher |
+
+| Risque | Prévention |
+|---|---|
+| Jérémie ne retrouve plus un bouton déplacé | Recherche toujours en haut ; « ⋯ » contient TOUT ; note de version qui dit où chaque bouton est parti |
+| Réglages cachés oubliés | « ⋯ » marqué d'un point quand un réglage diffère du défaut |
+| Pastille Santé lente sur une grosse scène | Contrôles rapides seulement, avec un plafond de temps ; désactivable dans Paramètres |
+| Casser les enchaînements ou les scripts | Les ids d'outils et les fonctions ne changent pas ; seule l'interface bouge (check.py) |
+
+## 5. Le modèle à copier : Model Check v0.14
+
+![Model Check v0.14](img/model_check_v014.png)
+
+- **Verdict en une ligne**, en couleur.
+- **Trois chiffres** : erreurs / à vérifier / OK.
+- **Une carte par problème**, triée par gravité. Chaque carte porte une explication d'une ligne et
+  deux boutons : [Voir] et [Corriger] ou [→ outil].
+- **« Corriger le sûr »** répare en un seul Ctrl+Z tout ce qui ne change rien de visible.
+- **Les réglages** sont derrière « ⋯ ».
+
+## 6. Micro-gains repérés pendant l'analyse
+- Recherche : Entrée lance le premier résultat (sans souris).
+- Clic milieu sur une carte : l'épingler dans la barre.
+- Barre d'état de la toolbox : « dernière action : Combiner (Ctrl+Z pour annuler) ».
+- Model Check : se relancer tout seul après un [Corriger] (sans recliquer sur VÉRIFIER).

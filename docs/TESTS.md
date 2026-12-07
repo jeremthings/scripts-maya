@@ -261,6 +261,19 @@ si possible, une capture. Un outil qui passe tous ses scénarios peut perdre son
 | 18.4 | Retire un calque, change le mode d'un autre | Pas de crash | Si crash : le noter (piste : pause auto de l'IPR) |
 | 18.5 | Scène mouillée avec une ancienne version : règle un calque | Fonctionne ; les noeuds `JTB_Wet_L00_*` sont remplacés une fois | - |
 
+## 19. Sanity check, Combiner, doc hors ligne (6 min) - v0.14
+
+| # | Fais | Tu dois voir | Piège à vérifier |
+|---|---|---|---|
+| 19.1 | Model Check sur un asset propre, [VÉRIFIER] | Verdict vert « ✔ », aucune carte, « n contrôles OK masqués » | - |
+| 19.2 | Ajoute une contrainte, une clé d'anim, cache un mesh, verrouille des normales (Set Normal Angle), puis [VÉRIFIER] | Une carte par problème, triée par gravité, avec un compteur | Le contrôle « normales verrouillées » reste rapide sur un gros mesh |
+| 19.3 | [Voir] sur une carte, puis [Corriger] | Les objets en cause sont sélectionnés ; la correction se fait et Ctrl+Z l'annule en entier | - |
+| 19.4 | Scène avec un node inconnu (ouvrir un .ma d'un plugin absent) : [Corriger le sûr] | Node supprimé, un seul Ctrl+Z | Sauvegarde en .ma possible ensuite |
+| 19.5 | Menu ⋯ > Régler les contrôles, décoche un contrôle, ← Résultats | Résultats effacés, verdict « Prêt » | - |
+| 19.6 | Combiner : sélectionne SodaCan, puis Lid et Tab (sous un groupe), menu ⋯ de la barre > Combiner | Un seul mesh **SodaCan** sous le même parent, sans groupe ni transform vide, sans historique, pivot au centre | Les shaders par face sont gardés ; un Ctrl+Z remet tout |
+| 19.7 | Combiner avec un seul objet, ou avec un objet référencé | Message clair, rien ne change | - |
+| 19.8 | Bouton Documentation (en-tête) | La doc s'ouvre **dans Maya**, sans navigateur ; la recherche marche ; un lien http ne s'ouvre pas | Maya 2022 : rendu Markdown (sinon texte brut) |
+
 ## Après les tests
 
 - Note les retours dans une issue GitHub ou envoie-les directement : ils deviennent la P1

@@ -236,6 +236,21 @@ check(len({c.id for c in MC.CHECKS}) == len(MC.CHECKS), "ids Model Check uniques
 for _c in MC.CHECKS:
     check(_c.fix is None or callable(getattr(MC, _c.fix, None)), "reparation absente %s" % _c.id)
     check(_c.link is None or registry.get_tool(_c.link) is not None, "lien d'outil casse %s" % _c.id)
+# v0.14 : sanity check complet + « Corriger le sûr »
+_full = MC.PROFILES[MC.DEFAULT_PROFILE]
+check(MC.DEFAULT_PROFILE == u"Sanity check complet", "profil par defaut : sanity check complet")
+check("uv_overlap" not in _full and "has_shader" not in _full and "no_shader" in _full,
+      "sanity complet : sans le controle lent ni les deux controles de shader opposes")
+check(all(c.id in _full for c in MC.CHECKS if c.group == u"Scène"), "sanity complet : tous les controles de scene")
+check(all(c.group in MC.GROUPS for c in MC.CHECKS), "chaque controle a un groupe affiche")
+check(all(BYID in MC.BY_ID and MC.BY_ID[BYID].fix for BYID in MC.SAFE_FIXES), "corrections sures : toutes reparables")
+check(not ({"hidden", "unfrozen", "pivot_origin", "lights", "cameras", "animation", "history"} & set(MC.SAFE_FIXES)),
+      "« Corriger le sur » ne touche jamais a ce qui se voit (cacher, transforms, lumieres, anim, historique)")
+check(MC.safe_fixable({"unknown_nodes": ["x"], "hidden": ["a"], "empty_groups": [], "intermediate": ["b"]})
+      == ["unknown_nodes", "intermediate"], "corrections sures proposees")
+from jerem_toolbox.tools.scene import quick_actions as _QA
+check(_QA.combine_plan(["|grp|ns:SodaCan"], ["|grp"]) == ("SodaCan", "|grp"), "combine : garde le nom du 1er")
+check(_QA.combine_plan([], []) == ("combined", None), "combine : rien -> nom par defaut")
 from jerem_toolbox.tools.pipeline import chains as CH  # noqa: E402
 for _s in CH.STEPS:
     check(callable(getattr(CH, _s.func, None)), "etape sans fonction %s" % _s.id)
@@ -1018,6 +1033,18 @@ check(QS.guess_name(["|Lamp_01_grp", "|Lamp_02_grp"]) == "Lamp", "set : numeros 
 check(QS.guess_name([]) == "Set", "set : selection vide")
 check(QS.next_color([QS.PALETTE[0]]) == QS.PALETTE[1] and QS.next_color([]) == QS.PALETTE[0], "set : couleur suivante")
 check(QS.short("ns:Vitres_set") == "Vitres", "set : libelle")
+
+# 4z. Studio hors ligne (v0.14) : la toolbox n'ouvre JAMAIS de navigateur ni d'URL
+_net = []
+for _dp, _dn, _fn in os.walk(os.path.join(ROOT, "jerem_toolbox")):
+    for _f in _fn:
+        if _f.endswith(".py"):
+            _txt = io.open(os.path.join(_dp, _f), encoding="utf-8").read()
+            for _bad in ("import webbrowser", "webbrowser.open", "QDesktopServices", "openUrl(", "showHelp(",
+                         "urlopen(", "urllib.request", "import requests"):
+                if _bad in _txt:
+                    _net.append("%s : %s" % (_f, _bad))
+check(not _net, "studio hors ligne : ouverture de navigateur / reseau interdite %r" % _net)
 
 # 5. depot public : aucun chemin studio / donnee perso
 import re  # noqa: E402

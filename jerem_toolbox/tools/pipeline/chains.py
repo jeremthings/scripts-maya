@@ -105,6 +105,8 @@ STEPS = [
          "_s_fix_colorspaces"),
     Step("group_smart", u"Grouper (nom deviné, pivot en bas)", u"Set dress", "_s_group_smart",
          selects=True),
+    Step("combine", u"Combiner (nom du 1er, sans groupe vide)", u"Set dress", "_s_combine",
+         selects=True),
     Step("drop_ground", u"Poser au sol (Y = hauteur)", u"Set dress", "_s_drop_ground",
          [_p("height", u"Hauteur", "float", 0.0)]),
     # ------------------------------------------------------------ controle
@@ -132,6 +134,7 @@ BY_ID = {s.id: s for s in STEPS}
 STEP_FOR_TOOL = {
     "qa_clean_names": "clean_names", "qa_delete_history": "delete_history", "qa_freeze": "freeze",
     "qa_center_pivot": "center_pivot", "qa_bottom_pivot": "bottom_pivot", "qa_group_smart": "group_smart",
+    "qa_combine": "combine",
     "qa_snapshot": "snapshot", "save_incremental": "save_plus", "scene_doctor": "sd_safe",
     "model_check": "model_check", "ngon_fixer": "ngon_convert", "assign_by_name": "smart_assign",
     "path_mapper": "path_map", "standin_tools": "standin_latest", "export_assets": "export_assets",
@@ -351,6 +354,15 @@ def _s_group_smart(_p):
     from jerem_toolbox.tools.scene import quick_actions as qa
     g = qa.group_smart()
     return "ok", g.split("|")[-1] if g else u"-"
+
+
+def _s_combine(_p):
+    skip = _need_sel()
+    if skip:
+        return skip
+    from jerem_toolbox.tools.scene import quick_actions as qa
+    res = qa.smart_combine()
+    return ("ok", res.split("|")[-1]) if res else ("skip", u"moins de 2 meshes")
 
 
 def _s_sanitize_names(p):
