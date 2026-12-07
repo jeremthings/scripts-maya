@@ -652,8 +652,11 @@ class MainWindow(MayaQWidgetDockableMixin, QtWidgets.QWidget):
             self._show_home()
         else:
             c = registry.get_category(cid)
-            v = self._show_cards(c.name, c.tagline, c.color,
-                                 [t for t in registry.tools_in(cid) if t.id not in registry.INSIDE])
+            tools = [t for t in registry.tools_in(cid) if t.id not in registry.INSIDE]
+            sleepy = self._dormant(tools)
+            v = self._show_cards(c.name, c.tagline, c.color, [t for t in tools if t.id not in sleepy])
+            if sleepy:
+                self._dormant_section(v, [t for t in tools if t.id in sleepy])
             if cid == "pipeline":                      # Labo rangé ici : tes scripts à l'essai
                 for lab in HIDDEN_CATEGORIES:
                     lc = registry.get_category(lab)
@@ -661,6 +664,78 @@ class MainWindow(MayaQWidgetDockableMixin, QtWidgets.QWidget):
                         self._section(v, lc.name.upper(), lc.tagline)
                         self._add_cards(v, registry.tools_in(lab))
             v.addStretch(1)
+
+    # ------------------------------------------------------------------ usage (v0.17, phase 4)
+    def _dormant(self, tools):
+        """Ids pas ouverts depuis 30 jours (rien le 1er mois ; jamais favoris ni épingles)."""
+        from jerem_toolbox.core import settings, usage
+        if not settings.get("usage_tidy") or not settings.get("usage_count"):
+            return set()
+        return usage.dormant(usage.load(), [t.id for t in tools],
+                             keep=set(self.favorites) | set(self.pins))
+
+    def _dormant_section(self, v, tools):
+        """« Rarement utilisés (n) ▸ » : replié, un clic pour déplier. Rien n'est supprimé."""
+        holder = QtWidgets.QWidget()
+        hv = QtWidgets.QVBoxLayout(holder)
+        hv.setContentsMargins(0, 0, 0, 0)
+        hv.setSpacing(8)
+        self._add_cards(hv, tools)
+        holder.hide()
+        b = QtWidgets.QPushButton(u"▸  Rarement utilisés (%d)" % len(tools))
+        b.setProperty("kind", "flat")
+        b.setCursor(QtCore.Qt.PointingHandCursor)
+        b.setToolTip(u"Pas ouverts depuis 30 jours : rangés ici pour alléger la page. Paramètres > "
+                     u"Interface pour ne jamais ranger.")
+        b.setStyleSheet("QPushButton{text-align:left;padding:6px 10px;}")
+
+        def toggle():
+            vis = not holder.isVisible()
+            holder.setVisible(vis)
+            b.setText((u"▾" if vis else u"▸") + b.text()[1:])
+        b.clicked.connect(toggle)
+        v.addSpacing(6)
+        v.addWidget(b)
+        v.addWidget(holder)
+
+    def _suggest_strip(self, v):
+        """Accueil : « Tu ouvres souvent X : l'épingler ? » (3 au plus, rien sans ton clic)."""
+        from jerem_toolbox.core import settings, usage
+        if not settings.get("usage_count"):
+            return
+        data = usage.load()
+        dismissed = set(prefs.get("usage_dismissed", []) or [])
+        ids = usage.suggest_pins(data, set(self.pins), known=_pins.known_ids(), dismissed=dismissed)
+        if not ids:
+            return
+        self._section(v, u"À ÉPINGLER ?", u"Tu les ouvres souvent : un clic de moins à chaque fois.")
+        for tid in ids:
+            t = registry.get_tool(tid)
+            if t is None:
+                continue
+            name = QtWidgets.QLabel(u"<b>%s</b>  <span style='color:%s'>· ouvert %d fois</span>" % (
+                t.name, style.C["text_faint"], usage.count(data, tid)))
+            pin = QtWidgets.QPushButton(u"📌 Épingler")
+            pin.setProperty("kind", "primary")
+            pin.setCursor(QtCore.Qt.PointingHandCursor)
+            pin.clicked.connect(lambda *_, i=tid: (self.toggle_pin(i), QtCore.QTimer.singleShot(0, self._show_home)))
+            no = QtWidgets.QPushButton(u"✕")
+            no.setProperty("kind", "flat")
+            no.setFixedWidth(28)
+            no.setToolTip(u"Ne plus proposer")
+            no.clicked.connect(lambda *_, i=tid: self._dismiss(i))
+            h = QtWidgets.QHBoxLayout()
+            h.addWidget(name, 1)
+            h.addWidget(pin)
+            h.addWidget(no)
+            v.addLayout(h)
+
+    def _dismiss(self, tid):
+        d = list(prefs.get("usage_dismissed", []) or [])
+        if tid not in d:
+            d.append(tid)
+        prefs.set("usage_dismissed", d)
+        QtCore.QTimer.singleShot(0, self._show_home)       # pas pendant le clic du bouton détruit
 
     def _show_home(self):
         favs = [t for t in (registry.get_tool(i) for i in self.favorites) if t is not None]
@@ -673,6 +748,7 @@ class MainWindow(MayaQWidgetDockableMixin, QtWidgets.QWidget):
         self._add_cards(v, favs, compact=True)
         self._section(v, u"RÉCENTS", u"" if recents else u"Les outils que tu ouvres apparaîtront ici.")
         self._add_cards(v, recents, compact=True)
+        self._suggest_strip(v)
         self._section(v, u"PAR CATÉGORIE", u"")
         grid = QtWidgets.QGridLayout()
         grid.setSpacing(6)
@@ -702,25 +778,20 @@ class MainWindow(MayaQWidgetDockableMixin, QtWidgets.QWidget):
         text = self.search.text().strip()
         if not text:
             return
-        q = _fold(text)
-        for t in registry.all_tools():
-            hay = _fold(u" ".join((t.name, t.short, t.keywords, t.id)))
-            if all(part in hay for part in q.split()):
-                launcher.run_tool(t.id)
-                return
+        from jerem_toolbox.core import usage
+        found = registry.search(text, usage.load())
+        if found:
+            launcher.run_tool(found[0].id)
 
     def _on_search(self, text):
         text = _fold(text.strip())
         if not text:
             self._on_category(self.sidebar.currentRow())
             return
-        words = text.split()
-        found = []
-        for t in registry.all_tools():
-            hay = _fold(" ".join([t.name, t.short, t.when, t.keywords, t.category]))
-            if all(w in hay for w in words):
-                found.append(t)
-        v = self._show_cards(u"Recherche : %s" % text, u"%d outil(s)" % len(found),
+        from jerem_toolbox.core import usage
+        found = registry.search(text, usage.load())
+        v = self._show_cards(u"Recherche : %s" % text, u"%d outil(s)%s" % (
+            len(found), u"  ·  Entrée = ouvrir le premier" if found else u""),
                              style.C["accent"], found, empty=u"Aucun outil ne correspond.")
         v.addStretch(1)
 

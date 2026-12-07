@@ -36,6 +36,8 @@ def run_tool(tool_id):
             return None
         print("[Toolbox] > %s  (%s)" % (tool.name, tool.dotted))
         _remember_recent(tool.id)
+        from jerem_toolbox.core import usage
+        usage.record(tool.id)                       # compteur local (phase 4), jamais de réseau
         before = _windows_before(tool)
         result = func()
         if before is not None:                     # outil en fenetre Maya cmds : meme habillage

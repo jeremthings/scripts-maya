@@ -213,6 +213,11 @@ def show(section=None):
                 self._save(s, d)
 
         def _action(self, s):
+            if s.key == "usage_reset":
+                from jerem_toolbox.core import usage
+                usage.reset()
+                self.status(u"Statistiques d'usage effacées. Rouvre la toolbox pour tout revoir.", "ok")
+                return
             if s.key == "texture_suffixes":
                 from jerem_toolbox.tools.shading import texture_manager
                 texture_manager.edit_suffixes_dialog(self, lambda n: self.status(

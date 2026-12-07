@@ -915,9 +915,75 @@ def get_tool(tool_id):
     return None
 
 
+# Vocabulaire d'artiste env (v0.17, phase 4) : ce que tu TAPES quand tu ne connais pas le nom de l'outil.
+# Ajouté aux mots-clés pour la recherche seulement (sans accents, minuscules).
+JARGON = {
+    "qa_combine": "canette couvercle morceaux un seul objet coller ensemble souder",
+    "health": "sale propre ok pret nickel probleme erreur",
+    "scene_doctor": "sale crade pourri lourd ralentit nettoyage menage",
+    "assign_plus": "gris reste gris materiau marche pas couleur appliquer poser mettre un shader",
+    "assign_by_name": "par nom automatique substance painter udim tuiles",
+    "anti_tiling": "repetition se repete motif pattern carrelage visible casser",
+    "wetness": "mouille pluie humide flaque sale traces",
+    "uv_tools": "uv tordu de travers damier deplie",
+    "ngon_fixer": "plus de 4 cotes ngones triangles bizarre",
+    "grid_fill": "trou boucher fermer",
+    "model_check": "livrer pret publier qc verifier",
+    "transform_tools": "poser au sol sol coller surface aleatoire disperser random tourner",
+    "qa_bottom_pivot": "pivot en bas poser",
+    "qa_to_origin": "remettre au centre 0 0 0",
+    "group_per_asset": "un groupe par objet ranger kit",
+    "setdress_organizer": "ranger outliner bordel organiser",
+    "renamer": "noms renommer numeroter",
+    "texture_manager": "texture manquante rose introuvable colorspace srgb raw",
+    "path_mapper": "chemins casses relinker serveur lettre lecteur",
+    "light_scatter": "fenetres allumees ville nuit guirlande lampadaires",
+    "light_tools": "trop fort trop sombre exposure stops",
+    "save_incremental": "version sauver v002",
+    "qa_snapshot": "securite backup avant de tout casser",
+    "ingest": "telecharge sketchfab kitbash importer propre",
+    "export_assets": "bibliotheque un fichier par asset publier",
+    "standin_tools": "alleger proxy ass lourd",
+    "tx_converter": "rendu lent memoire tx",
+    "shader_library": "mes shaders favoris verre metal",
+    "color_tags": "couleur outliner reperer",
+    "asset_layout": "planche review aligner presenter",
+    "quick_sets": "memoriser selection retrouver faces",
+    "qa_isolate": "isoler cacher le reste solo",
+    "qa_render_region": "tester rendu zone",
+}
+
 # Outils devenus des onglets d'un autre (v0.16) : plus de carte dans leur catégorie (une seule porte),
 # mais toujours trouvables par la recherche, épinglables et lançables seuls (étagères existantes).
 INSIDE = {"assign_by_name": "assign_plus", "shader_library": "assign_plus"}
+
+
+def fold(text):
+    """Minuscules sans accents : 'Scène' et 'scene' se trouvent pareil."""
+    import unicodedata
+    text = unicodedata.normalize("NFKD", u"%s" % text)
+    return u"".join(c for c in text if not unicodedata.combining(c)).lower()
+
+
+def search(query, usage_data=None):
+    """Outils qui contiennent TOUS les mots tapés (nom, résumé, quand, mots-clés, jargon, question).
+    Classement : nom qui commence par la recherche, puis nom qui la contient, puis les plus lancés.
+    Utilisé par la recherche ET par Entrée (le premier résultat est celui qu'on voit en haut)."""
+    words = fold(query).split()
+    if not words:
+        return []
+    q = u" ".join(words)
+    out = []
+    for i, t in enumerate(all_tools()):
+        hay = fold(u" ".join([t.name, t.short, t.when, t.keywords, t.category, t.id,
+                              JARGON.get(t.id, u""), QUESTIONS.get(t.id, u"")]))
+        if all(w in hay for w in words):
+            name = fold(t.name)
+            first = 0 if name.startswith(q) else (1 if q in name else 2)
+            uses = int((usage_data or {}).get("tools", {}).get(t.id, {}).get("count", 0))
+            out.append(((first, -uses, i), t))
+    out.sort(key=lambda x: x[0])
+    return [t for _k, t in out]
 
 
 def tools_in(cat_id):

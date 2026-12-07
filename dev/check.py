@@ -263,6 +263,36 @@ check(_PN.move(["a", "b", "c"], "c", -1) == ["a", "c", "b"] and _PN.move(["a", "
 check(all(p in _PN.known_ids() for p in _PN.DEFAULT_PINS), "pins : les boutons par defaut existent")
 check(all(_PN.resolve(p) for p in _PN.DEFAULT_PINS) and _PN.resolve("win:hypershade") and
       _PN.resolve("n_existe_pas") is None, "pins : resolve (outils, fenetres Maya, inconnu)")
+# v0.17 : compteur d'usage local (pur) + recherche métier
+from jerem_toolbox.core import usage as _US
+_u = _US.empty("2026-01-01")
+for _d in ("2026-01-02", "2026-01-03"):
+    _US.bump(_u, "assign_plus", _d)
+_US.bump(_u, "ghost", "2026-01-03")
+check(_US.count(_u, "assign_plus") == 2 and _u["tools"]["assign_plus"]["last"] == "2026-01-03", "usage : compte")
+check("ghost" not in _US.prune(_u, {"assign_plus"})["tools"], "usage : outil disparu retire")
+check(_US.dormant(_u, ["assign_plus", "renamer"], day="2026-01-20") == set(),
+      "usage : rien range le 1er mois")
+check(_US.dormant(_u, ["assign_plus", "renamer", "wetness"], day="2026-02-01", keep={"wetness"})
+      == {"renamer"}, "usage : range les oublies, jamais favoris / epingles")
+check(_US.dormant(_u, ["assign_plus"], day="2026-03-15") == {"assign_plus"}, "usage : 30 jours sans = range")
+for _i in range(6):
+    _US.bump(_u, "renamer", "2026-02-01")
+check(_US.suggest_pins(_u, pinned=set()) == ["renamer"] and _US.suggest_pins(_u, pinned={"renamer"}) == [],
+      "usage : suggestion d'epingle (>= 5 lancements, pas deja epinglee)")
+check(_US.suggest_pins(_u, pinned=set(), dismissed={"renamer"}) == [], "usage : suggestion refusee oubliee")
+check(len(json.dumps(dict(_u, tools={t.id: {"count": 99999, "last": "2026-12-07"} for t in registry.all_tools()})))
+      < 8000, "usage : le fichier reste minuscule")
+check(registry.search("canette")[0].id == "qa_combine", "recherche : jargon (canette -> Combiner)")
+check(registry.search("reste gris")[0].id == "assign_plus", "recherche : jargon (gris -> Assign+)")
+check(registry.search("Scène doctor")[0].id == "scene_doctor", "recherche : accents et nom d'abord")
+check(registry.search("   ") == [], "recherche : vide")
+_rk = [t.id for t in registry.search("origine", {"tools": {"qa_to_origin": {"count": 50}}})]
+check(_rk and _rk[0] == "qa_to_origin", "recherche : nom d'abord")
+_rk = [t.id for t in registry.search("pivot", {"tools": {"qa_bottom_pivot": {"count": 50}}})]
+_rk0 = [t.id for t in registry.search("pivot")]
+check(_rk.index("qa_bottom_pivot") <= _rk0.index("qa_bottom_pivot"), "recherche : les plus lances remontent")
+check(all(registry.get_tool(k) for k in registry.JARGON), "jargon : ids connus")
 # v0.15 : Santé (scan à budget de temps, pastille)
 from jerem_toolbox.tools.scene import health as _HL
 

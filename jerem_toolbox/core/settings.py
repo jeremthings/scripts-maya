@@ -114,6 +114,15 @@ SETTINGS = [
             u"ce pivot était posé exprès : bas de l'asset, charnière...).",
             [("center", u"Recentré sur le résultat"), ("first", u"Pivot du 1er sélectionné")],
             used_by=("qa_combine",)),
+    Setting("usage_count", u"Compter mes lancements d'outils (local)", "interface", "bool", True,
+            u"Un petit fichier (~4 Ko) dans ton dossier perso : une ligne par outil, jamais envoyé nulle "
+            u"part. Sert à ranger les outils oubliés et à te proposer des épingles.", used_by=()),
+    Setting("usage_tidy", u"Ranger les outils pas ouverts depuis 30 jours", "interface", "bool", True,
+            u"Ils passent dans « Rarement utilisés », en bas de leur catégorie (un clic pour les voir). "
+            u"Rien n'est supprimé ; favoris et épingles ne sont jamais rangés. Rien ne bouge le 1er mois.",
+            used_by=()),
+    Setting("usage_reset", u"Effacer mes statistiques d'usage", "interface", "action", None,
+            u"Repart de zéro : plus rien n'est rangé pendant 30 jours.", used_by=()),
     Setting("help_gifs", u"Aperçus animés (GIF) dans l'aide", "interface", "bool", True,
             u"Désactive-les sur une machine lente ou en partage d'écran.", used_by=()),
 ]
