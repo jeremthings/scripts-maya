@@ -29,6 +29,45 @@ Il complète les autres fichiers sans les répéter :
 
 ---
 
+## Itération 0.27.0 - 2026-12-07 : recettes et scripts, Rapport de modifs, Render Layers par règles, Breakup temps réel
+
+Demandes de Jérémie : « des recettes d'enchaînement et un cooker pour faire mes propres enchaînements de scripts »,
+« des rapports de modifs légers et lisibles entre le fichier actuel et celui d'avant », « les render layers, ce
+n'est pas assez procédural », « le breakup n'est pas temps réel du tout », « prévisualiser le masque sur le mesh ».
+
+### Améliorations faites
+| Domaine | Amélioration | Statut |
+|---|---|---|
+| OUT | Breakup : slots Qt qui relisent la valeur du widget (plus l'argument du signal, piège PySide2 « 0,40 ») | ✅ 🧪 |
+| OUT | Breakup : chaque réglage est relu sur les noeuds (« Sur Rock_SH : relief 0.48 · usure 9 cm... ») ; refus de Maya affiché | ✅ 🧪 |
+| UI | Breakup : [Voir en IPR] (l'usure ne se voit pas dans le viewport) et [Voir le masque] (noir / blanc via le Surface Shader Arnold du SG, shader intact) | ✅ 🧪 |
+| OUT | Breakup : ⋯ Diagnostic (ce qui est trouvé, valeurs, attributs verrouillés) | ✅ 🧪 |
+| OUT | Enchaînements : étape « Mon script » (.py / .mel, fonction run(selection) devinée, False = arrêt) | ✅ 🧪 |
+| UI | Enchaînements : menu Mes scripts (dossier perso + Exemples), glisser un fichier sur la fenêtre, [▶ Tester l'étape], pastille ✔ / ! / ✖ par étape | ✅ 🧪 |
+| OUT | Enchaînements : étapes Breakup Edges et Rapport de modifs ; 4 recettes (Usure, Fin de journée, Avant de livrer, Exemple MES scripts) | ✅ 🧪 |
+| OUT | **Rapport de modifs** (nouvel outil) : objets suivis par UUID (renommés / rangés ailleurs reconnus), déplacements, topologie, assignations, shaders, textures, lumières, caméras, références, layers, réglages de rendu | ✅ 🧪 |
+| OUT | Rapport : fichier d'avant lu par mayapy en fond (scène intacte), cache par date de fichier, version d'avant proposée d'office | ✅ 🧪 |
+| UI | Rapport : 4 pastilles, familles dépliables, filtre, « Seulement les majeures », double-clic = sélectionner, export HTML (_rapports) et texte | ✅ 🧪 |
+| OUT | Render Layers : **règles** par layer (motif de noms / groupe et contenu / lumières / tout -> état) écrites en collections à motif : les objets futurs suivent | ✅ 🧪 |
+| UI | Render Layers : panneau Règles (compte d'objets touchés en direct, + Ma sélection devine le motif) | ✅ 🧪 |
+| CODE | ~45 tests purs ajoutés (diff, motifs, règles, scripts, masque) | ✅ |
+
+### Problèmes potentiels repérés
+| Domaine | Risque | Problème possible | Prévention / parade |
+|---|---|---|---|
+| OUT | 🟠 | Rapport : mayapy absent / lent / plugin MtoA long à charger | Message clair ; cache ; « Choisir un fichier » ; 20-60 s annoncés |
+| OUT | 🟠 | Rapport : un objet recréé (nouvel UUID) apparaît en supprimé + ajouté | Repli par nom long ; documenté |
+| OUT | 🟠 | Règles : setIncludeHierarchy absent selon la version de Render Setup | try/except ; la relecture vérifie ce que Maya rend |
+| OUT | 🟠 | Règles : motif trop large (« * » sur tout, y compris caméras) | Compte d'objets en direct dans la fenêtre de règle |
+| OUT | 🔴 | Enchaînements : un script d'un collègue lancé à l'aveugle | Signalé script par script à l'import ; fichiers seulement, jamais de code dans le JSON |
+| OUT | 🟠 | Breakup : aperçu du masque oublié puis scène sauvée | Coupé à la fermeture de la fenêtre ; reclic coupe tous les aperçus de la scène |
+| OUT | 🟢 | aiSurfaceShader absent (MtoA non chargé) | Message « MtoA chargé ? » |
+
+### Idées de micro-gains
+- Rapport : ouvrir le rapport de la veille d'un clic depuis l'Accueil.
+- Règles : glisser une ligne du tableau vers le panneau Règles = règle par motif deviné.
+- Enchaînements : « Nouveau script » qui crée un modèle run(selection) dans Mes scripts.
+
 ## Itération 0.26.1 - 2026-12-07 : Breakup Edges, réglage en direct fiabilisé
 
 Retour de Jérémie : « dès que je fais un changement ça n'actualise pas ma valeur, je dois recliquer sur AJOUTER ? »
@@ -1392,6 +1431,8 @@ Repris et réordonné à chaque itération. Un point fait passe dans l'itératio
 | Prio | Amélioration |
 |---|---|
 | P2 | Breakup Edges : alerte « shader partagé par N objets » ; aiNormalMap ajouté tout seul si une texture est branchée en direct (proposés v0.26) |
+| P2 | Rapport de modifs : comparer deux fichiers sans scène ouverte ; diff des attributs des objets (aiSubdiv, opacité...) |
+| P2 | Render Layers : règle par set Maya ou par shader ; aperçu des règles dans le tableau avant APPLIQUER |
 | P1 | Retours du premier test Maya (tous les outils marqués 🧪) |
 | P3 | Shader Library : option « retirer les AOV du SG » à l'import |
 | P2 | Anti-tiling : rotation par quarts de tour (briques, planches) |

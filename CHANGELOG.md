@@ -3,6 +3,21 @@
 Format : [version] - date. Sections : Ajouté / Modifié / Corrigé / Retiré.
 Versionnement : voir docs/CONVENTIONS.md.
 
+## [0.27.0] - 2026-12-07
+
+### Ajouté
+- **Rapport de modifs** (Pipeline) : ce qui a changé entre ta scène et une version d'avant (objets, déplacements,
+  topologie, shaders, textures, lumières, caméras, références, rendu), trié, filtrable, exportable en HTML.
+- Render Layers : **règles** par layer (motif -> état), écrites en collections Render Setup à motif : les objets
+  ajoutés plus tard suivent tout seuls. Panneau Règles, « + Ma sélection » devine le motif.
+- Enchaînements : étape **Mon script** (.py / .mel), menu Mes scripts, glisser-déposer, ▶ Tester l'étape,
+  pastilles de résultat ; étapes Breakup Edges et Rapport de modifs ; 4 recettes ; 3 scripts exemples.
+- Breakup Edges : **Voir le masque** (noir / blanc dans l'IPR), Voir en IPR, relecture des valeurs, diagnostic.
+
+### Corrigé
+- Breakup Edges : les curseurs relisent la valeur du widget (réglage en direct qui ne passait pas) et chaque
+  réglage est vérifié sur les noeuds.
+
 ## [0.26.1] - 2026-12-07
 
 ### Corrigé

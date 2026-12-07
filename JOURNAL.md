@@ -11,10 +11,10 @@ Format : une entrée par session, la plus récente en haut.
 ## EN ATTENTE (à relire en premier après une coupure)
 
 > Mémoire de travail qui survit aux coupures de session. Mise à jour à chaque itération.
-> Dernière mise à jour : v0.26.1 (Breakup : réglage en direct par les branchements, erreurs affichées ; v0.26.0 : Breakup Edges : mix optionnel, preset surligné, un glissé = un Ctrl+Z ; v0.25.1 : exemple Breakup Edges ; v0.25.0 : Breakup Edges ; v0.24.0 : Render Layers simplifié, lu tel que Maya rend, APPLIQUER corrigé et vérifié ; v0.23.0 : passage Qt terminé : Organizer, Thumb Cam, Texture Builder, Material Unifier ; Crash Test dans Labo ; v0.22.0 : Render Passes lit et modifie TES render layers, clay, shadow catcher, sets ; v0.21.2 : licence MIT ; v0.21.1 : tailles Quick Sets / Model Check ; v0.21.0 : tes propres passes : nom + départ, générateurs ; outil Exemples ; v0.20.0 : Render Passes : atmosphère, AOV, StandIn, attrape-ombres, scène exemple ; v0.19.0 : coins harpés, Render Passes 🧪 ; v0.18.2 : ré-audit complet, test singe, Brick Wall sans crash ; v0.18.1 : Save +1 toutes conventions ; v0.18.0 : audit UI automatique, étagère 7 boutons, Brick Wall + Houdini), 2026-12-07.
+> Dernière mise à jour : v0.27.0 (Rapport de modifs, règles Render Layers, scripts dans Enchaînements, Breakup : masque + temps réel fiabilisé ; v0.26.1 : Breakup : réglage en direct par les branchements, erreurs affichées ; v0.26.0 : Breakup Edges : mix optionnel, preset surligné, un glissé = un Ctrl+Z ; v0.25.1 : exemple Breakup Edges ; v0.25.0 : Breakup Edges ; v0.24.0 : Render Layers simplifié, lu tel que Maya rend, APPLIQUER corrigé et vérifié ; v0.23.0 : passage Qt terminé : Organizer, Thumb Cam, Texture Builder, Material Unifier ; Crash Test dans Labo ; v0.22.0 : Render Passes lit et modifie TES render layers, clay, shadow catcher, sets ; v0.21.2 : licence MIT ; v0.21.1 : tailles Quick Sets / Model Check ; v0.21.0 : tes propres passes : nom + départ, générateurs ; outil Exemples ; v0.20.0 : Render Passes : atmosphère, AOV, StandIn, attrape-ombres, scène exemple ; v0.19.0 : coins harpés, Render Passes 🧪 ; v0.18.2 : ré-audit complet, test singe, Brick Wall sans crash ; v0.18.1 : Save +1 toutes conventions ; v0.18.0 : audit UI automatique, étagère 7 boutons, Brick Wall + Houdini), 2026-12-07.
 
 ### État
-- Version **0.26.1** sur `main` (Jérémie crée les tags / releases ; la session ne peut pas pousser de tags).
+- Version **0.27.0** sur `main` (Jérémie crée les tags / releases ; la session ne peut pas pousser de tags).
 - **43 outils (v0.21 : Exemples ; v0.19 : Render Passes 🧪 ; v0.18 : Brick Wall) + 21 actions rapides + 9 bascules de vue**, barre SETS (Quick Sets), 9 catégories : Scène & Clean, Set Dress,
   Shading, Modeling & UV, Lighting, Pipeline, Labo 🧪 (+ Favoris, Récents).
   v0.15 : la barre latérale affiche Accueil + 6 catégories (Labo rangé en bas de Pipeline) ; une seule
@@ -56,6 +56,9 @@ Format : une entrée par session, la plus récente en haut.
 - **Render Passes v0.22 (ancienne, dans ⋯)** : ouvrir l'outil sur SA scène (Render_FG / MG / BG...) : les cases
   sont-elles justes ? Sinon ⋯ > Copier le diagnostic et me coller le Script Editor. Puis un changement +
   APPLIQUER (collections JTB_).
+- **v0.27 (🧪)** : Rapport de modifs sur deux versions de SA scène (TESTS §31 : mayapy trouvé ? temps ?) ;
+  règles Render Layers (§32 : un objet ajouté après suit-il la règle ?) ; ses scripts dans Enchaînements (§33) ;
+  Breakup : le texte « Sur … : relief … » bouge-t-il avec les curseurs ? Le masque s'affiche-t-il en IPR ?
 - **Fenêtres portées en Qt v0.23 (🧪)** : Organizer, Thumb Cam, Texture Builder, Material Unifier
   (TESTS §28). Un souci : ⋯ > Ancienne fenêtre en attendant le correctif.
 - **Render Passes (v0.19-0.20, 🧪)** : premier essai dans Maya avec `exemple/render_passes/` (TESTS §25).
@@ -103,6 +106,24 @@ Format : une entrée par session, la plus récente en haut.
 - P2 : tests automatiques dans mayapy sur la scène Crash Test.
 
 ---
+
+## 2026-12-07 : v0.27.0, recettes / scripts, Rapport de modifs, Render Layers par règles
+
+- Demandes (un seul message) : recettes + « cooker » pour ses propres enchaînements de SCRIPTS ; rapports de modifs
+  légers entre le fichier actuel et un fichier d'avant ; render layers pas assez procéduraux ; breakup pas temps
+  réel ; puis « prévisualiser le masque sur le mesh ».
+- Breakup : hypothèse forte = PySide2 (valueChanged de QDoubleSpinBox a une version texte) ou viewport (l'usure
+  Arnold ne s'y voit JAMAIS). Parade double : slots qui relisent le widget + relecture des noeuds affichée, et
+  boutons Voir en IPR / Voir le masque. Masque : aiFlat sur shadingEngine.aiSurfaceShader (le vrai shader n'est
+  pas touché), ancien branchement mémorisé et remis.
+- Enchaînements : l'éditeur existait (v0.6) ; ajouté ce qui manquait pour SES scripts. Décision sécurité : un
+  script est un FICHIER, jamais du code dans le JSON ; à l'import, chaque script est signalé.
+- Rapport : relevé par UUID (renommage / reparentage reconnus), fichier d'avant par mayapy (pas d'ouverture
+  dans la session), contenu des références exclu des deux côtés. Pas de navigateur : HTML écrit dans _rapports.
+- Render Layers : règle = collection à motif (JTB_R<nn><n|g|l|a>_<état>__...), ordre règles puis exceptions.
+- Testé hors Maya : moteurs purs (check.py), fenêtres en PySide6 (captures), simulation d'état du breakup
+  (ajout, glissé, saisie, mix, preset, masque on / off avec restauration). NON testé : tout ce qui touche
+  Maya, mayapy, Render Setup (setPattern, setIncludeHierarchy), aiSurfaceShader. Tout 🧪 (TESTS §31-33).
 
 ## 2026-12-07 : v0.26.1, réglage en direct Breakup fiabilisé
 

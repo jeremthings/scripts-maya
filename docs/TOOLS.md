@@ -1,4 +1,4 @@
-# Jerem Toolbox - les outils (v0.26.1)
+# Jerem Toolbox - les outils (v0.27.0)
 
 > Fichier généré par `dev/gen_docs.py` depuis `jerem_toolbox/registry.py`. Ne pas éditer à la main.
 
@@ -316,6 +316,7 @@ Usure d'arêtes procédurale (courbure + bruit + bump + arêtes arrondies) ajout
   3. [AJOUTER LE BREAKUP]. Ensuite, sélectionner l'objet suffit : les curseurs règlent en direct.  
   [Retirer] remet la normale d'origine.  
   Pour baisser tout l'effet d'un coup : coche « Mix » et descends le curseur (0 = plus d'effet). Le preset du mesh sélectionné est surligné.  
+  L'usure ne se voit PAS dans le viewport : [Voir en IPR]. [Voir le masque] : le mesh rend le masque en noir et blanc (blanc = usé), reclique pour revenir.  
 
 > **À savoir** : 🧪 Arnold uniquement (aiCurvature, aiNoise, aiRoundCorners). Ta normal map ou ton bump déjà branché est gardé sous le breakup. Objet sans shader (lambert1) : un aiStandardSurface est créé et nommé selon la nomenclature (option dans ⋯). Un clic = un Ctrl+Z. Bruits en espace monde : la taille des éclats est en cm. Un glissé de curseur = un Ctrl+Z ; un curseur ne change que son réglage sur chaque shader sélectionné.
 
@@ -654,10 +655,11 @@ Exposure +/- en stops, sélection de toutes les lights, area light -> plane, lig
 
   1. Ouvre l'outil : tes layers (quels que soient leurs noms) sont lus. Lignes = ta hiérarchie (déplie les groupes), colonnes = tes layers.  
   2. Clique une case : ● Visible > ◐ Matte > ◌ Ombres seules > ▢ Attrape-ombres > ◆ Clay > · Absent. Clic droit pour choisir ; plusieurs lignes sélectionnées = toutes changent ; touches 1 à 6.  
-  3. [APPLIQUER] : écrit les cases ✎, relit et vérifie chaque case.  
+  3. Procédural : à droite, les RÈGLES du layer (clic sur son nom) : un motif -> un état (« *_bg_* -> Matte », « perso_grp et son contenu -> Visible », « toutes les lumières -> Absent »). [+ Ma sélection] devine le motif (rock_01, rock_02 -> rock_*). Les objets ajoutés plus tard qui correspondent suivent tout seuls.  
+  4. [APPLIQUER] : écrit règles et cases ✎, relit et vérifie chaque case.  
   Clic sur un nom de layer = l'afficher dans Maya ; clic droit = rendu oui / non, supprimer, retirer les collections JTB_. [+ Layer] : un layer à ton nom (vide, tout visible, tout clay...).  
 
-> **À savoir** : Expérimental (🧪). Lecture : chaque layer est affiché un instant et l'outil lit les valeurs que Maya applique vraiment (membres, visibility, primaryVisibility, castsShadows, aiMatte, shader), puis revient sur ton layer. Écriture : une collection JTB_<état>__<objet> par objet changé, APRÈS tes collections (la dernière gagne) ; tes collections ne sont jamais modifiées. Limite : si TA collection met un shader (clay...), repasser l'objet en Visible ne retire pas ce shader : la vérification le signale. « + » dans une case = groupe mélangé (survol pour le détail) ; point orange = autre shader que dans le masterLayer. L'ancienne version reste dans ⋯.
+> **À savoir** : Expérimental (🧪). Lecture : chaque layer est affiché un instant et l'outil lit les valeurs que Maya applique vraiment (membres, visibility, primaryVisibility, castsShadows, aiMatte, shader), puis revient sur ton layer. Écriture : une collection à motif JTB_R.. par règle (dans l'ordre, la dernière gagne), puis une collection JTB_<état>__<objet> par case changée (les exceptions gagnent sur les règles), le tout APRÈS tes collections ; tes collections ne sont jamais modifiées. Limite : si TA collection met un shader (clay...), repasser l'objet en Visible ne retire pas ce shader : la vérification le signale. « + » dans une case = groupe mélangé (survol pour le détail) ; point orange = autre shader que dans le masterLayer. L'ancienne version reste dans ⋯.
 
 <sub>Module `jerem_toolbox.tools.lighting.render_layers.show` · origine : Nouvel outil (demande « render layers plus simples, façon passes de Karma »)</sub>
 
@@ -850,8 +852,9 @@ Enchaîne plusieurs outils en un clic (et un seul Ctrl+Z) : tes recettes, automa
   2. [+ Ajouter une étape] (par famille), glisse pour réordonner, double-clic = réglages.  
   3. Sélectionne ce sur quoi travailler, [▶ LANCER] : le journal montre chaque étape.  
   4. [Enregistrer], puis [Ajouter à l'étagère] pour le lancer sans fenêtre.  
+  TES SCRIPTS : + Ajouter une étape > Mes scripts (dossier Documents/maya/jerem_toolbox/scripts), ou glisse un .py / .mel sur la fenêtre. [▶ Tester l'étape] la lance seule pour mettre au point. Modèles dans Mes scripts > Exemples et la recette « Exemple : enchaîner MES scripts ».  
 
-> **À savoir** : Les étapes barrière (Model Check, Bloquer si...) arrêtent l'enchaînement s'il y a un problème ; la Pause te laisse regarder. Snapshot automatique avant une étape risquée (rouge). Pas de code libre dans un enchaînement : ceux d'un collègue s'importent sans risque. En script : jerem_toolbox.run_chain("nom").
+> **À savoir** : Les étapes barrière (Model Check, Bloquer si...) arrêtent l'enchaînement s'il y a un problème ; la Pause te laisse regarder. Snapshot automatique avant une étape risquée (rouge). Pas de code libre dans un enchaînement : ceux d'un collègue s'importent sans risque (un script qu'ils lancent est signalé à l'import). Un script avec run(selection) : retourner False arrête l'enchaînement, une phrase va au journal. En script : jerem_toolbox.run_chain("nom").
 
 <sub>Module `jerem_toolbox.tools.pipeline.chains.show` · origine : Demande Jérémie (v0.6) : « une page d'enchaînements type recette »</sub>
 

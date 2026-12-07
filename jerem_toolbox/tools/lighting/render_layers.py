@@ -17,10 +17,18 @@ JTB_<état>__<objet> par objet changé, ajoutée APRÈS tes collections (dans Re
 gagne). Tes collections ne sont jamais modifiées. Les collections JTB_ du layer sont refaites dans
 l'ordre de la hiérarchie (un enfant gagne sur son groupe). Puis l'outil relit et vérifie chaque case.
 
-Moteur pur (testé hors Maya) : shape_state, build_tree, Table, plan_layer.
+RÈGLES (v0.27, le côté procédural) : une règle = un motif de noms + un état, par layer.
+    « *_bg_* -> Matte », « perso_grp (et son contenu) -> Visible », « toutes les lumières -> Absent »
+Une règle devient UNE collection Render Setup à motif (JTB_R01n_matte__...) : un objet ajouté plus tard
+qui correspond au motif suit tout seul, sans repasser par l'outil. Ordre : tes collections, puis les
+règles (la dernière gagne), puis les exceptions objet par objet (cases du tableau) qui gagnent sur tout.
+
+Moteur pur (testé hors Maya) : shape_state, build_tree, Table, plan_layer, guess_pattern, rule_matches.
 """
 from __future__ import print_function
 
+import fnmatch
+import os
 import re
 
 TOOL = "Render Layers"
@@ -127,6 +135,8 @@ class Table(object):
             for p in _parents(t) + [t]:
                 self.under.setdefault(p, []).extend(shapes)
         self.edits = {}                                  # (layer, noeud) -> état
+        self.rules = reading.get("rules", {})            # layer -> [règle] lues
+        self.rule_edits = {}                             # layer -> [règle] voulues (en attente)
         self._cache = {}
 
     # ---------------------------------------------------------------- lecture
@@ -194,10 +204,30 @@ class Table(object):
     def revert(self, layer=None):
         for k in [k for k in self.edits if layer is None or k[0] == layer]:
             del self.edits[k]
+        for l in [l for l in self.rule_edits if layer is None or l == layer]:
+            del self.rule_edits[l]
         self._cache = {}
 
     def pending(self, layer=None):
         return sorted(k for k in self.edits if layer is None or k[0] == layer)
+
+    # ------------------------------------------------------------ règles
+    def rules_of(self, layer):
+        return list(self.rule_edits.get(layer, self.rules.get(layer, [])))
+
+    def set_rules(self, layer, rules):
+        """Règles voulues d'un layer ; identiques à celles lues = rien à écrire."""
+        clean = [dict(r) for r in rules]
+        if clean == [dict(r) for r in self.rules.get(layer, [])]:
+            self.rule_edits.pop(layer, None)
+        else:
+            self.rule_edits[layer] = clean
+
+    def rule_layers(self):
+        return sorted(self.rule_edits)
+
+    def all_pending_layers(self):
+        return sorted(set(k[0] for k in self.edits) | set(self.rule_edits))
 
     def mismatches(self, other):
         """Après APPLIQUER : cases voulues ici, relues autrement dans other (Table relue)."""
@@ -239,6 +269,92 @@ def plan_layer(existing, edits, light_nodes=()):
     return out
 
 
+# --------------------------------------------------------------------------- règles (procédural)
+RULE_KINDS = [("name", u"Objets dont le nom correspond"), ("group", u"Ce groupe et tout son contenu"),
+              ("lights", u"Toutes les lumières"), ("all", u"Toute la scène")]
+KIND_CODE = {"name": "n", "group": "g", "lights": "l", "all": "a"}
+CODE_KIND = dict((v, k) for k, v in KIND_CODE.items())
+
+
+def new_rule(pattern=u"", target="name", state="on"):
+    return {"pattern": pattern, "kind": target, "state": state}
+
+
+def rule_pattern(rule):
+    """Motif Render Setup de la règle (plusieurs motifs séparés par des espaces)."""
+    if rule["kind"] in ("lights", "all"):
+        return u"*"
+    return u" ".join(p.split("|")[-1] for p in (rule.get("pattern") or u"").split()) or u"*"
+
+
+def rule_collection_name(i, rule):
+    label = _safe(rule.get("pattern") or rule["kind"]) if rule["kind"] in ("name", "group") else rule["kind"]
+    return "%sR%02d%s_%s__%s" % (OWN, i + 1, KIND_CODE[rule["kind"]], rule["state"], label[:40])
+
+
+def parse_rule_collection(name):
+    """'JTB_R02n_matte__x' -> (1, 'name', 'matte') ; None si ce n'est pas une règle."""
+    m = re.match(r"^%sR(\d+)([ngla])_([a-z]+)__" % OWN, name or "")
+    if not m or m.group(3) not in STATES:
+        return None
+    return int(m.group(1)) - 1, CODE_KIND[m.group(2)], m.group(3)
+
+
+def rule_text(rule):
+    """« *_bg_*  ->  ◐ Matte » : une ligne lisible."""
+    what = dict(RULE_KINDS)[rule["kind"]] if rule["kind"] in ("lights", "all") else rule.get("pattern") or u"?"
+    if rule["kind"] == "group":
+        what += u"  (et son contenu)"
+    return u"%s  ->  %s %s" % (what, INFO[rule["state"]][1], INFO[rule["state"]][0])
+
+
+def rule_matches(rule, transforms, lights=()):
+    """Transforms (chemins longs) touchés par la règle (ce que Render Setup prendra). (Pur : testé.)"""
+    if rule["kind"] == "all":
+        return list(transforms)
+    if rule["kind"] == "lights":
+        return [t for t in transforms if t in set(lights)]
+    pats = [p.split("|")[-1] for p in (rule.get("pattern") or u"").split()]
+    out = []
+    for t in transforms:
+        chain = t.split("|")[1:]
+        names = chain if rule["kind"] == "group" else chain[-1:]
+        if any(fnmatch.fnmatchcase(n, p) for n in names for p in pats):
+            out.append(t)
+    return out
+
+
+def guess_pattern(names):
+    """Motif deviné d'après la sélection : rock_01_geo, rock_02_geo -> rock_*_geo. (Pur : testé.)"""
+    names = sorted(set(n.split("|")[-1] for n in names if n))
+    if not names:
+        return u""
+    if len(names) == 1:
+        return names[0]
+    pre = os.path.commonprefix(names)
+    suf = os.path.commonprefix([n[::-1] for n in names])[::-1]
+    pre = pre.rstrip("0123456789")
+    suf = suf.lstrip("0123456789")
+    if len(pre) + len(suf) >= min(len(n) for n in names):       # préfixe et suffixe se chevauchent
+        suf = u""
+    if len(pre) >= 2 or len(suf) >= 3:
+        return u"%s*%s" % (pre, suf)
+    return u" ".join(names)                                    # rien de commun : la liste des noms
+
+
+def plan_rules(rules):
+    """Collections des règles d'UN layer, dans l'ordre (la dernière gagne)."""
+    out = []
+    for i, r in enumerate(rules):
+        light = r["kind"] == "lights"
+        out.append({"name": rule_collection_name(i, r), "node": None, "state": r["state"], "rule": r,
+                    "pattern": rule_pattern(r), "lights_only": light,
+                    "overrides": [] if light else SHAPE_OVERRIDES[r["state"]],
+                    "light_vis": 0 if r["state"] == "off" else 1,
+                    "shader": None if light else SHADER_OF.get(r["state"])})
+    return out
+
+
 def demo_reading():
     """Scène de démonstration (tests, captures) : noms neutres, aucun nom de layer imposé."""
     shapes, cells = {}, {}
@@ -274,7 +390,10 @@ def demo_reading():
                 c[s] = ["on", u""] if info["light"] else ["clay", u""]
         if L["name"] == "beauty":
             c["|set_grp|props_grp|caisse_03_meshShape"] = ["on", u"shader : caisse_alt_SH"]
-    return {"layers": layers, "shapes": shapes, "cells": cells}
+    rules = {"perso_seul": [new_rule(u"", "all", "matte"), new_rule(u"perso_grp", "group", "on"),
+                            new_rule(u"", "lights", "on"), new_rule(u"fumee_*", "name", "off")],
+             "clay_check": [new_rule(u"", "all", "clay")]}
+    return {"layers": layers, "shapes": shapes, "cells": cells, "rules": rules}
 
 
 # =========================================================================== Maya
@@ -372,6 +491,7 @@ def read_scene(progress=None):
                     a["base_shader"] = base.get(s, u"")
                 cells[s] = list(shape_state(a))
             reading["cells"][layer.name()] = cells
+            reading.setdefault("rules", {})[layer.name()] = read_rules(layer)
             reading["layers"].append({"name": layer.name(), "renderable": bool(layer.isRenderable()),
                                       "visible": layer.name() == start.name()})
     finally:
@@ -380,6 +500,36 @@ def read_scene(progress=None):
         finally:
             cmds.undoInfo(stateWithoutFlush=undo)
     return reading
+
+
+def read_rules(layer):
+    """Règles (collections JTB_R..) d'un layer, dans l'ordre."""
+    found = []
+    for col in list(layer.getCollections()):
+        p = parse_rule_collection(col.name())
+        if not p:
+            continue
+        idx, kind, state = p
+        try:
+            pat = col.getSelector().getPattern() or u""
+        except Exception:
+            pat = u""
+        found.append((idx, new_rule(u"" if kind in ("lights", "all") else pat, kind, state)))
+    return [r for _i, r in sorted(found, key=lambda x: x[0])]
+
+
+def _rule_cols(layer):
+    return [c for c in list(layer.getCollections()) if parse_rule_collection(c.name())]
+
+
+def _any_template(attr, light=False):
+    """Une shape de la scène qui porte l'attribut (modèle d'override pour une règle à motif)."""
+    cmds = _cmds()
+    geo, lights = scene_shapes()
+    for s in (lights if light else geo):
+        if cmds.attributeQuery(attr, node=s, exists=True):
+            return s
+    return None
 
 
 def _find(rs, name):
@@ -455,12 +605,22 @@ def _write(layer, item, problems):
     import maya.app.renderSetup.model.typeIDs as typeIDs
     name, node = item["name"], item["node"]
     col = layer.createCollection(name)
-    _add_members(col, [node])
+    if item.get("pattern") is not None:                     # règle : collection à motif (procédurale)
+        sel = col.getSelector()
+        sel.setPattern(item["pattern"])
+        try:
+            sel.setIncludeHierarchy(True)
+        except Exception:
+            pass
+        if item.get("lights_only"):
+            sel.setFilterType(selector.Filters.kLights)
+    else:
+        _add_members(col, [node])
     if item["overrides"]:
         sub = col.createCollection(name + "_shapes")
         sub.getSelector().setFilterType(selector.Filters.kShapes)
         for attr, value in item["overrides"]:
-            tpl = _template(node, attr)
+            tpl = (_template(node, attr) if node else None) or _any_template(attr)
             if not tpl:
                 continue                                  # aiMatte absent (MtoA non chargé) : sauté
             try:
@@ -473,8 +633,10 @@ def _write(layer, item, problems):
                 ov.setShader(shared_shader(item["shader"]))
             except Exception as e:  # noqa
                 problems.append(u"%s : shader non écrit (%s)" % (name, e))
-    tpl = _template(node, "visibility", light=True)
-    if tpl:
+    tpl = (_template(node, "visibility", light=True) if node else None) or \
+        (_any_template("visibility", light=True) if item.get("pattern") is not None else None)
+    rule = item.get("rule")
+    if tpl and (rule is None or rule["kind"] in ("lights", "all")):
         lcol = col.createCollection(name + "_lights")
         lcol.getSelector().setFilterType(selector.Filters.kLights)
         try:
@@ -489,9 +651,9 @@ def apply(table):
     from jerem_toolbox.core.maya_utils import undo_chunk
     rs = _rs()
     problems, done = [], []
-    by_layer = {}
+    by_layer = dict((l, {}) for l in table.all_pending_layers())
     for (layer, node) in table.pending():
-        by_layer.setdefault(layer, {})[node] = table.edits[(layer, node)]
+        by_layer[layer][node] = table.edits[(layer, node)]
     lights = set(n for n in table.nodes if table.is_light_only(n))
     with undo_chunk("renderLayersApply"):
         for lname, edits in sorted(by_layer.items()):
@@ -500,13 +662,16 @@ def apply(table):
                 problems.append(u"%s : layer introuvable (renommé ?)" % lname)
                 continue
             old, cols = _existing(layer)
+            # ordre : règles d'abord, exceptions objet par objet ensuite (elles gagnent) -> tout est refait
+            rules = table.rules_of(lname)
+            cols = _rule_cols(layer) + cols
             for col in cols:
                 try:
                     layer.detachCollection(col)
                     collection.delete(col)
                 except Exception as e:  # noqa
                     problems.append(u"%s : %s non retirée (%s)" % (lname, col.name(), e))
-            for item in plan_layer(old, edits, lights):
+            for item in plan_rules(rules) + plan_layer(old, edits, lights):
                 try:
                     _write(layer, item, problems)
                 except Exception as e:  # noqa
@@ -675,7 +840,13 @@ def show():
             h.customContextMenuRequested.connect(self._layer_menu)
             self.tree.viewport().installEventFilter(self)
             self.tree.installEventFilter(self)
-            layout.addWidget(self.tree, 1)
+            split = QtWidgets.QSplitter(QtCore.Qt.Horizontal)
+            split.addWidget(self.tree)
+            split.addWidget(self._rules_panel())
+            split.setStretchFactor(0, 3)
+            split.setStretchFactor(1, 1)
+            split.setSizes([640, 300])
+            layout.addWidget(split, 1)
 
             leg = QtWidgets.QHBoxLayout()
             leg.setSpacing(12)
@@ -701,6 +872,160 @@ def show():
             self.add_more(u"Ancienne version (Render Passes v0.22)", self._old, separator=True)
             QtCore.QTimer.singleShot(0, self._read)
 
+        # ---------------------------------------------------------------- règles
+        def _rules_panel(self):
+            w = QtWidgets.QWidget()
+            v = QtWidgets.QVBoxLayout(w)
+            v.setContentsMargins(6, 0, 0, 0)
+            self.rules_title = label(u"Règles", "h2", wrap=False)
+            v.addWidget(self.rules_title)
+            v.addWidget(label(u"Un motif de noms -> un état. Les objets ajoutés plus tard qui correspondent "
+                              u"suivent tout seuls. La dernière règle gagne ; les cases du tableau gagnent "
+                              u"sur les règles.", "faint"))
+            self.rules = QtWidgets.QListWidget()
+            self.rules.setToolTip(u"Double-clic = modifier · glisser = changer l'ordre")
+            self.rules.setDragDropMode(QtWidgets.QAbstractItemView.InternalMove)
+            self.rules.model().rowsMoved.connect(lambda *_: self._rules_from_list())
+            self.rules.itemDoubleClicked.connect(lambda *_: self._edit_rule())
+            v.addWidget(self.rules, 1)
+            r1 = QtWidgets.QHBoxLayout()
+            r1.addWidget(button(u"+ Règle", lambda: self._edit_rule(new=True), kind="primary"))
+            r1.addWidget(button(u"+ Ma sélection", self._rule_from_selection, kind="flat",
+                                tip=u"Devine le motif d'après les objets sélectionnés (rock_01, rock_02 -> rock_*)."))
+            v.addLayout(r1)
+            r2 = QtWidgets.QHBoxLayout()
+            r2.addWidget(button(u"Modifier", self._edit_rule, kind="flat"))
+            r2.addWidget(button(u"Retirer", self._remove_rule, kind="flat"))
+            v.addLayout(r2)
+            self.rule_layer = None
+            return w
+
+        def _pick_rule_layer(self, name):
+            self.rule_layer = name
+            self._fill_rules()
+
+        def _fill_rules(self):
+            t = self.table
+            self.rules.clear()
+            if not t or not t.layers:
+                self.rules_title.setText(u"Règles")
+                return
+            if self.rule_layer not in t.layers:
+                vis = [l["name"] for l in t.reading["layers"] if l.get("visible")]
+                self.rule_layer = vis[0] if vis else t.layers[0]
+            name = self.rule_layer
+            pend = name in t.rule_edits
+            self.rules_title.setText(u"Règles de %s%s" % (name, u"  ✎" if pend else u""))
+            transforms = sorted(set(i["transform"] for i in t.shapes.values()))
+            lights = set(i["transform"] for i in t.shapes.values() if i.get("light"))
+            for i, r in enumerate(t.rules_of(name)):
+                n = len(rule_matches(r, transforms, lights))
+                it = QtWidgets.QListWidgetItem(u"%d.  %s   (%d)" % (i + 1, rule_text(r), n))
+                it.setData(QtCore.Qt.UserRole, r)
+                it.setForeground(QtGui.QBrush(QtGui.QColor(INFO[r["state"]][2])))
+                it.setToolTip(u"%d objet(s) concerné(s) aujourd'hui%s" % (
+                    n, u"\nAucun objet ne correspond : vérifie le motif." if not n else u""))
+                self.rules.addItem(it)
+            if not t.rules_of(name):
+                it = QtWidgets.QListWidgetItem(u"Pas de règle : « + Règle » ou « + Ma sélection ».")
+                it.setFlags(QtCore.Qt.NoItemFlags)
+                self.rules.addItem(it)
+
+        def _rules_from_list(self):
+            rules = [self.rules.item(i).data(QtCore.Qt.UserRole) for i in range(self.rules.count())]
+            self._set_rules([r for r in rules if r])
+
+        def _set_rules(self, rules):
+            if not self.table or not self.rule_layer:
+                return
+            self.table.set_rules(self.rule_layer, rules)
+            self._fill_rules()
+            self._refresh()
+
+        def _rule_dialog(self, rule):
+            d = QtWidgets.QDialog(self)
+            d.setWindowTitle(u"Règle de %s" % self.rule_layer)
+            d.setStyleSheet(style.QSS)
+            f = QtWidgets.QFormLayout(d)
+            kind = QtWidgets.QComboBox()
+            kind.setMinimumHeight(30)
+            for k, txt in RULE_KINDS:
+                kind.addItem(txt, k)
+            kind.setCurrentIndex(max(0, kind.findData(rule["kind"])))
+            pat = QtWidgets.QLineEdit(rule.get("pattern") or u"")
+            pat.setPlaceholderText(u"ex : *_bg_*   perso_grp   rock_* arbre_*")
+            hint = label(u"", "faint")
+            state = QtWidgets.QComboBox()
+            state.setMinimumHeight(30)
+            for st in STATES:
+                state.addItem(u"%s %s  -  %s" % (INFO[st][1], INFO[st][0], INFO[st][3]), st)
+            state.setCurrentIndex(max(0, state.findData(rule["state"])))
+            t = self.table
+            transforms = sorted(set(i["transform"] for i in t.shapes.values()))
+            lights = set(i["transform"] for i in t.shapes.values() if i.get("light"))
+
+            def preview(*_a):
+                r = new_rule(pat.text().strip(), kind.currentData(), state.currentData())
+                pat.setEnabled(r["kind"] in ("name", "group"))
+                hit = rule_matches(r, transforms, lights)
+                names = u", ".join(x.split("|")[-1] for x in hit[:6]) + (u"…" if len(hit) > 6 else u"")
+                hint.setText(u"-> %d objet(s) aujourd'hui%s" % (len(hit), u" : " + names if hit else
+                                                               u" (les futurs objets qui correspondent suivront)"))
+            for sig in (pat.textChanged, kind.currentIndexChanged, state.currentIndexChanged):
+                sig.connect(preview)
+            preview()
+            f.addRow(u"Cible", kind)
+            f.addRow(u"Motif", pat)
+            f.addRow(u"", hint)
+            f.addRow(u"Devient", state)
+            bb = QtWidgets.QDialogButtonBox(QtWidgets.QDialogButtonBox.Ok | QtWidgets.QDialogButtonBox.Cancel)
+            bb.accepted.connect(d.accept)
+            bb.rejected.connect(d.reject)
+            f.addRow(bb)
+            d.resize(460, 10)
+            if d.exec_() != QtWidgets.QDialog.Accepted:
+                return None
+            r = new_rule(pat.text().strip(), kind.currentData(), state.currentData())
+            if r["kind"] in ("name", "group") and not r["pattern"]:
+                self.status(u"Donne un motif (ex : *_bg_*).", "warn")
+                return None
+            return r
+
+        def _edit_rule(self, new=False, rule=None):
+            if not self.table or not self.table.layers:
+                self.status(u"Crée d'abord un layer (+ Layer).", "info")
+                return
+            rules = self.table.rules_of(self.rule_layer)
+            row_ = self.rules.currentRow()
+            editing = not new and 0 <= row_ < len(rules)
+            if not new and not editing:
+                self.status(u"Choisis une règle à modifier.", "info")
+                return
+            r = self._rule_dialog(rule or (rules[row_] if editing else new_rule()))
+            if r is None:
+                return
+            if editing:
+                rules[row_] = r
+            else:
+                rules.append(r)
+            self._set_rules(rules)
+            self.status(u"Règle en attente (✎) : APPLIQUER pour l'écrire dans %s." % self.rule_layer, "info")
+
+        def _rule_from_selection(self):
+            sel = _cmds().ls(selection=True, long=True, type="transform") or []
+            if not sel:
+                self.status(u"Sélectionne des objets ou un groupe dans Maya.", "info")
+                return
+            group = len(sel) == 1 and bool(_cmds().listRelatives(sel[0], children=True, type="transform"))
+            self._edit_rule(new=True, rule=new_rule(guess_pattern(sel), "group" if group else "name", "on"))
+
+        def _remove_rule(self):
+            rules = self.table.rules_of(self.rule_layer) if self.table else []
+            row_ = self.rules.currentRow()
+            if 0 <= row_ < len(rules):
+                del rules[row_]
+                self._set_rules(rules)
+
         # ---------------------------------------------------------------- données
         def load(self, reading):
             self.table = Table(reading)
@@ -719,10 +1044,15 @@ def show():
             finally:
                 QtWidgets.QApplication.restoreOverrideCursor()
             keep = dict(self.table.edits) if self.table else {}
+            keep_rules = dict(self.table.rule_edits) if self.table else {}
             self.load(reading)
             self.table.edits = dict((k, v) for k, v in keep.items() if k[0] in self.table.layers
                                     and k[1] in self.table.nodes)
+            for l, rules in keep_rules.items():
+                if l in self.table.layers:
+                    self.table.set_rules(l, rules)
             self.table._cache = {}
+            self._fill_rules()
             self._refresh()
             self.status(u"%d layer(s) lu(s) tels que Maya les rend." % len(self.table.layers), "ok")
 
@@ -767,7 +1097,7 @@ def show():
 
         def _refresh(self):
             t = self.table
-            n = len(t.pending()) if t else 0
+            n = (len(t.pending()) + len(t.rule_layers())) if t else 0
             self.apply_btn.setText(u"APPLIQUER  (✎ %d)" % n if n else u"APPLIQUER")
             self.apply_btn.setEnabled(bool(n))
             self.undo_btn.setEnabled(bool(n))
@@ -872,6 +1202,7 @@ def show():
             for l in self.table.reading["layers"]:
                 l["visible"] = l["name"] == name
             self._rebuild_headers()
+            self._pick_rule_layer(name)
             self.status(u"%s affiché dans Maya." % name, "ok")
 
         def _rebuild_headers(self):
@@ -965,19 +1296,23 @@ def show():
                 self.status(problems[0], "warn")
                 return
             self._read()
+            self._pick_rule_layer(n)
             if problems:
                 self._report(problems)
+            else:
+                self.status(u"%s créé. Ajoute des règles à droite (+ Règle) ou clique les cases." % n, "ok")
 
         # ---------------------------------------------------------------- appliquer
         def _apply(self):
             t = self.table
-            if not t or not t.pending():
+            if not t or not (t.pending() or t.rule_layers()):
                 return
-            layers = sorted(set(k[0] for k in t.pending()))
+            layers = t.all_pending_layers()
+            nr = len(t.rule_layers())
             r = QtWidgets.QMessageBox.question(
-                self, TOOL, u"Écrire %d changement(s) dans : %s ?\n\nTes collections ne bougent pas : l'outil ajoute "
-                            u"des collections JTB_ à la fin des layers. Ctrl+Z annule tout."
-                % (len(t.pending()), u", ".join(layers)))
+                self, TOOL, u"Écrire %d case(s)%s dans : %s ?\n\nTes collections ne bougent pas : l'outil ajoute "
+                            u"des collections JTB_ à la fin des layers (règles, puis exceptions). Ctrl+Z annule tout."
+                % (len(t.pending()), u" et les règles de %d layer(s)" % nr if nr else u"", u", ".join(layers)))
             if r != QtWidgets.QMessageBox.Yes:
                 return
             try:

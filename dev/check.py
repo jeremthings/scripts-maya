@@ -1398,6 +1398,33 @@ try:
     check(all(os.path.isfile(CH.resolve_path(s["params"]["path"])) for c in CH.load_all() if c["builtin"]
               for s in c["steps"] if s["step"] == "script"), "enchaînements : scripts des recettes fournies présents")
     # v0.24 : Render Layers (lecture « ce que Maya rend » + écriture JTB_ ordonnée)
+    # v0.27 : règles procédurales
+    from jerem_toolbox.tools.lighting import render_layers as _rl2
+    check(_rl2.guess_pattern(["|a|rock_01_geo", "|a|rock_02_geo", "|b|rock_13_geo"]) == "rock_*_geo",
+          "règles : motif deviné rock_*_geo")
+    check(_rl2.guess_pattern(["|x|bg_grp"]) == "bg_grp" and _rl2.guess_pattern(["a", "zz"]) == "a zz",
+          "règles : motif d'un seul objet / sans rien en commun")
+    _T = ["|set|bg_grp|mur_01", "|set|bg_grp|mur_02", "|perso_grp|body", "|lights|key_lgt", "|set|rock_01_geo"]
+    check(_rl2.rule_matches(_rl2.new_rule("bg_grp", "group"), _T) == _T[:2], "règles : groupe + contenu")
+    check(_rl2.rule_matches(_rl2.new_rule("rock_* body", "name"), _T) == ["|perso_grp|body", "|set|rock_01_geo"],
+          "règles : plusieurs motifs séparés par des espaces")
+    check(_rl2.rule_matches(_rl2.new_rule("", "lights"), _T, ["|lights|key_lgt"]) == ["|lights|key_lgt"],
+          "règles : toutes les lumières")
+    for _i, _r in enumerate([_rl2.new_rule("*_bg_*", "name", "matte"), _rl2.new_rule("", "lights", "off"),
+                             _rl2.new_rule("perso_grp", "group", "on"), _rl2.new_rule("", "all", "clay")]):
+        check(_rl2.parse_rule_collection(_rl2.rule_collection_name(_i, _r)) == (_i, _r["kind"], _r["state"]),
+              "règles : nom de collection relu (%s)" % _r["kind"])
+    check(_rl2.parse_collection(_rl2.rule_collection_name(0, _rl2.new_rule("x", "name", "on"))) is None,
+          "règles : une règle n'est pas prise pour une exception objet")
+    _pr = _rl2.plan_rules([_rl2.new_rule("", "all", "matte"), _rl2.new_rule("perso_grp", "group", "on")])
+    check([x["pattern"] for x in _pr] == ["*", "perso_grp"] and _pr[1]["name"].startswith("JTB_R02g_on__"),
+          "règles : ordre et motifs (la dernière gagne)")
+    _tb = _rl2.Table(_rl2.demo_reading())
+    check(len(_tb.rules_of("perso_seul")) == 4 and not _tb.rule_layers(), "règles : lues, rien en attente")
+    _tb.set_rules("perso_seul", _tb.rules_of("perso_seul")[:2])
+    check(_tb.rule_layers() == ["perso_seul"] and "perso_seul" in _tb.all_pending_layers(), "règles : en attente")
+    _tb.set_rules("perso_seul", _rl2.demo_reading()["rules"]["perso_seul"])
+    check(not _tb.rule_layers(), "règles : revenues à l'identique = rien à écrire")
     from jerem_toolbox.tools.lighting import render_layers as _rl
     _ss = _rl.shape_state
     check(_ss({"member": False})[0] == "off", "layers : non membre -> absent")

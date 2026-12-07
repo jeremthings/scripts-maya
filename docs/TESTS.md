@@ -455,7 +455,7 @@ Sur une COPIE d'une vraie scène, avec tes layers (n'importe quels noms).
 | 29.8 | + Layer « test », départ Tout en clay | Layer créé, colonne en ◆ Clay | |
 | 29.9 | Sélectionne un objet dans Maya > Ma sélection | Le tableau se déplie jusqu'à lui | |
 
-## 30. Breakup Edges (15 min) - v0.25-0.26
+## 30. Breakup Edges (20 min) - v0.25-0.27
 
 | # | Fais | Tu dois voir | Piège à vérifier |
 |---|---|---|---|
@@ -469,3 +469,33 @@ Sur une COPIE d'une vraie scène, avec tes layers (n'importe quels noms).
 | 30.8 | Applique Abîmé sur un mesh, Léger sur un autre, sélectionne-les l'un après l'autre | Le bon preset surligné à chaque fois ; retouché = « Réglages perso » | |
 | 30.9 | Glisse un curseur longuement, puis Ctrl+Z | Revient d'un coup à la valeur d'avant le glissé | Pas 50 Ctrl+Z |
 | 30.10 | Duplique un shader avec breakup (Hypershade > Edit > Duplicate > Shading Network), assigne, bouge un curseur | Seule la copie bouge | Barre d'état : « Réglé en direct sur 1 shader(s) » |
+| 30.11 | v0.27 : bouge un curseur, regarde la carte en haut | « Sur Rock_SH : relief … » change aussitôt | Sinon : ⋯ > Diagnostic, copier le Script Editor |
+| 30.12 | Voir le masque, IPR ouverte | Mesh en noir / blanc (blanc = arêtes usées), bouger Seuil / Douceur le fait varier | Reclique : rendu normal, ancien Surface Shader Arnold remis |
+
+## 31. Rapport de modifs (10 min) - v0.27
+
+| # | Fais | Tu dois voir | Piège à vérifier |
+|---|---|---|---|
+| 31.1 | Ouvre shot_v012 (avec un v011 à côté), outil Rapport de modifs | « Avant » = shot_v011 proposé | |
+| 31.2 | COMPARER | Bouton « LECTURE… » puis le rapport (temps noté ?) | mayapy trouvé ; ta scène n'a pas bougé |
+| 31.3 | Renomme un objet, déplace-en un autre, change un shader, re-COMPARER | Renommé (pas supprimé + ajouté), déplacé de X, assignation | 2e lecture immédiate (cache) |
+| 31.4 | Choisis la version sauvée de la scène elle-même | Seulement tes modifs non sauvées | |
+| 31.5 | ⋯ Exporter (HTML) | Fichier dans _rapports/, lisible dans un navigateur plus tard | |
+
+## 32. Render Layers : règles (10 min) - v0.27
+
+| # | Fais | Tu dois voir | Piège à vérifier |
+|---|---|---|---|
+| 32.1 | Clic sur un layer, + Règle : Toute la scène -> Matte, puis groupe perso_grp -> Visible, APPLIQUER | Collections JTB_R01a_matte__all, JTB_R02g_on__perso_grp ; cases relues | Ordre : la 2e gagne |
+| 32.2 | Crée un nouvel objet dans perso_grp, ↻ Relire | Il est Visible sans rien faire (procédural) | |
+| 32.3 | Sélectionne rock_01, rock_02, + Ma sélection | Motif rock_* proposé, compte d'objets | |
+| 32.4 | Une case du tableau contre une règle, APPLIQUER | La case gagne (exception écrite après les règles) | |
+
+## 33. Enchaînements : mes scripts (10 min) - v0.27
+
+| # | Fais | Tu dois voir | Piège à vérifier |
+|---|---|---|---|
+| 33.1 | Recette « Exemple : enchaîner MES scripts », sélection vide, LANCER | Arrêt à l'étape 2 (barrière) | |
+| 33.2 | Avec une sélection, LANCER | ✔ compter : « N mesh(es), N faces », MEL affiché au Script Editor | |
+| 33.3 | Glisse un de tes .py sur la fenêtre, ▶ Tester l'étape | Étape « Script : x.py -> run() » ajoutée et lancée seule | |
+| 33.4 | Fin de journée (Save +1 et rapport) | Nouvelle version + rapport HTML dans _rapports | |

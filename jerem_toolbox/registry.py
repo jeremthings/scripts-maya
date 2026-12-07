@@ -246,7 +246,9 @@ TOOLS = [
              u"3. [AJOUTER LE BREAKUP]. Ensuite, sélectionner l'objet suffit : les curseurs règlent en direct.\n"
              u"[Retirer] remet la normale d'origine.\n"
              u"Pour baisser tout l'effet d'un coup : coche « Mix » et descends le curseur (0 = plus d'effet). "
-             u"Le preset du mesh sélectionné est surligné.",
+             u"Le preset du mesh sélectionné est surligné.\n"
+             u"L'usure ne se voit PAS dans le viewport : [Voir en IPR]. [Voir le masque] : le mesh rend le masque "
+             u"en noir et blanc (blanc = usé), reclique pour revenir.",
          level="edit",
          notes=u"🧪 Arnold uniquement (aiCurvature, aiNoise, aiRoundCorners). Ta normal map ou ton bump déjà "
                u"branché est gardé sous le breakup. Objet sans shader (lambert1) : un aiStandardSurface est "
@@ -553,19 +555,25 @@ TOOLS = [
              u"(déplie les groupes), colonnes = tes layers.\n"
              u"2. Clique une case : ● Visible > ◐ Matte > ◌ Ombres seules > ▢ Attrape-ombres > ◆ Clay > · Absent. "
              u"Clic droit pour choisir ; plusieurs lignes sélectionnées = toutes changent ; touches 1 à 6.\n"
-             u"3. [APPLIQUER] : écrit les cases ✎, relit et vérifie chaque case.\n"
+             u"3. Procédural : à droite, les RÈGLES du layer (clic sur son nom) : un motif -> un état "
+             u"(« *_bg_* -> Matte », « perso_grp et son contenu -> Visible », « toutes les lumières -> Absent »). "
+             u"[+ Ma sélection] devine le motif (rock_01, rock_02 -> rock_*). Les objets ajoutés plus tard qui "
+             u"correspondent suivent tout seuls.\n"
+             u"4. [APPLIQUER] : écrit règles et cases ✎, relit et vérifie chaque case.\n"
              u"Clic sur un nom de layer = l'afficher dans Maya ; clic droit = rendu oui / non, supprimer, "
              u"retirer les collections JTB_. [+ Layer] : un layer à ton nom (vide, tout visible, tout clay...).",
          level="edit",
          notes=u"Expérimental (🧪). Lecture : chaque layer est affiché un instant et l'outil lit les valeurs que "
                u"Maya applique vraiment (membres, visibility, primaryVisibility, castsShadows, aiMatte, shader), "
-               u"puis revient sur ton layer. Écriture : une collection JTB_<état>__<objet> par objet changé, "
-               u"APRÈS tes collections (la dernière gagne) ; tes collections ne sont jamais modifiées. Limite : "
+               u"puis revient sur ton layer. Écriture : une collection à motif JTB_R.. par règle (dans l'ordre, la "
+               u"dernière gagne), puis une collection JTB_<état>__<objet> par case changée (les exceptions gagnent "
+               u"sur les règles), le tout APRÈS tes collections ; tes collections ne sont jamais modifiées. Limite : "
                u"si TA collection met un shader (clay...), repasser l'objet en Visible ne retire pas ce shader : "
                u"la vérification le signale. « + » dans une case = groupe mélangé (survol pour le détail) ; "
                u"point orange = autre shader que dans le masterLayer. L'ancienne version reste dans ⋯.",
          origin=u"Nouvel outil (demande « render layers plus simples, façon passes de Karma »)",
-         keywords="render layer layers pass passes setup collection matte holdout ombre shadow aov karma"),
+         keywords="render layer layers pass passes setup collection matte holdout ombre shadow aov karma "
+                  "regle motif pattern procedural expression"),
 
     # ===================================================================== PIPELINE
     Tool("ingest", "Ingest (importer propre)", "pipeline",
@@ -705,14 +713,20 @@ TOOLS = [
          how=u"1. Choisis un enchaînement à gauche (★ = fourni) ou [+ Nouveau].\n"
              u"2. [+ Ajouter une étape] (par famille), glisse pour réordonner, double-clic = réglages.\n"
              u"3. Sélectionne ce sur quoi travailler, [▶ LANCER] : le journal montre chaque étape.\n"
-             u"4. [Enregistrer], puis [Ajouter à l'étagère] pour le lancer sans fenêtre.",
+             u"4. [Enregistrer], puis [Ajouter à l'étagère] pour le lancer sans fenêtre.\n"
+             u"TES SCRIPTS : + Ajouter une étape > Mes scripts (dossier Documents/maya/jerem_toolbox/scripts), "
+             u"ou glisse un .py / .mel sur la fenêtre. [▶ Tester l'étape] la lance seule pour mettre au point. "
+             u"Modèles dans Mes scripts > Exemples et la recette « Exemple : enchaîner MES scripts ».",
          level="edit",
          notes=u"Les étapes barrière (Model Check, Bloquer si...) arrêtent l'enchaînement s'il y a "
                u"un problème ; la Pause te laisse regarder. Snapshot automatique avant une étape "
                u"risquée (rouge). Pas de code libre dans un enchaînement : ceux d'un collègue "
-               u"s'importent sans risque. En script : jerem_toolbox.run_chain(\"nom\").",
+               u"s'importent sans risque (un script qu'ils lancent est signalé à l'import). Un script avec "
+               u"run(selection) : retourner False arrête l'enchaînement, une phrase va au journal. "
+               u"En script : jerem_toolbox.run_chain(\"nom\").",
          origin=u"Demande Jérémie (v0.6) : « une page d'enchaînements type recette »",
-         keywords="enchainement chaine recette macro batch workflow automatiser sequence pipeline"),
+         keywords="enchainement chaine recette macro batch workflow automatiser sequence pipeline script "
+                  "mel python cuisinier cooker"),
     Tool("settings", "Paramètres", "pipeline",
          T + "pipeline.settings_page", "show", "settings",
          short=u"Adapte la toolbox à tes habitudes : nomenclature (_SH ou _MAT...), colorspaces, "
