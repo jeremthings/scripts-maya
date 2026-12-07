@@ -3,6 +3,37 @@
 Format : [version] - date. Sections : Ajouté / Modifié / Corrigé / Retiré.
 Versionnement : voir docs/CONVENTIONS.md.
 
+## [0.22.0] - 2026-12-07
+
+### Ajouté
+- **Render Passes lit TES render layers** à l'ouverture (◇, en pointillés), et les modifie :
+  - lecture fidèle : membres réels du layer (expressions, collections désactivées, solo), sous-collections
+    shapes, overrides `aiMatte`, `primaryVisibility`, `visibility`, shader override (`aiShadowMatte` =
+    attrape-ombres, autre shader = clay), `ignoreAtmosphere` / `ignoreMotionBlur`, AOV du layer ;
+  - les overrides que le tableau ne range dans aucune case (`castsShadows`, `aiExposure`...) sont gardés et
+    signalés par un point orange, détaillés au survol ;
+  - les frères qui se comportent pareil sont regroupés (« blockers_wall ×8 »), un groupe de lumières est
+    détaillé lumière par lumière ;
+  - tes changements (✎, liseré pointillé) vont, à APPLIQUER, dans des collections `JTB_<état>` ajoutées à la
+    fin du layer : tes collections ne sont jamais réécrites ; « Oublier mes changements » pour revenir ;
+  - **+ Layer** (nouveau layer vide à ton nom), supprimer un layer (confirmé, Ctrl+Z), ↻ Relire ;
+  - ⋯ > Copier le diagnostic Render Setup (ce que l'outil lit, dans le Script Editor).
+- **État Clay** (◆, shader `aiStandardSurface` gris) et préréglages **Clay** et **Shadow catcher**, départs
+  « Sélection en attrape-ombres » et « Tout en clay ».
+- **Carte de la pass** sous les pastilles : ce que contient le layer en clair (visible, matte, lumières,
+  atmosphère, AOV, overrides en plus).
+- **Sets Maya** dans Render Passes : un set = une ligne avec tous ses membres (+ Sélection, Remplir > Mes sets) ;
+  Suppr retire les lignes sélectionnées ; filtre des lignes.
+- **Quick Sets** : Alt+clic = la sélection rejoint le set, clic molette = supprimer le set (Ctrl+Z), clic droit
+  sur [+] ou ⋯ = prendre tes sets Maya existants.
+
+### Modifié
+- Render Passes : un clic de case ne redessine que la case (plus fluide) ; les infos de scène lentes sont lues à
+  l'ouverture, à Relire et après APPLIQUER seulement. Touches 1 à 6.
+
+### Retiré
+- Render Passes : ⋯ > Importer les render layers (remplacé par la lecture automatique).
+
 ## [0.21.2] - 2026-12-07
 
 ### Ajouté

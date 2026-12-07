@@ -404,3 +404,22 @@ Le détail de chaque cas est dans `exemple/render_passes/LISEZMOI.md`.
 | 26.6 | Modèles > Générer > Une pass par lumière | Une pass par lumière | Ctrl+Z annule tout d'un coup |
 | 26.7 | Départ « Copie de la pass en focus » | Même tableau, nom différent | |
 | 26.8 | APPLIQUER | Un layer rp_ par pass créée | Tes layers à toi intacts |
+
+## 27. Render Passes sur TES layers (15 min) - v0.22
+
+Sur une copie de ta vraie scène (Render_FG / MG / BG...).
+
+| # | Fais | Tu dois voir | Piège à vérifier |
+|---|---|---|---|
+| 27.1 | Ouvre Render Passes | Tes layers en ◇ pointillés, une colonne chacun ; « ◇ N layer(s) de ta scène » | Rien ne s'affiche : ⋯ > Copier le diagnostic, colle-moi le Script Editor |
+| 27.2 | Compare avec Render Setup, layer par layer | Visible / matte / ombres / absent justes ; murs regroupés (×8) | Une case fausse : survole-la (overrides listés) et dis-moi laquelle |
+| 27.3 | Survole une case avec un point orange | castsShadows, aiExposure... listés | |
+| 27.4 | Clique la carte sous les pastilles (focus sur un layer) | Le contenu du layer en clair, atmosphère, AOV | |
+| 27.5 | Change 2 cases d'un layer, APPLIQUER | Question « écrire dans TES layers » ; collections JTB_ à la fin du layer | Tes collections inchangées ; Ctrl+Z retire tout |
+| 27.6 | Rendre ce layer | Le changement est dans l'image | |
+| 27.7 | Clic droit sur le layer > Oublier mes changements, APPLIQUER | Les JTB_ disparaissent | |
+| 27.8 | + Layer « Render_TEST », clique des cases, APPLIQUER | Le layer existe dans Render Setup, rempli | |
+| 27.9 | Modèles > Clay, puis Shadow catcher (le sol sélectionné) | Passes rp_CLAY (gris) et rp_CATCHER (ombres au sol) | |
+| 27.10 | Sélectionne un set Maya, + Sélection | Une ligne ⧉ avec tous ses membres | |
+| 27.11 | Barre SETS : Alt+clic sur un set avec une sélection ; clic molette sur un autre | Ajouté au set ; set supprimé, Ctrl+Z le ramène | Le contenu n'est jamais supprimé |
+| 27.12 | Clic droit sur [+] de la barre SETS > Prendre mes sets Maya | Tes sets apparaissent en pastilles | |

@@ -11,10 +11,10 @@ Format : une entrée par session, la plus récente en haut.
 ## EN ATTENTE (à relire en premier après une coupure)
 
 > Mémoire de travail qui survit aux coupures de session. Mise à jour à chaque itération.
-> Dernière mise à jour : v0.21.2 (licence MIT ; v0.21.1 : tailles Quick Sets / Model Check ; v0.21.0 : tes propres passes : nom + départ, générateurs ; outil Exemples ; v0.20.0 : Render Passes : atmosphère, AOV, StandIn, attrape-ombres, scène exemple ; v0.19.0 : coins harpés, Render Passes 🧪 ; v0.18.2 : ré-audit complet, test singe, Brick Wall sans crash ; v0.18.1 : Save +1 toutes conventions ; v0.18.0 : audit UI automatique, étagère 7 boutons, Brick Wall + Houdini), 2026-12-07.
+> Dernière mise à jour : v0.22.0 (Render Passes lit et modifie TES render layers, clay, shadow catcher, sets ; v0.21.2 : licence MIT ; v0.21.1 : tailles Quick Sets / Model Check ; v0.21.0 : tes propres passes : nom + départ, générateurs ; outil Exemples ; v0.20.0 : Render Passes : atmosphère, AOV, StandIn, attrape-ombres, scène exemple ; v0.19.0 : coins harpés, Render Passes 🧪 ; v0.18.2 : ré-audit complet, test singe, Brick Wall sans crash ; v0.18.1 : Save +1 toutes conventions ; v0.18.0 : audit UI automatique, étagère 7 boutons, Brick Wall + Houdini), 2026-12-07.
 
 ### État
-- Version **0.21.2** sur `main` (Jérémie crée les tags / releases ; la session ne peut pas pousser de tags).
+- Version **0.22.0** sur `main` (Jérémie crée les tags / releases ; la session ne peut pas pousser de tags).
 - **43 outils (v0.21 : Exemples ; v0.19 : Render Passes 🧪 ; v0.18 : Brick Wall) + 21 actions rapides + 9 bascules de vue**, barre SETS (Quick Sets), 9 catégories : Scène & Clean, Set Dress,
   Shading, Modeling & UV, Lighting, Pipeline, Labo 🧪 (+ Favoris, Récents).
   v0.15 : la barre latérale affiche Accueil + 6 catégories (Labo rangé en bas de Pipeline) ; une seule
@@ -48,6 +48,9 @@ Format : une entrée par session, la plus récente en haut.
 ### En attente de Jérémie
 - **Brick Wall (v0.18-0.19)** : premier mur dans Maya (TESTS §23-24). Harpage fait ; prochaine étape à
   choisir : linteaux et arcs, ou rangs de chant ?
+- **Render Passes v0.22 (🧪)** : ouvrir l'outil sur SA scène (Render_FG / MG / BG...) : les cases
+  sont-elles justes ? Sinon ⋯ > Copier le diagnostic et me coller le Script Editor. Puis un changement +
+  APPLIQUER (collections JTB_). Suite prévue : passage Qt des 4 grosses fenêtres + rangement / Labo.
 - **Render Passes (v0.19-0.20, 🧪)** : premier essai dans Maya avec `exemple/render_passes/` (TESTS §25).
   Les grandes inconnues : l'API renderSetup (AOV par layer) et le .ma écrit sans Maya. Veut-il une
   caméra par pass, ou une pass par lumière automatique ? Ses briques sculptées sont-elles couchées sur X ?
@@ -93,6 +96,27 @@ Format : une entrée par session, la plus récente en haut.
 - P2 : tests automatiques dans mayapy sur la scène Crash Test.
 
 ---
+
+## 2026-12-07 : v0.22.0, Render Passes lit et modifie TES render layers
+
+- **Demande :** captures de son Render Setup ; « rien ne s'affichait » ; lire nickel ses layers, clay et
+  shadow catcher en préréglages, sets rapides, interface et Render Setup corrélés, vrai rework coloré.
+- **Pourquoi rien ne s'affichait :** l'outil ne montrait que son propre tableau ; l'import était caché dans
+  ⋯ et ne lisait que la sélection statique des collections (pas les expressions, ni les sous-collections
+  shapes, ni les overrides visibility / castsShadows / aiExposure, ni les réglages de rendu).
+- **Décisions :**
+  - Deux étages : `render_layers_read.snapshot()` (Maya, ne modifie rien) puis `read()` pur et testé sur un
+    Render Setup qui imite le sien (`demo_snapshot`).
+  - API vérifiée sur les stubs du devkit Maya 2022 (dépôt public GitHub ; help.autodesk.com n'est pas
+    joignable depuis la session) : Selector.names(), RenderLayer.getMembers() (vérité de Maya, solo et
+    collections off compris), Collection.getChildren(), AbsOverride.getAttrValue(), ShaderOverride =
+    ConnectionOverride (source lue sur .attrValue), detachCollection + collection.delete.
+  - Corrélé dans les deux sens comme il le demande, mais sans jamais réécrire SES collections : collections
+    JTB_<état> ajoutées à la fin (la dernière gagne), refaites à chaque APPLIQUER, état de base lu sans elles.
+  - Les passes rp_ restent pour les passes générées (Modèles) ; « + Layer » crée un layer à son nom.
+- **Testé hors Maya :** check.py (25 nouveaux tests), audit UI 0 erreur, singe 553 clics 0 bug, captures
+  relues (pastilles fantômes trouvées et corrigées).
+- **Non testé :** tout ce qui touche Render Setup réel (TESTS §27, 🧪).
 
 ## 2026-12-07 : v0.21.2, licence MIT
 

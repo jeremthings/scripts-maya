@@ -6,6 +6,7 @@ Quick Sets - des sélections mémorisées, rappelées en UN clic (objets OU face
         [+]           crée un set depuis la sélection (nom deviné, couleur auto)
         clic          sélectionne le set          Shift+clic  ajoute à la sélection
         Ctrl+clic     retire de la sélection      double-clic renommer
+        Alt+clic      ajoute la sélection AU set  clic molette supprime le set (Ctrl+Z)
         clic droit    ajouter / retirer la sélection, renommer, couleur, isoler,
                       cacher / montrer, supprimer le set (jamais son contenu)
     Fenêtre « Quick Sets » : tous les sets en grandes pastilles, recherche, mêmes gestes.
@@ -176,6 +177,39 @@ def delete(set_name):
         cmds.delete(set_name)
 
 
+IGNORED = ("defaultLightSet", "defaultObjectSet", "initialShadingGroup", "initialParticleSE",
+           "initialTextureBakeSet", "initialVertexBakeSet")
+
+
+def adoptable():
+    """Tes sets Maya qui ne sont pas encore dans la barre (ni sets de Maya, ni shading groups)."""
+    import maya.cmds as cmds
+    out = []
+    for s in cmds.ls(type="objectSet") or []:
+        if cmds.nodeType(s) != "objectSet" or s in IGNORED or _is_quick(s) or s.startswith("JTB_"):
+            continue
+        try:
+            if cmds.sets(s, query=True, renderable=True) or cmds.listConnections(s, type="renderSetupLayer"):
+                continue
+        except Exception:
+            pass
+        out.append(s)
+    return out
+
+
+def adopt(names=None):
+    """Met tes sets Maya existants dans la barre (couleur auto). Un clic = un Ctrl+Z."""
+    from jerem_toolbox.core.maya_utils import undo_chunk
+    names = adoptable() if names is None else names
+    used = [d["color"] for d in list_sets()]
+    with undo_chunk("quickSetAdopt"):
+        for n in names:
+            c = next_color(used)
+            used.append(c)
+            _mark(n, c)
+    return len(names)
+
+
 def isolate(set_name):
     import maya.cmds as cmds
     import maya.mel as mel
@@ -241,6 +275,7 @@ def chip(data, owner):
             self.setText(u"%s  %d" % (data["label"], data["count"]))
             self.setCursor(QtCore.Qt.PointingHandCursor)
             self.setToolTip(u"<b>%s</b>%s<br>Clic : sélectionner · Shift : ajouter · Ctrl : retirer<br>"
+                            u"Alt+clic : ajouter la sélection AU set · Molette : supprimer le set<br>"
                             u"Double-clic : renommer · Clic droit : plus" % (
                                 data["name"], u" (faces / composants)" if data["components"] else u""))
             from jerem_toolbox.ui.widgets import rgba
@@ -254,11 +289,22 @@ def chip(data, owner):
         def mouseReleaseEvent(self, e):
             if e.button() == QtCore.Qt.LeftButton and self.rect().contains(e.pos()):
                 mods = e.modifiers()
+                if mods & QtCore.Qt.AltModifier:          # Alt+clic : la sélection rejoint le set
+                    n = add_selection(self.data["name"])
+                    owner.refresh()
+                    owner.flash(u"%d ajouté(s) à %s" % (n, self.data["label"]) if n else
+                                u"Sélectionne d'abord ce qu'il faut ajouter à %s" % self.data["label"])
+                    return
                 mode = "add" if mods & QtCore.Qt.ShiftModifier else "remove" if mods & QtCore.Qt.ControlModifier \
                     else "replace"
                 n = select(self.data["name"], mode)
                 owner.flash(u"%s : %s (%d)" % (self.data["label"], {"replace": u"sélectionné", "add": u"ajouté",
                                                                     "remove": u"retiré"}[mode], n))
+            elif e.button() == QtCore.Qt.MiddleButton and self.rect().contains(e.pos()):
+                delete(self.data["name"])                 # le set seulement, jamais son contenu
+                owner.refresh()
+                owner.flash(u"Set %s supprimé (Ctrl+Z le ramène)" % self.data["label"])
+                return
             super(Chip, self).mouseReleaseEvent(e)
 
         def mouseDoubleClickEvent(self, e):
@@ -307,6 +353,11 @@ class SetsMixin(object):
             self.refresh()
             self.flash(u"Set « %s » créé" % short(s))
 
+    def adopt_sets(self):
+        n = adopt()
+        self.refresh()
+        self.flash(u"%d set(s) Maya ajouté(s) à la barre" % n if n else u"Aucun autre set Maya dans la scène")
+
 
 def show():
     from jerem_toolbox.core.qt import QtCore, QtWidgets
@@ -331,8 +382,11 @@ def show():
             scroll.setFrameShape(QtWidgets.QFrame.NoFrame)
             scroll.setWidget(self.host)
             layout.addWidget(scroll, 1)
-            layout.addWidget(label(u"Clic : sélectionner · Shift : ajouter · Ctrl : retirer · double-clic : renommer "
-                                   u"· clic droit : couleur, isoler, cacher, supprimer.", "faint"))
+            layout.addWidget(label(u"Clic : sélectionner · Shift : ajouter · Ctrl : retirer · Alt : ajouter la "
+                                   u"sélection au set · molette : supprimer · double-clic : renommer · clic droit : plus.",
+                                   "faint"))
+            self.add_more(u"Prendre mes sets Maya existants", self.adopt_sets,
+                          tip=u"Les sets déjà dans la scène (Create > Sets) apparaissent dans la barre, couleur auto.")
             self._sig = None
             self._timer = QtCore.QTimer(self)
             self._timer.timeout.connect(self._poll)

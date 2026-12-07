@@ -289,6 +289,10 @@ class SetsBar(_qs.SetsMixin, QtWidgets.QWidget):
         add.setStyleSheet("QToolButton{background:#2F6F60;border:1px solid #3E8C7A;border-radius:11px;"
                           "color:white;font-weight:700;padding:2px 9px;}QToolButton:hover{background:#378270;}")
         add.clicked.connect(lambda *_: self.create_set())
+        add.setContextMenuPolicy(QtCore.Qt.CustomContextMenu)          # clic droit : prendre tes sets Maya
+        add.customContextMenuRequested.connect(lambda pos: self._add_menu(add.mapToGlobal(pos)))
+        add.setToolTip(u"Nouveau set depuis la sélection (objets ou faces). Nom deviné, couleur auto.\n"
+                       u"Clic droit : prendre tes sets Maya existants.")
         h.addWidget(add)
         from jerem_toolbox.ui.widgets import FlowLayout
         self.host = QtWidgets.QWidget()
@@ -311,6 +315,12 @@ class SetsBar(_qs.SetsMixin, QtWidgets.QWidget):
         self._timer.timeout.connect(self._poll)
         self._timer.start(1500)
         self.refresh()
+
+    def _add_menu(self, pos):
+        m = QtWidgets.QMenu(self)
+        m.addAction(u"Nouveau set depuis la sélection", lambda: self.create_set())
+        m.addAction(u"Prendre mes sets Maya existants", lambda: self.adopt_sets())
+        m.exec_(pos)
 
     def flash(self, text):
         """Retour visuel immédiat dans la barre (et le viewport garde la sélection en surbrillance)."""

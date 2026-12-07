@@ -1,4 +1,4 @@
-# Jerem Toolbox - les outils (v0.21.2)
+# Jerem Toolbox - les outils (v0.22.0)
 
 > Fichier généré par `dev/gen_docs.py` depuis `jerem_toolbox/registry.py`. Ne pas éditer à la main.
 
@@ -45,7 +45,7 @@ Chaque fiche répond à trois questions : **ce que ça fait**, **quand l'utilise
 - **Lighting** - Poser, disperser et régler les lights rapidement.
   - [Light Scatter](#light-scatter) - Disperse des lights Arnold sur des meshes (centre, surface, vertices) avec couleurs en température, dégradé ou palette.
   - [Light Tools](#light-tools) - Exposure +/- en stops, sélection de toutes les lights, area light -> plane, light groups AOV.
-  - [Render Passes](#render-passes) - 🧪 Les render layers en un tableau coloré : éléments × passes, un clic par case (visible, matte, ombres seules, attrape-ombres, absent), atmosphère et AOV par pass, alertes Arnold, puis les layers Maya d'un coup.
+  - [Render Passes](#render-passes) - 🧪 TES render layers en un tableau coloré, plus lisible que Render Setup : ils sont lus à l'ouverture, une case = un clic (visible, matte, ombres seules, attrape-ombres, clay, absent), atmosphère et AOV par layer, alertes Arnold.
 - **Pipeline** - Sauver, exporter, organiser, checklists de livraison.
   - [Ingest (importer propre)](#ingest) - Importe n'importe quel asset (FBX, OBJ, ABC, USD, zip Sketchfab, dossier) et le rend propre : échelle, noms, historique, textures retrouvées, shaders Arnold.
   - [Save +1](#save-incremental) - Sauve la scène en version suivante : scene_v003.ma -> scene_v004.ma.
@@ -169,7 +169,8 @@ Sélections mémorisées (objets ou faces) rappelées en un clic : barre SETS to
 
   1. Sélectionne (objets, groupes ou faces), clic sur [+] dans la barre SETS de la toolbox.  
   2. Clic sur une pastille = sélection ; Shift = ajouter ; Ctrl = retirer ; double-clic = renommer.  
-  3. Clic droit : ajouter / retirer la sélection, couleur, isoler, cacher, supprimer le set.  
+  3. Alt+clic = la sélection REJOINT le set ; clic molette = supprime le set (Ctrl+Z le ramène).  
+  4. Clic droit : retirer la sélection, couleur, isoler, cacher, supprimer. Clic droit sur [+] : prendre tes sets Maya existants.  
   Cette fenêtre : tous les sets en grand, avec un filtre.  
 
 > **À savoir** : Ce sont de vrais sets Maya (Outliner), sauvés dans la scène. Supprimer un set ne supprime jamais son contenu. Raccourcis clavier : jerem_toolbox.run_set(1) sélectionne le 1er set.
@@ -623,20 +624,19 @@ Exposure +/- en stops, sélection de toutes les lights, area light -> plane, lig
 
 ### <img src="../jerem_toolbox/resources/icons/render_passes.png" width="22"> Render Passes
 
-🧪 Les render layers en un tableau coloré : éléments × passes, un clic par case (visible, matte, ombres seules, attrape-ombres, absent), atmosphère et AOV par pass, alertes Arnold, puis les layers Maya d'un coup.
+🧪 TES render layers en un tableau coloré, plus lisible que Render Setup : ils sont lus à l'ouverture, une case = un clic (visible, matte, ombres seules, attrape-ombres, clay, absent), atmosphère et AOV par layer, alertes Arnold.
 
 - **Niveau** : 🟠 Modifie la scène - Ctrl+Z annule tout le clic
-- **Quand l'utiliser** : Dès qu'un plan a plus d'un layer (persos / décor / FX, matte, ombres) : on voit toutes les passes d'un coup d'œil au lieu de fouiller les collections de Render Setup.
+- **Quand l'utiliser** : Dès qu'un plan a plus d'un layer (FG / MG / BG, FX, matte, ombres, clay) : toutes tes passes d'un coup d'œil au lieu de déplier les collections de Render Setup.
 - **Comment** :
 
-  1. Ajoute TES éléments : sélectionne tes groupes et lumières, [+ Sélection] (ou [Remplir avec la scène]). Un objet dans un groupe compte pour son groupe.  
-  2. Ta pass : tape un nom (vide = deviné depuis la sélection : CHAR_grp -> CHAR), choisis un départ (tout visible, sélection visible et reste matte ou absent, sélection en ombres seules, vide, copie de la pass en focus), [+ Créer ma pass] (ou Entrée).  
-  3. Clic droit sur une ligne : « Nouvelle pass : X seul ». [Modèles] : des points de départ si tu veux (Beauty, Ombres, Utilitaires...), et Générer : une pass par lumière / par élément.  
-  4. Clique une case : ● Visible > ◐ Matte > ◌ Ombres seules > ▢ Attrape-ombres > · Absent. Plusieurs cases : sélectionne-les, puis la légende ou les touches 1 à 5.  
-  5. Réglages Arnold de la pass en focus : atmosphère, motion blur, [AOV]. Lis les alertes.  
-  6. [APPLIQUER AUX RENDER LAYERS] : un layer rp_<pass> par pass. [Rendre la pass] pour vérifier. Une démarche guidée : Pipeline > Exemples.  
+  1. Ouvre l'outil : tes render layers sont lus (◇ en pointillés). Chaque case dit ce que l'objet devient dans le layer ; un point orange = un override en plus (castsShadows, aiExposure...), détaillé au survol et dans la carte sous les pastilles.  
+  2. Clique une case pour la changer : ● Visible > ◐ Matte > ◌ Ombres seules > ▢ Attrape-ombres > ◆ Clay > · Absent. Plusieurs cases : sélectionne-les, puis la légende ou les touches 1 à 6. Une case changée a un liseré pointillé (✎).  
+  3. [+ Layer] : un nouveau layer vide à ton nom. [+ Créer ma pass] : une pass générée par la toolbox (layer rp_), avec un départ (Clay, Shadow catcher... dans [Modèles]).  
+  4. Lignes : [+ Sélection] (objets, groupes, lumières ou SETS), [Remplir] (groupes du haut, tes sets), Suppr pour retirer des lignes, filtre pour les retrouver.  
+  5. [APPLIQUER AUX RENDER LAYERS] : tes changements vont dans TES layers (collections JTB_ à la fin, tes collections ne bougent pas) et les passes rp_ sont refaites. Un clic = un Ctrl+Z.  
 
-> **À savoir** : Expérimental (🧪). Le tableau est enregistré dans la scène (noeud JTB_renderPasses). Réappliquer remplace seulement les layers rp_ créés par l'outil : tes layers faits à la main ne sont jamais touchés (⋯ > Importer les render layers existants pour les voir). Matte = override aiMatte (+ overrideMatte sur les StandIns) ; Ombres seules = primaryVisibility 0 ; Attrape-ombres = shader aiShadowMatte (+ overrideShaders sur les StandIns) ; atmosphère / motion blur = ignoreAtmosphere / ignoreMotionBlur dans le layer ; AOV = collection AOV du layer (les absents sont créés).
+> **À savoir** : Expérimental (🧪). Tes collections ne sont jamais réécrites : un changement fait ici va dans une collection JTB_<état> ajoutée à la fin du layer (dans Render Setup, la dernière gagne), refaite à chaque APPLIQUER ; clic droit sur un layer > Oublier mes changements pour revenir. Lecture : membres réels du layer (collections désactivées et solo compris), sous-collections shapes, overrides aiMatte / primaryVisibility / visibility, shader override (aiShadowMatte = attrape-ombres, autre = clay), ignoreAtmosphere / ignoreMotionBlur, AOV. Une case qui semble fausse : ⋯ > Copier le diagnostic. Les frères identiques sont regroupés (blockers_wall ×8).
 
 <sub>Module `jerem_toolbox.tools.lighting.render_passes.show` · origine : Nouvel outil (demande « render layers plus simples, façon passes de Karma »)</sub>
 

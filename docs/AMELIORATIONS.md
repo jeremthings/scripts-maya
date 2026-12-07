@@ -29,6 +29,42 @@ Il complète les autres fichiers sans les répéter :
 
 ---
 
+## Itération 0.22.0 - 2026-12-07 : Render Passes lit et modifie TES render layers
+
+Demande de Jérémie (captures de son Render Setup : Render_FG / MG / BG, FogCard, Searchlight, Volume, ClayOverride,
+collections par expressions, sous-collections shapes, aiMatte / castsShadows / visibility / aiExposure) :
+« est-ce que c'est capable de lire nickel mes render layers ? Quand j'ai ouvert l'interface, rien ne s'affichait.
+Shadow catcher, clay en preset ; le plus fluide possible ; les sets, je dois pouvoir les supprimer et les ajouter
+rapidement ; les deux sont corrélés : c'est juste une interface custom où c'est plus simple pour moi de les faire ;
+un vrai rework UI / UX, mieux que Render Setup, avec des couleurs ».
+
+### Améliorations faites
+| Domaine | Amélioration | Statut |
+|---|---|---|
+| OUT | Lecture des layers faits main : snapshot Maya (API vérifiée sur le devkit 2022) puis lecture pure testée | ✅ 🧪 |
+| OUT | Édition dans les deux sens : collections JTB_ à la fin du layer, jamais tes collections | ✅ 🧪 |
+| OUT | État Clay + préréglages Clay et Shadow catcher ; + Layer, supprimer un layer | ✅ 🧪 |
+| OUT | Sets Maya comme lignes ; Quick Sets : Alt+clic ajoute, molette supprime, adopter ses sets | ✅ 🧪 |
+| UI | ◇ tes layers (pointillés) / ● passes toolbox ; ✎ changements ; point orange = override en plus | ✅ |
+| UI | Carte « ce que contient le layer » en clair ; filtre de lignes ; lignes regroupées (×8) | ✅ |
+| UI | Clic de case sans refaire le tableau ; pastilles fantômes supprimées | ✅ |
+| CODE | 25 tests (lecture du Render Setup type de Jérémie, éditions, réouverture, clay, sets) | ✅ |
+| DOC | Fiche réécrite, TESTS §27 | ✅ |
+
+### Problèmes potentiels repérés
+| Domaine | Risque | Problème possible | Prévention / parade |
+|---|---|---|---|
+| OUT | 🔴 | Écrire dans les layers de l'artiste | Jamais ses collections : seulement JTB_ à la fin ; question avant d'écrire ; un Ctrl+Z ; « Oublier mes changements » |
+| OUT | 🟠 | API Render Setup non officielle (Autodesk) : une méthode absente d'une version | Chaînes de repli (names / getAbsoluteNames / staticSelection) ; soucis listés « ⋯ > diagnostic » |
+| OUT | 🟠 | Une sous-collection shapes qui ne vise qu'une partie d'un groupe : toute la ligne affichée matte | Le détail des membres est au survol ; à affiner avec un diagnostic réel |
+| OUT | 🟠 | Revenir à « comme la scène » pour l'atmosphère d'un layer qui avait son override | L'override existant n'est pas retiré (on ne touche pas au sien) : le changer dans Render Setup |
+| OUT | 🟢 | Clic molette accidentel sur un set | Le set seul est supprimé (jamais le contenu) et Ctrl+Z le ramène ; message dans la barre |
+
+### Idées de micro-gains
+- Glisser une case sur d'autres cases pour copier son état (peinture).
+- Couleur des layers reprise de Render Setup (Maya 2022+ a une couleur de layer) au lieu de la palette.
+- Ligne « tout le reste » qui montre ce qui n'est dans aucune ligne du tableau.
+
 ## Itération 0.21.2 - 2026-12-07 : licence MIT
 
 ### Améliorations faites

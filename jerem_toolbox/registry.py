@@ -134,7 +134,9 @@ TOOLS = [
               u"matériau, les props d'une zone, les lights d'une ambiance.",
          how=u"1. Sélectionne (objets, groupes ou faces), clic sur [+] dans la barre SETS de la toolbox.\n"
              u"2. Clic sur une pastille = sélection ; Shift = ajouter ; Ctrl = retirer ; double-clic = renommer.\n"
-             u"3. Clic droit : ajouter / retirer la sélection, couleur, isoler, cacher, supprimer le set.\n"
+             u"3. Alt+clic = la sélection REJOINT le set ; clic molette = supprime le set (Ctrl+Z le ramène).\n"
+             u"4. Clic droit : retirer la sélection, couleur, isoler, cacher, supprimer. Clic droit sur [+] : "
+             u"prendre tes sets Maya existants.\n"
              u"Cette fenêtre : tous les sets en grand, avec un filtre.",
          level="safe",
          notes=u"Ce sont de vrais sets Maya (Outliner), sauvés dans la scène. Supprimer un set ne supprime "
@@ -524,25 +526,31 @@ TOOLS = [
          keywords="exposure stop light aov area plane"),
     Tool("render_passes", "Render Passes", "lighting",
          T + "lighting.render_passes", "show", "render_passes",
-         short=u"🧪 Les render layers en un tableau coloré : éléments × passes, un clic par case "
-               u"(visible, matte, ombres seules, attrape-ombres, absent), atmosphère et AOV par pass, "
-               u"alertes Arnold, puis les layers Maya d'un coup.",
-         when=u"Dès qu'un plan a plus d'un layer (persos / décor / FX, matte, ombres) : on voit toutes "
-              u"les passes d'un coup d'œil au lieu de fouiller les collections de Render Setup.",
-         how=u"1. Ajoute TES éléments : sélectionne tes groupes et lumières, [+ Sélection] (ou [Remplir avec la scène]). Un objet dans un groupe compte pour son groupe.\n"
-             u"2. Ta pass : tape un nom (vide = deviné depuis la sélection : CHAR_grp -> CHAR), choisis un départ (tout visible, sélection visible et reste matte ou absent, sélection en ombres seules, vide, copie de la pass en focus), [+ Créer ma pass] (ou Entrée).\n"
-             u"3. Clic droit sur une ligne : « Nouvelle pass : X seul ». [Modèles] : des points de départ si tu veux (Beauty, Ombres, Utilitaires...), et Générer : une pass par lumière / par élément.\n"
-             u"4. Clique une case : ● Visible > ◐ Matte > ◌ Ombres seules > ▢ Attrape-ombres > · Absent. Plusieurs cases : sélectionne-les, puis la légende ou les touches 1 à 5.\n"
-             u"5. Réglages Arnold de la pass en focus : atmosphère, motion blur, [AOV]. Lis les alertes.\n"
-             u"6. [APPLIQUER AUX RENDER LAYERS] : un layer rp_<pass> par pass. [Rendre la pass] pour vérifier. Une démarche guidée : Pipeline > Exemples.",
+         short=u"🧪 TES render layers en un tableau coloré, plus lisible que Render Setup : ils sont lus à "
+               u"l'ouverture, une case = un clic (visible, matte, ombres seules, attrape-ombres, clay, absent), "
+               u"atmosphère et AOV par layer, alertes Arnold.",
+         when=u"Dès qu'un plan a plus d'un layer (FG / MG / BG, FX, matte, ombres, clay) : toutes tes passes "
+              u"d'un coup d'œil au lieu de déplier les collections de Render Setup.",
+         how=u"1. Ouvre l'outil : tes render layers sont lus (◇ en pointillés). Chaque case dit ce que l'objet "
+             u"devient dans le layer ; un point orange = un override en plus (castsShadows, aiExposure...), "
+             u"détaillé au survol et dans la carte sous les pastilles.\n"
+             u"2. Clique une case pour la changer : ● Visible > ◐ Matte > ◌ Ombres seules > ▢ Attrape-ombres > "
+             u"◆ Clay > · Absent. Plusieurs cases : sélectionne-les, puis la légende ou les touches 1 à 6. "
+             u"Une case changée a un liseré pointillé (✎).\n"
+             u"3. [+ Layer] : un nouveau layer vide à ton nom. [+ Créer ma pass] : une pass générée par la "
+             u"toolbox (layer rp_), avec un départ (Clay, Shadow catcher... dans [Modèles]).\n"
+             u"4. Lignes : [+ Sélection] (objets, groupes, lumières ou SETS), [Remplir] (groupes du haut, tes "
+             u"sets), Suppr pour retirer des lignes, filtre pour les retrouver.\n"
+             u"5. [APPLIQUER AUX RENDER LAYERS] : tes changements vont dans TES layers (collections JTB_ à la "
+             u"fin, tes collections ne bougent pas) et les passes rp_ sont refaites. Un clic = un Ctrl+Z.",
          level="edit",
-         notes=u"Expérimental (🧪). Le tableau est enregistré dans la scène (noeud JTB_renderPasses). "
-               u"Réappliquer remplace seulement les layers rp_ créés par l'outil : tes layers faits à la "
-               u"main ne sont jamais touchés (⋯ > Importer les render layers existants pour les voir). "
-               u"Matte = override aiMatte (+ overrideMatte sur les StandIns) ; Ombres seules = "
-               u"primaryVisibility 0 ; Attrape-ombres = shader aiShadowMatte (+ overrideShaders sur les "
-               u"StandIns) ; atmosphère / motion blur = ignoreAtmosphere / ignoreMotionBlur dans le layer ; "
-               u"AOV = collection AOV du layer (les absents sont créés).",
+         notes=u"Expérimental (🧪). Tes collections ne sont jamais réécrites : un changement fait ici va dans "
+               u"une collection JTB_<état> ajoutée à la fin du layer (dans Render Setup, la dernière gagne), "
+               u"refaite à chaque APPLIQUER ; clic droit sur un layer > Oublier mes changements pour revenir. "
+               u"Lecture : membres réels du layer (collections désactivées et solo compris), sous-collections "
+               u"shapes, overrides aiMatte / primaryVisibility / visibility, shader override (aiShadowMatte = "
+               u"attrape-ombres, autre = clay), ignoreAtmosphere / ignoreMotionBlur, AOV. Une case qui semble "
+               u"fausse : ⋯ > Copier le diagnostic. Les frères identiques sont regroupés (blockers_wall ×8).",
          origin=u"Nouvel outil (demande « render layers plus simples, façon passes de Karma »)",
          keywords="render layer layers pass passes setup collection matte holdout ombre shadow aov karma"),
 
