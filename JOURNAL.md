@@ -46,6 +46,11 @@ Format : une entrée par session, la plus récente en haut.
   renommer l'installeur, gen_docs, check OK, push, zip (git archive) envoyé à Jérémie.
 
 ### En attente de Jérémie
+- **Fog Card / Fog 3D / Brume v0.29-0.32 (🧪)** : TESTS §35-38, en priorité : rendu batch de cartes allégées
+  identique (§38.4), Reprendre mes fluides sur SON fog_procedural.ma (§38.5), ses anciennes cartes dans leur
+  groupe + ANIMER + scrub (§37). Proposé, REFUSÉ pour l'instant (« on est déjà bien ») : case « Même vitesse
+  quelle que soit la taille » (le contour vit en UV : carte 2x plus grande = contour 2x plus rapide en cm/s ;
+  le bruit est en cm, lui ne dépend pas de la taille). À reproposer seulement s'il le remarque au rendu.
 - **Brick Wall (v0.18-0.19)** : premier mur dans Maya (TESTS §23-24). Harpage fait ; prochaine étape à
   choisir : linteaux et arcs, ou rangs de chant ?
 - **Breakup Edges v0.25-0.26 (🧪)** : sur un asset avec normal map (TESTS §30) ; le rendu ressemble-t-il à son
