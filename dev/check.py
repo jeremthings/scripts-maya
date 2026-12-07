@@ -1266,6 +1266,23 @@ try:
     check(_be.spec({"round_on": False})["round"]["radius"] == 0.0, "breakup : arêtes arrondies coupées")
     check(_be.node_names("ns:Rock_SH")["bump"] == "Rock_SH_brk_bump", "breakup : noms sans namespace")
     check(set(r for l in _be.LINKS for r in (l[0], l[2])) == set(_be.ROLES), "breakup : tous les noeuds branchés")
+    _G = {"mix": [], "a_SH": ["n"], "b_SH": ["n"], "flat": []}
+    _CN = {"mix": ["a_SH", "b_SH", "ramp1"]}
+
+    class _BC(object):
+        def attributeQuery(self, a, node, exists):
+            return "n" in _G.get(node, [])
+
+        def listConnections(self, n, **k):
+            return _CN.get(n, [])
+
+        def ls(self, i, materials):
+            return [i] if i in _G else []
+    _old_cmds = _be._cmds
+    _be._cmds = lambda: _BC()
+    check(_be.surface_shaders(["mix", "flat", "a_SH"]) == (["a_SH", "b_SH"], ["flat"]),
+          "breakup : shader de mélange -> ses shaders ; sans normale -> signalé")
+    _be._cmds = _old_cmds
     # v0.24 : Render Layers (lecture « ce que Maya rend » + écriture JTB_ ordonnée)
     from jerem_toolbox.tools.lighting import render_layers as _rl
     _ss = _rl.shape_state

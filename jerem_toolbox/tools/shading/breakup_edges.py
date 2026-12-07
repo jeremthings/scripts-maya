@@ -160,12 +160,34 @@ def shaders_from_selection(create_missing=True):
             out += found
         else:
             bare.append(t)
-    seen, shaders = set(), []
-    for s in out:
-        if s not in seen and cmds.attributeQuery("normalCamera", node=s, exists=True):
-            seen.add(s)
-            shaders.append(s)
+    shaders, skipped = surface_shaders(out)
+    LAST_SKIPPED[:] = skipped
     return shaders, bare
+
+
+LAST_SKIPPED = []           # shaders sans normale trouvés à la dernière lecture de la sélection
+
+
+def surface_shaders(nodes, depth=0):
+    """Shaders qui ont une normale (normalCamera). Un shader de mélange (aiMixShader, aiLayerShader,
+    aiSwitch...) n'en a pas : on descend dans les shaders qu'il mélange. Retour (shaders, ignorés)."""
+    cmds = _cmds()
+    found, skipped = [], []
+    for n in nodes:
+        if n in found:
+            continue
+        if cmds.attributeQuery("normalCamera", node=n, exists=True):
+            found.append(n)
+            continue
+        inputs = [i for i in (cmds.listConnections(n, source=True, destination=False) or [])
+                  if cmds.ls(i, materials=True)]
+        if inputs and depth < 4:
+            sub, sk = surface_shaders(inputs, depth + 1)
+            found += [x for x in sub if x not in found]
+            skipped += sk
+        else:
+            skipped.append(n)
+    return found, skipped
 
 
 def make_shader_for(targets):
@@ -277,7 +299,12 @@ def apply_to_selection(values, create_missing=True):
             shaders.append(sh)
             lines.append(u"%s : créé pour %d objet(s) sans shader" % (sh, len(bare)))
         for s in shaders:
-            lines.append(add(s, values))
+            try:
+                lines.append(add(s, values))
+            except Exception as e:  # noqa : shader verrouillé, référencé en lecture seule...
+                lines.append(u"%s : NON fait (%s)" % (s, e))
+        for s in LAST_SKIPPED:
+            lines.append(u"%s : ignoré (pas de normale : ni normalCamera ni shader dedans)" % s)
     return shaders, lines
 
 
@@ -500,7 +527,12 @@ def show():
                 return
             print(u"[%s]\n  %s" % (TOOL, u"\n  ".join(lines)))
             self._sel = None
-            self.status(u"Breakup sur %d shader(s). Ctrl+Z pour annuler." % len(shaders), "ok")
+            bad = [l for l in lines if u"NON fait" in l or u"ignoré" in l]
+            if bad:
+                self.status(u"Breakup sur %d shader(s), %d souci(s) : %s" % (
+                    len(shaders) - len([l for l in bad if u"NON fait" in l]), len(bad), bad[0]), "warn")
+            else:
+                self.status(u"Breakup sur %d shader(s). Ctrl+Z pour annuler." % len(shaders), "ok")
 
         def _remove(self):
             from jerem_toolbox.core.maya_utils import undo_chunk

@@ -12,6 +12,9 @@ Versionnement : voir docs/CONVENTIONS.md.
 
 ### Modifié
 - Breakup Edges : le shader créé pour un objet `xxx_geo` s'appelle `xxx_SH` (suffixe _geo retiré).
+- Breakup Edges : un shader de mélange (aiMixShader, aiLayerShader...) reçoit le breakup sur les shaders qu'il
+  mélange ; un shader sans normale ou verrouillé est signalé (barre d'état + Script Editor) au lieu d'être
+  sauté en silence.
 
 ## [0.25.0] - 2026-12-07
 
