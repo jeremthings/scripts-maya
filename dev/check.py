@@ -1200,6 +1200,52 @@ try:
     _huge = _bw.panel_from_box((-20000, 0, -15), (20000, 2500, 15), [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1])
     check(_bw.estimate([_huge], {}) > _bw.LIMIT_BLOCKS, "briques : mur géant détecté avant construction")
     check(_bw.unit_factor("m")[0] == 0.01 and abs(_bw.unit_factor("cm")[1] - 0.01) < 1e-12, "briques : unités")
+    # v0.19 : harpage des coins, faces coplanaires réunies, mur tourné puis freezé
+    def _aabb(_b):
+        _ex = [sum(abs(_bw.mat_apply(_b["R"], _ax)[_i]) * _sz / 2 for _ax, _sz in
+                   zip(((1, 0, 0), (0, 1, 0), (0, 0, 1)), _b["size"])) for _i in range(3)]
+        return [_b["P"][_i] - _ex[_i] for _i in range(3)], [_b["P"][_i] + _ex[_i] for _i in range(3)]
+
+    def _crossings(_br):
+        _boxes = [(_x["panel"], _aabb(_x)) for _x in _br]
+        _n = 0
+        for _i in range(len(_boxes)):
+            for _k in range(_i + 1, len(_boxes)):
+                (_pa, (_a0, _a1)), (_pb, (_c0, _c1)) = _boxes[_i], _boxes[_k]
+                if _pa != _pb and all(min(_a1[_d], _c1[_d]) - max(_a0[_d], _c0[_d]) > 0.05 for _d in range(3)):
+                    _n += 1
+        return _n
+    _W, _Hh, _Dp = 150.0, 80.0, 120.0
+    _cube = [[(0, 0, _Dp), (_W, 0, _Dp), (_W, _Hh, _Dp), (0, _Hh, _Dp)],
+             [(_W, 0, _Dp), (_W, 0, 0), (_W, _Hh, 0), (_W, _Hh, _Dp)],
+             [(_W, 0, 0), (0, 0, 0), (0, _Hh, 0), (_W, _Hh, 0)],
+             [(0, 0, 0), (0, 0, _Dp), (0, _Hh, _Dp), (0, _Hh, 0)]]
+    _cp = _bw.panels_from_faces(_cube)
+    for _pat, _t in _bw.PATTERNS:
+        _info = {}
+        _br, _s = _bw.generate(_cp, {"wear": 0, "missing": 0, "pattern": _pat}, _info)
+        check(_info["corners"] == 4 and _crossings(_br) == 0, "briques %s : harpage des 4 coins sans croisement" % _pat)
+    _br0, _s = _bw.generate(_cp, {"wear": 0, "missing": 0, "corners": False})
+    check(_crossings(_br0) > 0, "briques : sans harpage les coins se croisent (le test voit bien le défaut)")
+    _I4 = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]
+    _LA = _bw.panel_from_box((0, 0, 0), (200, 80, 30), _I4)
+    _LB = _bw.panel_from_box((170, 0, 0), (200, 80, 150), _I4)
+    _info = {}
+    _br, _s = _bw.generate([_LA, _LB], {"wear": 0, "missing": 0}, _info)
+    check(_info["corners"] == 1 and _crossings(_br) == 0, "briques : deux murs pleins en L harpés")
+    _four = [[(_x, _y, 0), (_x + 200, _y, 0), (_x + 200, _y + 125, 0), (_x, _y + 125, 0)]
+             for _x in (0, 200) for _y in (0, 125)]
+    _one = _bw.panels_from_faces([[(0, 0, 0), (400, 0, 0), (400, 250, 0), (0, 250, 0)]])
+    _b4, _s = _bw.generate(_bw.panels_from_faces(_four), {"wear": 0})
+    _b1x, _s = _bw.generate(_one, {"wear": 0})
+    check(len(_bw.panels_from_faces(_four)) == 1 and sorted(_x["P"] for _x in _b4) == sorted(_x["P"] for _x in _b1x),
+          "briques : façade en 4 faces = même calepinage qu'une face")
+    _a = math.radians(30)
+    _rot = [(_x * math.cos(_a) - _z * math.sin(_a), _y, _x * math.sin(_a) + _z * math.cos(_a))
+            for _x in (0, 400) for _y in (0, 250) for _z in (0, 30)]
+    _bmin, _bmax, _R = _bw.yawed_box(_rot)
+    _P = _bw.panel_from_box(_bmin, _bmax, _bw.mat4_mul(_R, _I4))
+    check(abs(_P["width"] - 400) < 0.01 and abs(_P["thickness"] - 30) < 0.01, "briques : mur tourné puis freezé")
     from jerem_toolbox.core import shelf_defaults as _sd
     for _lab, _tip, _img, _cmd in _sd.BUTTONS:
         check(os.path.isfile(os.path.join(ROOT, "jerem_toolbox", "resources", "icons", _img)),

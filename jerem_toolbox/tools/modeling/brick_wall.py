@@ -52,7 +52,7 @@ DEFAULTS = {
     "format": "fr", "length": 22.0, "height": 5.5, "depth": 10.5, "joint": 1.0,
     "pattern": "running", "wear": 0.35, "seed": 1, "chamfer": 0.35, "missing": 0.0, "damaged": 0.08,
     "recess": 0.6, "uv_size": 100.0, "mortar": True, "hide_source": True, "variants": [],
-    "flip_front": False, "face_out": 0.4,
+    "flip_front": False, "face_out": 0.4, "corners": True,
 }
 MIN_PIECE = 0.22          # morceau de bord plus petit que 22 % d'une brique : on rallonge la voisine
 
@@ -227,6 +227,19 @@ def scan_intervals(poly, y):
     return [(xs[i], xs[i + 1]) for i in range(0, len(xs) - 1, 2) if xs[i + 1] - xs[i] > 1e-6]
 
 
+def scan_union(polys, y, tol=0.05):
+    """Intervalles de plusieurs contours coplanaires réunis (façade découpée en plusieurs faces : un seul
+    calepinage continu, pas de couture à la limite des faces)."""
+    iv = sorted(iv for poly in polys for iv in scan_intervals(poly, y))
+    out = []
+    for a, b in iv:
+        if out and a <= out[-1][1] + tol:
+            out[-1][1] = max(out[-1][1], b)
+        else:
+            out.append([a, b])
+    return [tuple(x) for x in out]
+
+
 def clip_pieces(pieces, xa, xb, L, min_piece=MIN_PIECE):
     """Recoupe les morceaux d'un rang sur [xa, xb] (même calepinage que le rang entier : l'appareil
     reste aligné d'un intervalle à l'autre), puis absorbe les éclats de bord."""
@@ -248,25 +261,55 @@ def courses(height, H, j):
     return n, pitch
 
 
-def layout_panel(width, height, thickness, s, rng, poly=None):
+def row_ends(ends, r, width):
+    """[xa, xb] d'un rang : bords du panneau, ou bouts de coin (harpage : un rang sur deux on court)."""
+    xa, xb = 0.0, width
+    for side in ("start", "end"):
+        spec = (ends or {}).get(side)
+        if spec:
+            x = spec["run"] if r % 2 == spec["parity"] else spec["trim"]
+            if side == "start":
+                xa = x
+            else:
+                xb = x
+    return xa, xb
+
+
+def layout_panel(width, height, thickness, s, rng, poly=None, ends=None, pitch=None):
     """Briques d'un panneau, en coordonnées du panneau : x sur [0, width], y sur [0, height],
     z = 0 au ras de la face vue, le mur va vers z négatif sur `thickness`.
+    `ends` (harpage) : {"start"/"end": {"parity", "run", "trim"}} ; `pitch` : pas imposé (rangs alignés
+    avec les murs voisins).
     Retour : liste de dicts {c: centre, size: (l, h, d), rot: (rx, ry, rz), header, variant, tint, damaged}."""
     L, H, D, j = s["length"], s["height"], s["depth"], s["joint"]
     wear = max(0.0, min(1.0, float(s.get("wear", 0.0))))
     n_var = max(1, len(s.get("variants") or []) or 4)
-    n, pitch = courses(height, H, j)
-    bh = pitch - j                                   # hauteur réelle (joints ajustés)
+    if pitch is None:
+        n, pitch = courses(height, H, j)
+    else:                                            # pas du groupe : le dernier rang peut être recoupé
+        n = max(1, int(math.ceil((height + j) / pitch - 1e-6)))
+    bh_full = pitch - j                              # hauteur réelle (joints ajustés)
     two = thickness >= 1.6 * D                       # mur épais : deux parements
+    lo = min([0.0] + [e["run"] for e in [(ends or {}).get("start")] if e] +
+             [e["trim"] for e in [(ends or {}).get("start")] if e])
+    hi = max([width] + [e["run"] for e in [(ends or {}).get("end")] if e] +
+             [e["trim"] for e in [(ends or {}).get("end")] if e])
+    eps = 0.02 * L
     out = []
     for r in range(n):
         y0 = r * pitch
-        pieces = row_pieces(s["pattern"], r, width, L, D, j, min_piece=0.0)
+        bh = min(bh_full, height - y0)
+        if bh < 0.3 * bh_full:                       # rang recoupé trop fin : on le laisse au mortier
+            continue
+        xa, xb = row_ends(ends, r, width)
+        pieces = [(a + lo, b + lo, h) for a, b, h in row_pieces(s["pattern"], r, hi - lo, L, D, j, min_piece=0.0)]
         if poly is not None:              # face : chaque rang est taillé au contour à mi-hauteur
-            spans = scan_intervals(poly, y0 + (pitch - j) / 2.0)
-            pieces = [pc for a_, b_ in spans for pc in clip_pieces(pieces, a_, b_, L)]
+            polys = poly if poly and isinstance(poly[0][0], (tuple, list)) else [poly]
+            spans = [(xa if a_ <= eps else a_, xb if b_ >= width - eps else b_)
+                     for a_, b_ in scan_union(polys, y0 + bh / 2.0, tol=j + eps)]
         else:
-            pieces = clip_pieces(pieces, 0.0, width, L)
+            spans = [(xa, xb)]
+        pieces = [pc for a_, b_ in spans if b_ - a_ > 1e-6 for pc in clip_pieces(pieces, a_, b_, L)]
         for x0, x1, header in pieces:
             l = x1 - x0
             # boutisse : traverse le mur (vue de bout) ; panneresse : un parement (deux si mur épais)
@@ -428,6 +471,90 @@ def panel_from_points(world_pts):
     return {"O": O, "U": U, "V": V, "N": N, "width": umax - umin, "height": vmax - vmin, "poly": poly}
 
 
+def panels_from_faces(faces, tol=0.1):
+    """Faces (listes de points monde) -> panneaux. Les faces d'un même plan (même normale, même
+    distance) sont réunies en UN panneau : l'appareil continue d'une face à l'autre."""
+    groups = []
+    for pts in faces:
+        if len(pts) < 3:
+            continue
+        n = _norm(newell_normal(pts))
+        if _len(n) < 0.5:
+            continue
+        d = _dot(n, pts[0])
+        for g in groups:
+            if _dot(g["n"], n) > 0.999 and abs(g["d"] - d) < tol:
+                g["faces"].append(pts)
+                break
+        else:
+            groups.append({"n": n, "d": d, "faces": [pts]})
+    out = []
+    for g in groups:
+        U, V, N = frame_from_normal(g["n"])
+        p0 = g["faces"][0][0]
+        uvs = [[(_dot(_sub(p, p0), U), _dot(_sub(p, p0), V)) for p in f] for f in g["faces"]]
+        allp = [q for f in uvs for q in f]
+        umin, vmin = min(a for a, _b in allp), min(b for _a, b in allp)
+        umax, vmax = max(a for a, _b in allp), max(b for _a, b in allp)
+        if umax - umin < 1e-3 or vmax - vmin < 1e-3:
+            continue
+        O = _add(p0, _add(_mul(U, umin), _mul(V, vmin)))
+        polys = [[(a - umin, b - vmin) for a, b in f] for f in uvs]
+        out.append({"O": O, "U": U, "V": V, "N": N, "width": umax - umin, "height": vmax - vmin,
+                    "poly": polys[0] if len(polys) == 1 else polys, "faces": len(polys)})
+    return out
+
+
+def best_yaw(points_xz):
+    """Angle (radians) autour de Y qui donne la boîte la plus serrée en plan : un mur tourné PUIS
+    « Freeze Transform » retrouve son orientation (sinon la boîte du monde le mettrait de travers)."""
+    pts = sorted(set((round(x, 4), round(z, 4)) for x, z in points_xz))
+    if len(pts) < 3:
+        return 0.0
+
+    def cross(o, a, b):
+        return (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0])
+    lower, upper = [], []
+    for p in pts:
+        while len(lower) >= 2 and cross(lower[-2], lower[-1], p) <= 0:
+            lower.pop()
+        lower.append(p)
+    for p in reversed(pts):
+        while len(upper) >= 2 and cross(upper[-2], upper[-1], p) <= 0:
+            upper.pop()
+        upper.append(p)
+    hull = lower[:-1] + upper[:-1]
+    best, best_a = None, 0.0
+    for i in range(len(hull)):
+        (x1, z1), (x2, z2) = hull[i], hull[(i + 1) % len(hull)]
+        a = math.atan2(z2 - z1, x2 - x1)
+        c, s_ = math.cos(a), math.sin(a)
+        us = [x * c + z * s_ for x, z in hull]
+        ws = [-x * s_ + z * c for x, z in hull]
+        area = (max(us) - min(us)) * (max(ws) - min(ws))
+        if best is None or area < best - 1e-6:
+            best, best_a = area, a
+    best_a = math.atan2(math.sin(4 * best_a), math.cos(4 * best_a)) / 4.0     # ramené dans [-45°, 45°]
+    return 0.0 if abs(best_a) < 1e-4 else best_a
+
+
+def yawed_box(points):
+    """Points objet -> (bmin, bmax, matrice 4x4 objet->boîte tournée) pour panel_from_box."""
+    a = best_yaw([(p[0], p[2]) for p in points])
+    c, s_ = math.cos(a), math.sin(a)
+    loc = [(x * c + z * s_, y, -x * s_ + z * c) for x, y, z in points]
+    bmin = [min(p[i] for p in loc) for i in range(3)]
+    bmax = [max(p[i] for p in loc) for i in range(3)]
+    # repère de la boîte (lignes Maya) : X' = (c, 0, s), Z' = (-s, 0, c)
+    rot = [c, 0.0, s_, 0.0, 0.0, 1.0, 0.0, 0.0, -s_, 0.0, c, 0.0, 0.0, 0.0, 0.0, 1.0]
+    return bmin, bmax, rot
+
+
+def mat4_mul(a, b):
+    """Produit de matrices Maya (16 valeurs, vecteurs lignes) : a puis b."""
+    return [sum(a[r * 4 + k] * b[k * 4 + c] for k in range(4)) for r in range(4) for c in range(4)]
+
+
 def panel_from_box(bmin, bmax, matrix_rows):
     """Boîte locale d'un objet (+ sa matrice monde Maya, 16 valeurs) -> panneau plein (mur épais possible).
     Épaisseur = la plus petite dimension ; la hauteur suit Y local sauf si Y est l'épaisseur (sol)."""
@@ -504,14 +631,125 @@ def unit_factor(unit):
     return to_scene, 0.01 / to_scene
 
 
-def generate(panels, settings):
-    """Panneaux (déjà en unités de la scène) -> (briques placées, plaques de mortier). Pur."""
+# =========================================================================== harpage des coins (pur)
+def body(p, s):
+    """(z avant, z arrière) du corps de briques d'un panneau, en coordonnées du panneau."""
+    if p.get("poly") is not None:                    # face : briques posées devant, sur une profondeur
+        o = s.get("face_out", 0.4)
+        return o, o - min(s["depth"], p.get("thickness") or s["depth"])
+    return 0.0, -(p.get("thickness") or s["depth"])
+
+
+def _hit(o, d, q, n):
+    """Paramètre t où la droite o + t.d coupe le plan (q, n) ; None si parallèle."""
+    den = _dot(d, n)
+    if abs(den) < 1e-6:
+        return None
+    return _dot(_sub(q, o), n) / den
+
+
+def find_corners(panels, s):
+    """Coins entre panneaux qui se touchent par un bout (façades d'une maison, deux murs en L).
+    Harpage : un rang sur deux, l'un court à travers le coin et l'autre s'arrête contre lui (plus de
+    briques qui se croisent). Les rangs d'un même groupe partagent le pas (ils tombent au même niveau).
+    Retour : (ends {i: {"start"/"end": {parity, run, trim}}}, pitch {i: pas}, nombre de coins)."""
+    L, H, j = s["length"], s["height"], s["joint"]
+    _n, nominal = courses(max(p["height"] for p in panels) if panels else H, H, j)
+    info = []
+    for p in panels:
+        zf, zb = body(p, s)
+        info.append((zf, zb, max(abs(zf - zb), s["depth"])))
+    cands = []
+    for i, a in enumerate(panels):
+        for k in range(i + 1, len(panels)):
+            b = panels[k]
+            if abs(_dot(a["U"], b["U"])) > 0.5 or _dot(a["V"], b["V"]) < 0.98:
+                continue                         # parallèles, ou pas le même « haut »
+            if abs(_dot(_sub(b["O"], a["O"]), a["V"])) > 0.5 * nominal:
+                continue                         # pas le même pied de mur : rangs impossibles à aligner
+            if a.get("poly") is None and b.get("poly") is None and abs(a["height"] - b["height"]) > 0.5 * nominal:
+                continue                         # deux murs pleins de hauteurs différentes
+            tol = 1.5 * max(info[i][2], info[k][2]) + 2 * j + 1e-3
+            for ea, xa in (("start", 0.0), ("end", a["width"])):
+                pa = _add(a["O"], _mul(a["U"], xa))
+                for eb, xb in (("start", 0.0), ("end", b["width"])):
+                    pb = _add(b["O"], _mul(b["U"], xb))
+                    dv = _sub(pb, pa)
+                    dv = _sub(dv, _mul(a["V"], _dot(dv, a["V"])))      # distance en plan
+                    dist = _len(dv)
+                    if dist <= tol:
+                        cands.append((dist, i, ea, k, eb))
+    cands.sort()
+    ends, used, pairs = {}, set(), []
+
+    def bounds(me, other):
+        """Bornes du corps de `other` le long de la ligne médiane de `me` (deux plans avant / arrière)."""
+        p, q = panels[me], panels[other]
+        o = _add(p["O"], _mul(p["N"], (info[me][0] + info[me][1]) / 2.0))
+        ts = [_hit(o, p["U"], _add(q["O"], _mul(q["N"], z)), q["N"]) for z in info[other][:2]]
+        return None if None in ts else ts
+
+    for dist, i, ea, k, eb in cands:
+        if (i, ea) in used or (k, eb) in used:
+            continue
+        specs = []
+        for me, e, other, parity in ((i, ea, k, 0), (k, eb, i, 1)):
+            t = bounds(me, other)
+            if t is None:
+                break
+            w = panels[me]["width"]
+            if e == "end":
+                run, trim = max(t), min(t) - j
+                ok = trim > 0.4 * w and abs(run - w) < 3 * info[other][2] + L
+            else:
+                run, trim = min(t), max(t) + j
+                ok = trim < 0.6 * w and abs(run) < 3 * info[other][2] + L
+            if not ok:
+                break
+            specs.append((me, e, {"parity": parity, "run": run, "trim": trim}))
+        if len(specs) != 2:
+            continue
+        for me, e, spec in specs:
+            ends.setdefault(me, {})[e] = spec
+            used.add((me, e))
+        pairs.append((i, k))
+    # pas partagé par groupe de panneaux reliés (union-find) : celui du panneau le plus bas
+    parent = list(range(len(panels)))
+
+    def root(x):
+        while parent[x] != x:
+            parent[x] = parent[parent[x]]
+            x = parent[x]
+        return x
+    for i, k in pairs:
+        parent[root(i)] = root(k)
+    pitch = {}
+    groups = {}
+    for i in range(len(panels)):
+        groups.setdefault(root(i), []).append(i)
+    for members in groups.values():
+        if len(members) < 2:
+            continue
+        low = min(members, key=lambda m: panels[m]["height"])
+        _n, pt = courses(panels[low]["height"], H, j)
+        for m in members:
+            pitch[m] = pt
+    return ends, pitch, len(pairs)
+
+
+def generate(panels, settings, info=None):
+    """Panneaux (déjà en unités de la scène) -> (briques placées, plaques de mortier). Pur.
+    `info` (dict, optionnel) reçoit {"corners": nombre de coins harpés}."""
     s = merged(settings)
     all_b, slabs = [], []
+    ends, pitch, n_corners = find_corners(panels, s) if s.get("corners", True) else ({}, {}, 0)
+    if info is not None:
+        info["corners"] = n_corners
     for pi, p in enumerate(panels):
         rng = random.Random(int(s["seed"]) * 7919 + pi * 104729)
         thick = p.get("thickness") or s["depth"]
-        bricks = layout_panel(p["width"], p["height"], thick, s, rng, p.get("poly"))
+        bricks = layout_panel(p["width"], p["height"], thick, s, rng, p.get("poly"),
+                              ends=ends.get(pi), pitch=pitch.get(pi))
         out = s.get("face_out", 0.4) if p.get("poly") is not None else 0.0
         for b in bricks:
             b["panel"] = pi
@@ -545,9 +783,12 @@ def estimate(panels, settings):
     return int(n)
 
 
-def summary(bricks, panels):
+def summary(bricks, panels, corners=0):
     n_dmg = sum(1 for b in bricks if b["damaged"])
-    return u"%d brique(s) sur %d panneau(x) dont %d abîmée(s) (pour Houdini)." % (len(bricks), len(panels), n_dmg)
+    txt = u"%d brique(s) sur %d panneau(x) dont %d abîmée(s) (pour Houdini)." % (len(bricks), len(panels), n_dmg)
+    if corners:
+        txt += u" %d coin(s) harpé(s)." % corners
+    return txt
 
 
 # =========================================================================== Maya
@@ -560,34 +801,64 @@ def _short(n):
     return n.split("|")[-1].split(":")[-1]
 
 
-def collect_panels(settings):
+def _mesh_transforms(cmds, item):
+    """Un objet sélectionné -> les transforms de mesh à murer. Shape -> son transform ; groupe -> chaque
+    objet enfant (sinon toute la maison deviendrait UNE boîte) ; mur déjà construit -> rien."""
+    if cmds.nodeType(item) == "mesh":
+        item = (cmds.listRelatives(item, parent=True, fullPath=True) or [item])[0]
+    if cmds.nodeType(item) != "transform" or cmds.attributeQuery(GROUP_ATTR, node=item, exists=True):
+        return []
+    own = cmds.listRelatives(item, shapes=True, type="mesh", fullPath=True, noIntermediate=True) or []
+    if own:
+        return [item]
+    out = []
+    for child in cmds.listRelatives(item, children=True, type="transform", fullPath=True) or []:
+        out += _mesh_transforms(cmds, child)
+    return out
+
+
+def collect_panels(settings, notes=None):
     """Sélection -> (panneaux en unités scène, sources à cacher). Objets = boîte pleine (cachés ensuite) ;
-    faces = panneaux de face (l'objet reste visible : sa surface sert de mortier)."""
+    faces = panneaux de face (l'objet reste visible : sa surface sert de mortier). `notes` (liste)
+    reçoit les avertissements pour l'artiste."""
     cmds = _cmds()
+    notes = notes if notes is not None else []
     sel = cmds.ls(selection=True, long=True, flatten=True) or []
-    panels, sources = [], []
+    panels, sources, faces = [], [], []
     for item in sel:
         if ".f[" in item:
             mesh = item.split(".f[")[0]
             ids = (cmds.polyInfo(item, faceToVertex=True) or [""])[0].split(":")[-1].split()
-            pts = [tuple(cmds.pointPosition("%s.vtx[%s]" % (mesh, i), world=True)) for i in ids if i.isdigit()]
-            if len(pts) >= 3:
-                p = panel_from_points(pts)
-                if p["width"] > 1e-3 and p["height"] > 1e-3:
-                    panels.append(p)
+            faces.append([tuple(cmds.pointPosition("%s.vtx[%s]" % (mesh, i), world=True))
+                          for i in ids if i.isdigit()])
             continue
-        if cmds.nodeType(item) != "transform":
-            continue
-        if cmds.attributeQuery(GROUP_ATTR, node=item, exists=True):
-            continue                        # un mur déjà construit n'est pas une source
-        if not cmds.listRelatives(item, allDescendents=True, type="mesh", fullPath=True):
-            continue
-        bb = cmds.xform(item, query=True, boundingBox=True, objectSpace=True)
-        m = cmds.xform(item, query=True, matrix=True, worldSpace=True)
-        p = panel_from_box(bb[:3], bb[3:], m)
-        if p["width"] > 1e-3 and p["height"] > 1e-3:
-            panels.append(p)
-            sources.append(item)
+        for xf in _mesh_transforms(cmds, item):
+            if xf in sources:
+                continue
+            shapes = cmds.listRelatives(xf, shapes=True, type="mesh", fullPath=True, noIntermediate=True)
+            pts = cmds.xform(shapes[0] + ".vtx[*]", query=True, translation=True, objectSpace=True) or []
+            pts = [tuple(pts[n:n + 3]) for n in range(0, len(pts), 3)]
+            m = cmds.xform(xf, query=True, matrix=True, worldSpace=True)
+            if len(pts) >= 4:
+                bmin, bmax, rot = yawed_box(pts)        # mur tourné puis freezé : bonne orientation
+                p = panel_from_box(bmin, bmax, mat4_mul(rot, m))
+            else:
+                bb = cmds.xform(xf, query=True, boundingBox=True, objectSpace=True)
+                p = panel_from_box(bb[:3], bb[3:], m)
+            if p["width"] > 1e-3 and p["height"] > 1e-3:
+                panels.append(p)
+                sources.append(xf)
+    if faces:
+        fp = panels_from_faces(faces)
+        merged_n = len(faces) - len(fp)
+        if merged_n > 0:
+            notes.append(u"%d face(s) du même plan réunies : l'appareil continue d'une face à l'autre." % merged_n)
+        L = merged(settings)["length"] * unit_factor(cmds.currentUnit(query=True, linear=True))[0]
+        narrow = sum(1 for p in fp if p["width"] < L)
+        if narrow:
+            notes.append(u"%d face(s) plus étroites qu'une brique (cylindre ?) : sélectionne plutôt l'objet "
+                         u"ou des faces plus larges." % narrow)
+        panels += fp
     return panels, sources
 
 
@@ -659,6 +930,10 @@ def _instances(bricks, variants, grp, s, rng):
     return made
 
 
+class SourceGone(Exception):
+    """Le mur sélectionné a perdu sa source (objet supprimé ou renommé)."""
+
+
 class TooMany(Exception):
     """Trop de briques : la fenêtre demande confirmation (ou propose des briques plus grandes)."""
 
@@ -677,8 +952,9 @@ def build(settings=None, panels=None, sources=None, force=False):
     for k in ("length", "height", "depth", "joint", "recess"):
         sc[k] = s[k] * to_scene
     selection = cmds.ls(selection=True, long=True, flatten=True) or []
+    notes = []
     if panels is None:
-        panels, sources = collect_panels(s)
+        panels, sources = collect_panels(s, notes)
     if not panels:
         return 0, None, []
     if not force:
@@ -686,7 +962,8 @@ def build(settings=None, panels=None, sources=None, force=False):
         lim = LIMIT_INSTANCES if s.get("variants") else LIMIT_BLOCKS
         if n_est > lim:
             raise TooMany(n_est, lim)
-    bricks, slabs = generate(panels, sc)
+    info = {}
+    bricks, slabs = generate(panels, sc, info)
     first = sources[0] if sources else (selection[0].split(".f[")[0] if selection else "wall")
     name = _short(first)
     with undo_chunk("brickWall"):
@@ -726,7 +1003,8 @@ def build(settings=None, panels=None, sources=None, force=False):
                 if cmds.objExists(src):
                     cmds.setAttr(src + ".visibility", 0)
         cmds.select(grp)
-    _STATE["last"] = {"bricks": bricks, "to_m": to_m, "panels": len(panels)}
+    _STATE["last"] = {"bricks": bricks, "to_m": to_m, "panels": len(panels),
+                      "corners": info.get("corners", 0), "notes": notes}
     return len(bricks), grp, bricks
 
 
@@ -746,7 +1024,7 @@ def rebuild_selected(settings=None, new_seed=False, force=False):
     if new_seed:
         s["seed"] = int(s["seed"]) + 1
     if not sources:
-        return None
+        raise SourceGone(_short(grp))
     cmds.select(sources)
     return build(s, force=force), s
 
@@ -843,6 +1121,7 @@ def show():
             self.hide_src = self.add_option(u"Cacher la source", True, s["hide_source"])
             self.flip = self.add_option(u"Sculptées : retourner aussi avant / arrière", False, s["flip_front"])
             self.chamfer = self.add_option(u"Arêtes chanfreinées", True, s["chamfer"] > 0)
+            self.corners = self.add_option(u"Harpage des coins (murs qui se touchent)", True, s["corners"])
             self.add_more(u"Mortier : retrait de 6 mm (par défaut)", lambda: self._set("recess", 0.6),
                           separator=True)
             self.add_more(u"Mortier : au ras (briques collées)", lambda: self._set("recess", 0.05))
@@ -904,6 +1183,7 @@ def show():
                       "seed": self.seed.value(), "mortar": self.mortar.isChecked(),
                       "hide_source": self.hide_src.isChecked(), "flip_front": self.flip.isChecked(),
                       "chamfer": DEFAULTS["chamfer"] if self.chamfer.isChecked() else 0.0,
+                      "corners": self.corners.isChecked(),
                       "variants": list(self.variants)})
             prefs.set("brick_wall_settings", s)
             return s
@@ -956,6 +1236,10 @@ def show():
                     self.status(u"Annulé : ~%d briques. Choisis un objet plus petit ou des briques plus "
                                 u"grandes (parpaing)." % e.n, "warn")
                 return
+            except SourceGone as e:
+                self.status(u"La source du mur %s n'existe plus (supprimée ou renommée). Sélectionne le "
+                            u"nouvel objet ou ses faces, puis CONSTRUIRE LE MUR." % e, "warn")
+                return
             except Exception as e:  # noqa : jamais de plantage silencieux, la scène reste intacte (undo)
                 self.status(u"Échec : %s (détail dans le Script Editor). Un Ctrl+Z "
                             u"retire ce qui a pu être créé." % e, "error")
@@ -966,8 +1250,10 @@ def show():
                 self.status(u"Sélectionne des objets ou des faces (ou un mur déjà construit).", "warn")
                 return
             last = _STATE["last"]
-            self.status(u"%s  %.1f s. Ctrl+Z annule." % (summary(bricks, range(last["panels"])),
-                                                        time.time() - t0), "ok")
+            msg = u"%s  %.1f s. Ctrl+Z annule." % (summary(bricks, range(last["panels"]), last.get("corners", 0)),
+                                                   time.time() - t0)
+            notes = last.get("notes") or []
+            self.status(u"  ".join([msg] + notes), "warn" if any(u"étroites" in n for n in notes) else "ok")
 
         def _reseed(self):
             self.seed.setValue(self.seed.value() + 1)
