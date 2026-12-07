@@ -3,6 +3,14 @@
 Format : [version] - date. Sections : Ajouté / Modifié / Corrigé / Retiré.
 Versionnement : voir docs/CONVENTIONS.md.
 
+## [0.26.1] - 2026-12-07
+
+### Corrigé
+- Breakup Edges : réglage en direct sur un shader dupliqué ou renommé (réseau retrouvé par ses branchements,
+  plus par son nom) ; plus besoin de recliquer AJOUTER.
+- Breakup Edges : la barre d'état dit pourquoi rien ne bouge (pas encore de breakup, ou l'erreur) au lieu de
+  rester muette.
+
 ## [0.26.0] - 2026-12-07
 
 ### Ajouté

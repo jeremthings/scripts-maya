@@ -1304,6 +1304,25 @@ try:
     _be._cmds = lambda: _BC()
     check(_be.surface_shaders(["mix", "flat", "a_SH"]) == (["a_SH", "b_SH"], ["flat"]),
           "breakup : shader de mélange -> ses shaders ; sans normale -> signalé")
+    # v0.26.1 : réseau retrouvé par les branchements (shader dupliqué, noeuds renumérotés)
+    _W = {"dup_SH.normalCamera": "x_brk_bump7", "x_brk_bump7.bumpValue": "x_brk_range7",
+          "x_brk_bump7.normalCamera": "x_brk_round7", "x_brk_range7.input": "x_brk_layer7",
+          "x_brk_layer7.input1": "x_brk_curv7", "x_brk_layer7.input2": "x_brk_noise7",
+          "x_brk_layer7.input3": "x_brk_noise27"}
+
+    class _BW(object):
+        def listConnections(self, plug, **k):
+            return [_W[plug]] if plug in _W else []
+
+        def attributeQuery(self, a, node, exists):
+            return node.startswith("x_brk_")
+
+        def objExists(self, n):
+            return False
+    _be._cmds = lambda: _BW()
+    _f = _be.find("dup_SH")
+    check(len(_f) == 7 and _f["noise2"] == "x_brk_noise27" and _f["round"] == "x_brk_round7",
+          "breakup : shader dupliqué retrouvé par ses branchements")
     _be._cmds = _old_cmds
     # v0.24 : Render Layers (lecture « ce que Maya rend » + écriture JTB_ ordonnée)
     from jerem_toolbox.tools.lighting import render_layers as _rl

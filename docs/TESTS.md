@@ -468,3 +468,4 @@ Sur une COPIE d'une vraie scène, avec tes layers (n'importe quels noms).
 | 30.7 | Coche « Mix », descends le curseur Mix à 0 puis remonte à 1 | L'usure disparaît puis revient, réglages intacts | Les noeuds _brk restent à 0 |
 | 30.8 | Applique Abîmé sur un mesh, Léger sur un autre, sélectionne-les l'un après l'autre | Le bon preset surligné à chaque fois ; retouché = « Réglages perso » | |
 | 30.9 | Glisse un curseur longuement, puis Ctrl+Z | Revient d'un coup à la valeur d'avant le glissé | Pas 50 Ctrl+Z |
+| 30.10 | Duplique un shader avec breakup (Hypershade > Edit > Duplicate > Shading Network), assigne, bouge un curseur | Seule la copie bouge | Barre d'état : « Réglé en direct sur 1 shader(s) » |

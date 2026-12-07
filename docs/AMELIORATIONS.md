@@ -29,6 +29,25 @@ Il complète les autres fichiers sans les répéter :
 
 ---
 
+## Itération 0.26.1 - 2026-12-07 : Breakup Edges, réglage en direct fiabilisé
+
+Retour de Jérémie : « dès que je fais un changement ça n'actualise pas ma valeur, je dois recliquer sur AJOUTER ? »
+
+| Domaine | Amélioration | Statut |
+|---|---|---|
+| OUT | Le réseau est retrouvé par ses branchements depuis shader.normalCamera, plus par son nom : shader dupliqué, renommé ou noeuds renumérotés par Maya (…_brk_bump1) réglés en direct | ✅ 🧪 |
+| UI | Sélection sans breakup : la barre d'état le dit (« ces réglages serviront à AJOUTER ») au lieu de ne rien faire | ✅ 🧪 |
+| CODE | Erreur pendant le réglage en direct : affichée + détail dans le Script Editor (avant : avalée en silence) | ✅ |
+| CODE | Simulation hors Maya du flux complet (ajout, glissé, saisie, mix, preset, shader dupliqué) ; 1 test check.py | ✅ |
+
+| Domaine | Risque | Problème possible | Prévention / parade |
+|---|---|---|---|
+| OUT | 🟠 | Shader dupliqué SANS dupliquer le réseau : deux shaders sur le même breakup, en régler un règle l'autre | Signalé à Jérémie ; backlog : alerte « réseau partagé » |
+| OUT | 🟠 | Cause réelle chez Jérémie pas encore confirmée dans Maya | Le message d'erreur dira désormais pourquoi |
+
+### Idées de micro-gains
+- Bouton « Séparer » : copie le réseau pour un shader qui le partage.
+
 ## Itération 0.26.0 - 2026-12-07 : Breakup Edges, mix et preset surligné
 
 Demandes : « si je veux réduire l'effet drastiquement, je peux avoir un mix 0 à 1 ? », « je peux choisir de mettre

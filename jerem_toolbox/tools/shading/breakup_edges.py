@@ -252,11 +252,32 @@ def make_shader_for(targets):
     return sh
 
 
+def _upstream(cmds, node, attr):
+    """Noeud breakup (tagué) branché sur node.attr, sinon None."""
+    src = cmds.listConnections("%s.%s" % (node, attr), source=True, destination=False) or []
+    src = src[0].split(".")[0] if src else None
+    return src if src and cmds.attributeQuery(TAG, node=src, exists=True) else None
+
+
 def find(shader):
-    """{rôle: noeud} du breakup de ce shader (vide s'il n'en a pas)."""
+    """{rôle: noeud} du breakup de ce shader (vide s'il n'en a pas).
+
+    v0.26.1 : on suit les BRANCHEMENTS depuis shader.normalCamera, pas les noms. Un shader dupliqué
+    (rock_SH1), renommé ou dont Maya a renuméroté les noeuds (…_brk_bump1) est retrouvé quand même."""
     cmds = _cmds()
     out = {}
-    for role, name in node_names(shader).items():
+    bump = _upstream(cmds, shader, "normalCamera")
+    if bump:
+        out["bump"] = bump
+        # LINKS à l'envers : (a.out -> b.inp) ; on remonte depuis le bump
+        for _ in range(3):
+            for a, _out, b, inp in LINKS:
+                if b in out and a not in out:
+                    n = _upstream(cmds, out[b], inp)
+                    if n:
+                        out[a] = n
+        return out
+    for role, name in node_names(shader).items():          # réseau débranché à la main : par les noms
         if cmds.objExists(name) and cmds.attributeQuery(TAG, node=name, exists=True):
             out[role] = name
     return out
@@ -620,6 +641,9 @@ def show():
                 shaders, _bare = shaders_from_selection()
                 live = [s for s in shaders if find(s)]
                 if not live:
+                    self.status(u"Pas encore de breakup sur la sélection : ces réglages serviront à "
+                                u"[AJOUTER LE BREAKUP]." if shaders else
+                                u"Rien de sélectionné : ces réglages serviront au prochain ajout.", "warn")
                     return
 
                 def go():
@@ -631,8 +655,10 @@ def show():
                     with undo_chunk("breakupEdgesTune"):
                         go()
                 self.status(u"Réglé en direct sur %d shader(s)." % len(live), "info")
-            except Exception:
-                pass
+            except Exception as e:                  # plus de silence : on veut savoir pourquoi
+                import traceback
+                traceback.print_exc()
+                self.status(u"Réglage en direct impossible : %s (détail dans le Script Editor)" % e, "error")
 
         def _preset(self, key):
             v = with_preset(key)
