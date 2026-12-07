@@ -470,7 +470,9 @@ class MainWindow(MayaQWidgetDockableMixin, QtWidgets.QWidget):
             text, icon, tip, func = r
             b = QtWidgets.QToolButton()
             b.setObjectName("quick")
-            b.setToolButtonStyle(QtCore.Qt.ToolButtonTextUnderIcon)
+            # au-delà de 8 épingles : icônes seules (libellé en infobulle), la barre tient dans un dock étroit
+            b.setToolButtonStyle(QtCore.Qt.ToolButtonIconOnly if len(self.pins) > 8
+                                 else QtCore.Qt.ToolButtonTextUnderIcon)
             b.setIcon(_icon(icon))
             b.setIconSize(QtCore.QSize(22, 22))
             b.setText(text)

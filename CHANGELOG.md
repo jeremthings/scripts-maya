@@ -3,6 +3,28 @@
 Format : [version] - date. Sections : Ajouté / Modifié / Corrigé / Retiré.
 Versionnement : voir docs/CONVENTIONS.md.
 
+## [0.17.0] - 2026-12-07
+
+### Ajouté
+- **La toolbox apprend de ton usage** (feuille de route UX, phase 4). Tout reste local : un fichier
+  d'environ 4 Ko, une ligne par outil, jamais envoyé.
+  - Les outils pas ouverts depuis 30 jours se rangent dans « Rarement utilisés », replié en bas de leur
+    catégorie. Favoris et épingles ne sont jamais rangés, et rien ne bouge le premier mois.
+  - L'Accueil propose d'épingler les outils que tu ouvres souvent (5 fois ou plus).
+  - Paramètres > Interface : couper le compteur, ne jamais ranger, effacer les statistiques.
+- **Recherche métier** : « canette » → Combiner, « reste gris » → Assign+, « trou » → Grid Fill,
+  « se répète » → Anti-tiling... Les résultats sont classés par nom, puis par usage.
+- **Aperçu interactif** `docs/apercu_interface.html` : la toolbox dans un navigateur, hors ligne.
+  Survols, aide, menus, épingles, recherche et vraies fenêtres. Il est régénéré par `gen_docs.py`.
+- « ⋯ » devient « ⋯• » (orange) quand une option n'est pas réglée comme d'habitude.
+
+### Modifié
+- Entrée dans la recherche ouvre exactement le premier résultat affiché. Avant, ce n'était pas
+  toujours le même : les deux ne cherchaient pas dans les mêmes champs.
+- TX Converter propose le dossier sourceimages du projet quand aucun dossier n'est retenu.
+- Export par Asset retient le tri et le filtre.
+- Barre d'actions : au-delà de 8 épingles, icônes seules (le nom reste en infobulle).
+
 ## [0.16.0] - 2026-12-07
 
 ### Ajouté

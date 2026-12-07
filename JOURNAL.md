@@ -11,10 +11,10 @@ Format : une entrée par session, la plus récente en haut.
 ## EN ATTENTE (à relire en premier après une coupure)
 
 > Mémoire de travail qui survit aux coupures de session. Mise à jour à chaque itération.
-> Dernière mise à jour : v0.16.0 (phase 3 : gabarit unique, Assign+ à onglets, 8 fenêtres en Qt), 2026-12-07.
+> Dernière mise à jour : v0.17.0 (phase 4 : usage local, rangement, suggestions, recherche métier ; aperçu interactif), 2026-12-07.
 
 ### État
-- Version **0.16.0** sur `main` (Jérémie crée les tags / releases ; la session ne peut pas pousser de tags).
+- Version **0.17.0** sur `main` (Jérémie crée les tags / releases ; la session ne peut pas pousser de tags).
 - **40 outils + 21 actions rapides + 9 bascules de vue**, barre SETS (Quick Sets), 9 catégories : Scène & Clean, Set Dress,
   Shading, Modeling & UV, Lighting, Pipeline, Labo 🧪 (+ Favoris, Récents).
   v0.15 : la barre latérale affiche Accueil + 6 catégories (Labo rangé en bas de Pipeline) ; une seule
@@ -60,8 +60,9 @@ Format : une entrée par session, la plus récente en haut.
 - **Pluie 0.12.1/0.12.2** : confirmer : plus de fatal error en IPR, sélection gardée, et l'aperçu du
   masque visible (sinon : ce que dit la barre d'état / le Script Editor).
 
-- **Roadmap UX** : phases 1, 2 (v0.15) et 3 (v0.16) FAITES, tout 🧪. Attendre les retours (TESTS §20-21)
-  avant la phase 4 (compteur d'usage local) et le portage des 4 grosses fenêtres cmds. L'UI/UX est au cœur
+- **Roadmap UX** : phases 1 à 4 FAITES (v0.15 -> v0.17), tout 🧪. Attendre les retours (TESTS §20-22) ;
+  ensuite : portage des 4 grosses fenêtres cmds, une par version. Aperçu interactif à jour :
+  `docs/apercu_interface.html` (gen_docs le régénère ; `dev/capture_windows.py` refait les captures). L'UI/UX est au cœur
   de la toolbox (dit par Jérémie) : chaque itération passe par des captures relues.
 - **Règle absolue : studio HORS LIGNE**, jamais de navigateur ni de réseau (check.py bloque).
 - Pluie : quel aperçu montre les traînées sur les toits ? Agrandir le panneau des réglages de calque (AO) ?
@@ -83,6 +84,33 @@ Format : une entrée par session, la plus récente en haut.
 - P2 : paramètres par projet (JSON à côté de la scène) ; préfixes de nomenclature.
 - P2 : Assign+ glisser des textures de l'explorateur, pipette de shader ; Labo : compteur de lancements.
 - P2 : tests automatiques dans mayapy sur la scène Crash Test.
+
+---
+
+## 2026-12-07 : v0.17.0, phase 4 + aperçu interactif
+
+**Demande** : phase 4 + micro-gains (« on charbonne l'UX ») ; question « ça va pas peser des giga ? » ;
+puis « l'interface en interactif avec les hovers ».
+
+**Décisions**
+- Compteur : une ligne par outil (nombre + dernier jour), pas un journal de clics -> taille bornée (~4 Ko
+  testé dans check.py avec 61 outils à 99 999 lancements). Écrit par `launcher.run_tool` (barre, cartes,
+  étagères, raccourcis passent tous par là). Toute erreur est avalée : un compteur n'empêche jamais un outil.
+- Rangement plutôt que suppression : « Rarement utilisés » replié EN BAS de la catégorie (le « ⋯ » de la
+  roadmap aurait caché des outils derrière un menu de plus). Rien le 1er mois (sinon tout dormirait à
+  l'installation) ; favoris et épingles jamais rangés.
+- Suggestions d'épingles : seuil 5, 3 au plus, ✕ définitif (prefs `usage_dismissed`).
+- Recherche : une seule fonction `registry.search` pour l'affichage ET Entrée (avant, deux recherches
+  différentes : Entrée pouvait ouvrir autre chose que le premier affiché). Jargon d'artiste env dans
+  `registry.JARGON`, séparé des mots-clés techniques.
+- Aperçu interactif : HTML généré depuis le registre + style.C + vraies captures (capture_windows.py), donc
+  il ne ment pas sur l'interface ; hors ligne (studio), aucune ressource externe ; version dépôt en chemins
+  relatifs (100 Ko), version autonome (images embarquées, ~4 Mo) pour l'envoi.
+
+**Testé** : check.py OK (tests usage / jargon / classement) ; vermin 3.7 ; aperçu piloté dans Chromium
+(survol -> aide + GIF, menus, clic droit, clic molette = épingle, recherche « reste gris » + Entrée ->
+Assign+, 0 erreur console) et captures relues. **Pas testé dans Maya** : rangement réel à 30 jours,
+suggestions, « ⋯• », sourceimages : 🧪 -> TESTS §22.
 
 ---
 

@@ -311,6 +311,20 @@ si possible, une capture. Un outil qui passe tous ses scénarios peut perdre son
 | 21.14 | Clic molette sur une carte | Épinglée dans la barre (re-clic molette = retirée) | - |
 | 21.15 | Paramètres > Gestes rapides > Combiner : Pivot du 1er, puis Combiner | Le pivot reste celui du premier objet sélectionné | - |
 
+## 22. La toolbox apprend de l'usage (5 min) - v0.17
+
+| # | Fais | Tu dois voir | Piège à vérifier |
+|---|---|---|---|
+| 22.1 | Ouvre 5 fois Renamer (pas épinglé), puis Accueil | « À ÉPINGLER ? » : Renamer · ouvert 5 fois [📌 Épingler] [✕] | ✕ : il n'est plus jamais proposé |
+| 22.2 | Recherche « canette », « reste gris », « trou » | Combiner, Assign+, Grid Fill en premier | Entrée ouvre bien le premier affiché |
+| 22.3 | Documents/maya/jerem_toolbox/usage.json | Une ligne par outil ouvert, quelques Ko | - |
+| 22.4 | Paramètres > Interface > Effacer mes statistiques | Message vert ; usage.json repart vide | - |
+| 22.5 | (dans 30 jours) une catégorie | « ▸ Rarement utilisés (n) » en bas, replié ; favoris et épingles jamais dedans | Décocher « Ranger... » : tout revient |
+| 22.6 | Assign+ : décoche une option dans ⋯ | Le bouton devient « ⋯• » orange, l'infobulle dit laquelle | Recoche : redevient « ⋯ » |
+| 22.7 | TX Converter sans dossier retenu, projet Maya réglé | Il propose sourceimages du projet | - |
+| 22.8 | Export par Asset : tri par état + filtre, ferme, rouvre | Tri et filtre retenus | - |
+| 22.9 | Ouvre `docs/apercu_interface.html` dans un navigateur | La toolbox s'affiche, survols / menus / épingles marchent, hors ligne | - |
+
 ## Après les tests
 
 - Note les retours dans une issue GitHub ou envoie-les directement : ils deviennent la P1

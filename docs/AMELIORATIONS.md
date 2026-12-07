@@ -29,6 +29,39 @@ Il complète les autres fichiers sans les répéter :
 
 ---
 
+## Itération 0.17.0 - 2026-12-07 : phase 4 (la toolbox apprend de l'usage) + aperçu interactif
+
+Demandes de Jérémie : « go fais la phase 4 et micro gains aussi, on charbonne l'UX » ; « ça va pas peser
+des giga ? » (non : ~4 Ko) ; « l'interface est possible à avoir en interactif avec les hovers ? ».
+
+### Améliorations faites
+| Domaine | Amélioration | Statut |
+|---|---|---|
+| OUT | Compteur d'usage local `core/usage.py` (une ligne par outil, outils disparus purgés, jamais bloquant) | ✅ 🧪 |
+| UI | « Rarement utilisés (n) ▸ » replié en bas des catégories : 30 jours sans ouverture, jamais favoris / épingles, rien le 1er mois | ✅ 🧪 |
+| UI | Accueil « À ÉPINGLER ? » : 3 outils ouverts 5 fois ou plus, [📌 Épingler] [✕ ne plus proposer] | ✅ 🧪 |
+| UI | Recherche métier (`registry.JARGON`, 33 outils) + classement nom puis usage ; Entrée = 1er affiché | ✅ |
+| UI | « ⋯• » orange + infobulle quand une option diffère de l'habitude (`ToolDialog.add_option`) | ✅ 🧪 |
+| UI | TX Converter propose sourceimages ; Export par Asset retient tri / filtre | ✅ 🧪 |
+| DOC | Aperçu interactif `docs/apercu_interface.html` (généré, hors ligne, vraies captures de 32 fenêtres) | ✅ |
+| CODE | `dev/capture_windows.py`, `dev/gen_ui_mock.py` (appelé par gen_docs) ; tests usage / recherche dans check.py | ✅ |
+
+### Problèmes potentiels repérés
+| Domaine | Risque | Problème possible | Prévention / parade |
+|---|---|---|---|
+| UI | 🟠 | Un outil saisonnier (Wetness) se range alors qu'on le cherche | Recherche le trouve toujours ; un clic déplie ; option « ne jamais ranger » ; favori = jamais rangé |
+| CODE | 🟢 | usage.json illisible (copie, disque plein) | Lecture tolérante (repart à zéro), écriture jamais bloquante |
+| UI | 🟢 | Suggestions envahissantes | 3 au plus, seuil 5 ouvertures, ✕ définitif |
+| DOC | 🟢 | Aperçu interactif en retard sur la toolbox | Régénéré par gen_docs à chaque version ; captures via capture_windows.py |
+| UI | 🟢 | Barre d'actions : 9-10 épingles débordaient sur un dock étroit (vu dans l'aperçu) | Fait : icônes seules au-delà de 8 épingles, libellé en infobulle |
+
+### Idées de micro-gains
+- ✅ Barre : au-delà de 8 épingles, icônes seules (libellé en infobulle).
+- Recherche : afficher « ouvert n fois » sur les cartes des résultats.
+- Aperçu interactif : page « Quoi de neuf » qui met en avant les nouveautés de la version.
+
+---
+
 ## Itération 0.16.0 - 2026-12-07 : phase 3, un gabarit unique pour les fenêtres
 
 Demande de Jérémie : « go fais la phase 3 complète » (ROADMAP_UX), puis la liste des micro-gains de la 0.14.
@@ -941,8 +974,6 @@ Repris et réordonné à chaque itération. Un point fait passe dans l'itératio
 | P1 | Retours de Jérémie sur la nouvelle barre / l'Accueil / la Santé (v0.15) avant la phase 3 |
 | P1 | Retours de Jérémie sur le gabarit v0.16 (⋯, Assign+ à onglets, fenêtres portées) |
 | P2 | Porter en Qt les 4 grosses fenêtres restantes, une par version : SetDress Organizer, Thumb Cam, Texture Builder, Material Unifier |
-| P3 | « ⋯ » marqué d'un point quand une option diffère du défaut |
-| P3 | ROADMAP_UX phase 4 : compteur d'usage local (jamais de réseau) |
 | P3 | Sections repliables dans les longues fenêtres, panneau d'aide plus haut |
 | P3 | Restauration de la fenêtre dockée au redémarrage de Maya |
 

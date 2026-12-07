@@ -189,6 +189,11 @@ def main():
         f.write(html())
     print("docs/TOOLS.md + docs/index.html : %d outils, %d actions rapides"
           % (len(registry.TOOLS), len(registry.QUICK_ACTIONS)))
+    try:                                   # aperçu interactif (v0.17), toujours à jour du registre
+        import gen_ui_mock
+        gen_ui_mock.build(os.path.join(docs, "apercu_interface.html"), False)
+    except Exception as e:  # noqa
+        print("  ! aperçu interactif non régénéré : %s" % e)
 
 
 if __name__ == "__main__":

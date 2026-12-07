@@ -88,7 +88,7 @@ Les problèmes, par ordre d'impact :
   deviennent des onglets ou des modes.
 - Passer en Qt les 13 fenêtres cmds restantes, les plus petites d'abord (backlog P2).
 
-### Phase 4 : la toolbox apprend de l'usage (P2-P3)
+### Phase 4 : la toolbox apprend de l'usage ✅ v0.17
 - **Compteur d'usage local** : un JSON dans le dossier prefs, **jamais de réseau**.
   - Les outils jamais utilisés après 30 jours glissent dans « ⋯ ».
   - Les plus utilisés sont proposés à l'épinglage.
@@ -148,6 +148,19 @@ Les problèmes, par ordre d'impact :
   Unifier (1 400 à 3 200 lignes, 30 à 80 contrôles chacun). Les porter sans pouvoir les tester dans
   Maya risquerait de casser des outils de production qui marchent. Ils gardent l'en-tête commun (avec
   la question). À reprendre un par un, après retours sur les ports de la v0.16.
+
+## 4 quater. Résultat v0.17 (phase 4)
+
+- **Compteur local** `core/usage.py` : `Documents/maya/jerem_toolbox/usage.json`, une ligne par outil
+  (nombre, dernier jour), ~4 Ko pour toute la toolbox, jamais de réseau. Paramètres > Interface : couper
+  le compteur, ne jamais ranger, effacer les statistiques.
+- **Rangement** : un outil pas ouvert depuis 30 jours passe dans « ▸ Rarement utilisés », replié en bas de
+  sa catégorie. Jamais les favoris ni les épingles, et rien ne bouge pendant le premier mois.
+- **Suggestions** : l'Accueil propose « À ÉPINGLER ? » pour les outils ouverts 5 fois ou plus (3 au plus,
+  ✕ = ne plus proposer).
+- **Recherche métier** : `registry.JARGON` (canette, reste gris, trou, se répète, sale...), classement nom
+  d'abord puis les plus utilisés ; Entrée ouvre exactement le premier résultat affiché.
+- **Aperçu interactif** : `docs/apercu_interface.html`, la toolbox dans un navigateur hors ligne.
 
 ## 5. Le modèle à copier : Model Check v0.14
 

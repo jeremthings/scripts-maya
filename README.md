@@ -2,7 +2,7 @@
 
 <h1 align="center">Jerem Toolbox</h1>
 <p align="center"><b>La boîte à outils Maya du set dress, du nettoyage de scène et des shaders Arnold.</b><br>
-Maya 2022 (Python 3.7 / PySide2), compatible 2023-2025 · Arnold (MtoA) · v0.16.0</p>
+Maya 2022 (Python 3.7 / PySide2), compatible 2023-2025 · Arnold (MtoA) · v0.17.0</p>
 
 ---
 
@@ -22,6 +22,7 @@ set dress...) étaient éparpillés dans des fichiers texte et une ancienne tool
 - des **aperçus animés** (GIF) qui montrent ce que fait l'outil ; la doc se lit dans Maya, hors ligne ;
 - **Quick Sets** : sélections mémorisées (objets ou faces) en pastilles dans la barre SETS (visible dès qu'il y a un set), un clic pour les rappeler ;
 - **Assign+** : LA porte pour mettre un shader. Sélection (shader, SG ou textures + objets / faces) assignée QUOI QU'IL ARRIVE (répare « Connection not made »), ou onglets **Par nom / UDIM** et **Bibliothèque** ;
+- **elle apprend de ton usage** (local, ~4 Ko, jamais envoyé) : outils oubliés rangés, tes gestes fréquents proposés à l'épinglage, recherche qui comprend « canette », « reste gris », « trou » ;
 - **même gabarit partout** : sous le nom, la question à laquelle l'outil répond ; un gros bouton ; les réglages rares rangés dans **⋯** ;
 - **Labo 🧪** : tes propres scripts .py / .mel à l'essai, lancés depuis la toolbox (dossier perso, jamais dans le dépôt) ;
 - **Paramètres** : TA nomenclature (_SH ou _MAT, _mesh ou _geo...), colorspaces, hiérarchie, sécurité, dossiers ; tous les outils la suivent, une passe de nettoyage remet l'existant d'aplomb ;
@@ -82,6 +83,7 @@ haut de la toolbox. Détails et installation studio : [docs/INSTALL.md](docs/INS
 
 | Fichier | Contenu |
 |---|---|
+| [docs/apercu_interface.html](docs/apercu_interface.html) | **Aperçu interactif** de la toolbox dans un navigateur, hors ligne : survols, menus, épingles, recherche, vraies fenêtres (généré) |
 | [docs/TOOLS.md](docs/TOOLS.md) | Chaque outil : ce qu'il fait, quand l'utiliser, comment (généré) |
 | [docs/INSTALL.md](docs/INSTALL.md) | Installation perso, studio, dépannage |
 | [docs/CONVENTIONS.md](docs/CONVENTIONS.md) | Conventions de noms, versionnement, ajouter un outil |
@@ -134,6 +136,9 @@ python dev/gen_previews.py # régénère les GIF d'aperçu (Pillow, numpy)
 ```
 ```bash
 python dev/ui_preview.py   # captures des fenêtres hors Maya (pip install PySide6)
+```
+```bash
+python dev/capture_windows.py   # captures de chaque fenêtre d'outil pour l'aperçu interactif
 ```
 
 Ajouter un outil : voir [docs/CONVENTIONS.md](docs/CONVENTIONS.md#ajouter-un-outil).
