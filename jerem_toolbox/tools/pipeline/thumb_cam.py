@@ -2190,10 +2190,10 @@ def show():
                 sp.setFixedWidth(84)
                 sp.setValue(float(self._pref(key)))
                 sl.setValue(int(round(sp.value() * 10)))
-                sl.valueChanged.connect(lambda n, sp=sp: sp.setValue(n / 10.0))
-                sp.valueChanged.connect(lambda val, sl=sl, key=key: (
-                    sl.blockSignals(True), sl.setValue(int(round(val * 10))), sl.blockSignals(False),
-                    prefs.set(QT_PREF + key, float(val)), self._run(slot)))
+                sl.valueChanged.connect(lambda *_a, sp=sp, sl=sl: sp.setValue(sl.value() / 10.0))
+                sp.valueChanged.connect(lambda *_a, sp=sp, sl=sl, key=key, slot=slot: (
+                    sl.blockSignals(True), sl.setValue(int(round(sp.value() * 10))), sl.blockSignals(False),
+                    prefs.set(QT_PREF + key, float(sp.value())), self._run(slot)))
                 grid.addWidget(lb, r, 0)
                 grid.addWidget(sl, r, 1)
                 grid.addWidget(sp, r, 2)

@@ -11,10 +11,10 @@ Format : une entrée par session, la plus récente en haut.
 ## EN ATTENTE (à relire en premier après une coupure)
 
 > Mémoire de travail qui survit aux coupures de session. Mise à jour à chaque itération.
-> Dernière mise à jour : v0.27.0 (Rapport de modifs, règles Render Layers, scripts dans Enchaînements, Breakup : masque + temps réel fiabilisé ; v0.26.1 : Breakup : réglage en direct par les branchements, erreurs affichées ; v0.26.0 : Breakup Edges : mix optionnel, preset surligné, un glissé = un Ctrl+Z ; v0.25.1 : exemple Breakup Edges ; v0.25.0 : Breakup Edges ; v0.24.0 : Render Layers simplifié, lu tel que Maya rend, APPLIQUER corrigé et vérifié ; v0.23.0 : passage Qt terminé : Organizer, Thumb Cam, Texture Builder, Material Unifier ; Crash Test dans Labo ; v0.22.0 : Render Passes lit et modifie TES render layers, clay, shadow catcher, sets ; v0.21.2 : licence MIT ; v0.21.1 : tailles Quick Sets / Model Check ; v0.21.0 : tes propres passes : nom + départ, générateurs ; outil Exemples ; v0.20.0 : Render Passes : atmosphère, AOV, StandIn, attrape-ombres, scène exemple ; v0.19.0 : coins harpés, Render Passes 🧪 ; v0.18.2 : ré-audit complet, test singe, Brick Wall sans crash ; v0.18.1 : Save +1 toutes conventions ; v0.18.0 : audit UI automatique, étagère 7 boutons, Brick Wall + Houdini), 2026-12-07.
+> Dernière mise à jour : v0.27.1 (ré-audit : Rapport plus robuste, curseurs Wetness / Thumb Cam ; v0.27.0 : Rapport de modifs, règles Render Layers, scripts dans Enchaînements, Breakup : masque + temps réel fiabilisé ; v0.26.1 : Breakup : réglage en direct par les branchements, erreurs affichées ; v0.26.0 : Breakup Edges : mix optionnel, preset surligné, un glissé = un Ctrl+Z ; v0.25.1 : exemple Breakup Edges ; v0.25.0 : Breakup Edges ; v0.24.0 : Render Layers simplifié, lu tel que Maya rend, APPLIQUER corrigé et vérifié ; v0.23.0 : passage Qt terminé : Organizer, Thumb Cam, Texture Builder, Material Unifier ; Crash Test dans Labo ; v0.22.0 : Render Passes lit et modifie TES render layers, clay, shadow catcher, sets ; v0.21.2 : licence MIT ; v0.21.1 : tailles Quick Sets / Model Check ; v0.21.0 : tes propres passes : nom + départ, générateurs ; outil Exemples ; v0.20.0 : Render Passes : atmosphère, AOV, StandIn, attrape-ombres, scène exemple ; v0.19.0 : coins harpés, Render Passes 🧪 ; v0.18.2 : ré-audit complet, test singe, Brick Wall sans crash ; v0.18.1 : Save +1 toutes conventions ; v0.18.0 : audit UI automatique, étagère 7 boutons, Brick Wall + Houdini), 2026-12-07.
 
 ### État
-- Version **0.27.0** sur `main` (Jérémie crée les tags / releases ; la session ne peut pas pousser de tags).
+- Version **0.27.1** sur `main` (Jérémie crée les tags / releases ; la session ne peut pas pousser de tags).
 - **43 outils (v0.21 : Exemples ; v0.19 : Render Passes 🧪 ; v0.18 : Brick Wall) + 21 actions rapides + 9 bascules de vue**, barre SETS (Quick Sets), 9 catégories : Scène & Clean, Set Dress,
   Shading, Modeling & UV, Lighting, Pipeline, Labo 🧪 (+ Favoris, Récents).
   v0.15 : la barre latérale affiche Accueil + 6 catégories (Labo rangé en bas de Pipeline) ; une seule
@@ -106,6 +106,17 @@ Format : une entrée par session, la plus récente en haut.
 - P2 : tests automatiques dans mayapy sur la scène Crash Test.
 
 ---
+
+## 2026-12-07 : v0.27.1, ré-audit
+
+- Demande : « ré-audite tout, ça doit marcher », puis « le shader de Wetness est clean ? ».
+- Fait : pyflakes (0 nom indéfini), relecture Maya des ajouts v0.25-0.27, API Render Setup vérifiée sur les stubs
+  devkit 2022, noms d'attributs Arnold vérifiés sur le .ma de Jérémie (nom court snake_case = nom long camelCase),
+  bout en bout du Maya de fond (faux mayapy : process lancé, userSetup coupé, JSON écrit, relu, comparé).
+- Wetness : même famille de défauts que le Breakup corrigée (curseurs, annulation, erreurs muettes). Le réseau
+  lui-même n'a pas changé depuis v0.13.3 ; les retours attendus de Jérémie (plus de fatal error en IPR, aperçu
+  du masque) ne sont toujours pas arrivés : reste 🧪.
+- NON testé : rien de tout cela dans Maya.
 
 ## 2026-12-07 : v0.27.0, recettes / scripts, Rapport de modifs, Render Layers par règles
 

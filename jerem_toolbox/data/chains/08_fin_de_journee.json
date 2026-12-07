@@ -4,15 +4,8 @@
   "snapshot": "auto",
   "stop_on_error": true,
   "name": "Fin de journée (Save +1 et rapport)",
-  "description": "Sauve une nouvelle version et écrit le rapport de ce qui a changé depuis la précédente.",
+  "description": "Sauve une nouvelle version et écrit le rapport de ce qui a changé depuis la précédente (dossier _rapports).",
   "steps": [
-    {
-      "step": "sd_gate",
-      "enabled": true,
-      "params": {
-        "check": "missing_textures"
-      }
-    },
     {
       "step": "save_plus",
       "enabled": true,

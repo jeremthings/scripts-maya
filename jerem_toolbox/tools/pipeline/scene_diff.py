@@ -374,8 +374,9 @@ def snapshot():
              "s": _r(cmds.xform(tr, query=True, relative=True, scale=True), 4),
              "vis": bool(cmds.getAttr(tr + ".visibility"))}
         if kind == "mesh":
-            e["faces"] = cmds.polyEvaluate(shapes[0], face=True)
-            e["verts"] = cmds.polyEvaluate(shapes[0], vertex=True)
+            f_, v_ = cmds.polyEvaluate(shapes[0], face=True), cmds.polyEvaluate(shapes[0], vertex=True)
+            e["faces"] = f_ if isinstance(f_, int) else 0
+            e["verts"] = v_ if isinstance(v_, int) else 0
             mats = []
             for sh in shapes:
                 for sg in cmds.listConnections(sh, type="shadingEngine") or []:
@@ -460,6 +461,15 @@ def cached(path):
         return None
 
 
+def worker_env():
+    """Environnement du Maya de fond : celui de la session, sans les userSetup (Maya 2022+)."""
+    env = dict(os.environ)
+    env["MAYA_SKIP_USERSETUP_PY"] = "1"
+    env["MAYA_DISABLE_CIP"] = "1"
+    env["MAYA_DISABLE_CER"] = "1"
+    return env
+
+
 def worker_command(path, out):
     """Ligne de commande mayapy qui relève `path` dans `out` (JSON)."""
     exe = mayapy()
@@ -478,7 +488,10 @@ def snapshot_file(path, timeout=600):
     cmd = worker_command(path, out)
     if not cmd:
         raise RuntimeError(u"mayapy introuvable (MAYA_LOCATION) : impossible de lire le fichier d'avant")
-    subprocess.call(cmd, timeout=timeout)
+    try:
+        subprocess.call(cmd, timeout=timeout, env=worker_env())
+    except subprocess.TimeoutExpired:
+        raise RuntimeError(u"lecture de %s trop longue (> %d s)" % (os.path.basename(path), timeout))
     snap = cached(path)
     if snap is None:
         raise RuntimeError(u"le relevé de %s a échoué (voir la console de mayapy)" % os.path.basename(path))
@@ -619,10 +632,22 @@ def show():
             self.go.setText(u"LECTURE DE %s..." % os.path.basename(path).upper())
             self.status(u"Lecture du fichier d'avant par Maya en fond (souvent 20-60 s la 1re fois)...", "info")
             self.proc = QtCore.QProcess(self)
+            penv = QtCore.QProcessEnvironment.systemEnvironment()
+            for k, v in worker_env().items():
+                if k.startswith("MAYA_SKIP") or k.startswith("MAYA_DISABLE"):
+                    penv.insert(k, v)
+            self.proc.setProcessEnvironment(penv)
             self.proc.finished.connect(lambda *_a: self._read_done(path))
+            try:
+                self.proc.errorOccurred.connect(lambda *_a: self._read_done(path)
+                                                if self.proc.state() == QtCore.QProcess.NotRunning else None)
+            except AttributeError:
+                pass
             self.proc.start(cmd[0], cmd[1:])
 
         def _read_done(self, path):
+            if self.go.isEnabled():                  # déjà traité (erreur + fin)
+                return
             self.go.setEnabled(True)
             self.go.setText(u"COMPARER")
             snap = cached(path)
@@ -738,7 +763,12 @@ def _worker(path, out):
         cmds.loadPlugin("mtoa", quiet=True)            # pour lire les shaders Arnold (sinon : noeuds inconnus)
     except Exception:
         pass
-    cmds.file(path, open=True, force=True, loadReferenceDepth="none", ignoreVersion=True, prompt=False)
+    try:
+        cmds.file(path, open=True, force=True, loadReferenceDepth="none", ignoreVersion=True, prompt=False)
+    except Exception as e:  # noqa : Maya lève aussi pour de simples erreurs de lecture, la scène est ouverte
+        print("[%s] ouverture avec erreurs : %s" % (TOOL, e))
+        if not cmds.file(query=True, sceneName=True):
+            raise
     snap = snapshot()
     snap["file"] = path.replace("\\", "/")
     tmp = out + ".tmp"

@@ -1718,7 +1718,7 @@ def show():
                 sp.setDecimals(dec)
                 sp.setSingleStep(step)
             sp.setValue(value)
-            sp.valueChanged.connect(fn)
+            sp.valueChanged.connect(lambda *_a, sp=sp: fn(sp.value()))   # v0.27.1 : relit le widget
             return sp
 
         def _pick_layer_tex(self, edit, fn):
@@ -1740,10 +1740,14 @@ def show():
             sp.setSingleStep((hi - lo) / 100.0)
             sp.setValue(min(max(s.get(key, DEFAULTS[key]), lo), hi))
             sl.setValue(int((sp.value() - lo) / (hi - lo) * 1000))
-            sl.valueChanged.connect(lambda val, sp=sp, lo=lo, hi=hi: sp.setValue(lo + (hi - lo) * val / 1000.0))
-            sp.valueChanged.connect(lambda val, sl=sl, lo=lo, hi=hi: (
-                sl.blockSignals(True), sl.setValue(int((val - lo) / (hi - lo) * 1000)),
+            # v0.27.1 : les slots relisent les widgets ; un glissé = un seul Ctrl+Z
+            sl.valueChanged.connect(lambda *_a, sp=sp, sl=sl, lo=lo, hi=hi:
+                                    sp.setValue(lo + (hi - lo) * sl.value() / 1000.0))
+            sp.valueChanged.connect(lambda *_a, sp=sp, sl=sl, lo=lo, hi=hi: (
+                sl.blockSignals(True), sl.setValue(int(round((sp.value() - lo) / (hi - lo) * 1000))),
                 sl.blockSignals(False), self._live()))
+            sl.sliderPressed.connect(self._drag_start)
+            sl.sliderReleased.connect(self._drag_end)
             g.addWidget(lb, r, 0)
             g.addWidget(sl, r, 1)
             g.addWidget(sp, r, 2)
@@ -1766,7 +1770,30 @@ def show():
         def _live(self):
             if getattr(self, "_loading", False):
                 return
-            apply_settings(self.settings())
+            try:
+                if getattr(self, "_drag", False):
+                    apply_settings(self.settings())
+                else:
+                    with undo_chunk("wetTune"):
+                        apply_settings(self.settings())
+            except Exception as e:  # noqa : on veut savoir pourquoi, pas un silence
+                import traceback
+                traceback.print_exc()
+                self.status(u"Réglage en direct impossible : %s (détail dans le Script Editor)" % e, "error")
+
+        def closeEvent(self, event):
+            self._drag_end()                    # jamais de bloc d'annulation laissé ouvert
+            super(Wetness, self).closeEvent(event)
+
+        def _drag_start(self):
+            if not getattr(self, "_drag", False):
+                cmds.undoInfo(openChunk=True, chunkName="wetTune")
+                self._drag = True
+
+        def _drag_end(self):
+            if getattr(self, "_drag", False):
+                self._drag = False
+                cmds.undoInfo(closeChunk=True)
 
         def _pick_tex(self):
             p = cmds.fileDialog2(fileMode=1, caption=u"Texture de coulures (noir = mouillé)",

@@ -29,6 +29,29 @@ Il complète les autres fichiers sans les répéter :
 
 ---
 
+## Itération 0.27.1 - 2026-12-07 : ré-audit « ça doit marcher »
+
+Demande : « ré-audite tout, ça doit marcher » ; puis « le shader de Wetness est clean depuis le temps ? ».
+Méthode : pyflakes sur tout le code (0 nom indéfini), relecture des chemins Maya ajoutés en v0.25-0.27 contre
+l'API 2022 (stubs devkit Render Setup : setPattern / getPattern / setIncludeHierarchy / setFilterType présents),
+noms d'attributs Arnold vérifiés sur le .ma de Jérémie (base_color = nom court, baseColor = nom long : les deux
+marchent), test de bout en bout du Maya de fond du Rapport avec un faux mayapy.
+
+| Domaine | Amélioration | Statut |
+|---|---|---|
+| OUT | Rapport : le Maya de fond ne lance plus les userSetup (MAYA_SKIP_USERSETUP_PY) : ni toolbox ni scripts studio en double | ✅ 🧪 |
+| OUT | Rapport : fichier ouvert même s'il lève des erreurs de lecture (plugin manquant) ; temps limite ; échec de lancement géré (bouton qui restait gris) | ✅ 🧪 |
+| OUT | Rapport : mesh vide (polyEvaluate qui répond un texte) ne casse plus le relevé | ✅ |
+| OUT | Enchaînements : un script peut importer ses voisins du même dossier | ✅ 🧪 |
+| OUT | Recette Fin de journée : plus bloquée par une texture manquante (on sauve quand même) | ✅ |
+| OUT | Wetness : curseurs qui relisent le widget, un glissé = un Ctrl+Z, erreurs affichées (avant : une annulation par pas) | ✅ 🧪 |
+| OUT | Thumb Cam : curseurs qui relisent le widget | ✅ 🧪 |
+
+| Domaine | Risque | Problème possible | Prévention / parade |
+|---|---|---|---|
+| OUT | 🟠 | MAYA_SKIP_USERSETUP_PY ignorée avant Maya 2022 | Cible = 2022 ; sinon userSetup tourne en fond, sans fenêtre (lent mais sans casse) |
+| CODE | 🟢 | Les exemples (constructeurs) ne tournent pas sous le faux Maya de check.py | Traces connues, relues à la main ; à valider dans Maya (TESTS §30.6) |
+
 ## Itération 0.27.0 - 2026-12-07 : recettes et scripts, Rapport de modifs, Render Layers par règles, Breakup temps réel
 
 Demandes de Jérémie : « des recettes d'enchaînement et un cooker pour faire mes propres enchaînements de scripts »,

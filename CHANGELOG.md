@@ -3,6 +3,16 @@
 Format : [version] - date. Sections : Ajouté / Modifié / Corrigé / Retiré.
 Versionnement : voir docs/CONVENTIONS.md.
 
+## [0.27.1] - 2026-12-07
+
+### Corrigé
+- Rapport de modifs : Maya de fond sans userSetup, ouverture tolérante, temps limite, erreur de lancement gérée,
+  mesh vide.
+- Enchaînements : un script peut importer les fichiers de son dossier ; Fin de journée ne bloque plus sur une
+  texture manquante.
+- Wetness et Thumb Cam : curseurs qui relisent leur valeur ; Wetness : un glissé = un seul Ctrl+Z, erreurs
+  affichées.
+
 ## [0.27.0] - 2026-12-07
 
 ### Ajouté

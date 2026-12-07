@@ -635,7 +635,16 @@ def _s_script(p):
         if func:
             mel.eval(func if func.endswith(";") else func + ";")
         return "ok", os.path.basename(path)
-    ns = runpy.run_path(path, run_name="__main__" if not func else "jtb_chain_script")
+    import sys
+    folder = os.path.dirname(path)
+    added = folder not in sys.path
+    if added:                                   # ton script peut importer ses voisins du même dossier
+        sys.path.insert(0, folder)
+    try:
+        ns = runpy.run_path(path, run_name="__main__" if not func else "jtb_chain_script")
+    finally:
+        if added and folder in sys.path:
+            sys.path.remove(folder)
     if not func:
         return "ok", os.path.basename(path)
     fn = ns.get(func)
