@@ -29,6 +29,54 @@ Il complète les autres fichiers sans les répéter :
 
 ---
 
+## Itération 0.16.0 - 2026-12-07 : phase 3, un gabarit unique pour les fenêtres
+
+Demande de Jérémie : « go fais la phase 3 complète » (ROADMAP_UX), puis la liste des micro-gains de la 0.14.
+
+### Améliorations faites
+| Domaine | Amélioration | Statut |
+|---|---|---|
+| UI | En-tête : la QUESTION de l'outil sous son nom (40 questions, `registry.QUESTIONS`), bouton « ⋯ » caché tant qu'il est vide | ✅ 🧪 |
+| UI | Actions rares rangées dans « ⋯ » : Model Check (profils, rapport), Checklists / Path Mapper / Enchaînements (import / export JSON), Assign+ (options, réparations) | ✅ 🧪 |
+| UI | Assign+ = porte unique : onglets Sélection / Par nom - UDIM / Bibliothèque, construits au 1er clic, dernier onglet retenu ; plus de carte Smart Assign / Shader Library dans Shading (toujours cherchables) | ✅ 🧪 |
+| UI | 8 fenêtres cmds passées en Qt au gabarit : Color Tags, Asset Layout, Roughness Gamma, Shader Split Preview, Group per Asset, Light Scatter, TX Converter, Export par Asset | ✅ 🧪 |
+| UI | Light Scatter : 30 réglages -> 8 visibles + « Plus de réglages » replié, tout mémorisé | ✅ 🧪 |
+| UI | Fenêtres Maya restantes : l'en-tête habillé affiche aussi la question | ✅ 🧪 |
+| OUT | Group per Asset : tout le passage = UN Ctrl+Z (avant : un par groupe, sans chunk) | ✅ 🧪 |
+| OUT | Roughness Gamma : le curseur s'applique au relâché (un geste = un Ctrl+Z, avant : un par pas) | ✅ 🧪 |
+| OUT | Combiner : option Paramètres > Gestes rapides « pivot du 1er sélectionné » | ✅ 🧪 |
+| UI | Clic molette sur une carte = épingler / retirer de la barre | ✅ 🧪 |
+| UI | Model Check : le message après [Corriger] dit que le contrôle a été relancé (il l'était déjà) | ✅ |
+| CODE | `ToolDialog(embedded=True)` : une fenêtre devient un onglet d'une autre, sans en-tête | ✅ |
+| CODE | Chaque outil porté garde son moteur et son ANCIENNE fenêtre (`launch_cmds()` / `show_ui()` / `main()`) : retour arrière d'une ligne dans le registre | ✅ |
+| CODE | check.py : chaque outil a une question en « ? » ; les 3 onglets d'Assign+ se construisent ; les fenêtres portées se construisent hors Maya | ✅ |
+| DOC | DESIGN (anatomie : question, ⋯, embedded), ROADMAP_UX (phase 3 ✅ + où sont partis les boutons), TESTS §21 | ✅ |
+
+### Problèmes potentiels repérés
+| Domaine | Risque | Problème possible | Prévention / parade |
+|---|---|---|---|
+| UI | 🟠 | Jérémie cherche un bouton parti dans « ⋯ » | ROADMAP_UX §4 ter liste chaque déplacement ; « ⋯ » est toujours au même endroit, à gauche de « ? » |
+| OUT | 🟠 | Un port Qt oublie un comportement de l'ancienne fenêtre (jamais testé dans Maya) | Moteurs inchangés ; ancienne fenêtre appelable ; TESTS §21 ; statut 🧪 |
+| OUT | 🟢 | Shader Split Preview colore toujours dès l'ouverture (comme avant) | Choix assumé : c'est le geste attendu ; Restaurer en un clic |
+| UI | 🟢 | Assign+ plus large (640 px) pour accueillir la Bibliothèque | Redimensionnable ; dock non concerné |
+| CODE | 🟢 | Fenêtres intégrées dans Assign+ : leurs propres réglages « ⋯ » éventuels ne s'affichent pas (pas d'en-tête) | Aucune des deux n'en a aujourd'hui ; à faire suivre vers l'hôte si besoin |
+| OUT | 🟠 | 4 gros outils restent en fenêtre Maya (Organizer, Thumb Cam, Texture Builder, Material Unifier) | Volontaire : 1 400 à 3 200 lignes chacun, trop risqué sans Maya ; un par un après retours |
+
+### Idées de micro-gains
+- Assign+ : glisser-déposer un shader de l'Hypershade sur l'onglet Sélection.
+- Export par Asset : mémoriser le tri et le filtre.
+- TX Converter : proposer d'office le dossier des textures de la scène ouverte.
+- « ⋯ » marqué d'un point quand une option diffère du défaut (ROADMAP §4).
+
+### Tri de scripts reçus (5)
+Rename Shader, Transfer Vertex Position, Unit Converter, Ziva Mirror, Color Changer (licence non
+précisée : idées seulement). Aucun retenu : Unit Converter écrit la conversion dans le scale (faux),
+Ziva = plugin créature, Color Changer = clés de couleur aléatoires (hors env). Rename Shader et
+Transfer Vertex Position : idées valables mais déjà couvertes (Renamer + nomenclature / Transfer
+Attributes de Maya) ; en attente d'un « j'en ai besoin » de Jérémie.
+
+---
+
 ## Itération 0.15.1 - 2026-12-07 : lisibilité (contrastes AA, icônes à 16 px)
 
 Question de Jérémie : « possible d'améliorer l'interface ou les icônes avec ces skills ? » (skills
@@ -124,10 +172,10 @@ Chrome », puis « ajoute ce script » (Smart Combine) et « tiens à jour le ta
 | INST | 🟢 | Une future « vérification de mise à jour » par GitHub violerait la règle hors ligne | Backlog réécrit : comparaison avec le dossier réseau du studio |
 
 ### Idées de micro-gains
-- Model Check se relance tout seul après un [Corriger].
-- Recherche : Entrée = lancer le premier résultat.
-- Clic milieu sur une carte = l'épingler dans la barre.
-- Combiner : option « garder le pivot du 1er » (au lieu de recentrer) si le besoin revient.
+- ✅ v0.16 Model Check se relance tout seul après un [Corriger] (c'était déjà le cas ; message clarifié).
+- ✅ (déjà là) Recherche : Entrée = lancer le premier résultat.
+- ✅ v0.16 Clic milieu sur une carte = l'épingler dans la barre.
+- ✅ v0.16 Combiner : option « garder le pivot du 1er » (Paramètres > Gestes rapides).
 
 ---
 
@@ -891,9 +939,10 @@ Repris et réordonné à chaque itération. Un point fait passe dans l'itératio
 | P3 | GIF illustratifs gardés (choix de Jérémie) ; une vraie capture perso peut les remplacer (Documents/maya/jerem_toolbox/previews/) |
 | P2 | GIF d'aperçu pour Ingest, Anti-tiling, Grouper, barres MAYA / VUE |
 | P1 | Retours de Jérémie sur la nouvelle barre / l'Accueil / la Santé (v0.15) avant la phase 3 |
-| P2 | ROADMAP_UX phase 3 : gabarit unique des fenêtres ; Assign+ = porte unique « mettre un shader » |
+| P1 | Retours de Jérémie sur le gabarit v0.16 (⋯, Assign+ à onglets, fenêtres portées) |
+| P2 | Porter en Qt les 4 grosses fenêtres restantes, une par version : SetDress Organizer, Thumb Cam, Texture Builder, Material Unifier |
+| P3 | « ⋯ » marqué d'un point quand une option diffère du défaut |
 | P3 | ROADMAP_UX phase 4 : compteur d'usage local (jamais de réseau) |
-| P3 | Habillage commun des outils intégrés (en-tête Quand / ? / pastille) |
 | P3 | Sections repliables dans les longues fenêtres, panneau d'aide plus haut |
 | P3 | Restauration de la fenêtre dockée au redémarrage de Maya |
 
@@ -905,7 +954,6 @@ Repris et réordonné à chaque itération. Un point fait passe dans l'itératio
 | P2 | Anti-tiling : rotation par quarts de tour (briques, planches) |
 | P3 | Place Decals / Cables (ancienne toolbox) si le besoin revient |
 | P1 | Entonnoir : Decal Painter, puis greffes P2 (renommer les file nodes, namespaces) ; Combiner fait en 0.14 |
-| P2 | Passer en Qt les 13 outils en fenêtres cmds (habillés en v0.7), en commençant par les petits : Color Tags, Asset Layout, Roughness Gamma, Maya Clipboard |
 | P2 | Ingest par lot : option « un Ctrl+Z par asset » pour les très gros lots |
 | P3 | Export par Asset : format .abc |
 | P2 | Calques lighting / set dress dans une barre au-dessus du time slider (propositions faites, en attente de choix) |

@@ -11,10 +11,10 @@ Format : une entrée par session, la plus récente en haut.
 ## EN ATTENTE (à relire en premier après une coupure)
 
 > Mémoire de travail qui survit aux coupures de session. Mise à jour à chaque itération.
-> Dernière mise à jour : v0.15.0 (roadmap UX phases 1 et 2 : barre épinglable, Accueil, Santé), 2026-12-07.
+> Dernière mise à jour : v0.16.0 (phase 3 : gabarit unique, Assign+ à onglets, 8 fenêtres en Qt), 2026-12-07.
 
 ### État
-- Version **0.15.1** sur `main` (Jérémie crée les tags / releases ; la session ne peut pas pousser de tags).
+- Version **0.16.0** sur `main` (Jérémie crée les tags / releases ; la session ne peut pas pousser de tags).
 - **40 outils + 21 actions rapides + 9 bascules de vue**, barre SETS (Quick Sets), 9 catégories : Scène & Clean, Set Dress,
   Shading, Modeling & UV, Lighting, Pipeline, Labo 🧪 (+ Favoris, Récents).
   v0.15 : la barre latérale affiche Accueil + 6 catégories (Labo rangé en bas de Pipeline) ; une seule
@@ -60,8 +60,8 @@ Format : une entrée par session, la plus récente en haut.
 - **Pluie 0.12.1/0.12.2** : confirmer : plus de fatal error en IPR, sélection gardée, et l'aperçu du
   masque visible (sinon : ce que dit la barre d'état / le Script Editor).
 
-- **Roadmap UX** : phases 1 et 2 FAITES en v0.15 (🧪). Attendre les retours de Jérémie sur la barre,
-  l'Accueil et la Santé avant la phase 3 (gabarit unique, Assign+ porte unique). L'UI/UX est au cœur
+- **Roadmap UX** : phases 1, 2 (v0.15) et 3 (v0.16) FAITES, tout 🧪. Attendre les retours (TESTS §20-21)
+  avant la phase 4 (compteur d'usage local) et le portage des 4 grosses fenêtres cmds. L'UI/UX est au cœur
   de la toolbox (dit par Jérémie) : chaque itération passe par des captures relues.
 - **Règle absolue : studio HORS LIGNE**, jamais de navigateur ni de réseau (check.py bloque).
 - Pluie : quel aperçu montre les traînées sur les toits ? Agrandir le panneau des réglages de calque (AO) ?
@@ -73,13 +73,48 @@ Format : une entrée par session, la plus récente en haut.
 - Puis greffes P2 (Combiner FAIT en 0.14) : renommer les file
   nodes d'après le fichier + indice pixels (nb_colorspace), fusion de tous les namespaces (nb_cleanup).
 - Labo (fait 0.9) : Jérémie y dépose nb_camOverscan ; tension.osl va dans son dossier OSL.
-- Écartés : vertex_move, jj_bottomPivot, jj_unparent.
+- Écartés : vertex_move, jj_bottomPivot, jj_unparent ; v0.16 : Unit Converter, Ziva Mirror, Color Changer.
+- En réserve (idée valable, déjà couverte) : Rename Shader (shader + SG au nom de l'objet, 1 clic) et
+  Transfer Vertex Position (copier la forme entre 2 meshes de même topologie) : à faire seulement si
+  Jérémie dit en avoir besoin souvent.
 
 ### Backlog notable (détail : docs/AMELIORATIONS.md)
-- P2 : passer en Qt les 13 outils en fenêtres cmds (habillés en 0.7), les petits d'abord.
+- P2 : passer en Qt les 4 dernières fenêtres cmds (Organizer, Thumb Cam, Texture Builder, Unifier), une par version.
 - P2 : paramètres par projet (JSON à côté de la scène) ; préfixes de nomenclature.
 - P2 : Assign+ glisser des textures de l'explorateur, pipette de shader ; Labo : compteur de lancements.
 - P2 : tests automatiques dans mayapy sur la scène Crash Test.
+
+---
+
+## 2026-12-07 : v0.16.0, phase 3 de la feuille de route UX
+
+**Demande** : « go fais la phase 3 complète » ; puis 5 scripts à trier ; puis la liste des micro-gains de la 0.14.
+
+**Décisions**
+- Gabarit : la question vient d'un dictionnaire `registry.QUESTIONS` (et pas d'un champ Tool) pour ne
+  toucher à aucune des 40 entrées ; le résumé reste en infobulle. « ⋯ » est créé par ToolDialog et caché
+  tant qu'il est vide : les outils sans réglage rare ne changent pas.
+- Assign+ porte unique : plutôt que réécrire Smart Assign et la Shader Library, leurs fenêtres sont
+  intégrées telles quelles (`ToolDialog(embedded=True)`) dans des onglets construits au premier clic.
+  Zéro duplication ; les deux outils restent lançables seuls (ids, étagères, épingles, enchaînements).
+  Leurs cartes sont retirées de la page Shading (`registry.INSIDE`), pas du registre.
+- Portage Qt : 8 fenêtres. Règle suivie : le MOTEUR ne bouge pas (seules quelques fonctions renvoient
+  maintenant un compte ou un texte au lieu d'écrire dans un contrôle cmds), l'ancienne fenêtre reste
+  appelable (`launch_cmds`, `show_ui`, `main`, `show_cmds`). Retour arrière = une ligne dans le registre.
+- Deux comportements changés exprès, pour la règle « un clic = un Ctrl+Z » : Group per Asset (n'avait
+  AUCUN undo chunk) et le curseur de Roughness Gamma (un chunk par pas de curseur).
+- Les 4 grosses fenêtres (1 400 à 3 200 lignes, 30 à 80 contrôles lus dans un dict global) restent en
+  cmds habillées : un portage à l'aveugle risquait de casser des outils de production qui marchent.
+- Scripts reçus (licence non précisée) : rien retenu, voir AMELIORATIONS 0.16 « Tri ».
+- Micro-gains 0.14 : 2 existaient déjà (Model Check relancé après Corriger, Entrée dans la recherche) ;
+  faits : clic molette = épingler, Combiner « pivot du 1er » (réglage Paramètres > Gestes rapides).
+
+**Testé (hors Maya, PySide6 offscreen + fake_maya)** : check.py OK (les 3 onglets d'Assign+ se
+construisent, chaque fenêtre portée se construit, question présente pour les 40 outils) ; vermin 3.7 ;
+captures relues : Assign+ (3 onglets), Model Check, Color Tags, Asset Layout, Roughness Gamma, Shader
+Preview, Group per Asset, Light Scatter, TX Converter, Export par Asset.
+**Pas testé** : tout ce qui touche la scène (aucun Maya ici) : assignations, scatter, conversion maketx,
+export .ma, couleurs outliner, clic molette réel. Tout est 🧪 -> TESTS §21.
 
 ---
 

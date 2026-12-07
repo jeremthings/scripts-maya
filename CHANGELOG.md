@@ -3,6 +3,32 @@
 Format : [version] - date. Sections : Ajouté / Modifié / Corrigé / Retiré.
 Versionnement : voir docs/CONVENTIONS.md.
 
+## [0.16.0] - 2026-12-07
+
+### Ajouté
+- **Gabarit unique des fenêtres** : sous le nom de chaque outil, la question à laquelle il répond
+  (« Est-ce que ce modèle est livrable ? »). Un bouton **⋯** en en-tête range les réglages rares,
+  les presets, l'import / export et les rapports.
+- **Assign+ à onglets** : Sélection · Par nom / UDIM (Smart Assign) · Bibliothèque (Shader Library).
+  C'est la porte unique pour mettre un shader ; la fenêtre retient le dernier onglet.
+- **Clic molette sur une carte** : l'épingle dans la barre d'actions (ou la retire).
+- **Paramètres > Gestes rapides** : Combiner peut garder le pivot du 1er objet sélectionné.
+
+### Modifié
+- **En Qt, au gabarit** (même moteur, l'ancienne fenêtre reste appelable) : Color Tags, Asset Layout,
+  Roughness Gamma, Shader Split Preview, Group per Asset, Light Scatter, TX Converter, Export par Asset.
+  - Light Scatter : 8 réglages visibles, le reste replié, tout mémorisé d'une fois sur l'autre.
+  - Group per Asset : tout le passage tient dans un seul Ctrl+Z.
+  - Roughness Gamma : le curseur s'applique quand on le relâche (un geste = un Ctrl+Z).
+- Passent dans **⋯** :
+  - Model Check : profils et rapport ;
+  - Checklists, Path Mapper, Enchaînements : import / export JSON ;
+  - Assign+ : options et réparations.
+- Smart Assign et Shader Library n'ont plus de carte dans Shading. Ils restent trouvables par la
+  recherche, épinglables, et les étagères existantes marchent.
+- Les fenêtres Maya habillées (SetDress Organizer, Thumb Cam, Texture Builder, Material Unifier)
+  affichent aussi la question en tête.
+
 ## [0.15.1] - 2026-12-07
 
 ### Modifié

@@ -291,6 +291,26 @@ si possible, une capture. Un outil qui passe tous ses scénarios peut perdre son
 | 20.11 | Paramètres > Interface > décoche « Pastille Santé automatique », rouvre une scène | La pastille ne se recalcule plus seule (clic = vérifier) | - |
 | 20.12 | 2e icône d'étagère (Modeling) | La toolbox s'ouvre sur Modeling & UV | - |
 
+## 21. Gabarit des fenêtres, Assign+, fenêtres passées en Qt (10 min) - v0.16
+
+| # | Fais | Tu dois voir | Piège à vérifier |
+|---|---|---|---|
+| 21.1 | Ouvre Model Check | Sous le nom : « Est-ce que ce modèle est livrable ? » ; en haut à droite ⋯ et ? | ⋯ > Sauver ce profil / Exporter le rapport marchent |
+| 21.2 | Model Check : VÉRIFIER puis [Corriger] sur une ligne | Le contrôle se relance tout seul, la ligne passe au vert | Un Ctrl+Z annule la correction |
+| 21.3 | Assign+ : onglets Sélection, Par nom / UDIM, Bibliothèque | Smart Assign et la Shader Library s'affichent DANS Assign+ ; refermer / rouvrir = dernier onglet | Le 1er clic sur un onglet prend une seconde (construction), les suivants sont instantanés |
+| 21.4 | Assign+ : ⋯ | Les 3 options (cochées) + Remettre sur lambert1 + Démêler | Assigner marche comme avant (Connection not made réparé) |
+| 21.5 | Catégorie Shading | Plus de carte Smart Assign / Shader Library ; la recherche « udim » les trouve encore | Tes boutons d'étagère / épingles existants marchent toujours |
+| 21.6 | Color Tags | Palette, sélection affichée en direct, UNE COULEUR PAR OBJET ; Ctrl+Z | ⋯ > « Colorer aussi le nom dans l'outliner » est retenu |
+| 21.7 | Asset Layout : sélectionne un groupe d'assets, ALIGNER, ◀ ▶, Restaurer | Alignés, parcourus un par un, puis remis en place | - |
+| 21.8 | Roughness Gamma : ▲ Plus rugueux, curseur, Lire | Le gamma change ; le curseur s'applique au relâché (1 Ctrl+Z) | Avant : à chaque pas du curseur |
+| 21.9 | Shader Split Preview sur un asset | Couleurs par shader, clic sur une couleur = nouvelle couleur seule, Restaurer = vrais shaders | - |
+| 21.10 | Group per Asset | Liste colorée par état, CRÉER LES GROUPES ; UN Ctrl+Z annule tout | Avant : un Ctrl+Z par groupe |
+| 21.11 | Light Scatter | Réglages essentiels visibles, « Plus de réglages » replié ; SCATTER ; rouvrir = mêmes réglages | Couleur Palette / Dégradé : les bons champs apparaissent |
+| 21.12 | TX Converter : Choisir le dossier, double-clic sur une ligne, CONVERTIR | Bascule sRGB / Raw ; .tx créés ; barre annulable | maketx introuvable = message clair en rouge |
+| 21.13 | Export par Asset : destination, Nouveaux + à réexporter, EXPORTER | Un .ma par asset, liste rafraîchie (bleu = à jour) | ⋯ : recentrage, chemins absolus, rapport CSV |
+| 21.14 | Clic molette sur une carte | Épinglée dans la barre (re-clic molette = retirée) | - |
+| 21.15 | Paramètres > Gestes rapides > Combiner : Pivot du 1er, puis Combiner | Le pivot reste celui du premier objet sélectionné | - |
+
 ## Après les tests
 
 - Note les retours dans une issue GitHub ou envoie-les directement : ils deviennent la P1

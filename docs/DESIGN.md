@@ -12,8 +12,8 @@ couleurs pour le même sens, mêmes mots pour le même geste.
 
 ```
 ┌──────────────────────────────────────────────────────────┐
-│ [icône] Nom de l'outil                  [PASTILLE] [?]   │  en-tête commun (ToolDialog)
-│         ce que ça fait, en une ligne                     │
+│ [icône] Nom de l'outil              [PASTILLE] [⋯] [?]   │  en-tête commun (ToolDialog)
+│         la QUESTION à laquelle l'outil répond ?          │  registry.QUESTIONS 🤖
 │ ▌Quand : dans quelle situation l'ouvrir                  │  bandeau « Quand »
 │                                                          │
 │  ce sur quoi on agit   (sélection vivante, dossier...)   │  1. la cible
@@ -22,12 +22,19 @@ couleurs pour le même sens, mêmes mots pour le même geste.
 │ │               ACTION PRINCIPALE                      │ │  3. UN gros bouton
 │ └──────────────────────────────────────────────────────┘ │
 │  résultat              (compteurs, tableau, journal)     │  4. le résultat
-│  actions secondaires   (boutons plats)                   │
+│  actions secondaires   (rares : le reste va dans ⋯)      │
 │ statut du dernier clic (vert / orange / rouge)           │  5. la ligne de statut
 └──────────────────────────────────────────────────────────┘
 ```
 
 - Toutes les fenêtres Qt héritent de `ToolDialog` 🤖 (TOOL_ID présent dans le registre).
+- **La question** (v0.16) : chaque outil a une question dans `registry.QUESTIONS`, qui finit par « ? » 🤖.
+  Elle dit au premier coup d'œil si c'est la bonne fenêtre ; le résumé passe en infobulle.
+- **« ⋯ »** (v0.16) : tout ce qu'on règle une fois ou rarement (cases d'options, presets, import /
+  export JSON, rapports, « Réparer... »). `self.add_more(texte, fonction)` ; une option cochable =
+  `act = self.add_more(texte)` puis `act.setCheckable(True)`. Le bouton est caché tant que le menu est vide.
+- **Onglets d'une autre fenêtre** : `ToolDialog(parent, embedded=True)` donne la même fenêtre sans
+  en-tête, à poser dans un onglet (modes d'Assign+).
 - Les outils encore en fenêtre Maya « cmds » reçoivent la **même en-tête** et les mêmes
   couleurs à l'ouverture (`ui/cmds_skin.py`), sans changer leur code.
 - Une fenêtre = une instance : la rouvrir ramène la même.

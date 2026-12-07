@@ -2,7 +2,7 @@
 
 <h1 align="center">Jerem Toolbox</h1>
 <p align="center"><b>La boîte à outils Maya du set dress, du nettoyage de scène et des shaders Arnold.</b><br>
-Maya 2022 (Python 3.7 / PySide2), compatible 2023-2025 · Arnold (MtoA) · v0.15.1</p>
+Maya 2022 (Python 3.7 / PySide2), compatible 2023-2025 · Arnold (MtoA) · v0.16.0</p>
 
 ---
 
@@ -21,7 +21,8 @@ set dress...) étaient éparpillés dans des fichiers texte et une ancienne tool
   qui mène à Scene Doctor, Model Check et Checklists ;
 - des **aperçus animés** (GIF) qui montrent ce que fait l'outil ; la doc se lit dans Maya, hors ligne ;
 - **Quick Sets** : sélections mémorisées (objets ou faces) en pastilles dans la barre SETS (visible dès qu'il y a un set), un clic pour les rappeler ;
-- **Assign+** : shader, SG ou textures (Hypershade) + objets / faces (viewport) = assigné QUOI QU'IL ARRIVE (répare « Connection not made ») ;
+- **Assign+** : LA porte pour mettre un shader. Sélection (shader, SG ou textures + objets / faces) assignée QUOI QU'IL ARRIVE (répare « Connection not made »), ou onglets **Par nom / UDIM** et **Bibliothèque** ;
+- **même gabarit partout** : sous le nom, la question à laquelle l'outil répond ; un gros bouton ; les réglages rares rangés dans **⋯** ;
 - **Labo 🧪** : tes propres scripts .py / .mel à l'essai, lancés depuis la toolbox (dossier perso, jamais dans le dépôt) ;
 - **Paramètres** : TA nomenclature (_SH ou _MAT, _mesh ou _geo...), colorspaces, hiérarchie, sécurité, dossiers ; tous les outils la suivent, une passe de nettoyage remet l'existant d'aplomb ;
 - **Path Mapper** et **StandIn Tools** : chemins remappés d'un coup, StandIns exportés / versionnés / bouclés ;

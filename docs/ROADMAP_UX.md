@@ -78,7 +78,7 @@ Les problèmes, par ordre d'impact :
 - Les trois outils restent appelables seuls (enchaînements, scripts), mais l'artiste n'a plus qu'**une
   porte d'entrée** pour « est-ce que c'est propre ? ».
 
-### Phase 3 : un gabarit unique pour les fenêtres (P2)
+### Phase 3 : un gabarit unique pour les fenêtres ✅ v0.16
 - Le gabarit commun :
   - en-tête « question + pastille de sécurité + ? » ;
   - le gros bouton ;
@@ -124,6 +124,30 @@ Les problèmes, par ordre d'impact :
   lance toute seule. Elle est recalculée à l'ouverture de la toolbox, d'une scène et à chaque
   sauvegarde. Paramètres > Interface permet de la couper.
 - **SETS** : le bandeau n'apparaît que s'il y a des sets (Plus ▾ > Nouveau set depuis la sélection).
+
+## 4 ter. Résultat v0.16 (phase 3)
+
+![Assign+ v0.16](img/assign_plus_v016.png)
+
+- **Gabarit** : chaque fenêtre affiche la QUESTION à laquelle elle répond sous son nom (« Est-ce que ce
+  modèle est livrable ? »), la pastille, un bouton « ⋯ » (réglages, presets, import / export, rapports)
+  et « ? ». « ⋯ » n'apparaît que s'il contient quelque chose. Les fenêtres Maya habillées ont la même
+  question en tête.
+- **Où sont partis les boutons** :
+  - Model Check : profils et rapport, dans le « ⋯ » de l'en-tête (avant, à côté du profil) ;
+  - Checklists, Path Mapper, Enchaînements : Importer / Exporter JSON passent dans « ⋯ » ;
+  - Assign+ : les 3 cases (réparer, reconstruire, textures seules) et « Remettre sur lambert1 » /
+    « Démêler » sont dans « ⋯ ».
+- **Assign+ = porte unique** : onglets Sélection · Par nom / UDIM (Smart Assign) · Bibliothèque
+  (Shader Library), construits au premier clic, dernier onglet retenu. Smart Assign et Shader Library
+  n'ont plus de carte dans Shading mais restent dans la recherche, les épingles et les étagères.
+- **9 fenêtres passées en Qt** (même moteur, l'ancienne fenêtre reste appelable) : Color Tags, Asset
+  Layout, Roughness Gamma, Shader Split Preview, Group per Asset, Light Scatter, TX Converter, Export
+  par Asset, (Assign+ refait).
+- **4 restent en fenêtre Maya habillée** : SetDress Organizer, Thumb Cam, Texture Builder, Material
+  Unifier (1 400 à 3 200 lignes, 30 à 80 contrôles chacun). Les porter sans pouvoir les tester dans
+  Maya risquerait de casser des outils de production qui marchent. Ils gardent l'en-tête commun (avec
+  la question). À reprendre un par un, après retours sur les ports de la v0.16.
 
 ## 5. Le modèle à copier : Model Check v0.14
 

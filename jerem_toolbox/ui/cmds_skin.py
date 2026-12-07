@@ -83,7 +83,10 @@ def header(tool, parent=None):
     col = QtWidgets.QVBoxLayout()
     col.setSpacing(0)
     col.addWidget(label(tool.name, "h1", wrap=False))
-    col.addWidget(label(tool.short, "faint"))
+    from jerem_toolbox import registry
+    q = label(registry.question(tool.id) or tool.short, "question")   # gabarit v0.16 : la question
+    q.setToolTip(tool.short)
+    col.addWidget(q)
     h.addLayout(col, 1)
     h.addWidget(level_badge(tool.level), 0, QtCore.Qt.AlignTop)
     hb = button("?", lambda: show_help(tool, w.window()), kind="flat", tip=u"Aide complète de l'outil")
