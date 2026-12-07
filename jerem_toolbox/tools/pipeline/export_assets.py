@@ -970,3 +970,195 @@ def main():
     export_batch(assets, out_dir, zero=ZERO_TRANSFORM,
                  absolute=ABSOLUTE_TEXTURE_PATHS,
                  skip_existing=SKIP_EXISTING, optimize=OPTIMIZE_BEFORE)
+
+
+# =========================================================================
+# FENÊTRE QT AU GABARIT (v0.16) : même moteur (scan_assets / export_batch)
+# =========================================================================
+STATE_COL = {"new": "#7FD08A", "stale": "#E3C25A", "fresh": "#8FB8E8", "empty": "#8A8A8A"}
+STATE_ORDER = {"new": 0, "stale": 1, "fresh": 2, "empty": 3}
+
+
+def sort_assets(assets, by_state=False):
+    """Tri par nom, ou par état (nouveaux, à réexporter, à jour, vides). Pur, testé hors Maya."""
+    if by_state:
+        return sorted(assets, key=lambda a: (STATE_ORDER.get(a["state"], 9), a["short"].lower()))
+    return sorted(assets, key=lambda a: a["short"].lower())
+
+
+def show():
+    """Point d'entree Toolbox (v0.16). L'ancienne fenêtre reste : main()."""
+    from jerem_toolbox.core.qt import QtCore, QtGui, QtWidgets
+    from jerem_toolbox.ui.widgets import ToolDialog, big_button, button, label, row
+
+    class ExportAssets(ToolDialog):
+        TOOL_ID = "export_assets"
+        DEFAULT_SIZE = (860, 640)
+
+        def build(self, lay):
+            refresh_file_type()
+            self.dir_label = label(u"", "h2", wrap=False)
+            lay.addLayout(row(self.dir_label, None,
+                              button(u"Choisir la destination...", self._change_dir, kind="primary")))
+            self.filter = QtWidgets.QLineEdit()
+            self.filter.setPlaceholderText(u"Filtrer (nom d'asset)...")
+            self.filter.textChanged.connect(lambda *_: self._apply_filter())
+            self.by_state = QtWidgets.QComboBox()
+            self.by_state.addItems([u"Tri : nom", u"Tri : état"])
+            self.by_state.currentIndexChanged.connect(lambda *_: self._fill())
+            lay.addLayout(row(self.filter, self.by_state))
+            self.tree = QtWidgets.QTreeWidget()
+            self.tree.setHeaderLabels([u"Asset", u"État", u"Meshes", u"Mat.", u"Fichier"])
+            self.tree.setRootIsDecorated(False)
+            self.tree.setUniformRowHeights(True)
+            self.tree.setColumnWidth(0, 280)
+            self.tree.setColumnWidth(1, 100)
+            self.tree.setColumnWidth(2, 60)
+            self.tree.setColumnWidth(3, 50)
+            self.tree.itemChanged.connect(lambda *_: self._counts())
+            self.tree.itemDoubleClicked.connect(self._select_one)
+            lay.addWidget(self.tree, 1)
+            self.summary = label(u"", "faint")
+            lay.addLayout(row(button(u"Tout", lambda: self._set(None, True), kind="flat"),
+                              button(u"Rien", lambda: self._set(None, False), kind="flat"),
+                              button(u"Nouveaux + à réexporter", lambda: self._set(("new", "stale")),
+                                     kind="flat"),
+                              button(u"Sélection Maya", self._from_selection, kind="flat",
+                                     tip=u"Coche les assets sélectionnés dans la scène."),
+                              None, self.summary))
+            lay.addWidget(label(u"Vert = nouveau · jaune = à réexporter · bleu = à jour (décoché) · gris = sans "
+                                u"géométrie.  Double-clic : sélectionner l'asset dans la scène.", "faint"))
+            self.go = big_button(u"EXPORTER", self._export, tip=u"Un fichier %s par asset coché. Annulable."
+                                 % EXTENSION)
+            lay.addWidget(self.go)
+            self.zero = self.add_more(u"Recentrer chaque asset à l'origine (%s)" % ZERO_MODE)
+            self.absolute = self.add_more(u"Chemins de textures en absolu")
+            self.skip = self.add_more(u"Ignorer les fichiers existants")
+            self.show_empty = self.add_more(u"Afficher les assets vides")
+            for act, val in ((self.zero, ZERO_TRANSFORM), (self.absolute, ABSOLUTE_TEXTURE_PATHS),
+                             (self.skip, SKIP_EXISTING), (self.show_empty, SHOW_EMPTY_ASSETS)):
+                act.setCheckable(True)
+                act.setChecked(val)
+            self.show_empty.toggled.connect(lambda *_: self._apply_filter())
+            self.add_more(u"Sélectionner les cochés dans la scène", self._select_checked, separator=True)
+            self.add_more(u"Rapport CSV (inventaire) dans la destination", self._report)
+            self.add_more(u"Rafraîchir", self._refresh)
+            self.items = []
+            STATE["dir"] = remembered_dir()
+            self._refresh()
+
+        def _refresh(self):
+            STATE["ui"] = {}
+            self.loading(0, 1, u"Inventaire des assets...")
+            try:
+                STATE["assets"] = scan_assets(STATE["dir"])
+            finally:
+                self.loading(1, 1)
+            self._fill()
+
+        def _fill(self):
+            self.dir_label.setText(STATE["dir"] or u"Aucune destination choisie")
+            self.tree.blockSignals(True)
+            self.tree.clear()
+            self.items = []
+            for a in sort_assets(STATE["assets"], self.by_state.currentIndex() == 1):
+                it = QtWidgets.QTreeWidgetItem([a["short"], state_word(a["state"]), str(a["shapes"]),
+                                                str(a["materials"]), a["file"] + (u"  ·  %.1f Mo" % a["size"]
+                                                                                  if a["exists"] else u"")])
+                tip = a["node"] + (u"\n" + u"  ".join(a["tokens"]) if a["tokens"] else u"")
+                for c in range(5):
+                    it.setToolTip(c, tip)
+                it.setForeground(1, QtGui.QBrush(QtGui.QColor(STATE_COL.get(a["state"], "#BDBDBD"))))
+                if a["state"] == "empty":
+                    it.setFlags(QtCore.Qt.ItemIsUserCheckable)
+                else:
+                    it.setFlags(it.flags() | QtCore.Qt.ItemIsUserCheckable)
+                it.setCheckState(0, QtCore.Qt.Checked if default_checked(a) else QtCore.Qt.Unchecked)
+                self.tree.addTopLevelItem(it)
+                self.items.append((it, a))
+            self.tree.blockSignals(False)
+            self._apply_filter()
+
+        def _apply_filter(self):
+            pat = self.filter.text().strip().lower()
+            for it, a in self.items:
+                vis = (a["state"] != "empty" or self.show_empty.isChecked()) and \
+                    (not pat or pat in a["short"].lower() or pat in a["node"].lower())
+                it.setHidden(not vis)
+            self._counts()
+
+        def _checked(self):
+            return [a for it, a in self.items if not it.isHidden() and a["state"] != "empty"
+                    and it.checkState(0) == QtCore.Qt.Checked]
+
+        def _counts(self):
+            c = {}
+            for a in STATE["assets"]:
+                c[a["state"]] = c.get(a["state"], 0) + 1
+            n = len(self._checked())
+            self.summary.setText(u"%d coché(s) · %d nouveau(x) · %d à réexporter · %d à jour" % (
+                n, c.get("new", 0), c.get("stale", 0), c.get("fresh", 0)))
+            self.go.setText(u"EXPORTER %d ASSET(S)" % n if n else u"EXPORTER")
+            self.go.setEnabled(bool(n) and bool(STATE["dir"]))
+
+        def _set(self, states=None, value=True):
+            self.tree.blockSignals(True)
+            for it, a in self.items:
+                if a["state"] == "empty":
+                    continue
+                on = value if states is None else a["state"] in states
+                it.setCheckState(0, QtCore.Qt.Checked if on else QtCore.Qt.Unchecked)
+            self.tree.blockSignals(False)
+            self._counts()
+
+        def _from_selection(self):
+            sel = cmds.ls(selection=True, long=True) or []
+            if not sel:
+                self.status(u"Rien de sélectionné dans la scène.", "warn")
+                return
+            want = set(a["node"] for _it, a in self.items for n in sel
+                       if n == a["node"] or n.startswith(a["node"] + "|"))
+            self.tree.blockSignals(True)
+            for it, a in self.items:
+                if a["state"] != "empty":
+                    it.setCheckState(0, QtCore.Qt.Checked if a["node"] in want else QtCore.Qt.Unchecked)
+            self.tree.blockSignals(False)
+            self._counts()
+
+        def _select_one(self, it, _col=0):
+            for item, a in self.items:
+                if item is it and cmds.objExists(a["node"]):
+                    cmds.select(a["node"], replace=True)
+
+        def _select_checked(self):
+            nodes = [a["node"] for a in self._checked() if cmds.objExists(a["node"])]
+            if nodes:
+                cmds.select(nodes, replace=True)
+            self.status(u"%d asset(s) sélectionné(s)." % len(nodes), "info")
+
+        def _change_dir(self):
+            d = ask_destination()
+            if d:
+                STATE["dir"] = d
+                self._refresh()
+
+        def _report(self):
+            if not STATE["dir"]:
+                self.status(u"Choisis d'abord une destination.", "warn")
+                return
+            write_report()
+            self.status(u"Inventaire écrit : %s" % os.path.join(STATE["dir"], REPORT_NAME), "ok")
+
+        def _export(self):
+            if not STATE["dir"]:
+                self._change_dir()
+                if not STATE["dir"]:
+                    return
+            ok, skipped, failed = export_batch(self._checked(), STATE["dir"], zero=self.zero.isChecked(),
+                                               absolute=self.absolute.isChecked(),
+                                               skip_existing=self.skip.isChecked(), optimize=OPTIMIZE_BEFORE)
+            self._refresh()
+            self.status(u"%d exporté(s), %d ignoré(s), %d échec(s). Détail : Script Editor." % (
+                ok, skipped, failed), "error" if failed else "ok")
+
+    return ExportAssets.launch()

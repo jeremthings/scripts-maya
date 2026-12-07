@@ -546,7 +546,7 @@ TOOLS = [
          origin=u"Nouvel outil",
          keywords="todo liste check verification livraison"),
     Tool("export_assets", "Export par Asset", "pipeline",
-         T + "pipeline.export_assets", "main", "export_assets",
+         T + "pipeline.export_assets", "show", "export_assets",
          short=u"Exporte chaque asset de la scène dans son propre .ma, avec ses shaders.",
          when=u"Pour transformer un kit importé en bibliothèque d'assets réutilisables.",
          how=u"1. Sélectionne UN groupe (= ses enfants sont les assets) ou plusieurs "

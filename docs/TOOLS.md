@@ -682,7 +682,7 @@ Exporte chaque asset de la scène dans son propre .ma, avec ses shaders.
 
 > **À savoir** : Les textures ne sont pas copiées : les .ma pointent vers les fichiers existants.
 
-<sub>Module `jerem_toolbox.tools.pipeline.export_assets.main` · origine : Export par asset v1.1 (hello2)</sub>
+<sub>Module `jerem_toolbox.tools.pipeline.export_assets.show` · origine : Export par asset v1.1 (hello2)</sub>
 
 <a id="thumb-cam"></a>
 
