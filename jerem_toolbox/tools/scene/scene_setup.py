@@ -18,8 +18,6 @@ from __future__ import print_function
 import glob
 import json
 import os
-import subprocess
-import sys
 
 import maya.cmds as cmds
 
@@ -64,12 +62,14 @@ def _create(spec, parent, stats):
     if cmds.objExists(path):
         stats["kept"] += 1
     elif not parent and cmds.objExists(name) and cmds.nodeType(name) == "transform":
-        path = cmds.ls(name, long=True)[0]
+        path = (cmds.ls(name, long=True) or [name])[0]
         stats["kept"] += 1
     else:
         node = cmds.group(empty=True, name=name, parent=parent) if parent else \
             cmds.group(empty=True, name=name, world=True)
-        path = cmds.ls(node, long=True)[0]
+        path = (cmds.ls(node, long=True) or [node])[0]
+        if not path:
+            return
         stats["created"] += 1
     set_outliner_color(path, spec.get("color"))
     for child in spec.get("children") or []:
@@ -140,12 +140,8 @@ def verify(preset_key=None):
 
 
 def open_folder(path):
-    if sys.platform.startswith("win"):
-        os.startfile(path)  # noqa
-    elif sys.platform == "darwin":
-        subprocess.Popen(["open", path])
-    else:
-        subprocess.Popen(["xdg-open", path])
+    from jerem_toolbox.tools.pipeline import workflow     # un seul ouvreur, jamais d'erreur Python
+    return workflow.open_path(path)
 
 
 def show():

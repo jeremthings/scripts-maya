@@ -3,6 +3,28 @@
 Format : [version] - date. Sections : Ajouté / Modifié / Corrigé / Retiré.
 Versionnement : voir docs/CONVENTIONS.md.
 
+## [0.18.2] - 2026-12-07
+
+### Corrigé
+- **Brick Wall : Ctrl+Z retire tout le mur.** Le mesh créé par l'API Maya restait après un Ctrl+Z ; il
+  est désormais créé directement sous un transform `cmds`, donc annulable.
+- **Brick Wall en mode faces** : l'objet n'est plus caché (il sert de mortier) et les briques sont posées
+  4 mm devant la face, au lieu de s'enfoncer dedans. 🎲 Nouveau tirage marche aussi sur un mur fait
+  avec des faces.
+- **« Ouvrir le dossier »** (Scene Setup, Labo, Save +1) : un dossier absent ou un explorateur
+  introuvable donne un message clair, jamais une erreur Python.
+- Scene Setup : création de la hiérarchie plus robuste si Maya renvoie un nom inattendu.
+
+### Ajouté
+- **Garde-fou mur géant** : au-delà de 150 000 briques (4 000 avec des briques sculptées), Brick Wall
+  demande confirmation, avec le nombre estimé et l'unité de la scène. Toute erreur pendant la
+  construction est affichée dans la barre, et un Ctrl+Z nettoie ce qui a été créé.
+- `dev/monkey_ui.py` : test « singe » qui clique les 500 boutons, listes, onglets et menus ⋯ de toutes
+  les fenêtres et signale toute erreur Python. Il est lancé par `dev/check.py`.
+
+### Modifié
+- Nettoyage : imports inutiles retirés (pyflakes).
+
 ## [0.18.1] - 2026-12-07
 
 ### Corrigé

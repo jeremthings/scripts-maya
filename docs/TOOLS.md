@@ -1,4 +1,4 @@
-# Jerem Toolbox - les outils (v0.18.1)
+# Jerem Toolbox - les outils (v0.18.2)
 
 > Fichier généré par `dev/gen_docs.py` depuis `jerem_toolbox/registry.py`. Ne pas éditer à la main.
 
@@ -553,14 +553,14 @@ N'importe quel objet ou face -> mur de briques réaliste (appareils anglais, fla
 - **Quand l'utiliser** : Façades, murets, cheminées, pignons, sols pavés : dès qu'un blocking doit devenir de la vraie maçonnerie, ou pour préparer un mur à casser / détailler dans Houdini.
 - **Comment** :
 
-  1. Sélectionne des objets (boîte = mur plein, 2 parements si épais) ou des FACES (panneau au ras de la surface, rangs taillés au contour : pignon, tour de fenêtre).  
+  1. Sélectionne des objets (boîte = mur plein, 2 parements si épais) ou des FACES (briques posées 4 mm devant la face, rangs taillés au contour : pignon, tour de fenêtre ; l'objet reste visible et sert de mortier).  
   2. Choisis la brique (FR, UK, US, romaine, pavé, parpaing ou sur mesure) et l'appareil.  
   3. Usure : un curseur pour tailles, angles et saillies irréguliers. Abîmées : briques marquées pour Houdini. [CONSTRUIRE LE MUR] (un Ctrl+Z, reconstruire remplace).  
   4. Mur sélectionné + [🎲 Nouveau tirage] : autre disposition, mêmes réglages.  
   5. Tes briques sculptées : sélectionne-les, [Mes briques sculptées = la sélection], puis construis (instances au hasard, retournées à 180°).  
   6. Houdini : [Exporter pour Houdini...] (.json) + [Copier le code Houdini] (Python SOP). Recette complète : docs/HOUDINI_BRIQUES.md.  
 
-> **À savoir** : Un seul mesh de blocs (rapide), UV décalés par brique, color set « brickData » (R teinte, G variante, B abîmée) pour un aiUserDataColor. La source est cachée, jamais supprimée. Coins de deux murs : pas encore d'harpage (les briques se croisent dans l'angle).
+> **À savoir** : Un seul mesh de blocs (rapide), UV décalés par brique, color set « brickData » (R teinte, G variante, B abîmée) pour un aiUserDataColor. Un objet source est caché, jamais supprimée ; avec des faces, l'objet reste visible. Mur géant (> 150 000 briques) : confirmation avant de construire. Coins de deux murs : pas encore d'harpage (les briques se croisent dans l'angle).
 
 <sub>Module `jerem_toolbox.tools.modeling.brick_wall.show` · origine : Nouvel outil (demande « mur de briques », idée de variantes retournées tirée d'un script partagé, code entièrement réécrit)</sub>
 

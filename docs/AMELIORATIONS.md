@@ -29,6 +29,35 @@ Il complète les autres fichiers sans les répéter :
 
 ---
 
+## Itération 0.18.2 - 2026-12-07 : ré-audit complet, Brick Wall sans crash
+
+Demandes de Jérémie : « c'est un bouton dans Maya que je clique, ça fait les briques et ça ajuste sans
+crash ? » puis « ré-audite toute la Jerem Toolbox à la recherche de bugs UI/UX ou de bugs ».
+
+### Améliorations faites
+| Domaine | Amélioration | Statut |
+|---|---|---|
+| OUT | Brick Wall : Ctrl+Z retire tout le mur (mesh API créé sous un transform cmds) | ✅ 🧪 |
+| OUT | Brick Wall faces : objet visible (mortier), briques 4 mm devant, nouveau tirage OK | ✅ 🧪 |
+| OUT | Brick Wall : confirmation au-delà de 150 000 briques (4 000 instances), erreurs attrapées | ✅ 🧪 |
+| OUT | « Ouvrir le dossier » : un seul ouvreur (`workflow.open_path`), jamais d'erreur Python | ✅ 🧪 |
+| CODE | Test singe `dev/monkey_ui.py` : 501 clics, 0 bug de code ; branché dans check.py | ✅ |
+| CODE | pyflakes : imports morts retirés (scene_setup, export_assets, group_per_asset) | ✅ |
+| UI | Audit UI : 33 fenêtres, 0 erreur, 3 avertissements acceptés | ✅ |
+| DOC | HOUDINI_BRIQUES, fiche Brick Wall, TESTS §23.12 à 23.14 | ✅ |
+
+### Problèmes potentiels repérés
+| Domaine | Risque | Problème possible | Prévention / parade |
+|---|---|---|---|
+| OUT | 🔴 | Scène en mm ou objet à la mauvaise échelle : un mur de millions de briques fige Maya | Estimation avant construction et question avec l'unité de la scène |
+| CODE | 🟠 | `MFnMesh.create(parent=...)` pas encore vérifié dans Maya 2022 | TESTS 23.2 : Ctrl+Z doit tout retirer. Sinon, revenir au parent cmds |
+| OUT | 🟢 | Mode faces : les briques débordent un peu de la face (4 mm) | Voulu : pas de z-fighting avec la face. Réglable via `face_out` |
+| CODE | 🟢 | Le test singe tourne sur une fausse scène : il ne voit pas les bugs qui dépendent des vraies données | Les erreurs « maya » sont listées à part ; les tests Maya de Jérémie restent nécessaires |
+
+### Idées de micro-gains
+- Brick Wall : afficher l'estimation du nombre de briques en direct sous le gros bouton, avant de cliquer.
+- « Ouvrir le dossier » : si le dossier n'existe plus, proposer d'ouvrir le parent le plus proche.
+
 ## Itération 0.18.1 - 2026-12-07 : Save +1 toutes conventions
 
 Question de Jérémie : « est-ce que le Save +1 reconnaît 0001, v0001, 001 ? » Réponse : non, seulement

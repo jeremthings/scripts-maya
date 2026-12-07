@@ -52,7 +52,7 @@ DEFAULTS = {
     "format": "fr", "length": 22.0, "height": 5.5, "depth": 10.5, "joint": 1.0,
     "pattern": "running", "wear": 0.35, "seed": 1, "chamfer": 0.35, "missing": 0.0, "damaged": 0.08,
     "recess": 0.6, "uv_size": 100.0, "mortar": True, "hide_source": True, "variants": [],
-    "flip_front": False,
+    "flip_front": False, "face_out": 0.4,
 }
 MIN_PIECE = 0.22          # morceau de bord plus petit que 22 % d'une brique : on rallonge la voisine
 
@@ -512,10 +512,14 @@ def generate(panels, settings):
         rng = random.Random(int(s["seed"]) * 7919 + pi * 104729)
         thick = p.get("thickness") or s["depth"]
         bricks = layout_panel(p["width"], p["height"], thick, s, rng, p.get("poly"))
+        out = s.get("face_out", 0.4) if p.get("poly") is not None else 0.0
         for b in bricks:
             b["panel"] = pi
+            if out:     # faces : la brique affleure DEVANT la face, la face d'origine fait le mortier
+                x, y, z = b["c"]
+                b["c"] = (x, y, z + out)
         all_b += place(p, bricks)
-        if s.get("mortar"):
+        if s.get("mortar") and p.get("poly") is None:
             z0, z1 = -max(s["recess"], 0.05), -thick + max(s["recess"], 0.05)
             if z1 >= z0:
                 z1 = z0 - 0.1
@@ -524,6 +528,21 @@ def generate(panels, settings):
                    for x, y, z in slab(p["width"], p["height"], z0, z1)]
             slabs.append(pts)
     return all_b, slabs
+
+
+LIMIT_BLOCKS = 150000     # au-delà : on demande avant (mémoire / temps : Maya pourrait se figer)
+LIMIT_INSTANCES = 4000    # instances sculptées : beaucoup plus lourdes que des blocs
+
+
+def estimate(panels, settings):
+    """Nombre de briques approximatif, AVANT de construire (pur, instantané)."""
+    s = merged(settings)
+    face = (s["length"] + s["joint"]) * (s["height"] + s["joint"])
+    n = 0.0
+    for p in panels:
+        thick = p.get("thickness") or s["depth"]
+        n += p["width"] * p["height"] / max(face, 1e-6) * (2 if thick >= 1.6 * s["depth"] else 1)
+    return int(n)
 
 
 def summary(bricks, panels):
@@ -542,7 +561,8 @@ def _short(n):
 
 
 def collect_panels(settings):
-    """Sélection -> (panneaux en unités scène, sources). Objets = boîte pleine, faces = panneaux de face."""
+    """Sélection -> (panneaux en unités scène, sources à cacher). Objets = boîte pleine (cachés ensuite) ;
+    faces = panneaux de face (l'objet reste visible : sa surface sert de mortier)."""
     cmds = _cmds()
     sel = cmds.ls(selection=True, long=True, flatten=True) or []
     panels, sources = [], []
@@ -555,11 +575,6 @@ def collect_panels(settings):
                 p = panel_from_points(pts)
                 if p["width"] > 1e-3 and p["height"] > 1e-3:
                     panels.append(p)
-                    tr = cmds.listRelatives(mesh, parent=True, fullPath=True) if \
-                        cmds.nodeType(mesh) == "mesh" else [mesh]
-                    src = (tr or [mesh])[0]
-                    if src not in sources:
-                        sources.append(src)
             continue
         if cmds.nodeType(item) != "transform":
             continue
@@ -576,13 +591,19 @@ def collect_panels(settings):
     return panels, sources
 
 
-def _make_mesh(points, counts, connects, us, vs, name, owner=None, bricks=None):
+def _make_mesh(points, counts, connects, us, vs, name, owner=None, bricks=None, parent=None):
+    """Mesh construit d'un coup par l'API, SOUS un transform créé par cmds : l'API n'entre pas dans
+    l'undo, mais annuler la création du transform emporte sa shape -> Ctrl+Z retire bien le mur."""
     import maya.api.OpenMaya as om
     cmds = _cmds()
+    xf = cmds.createNode("transform", name=name, parent=parent) if parent else \
+        cmds.createNode("transform", name=name)
+    sl = om.MSelectionList()
+    sl.add(xf)
     fn = om.MFnMesh()
-    obj = fn.create([om.MPoint(*p) for p in points], counts, connects, us, vs)
+    fn.create([om.MPoint(*p) for p in points], counts, connects, us, vs, parent=sl.getDependNode(0))
     fn.assignUVs(counts, list(range(len(connects))))
-    tr = om.MFnDagNode(obj).fullPathName()
+    tr = xf
     if owner is not None and bricks:
         try:
             cs = fn.createColorSet(COLOR_SET, True)
@@ -598,8 +619,9 @@ def _make_mesh(points, counts, connects, us, vs, name, owner=None, bricks=None):
             fn.setCurrentColorSetName(cs)
         except Exception as e:  # noqa : couleur = bonus, jamais bloquant
             print("[%s] color set non créé : %s" % (TOOL, e))
-    tr = cmds.rename(tr, name)
     shape = (cmds.listRelatives(tr, shapes=True, fullPath=True) or [tr])[0]
+    shape = cmds.rename(shape, _short(tr) + "Shape")
+    tr = (cmds.ls(tr, long=True) or [tr])[0]
     cmds.sets(shape, edit=True, forceElement="initialShadingGroup")
     for attr in ("aiExportColors",):          # Arnold lit le color set (aiUserDataColor « brickData »)
         if cmds.attributeQuery(attr, node=shape, exists=True):
@@ -637,7 +659,15 @@ def _instances(bricks, variants, grp, s, rng):
     return made
 
 
-def build(settings=None, panels=None, sources=None):
+class TooMany(Exception):
+    """Trop de briques : la fenêtre demande confirmation (ou propose des briques plus grandes)."""
+
+    def __init__(self, n, limit):
+        Exception.__init__(self, n, limit)
+        self.n, self.limit = n, limit
+
+
+def build(settings=None, panels=None, sources=None, force=False):
     """Construit le(s) mur(s) de la sélection. Un clic = un Ctrl+Z. Retour (n_briques, groupe, briques)."""
     from jerem_toolbox.core.maya_utils import undo_chunk
     cmds = _cmds()
@@ -646,19 +676,26 @@ def build(settings=None, panels=None, sources=None):
     sc = dict(s)
     for k in ("length", "height", "depth", "joint", "recess"):
         sc[k] = s[k] * to_scene
+    selection = cmds.ls(selection=True, long=True, flatten=True) or []
     if panels is None:
         panels, sources = collect_panels(s)
     if not panels:
         return 0, None, []
+    if not force:
+        n_est = estimate(panels, sc)
+        lim = LIMIT_INSTANCES if s.get("variants") else LIMIT_BLOCKS
+        if n_est > lim:
+            raise TooMany(n_est, lim)
     bricks, slabs = generate(panels, sc)
-    name = _short(sources[0]) if sources else "wall"
+    first = sources[0] if sources else (selection[0].split(".f[")[0] if selection else "wall")
+    name = _short(first)
     with undo_chunk("brickWall"):
         for old in cmds.ls("BRICKS_%s_grp*" % name, long=True) or []:     # reconstruire = remplacer
             if cmds.attributeQuery(GROUP_ATTR, node=old, exists=True):
                 cmds.delete(old)
         grp = cmds.group(empty=True, name="BRICKS_%s_grp" % name)
         cmds.addAttr(grp, longName=GROUP_ATTR, dataType="string")
-        cmds.setAttr(grp + "." + GROUP_ATTR, json.dumps(sources or []), type="string")
+        cmds.setAttr(grp + "." + GROUP_ATTR, json.dumps(selection), type="string")   # objets OU faces
         cmds.addAttr(grp, longName=SETTINGS_ATTR, dataType="string")
         cmds.setAttr(grp + "." + SETTINGS_ATTR, json.dumps({k: v for k, v in s.items() if k != "variants"}),
                      type="string")
@@ -668,10 +705,9 @@ def build(settings=None, panels=None, sources=None):
             _instances(bricks, variants, grp, s, rng)
         elif bricks:
             data = build_mesh_data(bricks, s["chamfer"] * to_scene, s["uv_size"] * to_scene, rng)
-            mesh = _make_mesh(*data[:5], name=name + "_bricks", owner=data[5], bricks=bricks)
+            mesh = _make_mesh(*data[:5], name=name + "_bricks", owner=data[5], bricks=bricks, parent=grp)
             if s["chamfer"] > 0:
                 cmds.polySoftEdge(mesh, angle=40, constructionHistory=False)
-            cmds.parent(mesh, grp)
         if slabs:
             faces = [[0, 4, 6, 2], [1, 3, 7, 5], [0, 1, 5, 4], [2, 6, 7, 3], [0, 2, 3, 1], [4, 5, 7, 6]]
             pts, counts, conn, us, vs = [], [], [], [], []
@@ -684,8 +720,7 @@ def build(settings=None, panels=None, sources=None):
                         conn.append(base + i)
                         us.append(0.0)
                         vs.append(0.0)
-            mortar = _make_mesh(pts, counts, conn, us, vs, name=name + "_mortar")
-            cmds.parent(mortar, grp)
+            _make_mesh(pts, counts, conn, us, vs, name=name + "_mortar", parent=grp)
         if s.get("hide_source"):
             for src in sources or []:
                 if cmds.objExists(src):
@@ -698,7 +733,7 @@ def build(settings=None, panels=None, sources=None):
 _STATE = {"last": None}
 
 
-def rebuild_selected(settings=None, new_seed=False):
+def rebuild_selected(settings=None, new_seed=False, force=False):
     """Mur sélectionné (BRICKS_*_grp) -> on relit sa source et ses réglages, nouveau tirage au besoin."""
     cmds = _cmds()
     sel = cmds.ls(selection=True, long=True) or []
@@ -713,7 +748,7 @@ def rebuild_selected(settings=None, new_seed=False):
     if not sources:
         return None
     cmds.select(sources)
-    return build(s), s
+    return build(s, force=force), s
 
 
 def export_json(path):
@@ -898,15 +933,35 @@ def show():
             self.settings()
 
         # -------------------------------------------------- actions
-        def _build(self):
+        def _build(self, force=False):
             import time
             t0 = time.time()
             s = self.settings()
-            res = rebuild_selected(s)
-            if res is not None:
-                (n, grp, bricks), _s = res
-            else:
-                n, grp, bricks = build(s)
+            try:
+                res = rebuild_selected(s, force=force)
+                if res is not None:
+                    (n, grp, bricks), _s = res
+                else:
+                    n, grp, bricks = build(s, force=force)
+            except TooMany as e:
+                unit = _cmds().currentUnit(query=True, linear=True)
+                msg = (u"Ce mur ferait environ %d briques (au-delà de %d, Maya peut se figer de longues "
+                       u"minutes).\n\nUnité de la scène : %s. Si ton mur mesure des dizaines de mètres, "
+                       u"c'est normal ; sinon vérifie l'échelle de l'objet.\n\nConstruire quand même ?"
+                       % (e.n, e.limit, unit))
+                ans = QtWidgets.QMessageBox.question(self, u"Brick Wall : très gros mur", msg)
+                if ans == QtWidgets.QMessageBox.Yes:
+                    self._build(force=True)
+                else:
+                    self.status(u"Annulé : ~%d briques. Choisis un objet plus petit ou des briques plus "
+                                u"grandes (parpaing)." % e.n, "warn")
+                return
+            except Exception as e:  # noqa : jamais de plantage silencieux, la scène reste intacte (undo)
+                self.status(u"Échec : %s (détail dans le Script Editor). Un Ctrl+Z "
+                            u"retire ce qui a pu être créé." % e, "error")
+                import traceback
+                traceback.print_exc()
+                return
             if grp is None:
                 self.status(u"Sélectionne des objets ou des faces (ou un mur déjà construit).", "warn")
                 return

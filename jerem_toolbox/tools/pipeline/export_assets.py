@@ -1041,7 +1041,6 @@ def show():
             self.add_more(u"Rapport CSV (inventaire) dans la destination", self._report)
             self.add_more(u"Rafraîchir", self._refresh)
             self.items = []
-            from jerem_toolbox.core import prefs
             self.by_state.blockSignals(True)
             self.by_state.setCurrentIndex(1 if prefs.get("export_assets_sort", 0) else 0)
             self.by_state.blockSignals(False)

@@ -430,7 +430,8 @@ TOOLS = [
          when=u"Façades, murets, cheminées, pignons, sols pavés : dès qu'un blocking doit devenir de la "
               u"vraie maçonnerie, ou pour préparer un mur à casser / détailler dans Houdini.",
          how=u"1. Sélectionne des objets (boîte = mur plein, 2 parements si épais) ou des FACES "
-             u"(panneau au ras de la surface, rangs taillés au contour : pignon, tour de fenêtre).\n"
+             u"(briques posées 4 mm devant la face, rangs taillés au contour : pignon, tour de fenêtre ; "
+             u"l'objet reste visible et sert de mortier).\n"
              u"2. Choisis la brique (FR, UK, US, romaine, pavé, parpaing ou sur mesure) et l'appareil.\n"
              u"3. Usure : un curseur pour tailles, angles et saillies irréguliers. Abîmées : briques "
              u"marquées pour Houdini. [CONSTRUIRE LE MUR] (un Ctrl+Z, reconstruire remplace).\n"
@@ -441,8 +442,9 @@ TOOLS = [
              u"Recette complète : docs/HOUDINI_BRIQUES.md.",
          level="edit",
          notes=u"Un seul mesh de blocs (rapide), UV décalés par brique, color set « brickData » "
-               u"(R teinte, G variante, B abîmée) pour un aiUserDataColor. La source est cachée, jamais "
-               u"supprimée. Coins de deux murs : pas encore d'harpage (les briques se croisent dans l'angle).",
+               u"(R teinte, G variante, B abîmée) pour un aiUserDataColor. Un objet source est caché, jamais "
+               u"supprimée ; avec des faces, l'objet reste visible. Mur géant (> 150 000 briques) : "
+               u"confirmation avant de construire. Coins de deux murs : pas encore d'harpage (les briques se croisent dans l'angle).",
          origin=u"Nouvel outil (demande « mur de briques », idée de variantes retournées tirée d'un script "
                 u"partagé, code entièrement réécrit)",
          keywords="brique mur maconnerie facade appareil pave parpaing houdini"),

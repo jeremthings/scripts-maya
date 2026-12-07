@@ -11,10 +11,10 @@ Format : une entrée par session, la plus récente en haut.
 ## EN ATTENTE (à relire en premier après une coupure)
 
 > Mémoire de travail qui survit aux coupures de session. Mise à jour à chaque itération.
-> Dernière mise à jour : v0.18.1 (Save +1 toutes conventions ; v0.18.0 : audit UI automatique, étagère 7 boutons, Brick Wall + Houdini), 2026-12-07.
+> Dernière mise à jour : v0.18.2 (ré-audit complet, test singe, Brick Wall sans crash ; v0.18.1 : Save +1 toutes conventions ; v0.18.0 : audit UI automatique, étagère 7 boutons, Brick Wall + Houdini), 2026-12-07.
 
 ### État
-- Version **0.18.1** sur `main` (Jérémie crée les tags / releases ; la session ne peut pas pousser de tags).
+- Version **0.18.2** sur `main` (Jérémie crée les tags / releases ; la session ne peut pas pousser de tags).
 - **41 outils (v0.18 : Brick Wall) + 21 actions rapides + 9 bascules de vue**, barre SETS (Quick Sets), 9 catégories : Scène & Clean, Set Dress,
   Shading, Modeling & UV, Lighting, Pipeline, Labo 🧪 (+ Favoris, Récents).
   v0.15 : la barre latérale affiche Accueil + 6 catégories (Labo rangé en bas de Pipeline) ; une seule
@@ -90,6 +90,29 @@ Format : une entrée par session, la plus récente en haut.
 - P2 : tests automatiques dans mayapy sur la scène Crash Test.
 
 ---
+
+## 2026-12-07 : v0.18.2, ré-audit complet, Brick Wall sans crash
+
+- **Demandes :** « c'est un bouton dans Maya, ça fait les briques et ça ajuste sans crash ? » puis
+  « ré-audite toute la toolbox ».
+- **Relecture de Brick Wall, 3 vrais bugs trouvés avant Maya :**
+  - le mesh créé par `MFnMesh` n'était pas annulé par Ctrl+Z (il est désormais créé sous un transform
+    `cmds.createNode`, passé en parent) ;
+  - en mode faces, la maison entière était cachée ;
+  - 🎲 Nouveau tirage sur un mur fait de faces ne retrouvait pas les faces (sélection mémorisée sur le
+    groupe).
+- **Décision :** les faces gardent leur objet visible (il fait le mortier), les briques sortent de 4 mm.
+- **Garde-fou mur géant :** estimation avant construction, question au-delà de 150 000 briques. Toute
+  exception est attrapée et affichée dans la barre, et le traceback part dans le Script Editor.
+- **Test singe (`dev/monkey_ui.py`) :** 501 clics sur toutes les fenêtres. Il a trouvé :
+  - « Ouvrir le dossier » qui pouvait lever une erreur (3 copies du code, réunies en `workflow.open_path`) ;
+  - un index fragile dans Scene Setup.
+
+  Il tourne maintenant dans check.py.
+- **pyflakes :** imports morts retirés. Restent du code mort hérité, sans risque (thumb_cam `_cm_aces`
+  redéfini, roughness_gamma).
+- **Testé hors Maya :** check.py, audit UI (0 erreur), singe (0 bug), vermin.
+- **Non testé :** tout dans Maya (🧪), surtout `MFnMesh.create(parent=)` et l'annulation (TESTS 23.2, 23.12 à 23.14).
 
 ## 2026-12-07 : v0.18.1, Save +1 toutes conventions
 

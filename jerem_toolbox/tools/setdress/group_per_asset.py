@@ -43,7 +43,6 @@ Regles de securite
 Maya 2022, maya.cmds, Python 2 et 3.
 """
 
-import os
 
 import maya.cmds as cmds
 

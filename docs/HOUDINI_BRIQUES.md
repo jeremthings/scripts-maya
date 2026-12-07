@@ -6,7 +6,9 @@
 
 ## 1. Dans Maya
 
-1. Sélectionne le blocking : des objets (boîte = mur plein) ou des faces (façade, pignon, tour de fenêtre).
+1. Sélectionne le blocking : des objets (boîte = mur plein, l'objet est caché) ou des faces (façade,
+   pignon, tour de fenêtre : les briques sont posées 4 mm devant la face, l'objet reste visible et sert
+   de mortier).
 2. Brick Wall : brique, appareil, usure, part de briques **abîmées**, puis **CONSTRUIRE LE MUR**.
 3. **Exporter pour Houdini...** : un `bricks.json` (à côté de la scène, par défaut).
 4. **Copier le code Houdini** : le code du Python SOP ci-dessous est dans le presse-papier.
@@ -72,5 +74,8 @@ Le mesh de briques est déjà prêt pour un rendu Arnold :
 - **Coins de deux murs :** pas d'harpage, les briques se croisent dans l'angle. On peut construire les
   deux murs avec des faces, ou couper dans Houdini (Boolean). Le harpage est au backlog.
 - **Arcs, linteaux, rangs de chant :** pas encore faits, ils sont au backlog.
+- **Mur géant :** au-delà de 150 000 briques (4 000 avec des briques sculptées), Brick Wall demande
+  confirmation et affiche le nombre estimé. Vérifie l'unité de la scène : un mur de 400 m au lieu de 4 m
+  est le cas classique.
 - **Grandes façades :** des dizaines de milliers de briques en instances sculptées alourdissent Maya.
   Garde les blocs dans Maya et fais les variantes dans Houdini.

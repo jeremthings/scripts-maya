@@ -1195,6 +1195,10 @@ try:
     check(all(_bw.point_in_poly(x["P"][0], x["P"][1], _gable["poly"]) for x in _bg), "briques : pignon suivi")
     _js = _bw.houdini_points(_b1[:3], 0.01)
     check(len(_js["bricks"]) == 3 and len(_js["bricks"][0]["orient"]) == 4, "briques : export Houdini")
+    _est = _bw.estimate([_wall], {})
+    check(abs(_est - len(_b1)) < 0.15 * len(_b1), "briques : estimation proche du réel (%d / %d)" % (_est, len(_b1)))
+    _huge = _bw.panel_from_box((-20000, 0, -15), (20000, 2500, 15), [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1])
+    check(_bw.estimate([_huge], {}) > _bw.LIMIT_BLOCKS, "briques : mur géant détecté avant construction")
     check(_bw.unit_factor("m")[0] == 0.01 and abs(_bw.unit_factor("cm")[1] - 0.01) < 1e-12, "briques : unités")
     from jerem_toolbox.core import shelf_defaults as _sd
     for _lab, _tip, _img, _cmd in _sd.BUTTONS:
@@ -1250,6 +1254,15 @@ try:
         for _sev, _code, _msg in _items:
             if _sev == "E":
                 errors.append(u"audit UI %s %s : %s" % (_tid, _code, _msg))
+    # Test singe (v0.18.2) : clique chaque bouton / liste / onglet / menu ⋯ de chaque fenêtre et
+    # bloque sur toute erreur Python de code (les erreurs dues à la fausse scène sont ignorées).
+    # Lancé en DERNIER : il neutralise les boîtes de dialogue. Rapport : python dev/monkey_ui.py
+    import monkey_ui as _monkey
+    _nb, _rep = _monkey.run(verbose=False)
+    for _tid, _items in sorted(_rep.items()):
+        for _kind, _label, _msg, _tb in _items:
+            if _kind == "bug":
+                errors.append(u"singe %s %s : %s" % (_tid, _label, _msg))
 except ImportError:
     print("(PySide absent : test UI saute)")
 except Exception as e:  # noqa

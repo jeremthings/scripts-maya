@@ -70,12 +70,17 @@ def save_incremental():
 
 def open_path(folder):
     """Ouvre un dossier dans l'explorateur du systeme."""
-    if sys.platform.startswith("win"):
-        os.startfile(os.path.normpath(folder))  # noqa
-    elif sys.platform == "darwin":
-        subprocess.Popen(["open", folder])
-    else:
-        subprocess.Popen(["xdg-open", folder])
+    try:      # v0.18.2 : jamais d'erreur Python si l'explorateur manque (Linux sans xdg-open, réseau)
+        if sys.platform.startswith("win"):
+            os.startfile(os.path.normpath(folder))  # noqa
+        elif sys.platform == "darwin":
+            subprocess.Popen(["open", folder])
+        else:
+            subprocess.Popen(["xdg-open", folder])
+        return True
+    except (OSError, ValueError) as e:
+        warn(u"Impossible d'ouvrir le dossier (%s) : %s" % (e, folder), TOOL)
+        return False
 
 
 def open_scene_folder():
@@ -84,10 +89,15 @@ def open_scene_folder():
     if not folder or not os.path.isdir(folder):
         warn(u"Dossier introuvable.", TOOL)
         return
-    if sys.platform.startswith("win"):
-        os.startfile(os.path.normpath(folder))  # noqa
-    elif sys.platform == "darwin":
-        subprocess.Popen(["open", folder])
-    else:
-        subprocess.Popen(["xdg-open", folder])
+    try:      # v0.18.2 : jamais d'erreur Python si l'explorateur manque (Linux sans xdg-open, réseau)
+        if sys.platform.startswith("win"):
+            os.startfile(os.path.normpath(folder))  # noqa
+        elif sys.platform == "darwin":
+            subprocess.Popen(["open", folder])
+        else:
+            subprocess.Popen(["xdg-open", folder])
+        return True
+    except (OSError, ValueError) as e:
+        warn(u"Impossible d'ouvrir le dossier (%s) : %s" % (e, folder), TOOL)
+        return False
     info(u"Dossier ouvert : %s" % folder, TOOL, popup=False)

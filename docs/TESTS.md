@@ -338,7 +338,7 @@ si possible, une capture. Un outil qui passe tous ses scénarios peut perdre son
 | 23.1 | Glisse l'installeur 0.18.0 | 7 boutons sur l'étagère JeremToolbox (toolbox, Modeling, Assign+, Santé, Save +1, Ingest, Brick Wall) | Re-glisser : pas de doublon. Tes propres boutons restent |
 | 23.2 | Cube 400 x 250 x 30 cm, Brick Wall, CONSTRUIRE LE MUR | BRICKS_<cube>_grp : briques + mortier, cube caché, ~1 400 briques en ~1 s | Ctrl+Z une fois : tout disparaît, le cube revient |
 | 23.3 | Appareil Anglais puis Flamand, reconstruire | Les boutisses traversent le mur (vues des deux côtés) | Aucune brique ne dépasse du mur |
-| 23.4 | Sélectionne 2 faces d'une maison dont un pignon, construire | Un panneau par face, rangs taillés au contour du pignon | Briques DANS le volume, au ras de la surface ; normales vers l'extérieur |
+| 23.4 | Sélectionne 2 faces d'une maison dont un pignon, construire | Un panneau par face, rangs taillés au contour du pignon | Briques juste DEVANT la face, la maison reste visible (mortier) ; normales vers l'extérieur |
 | 23.5 | Mur sélectionné, 🎲 Nouveau tirage | Autre disposition, mêmes réglages | Le cube source n'est pas dupliqué |
 | 23.6 | Usure 100 %, Abîmées 30 %, Manquantes 10 % | Briques irrégulières, trous, mortier visible derrière | Pas de briques qui se traversent |
 | 23.7 | Sélectionne 3 briques modélisées (couchées sur X), « Mes briques sculptées = la sélection », construire | Instances au hasard, à la taille de chaque place, retournées | Échelle et orientation justes |
@@ -346,3 +346,6 @@ si possible, une capture. Un outil qui passe tous ses scénarios peut perdre son
 | 23.9 | Arnold : aiUserDataColor « brickData » -> rampe dans la couleur | Teinte différente par brique | Si tout est noir : Export Vertex Colors coché sur la shape ? |
 | 23.10 | Docke la toolbox à côté du viewport et rétrécis à ~420 px | Barre latérale en icônes, titre masqué, cartes entières | Infobulle de chaque catégorie |
 | 23.11 | Renamer : tape un nom puis Entrée | Rien ne s'ouvre (avant : l'aide s'ouvrait) | Checklists : Entrée ajoute le point, sans ouvrir l'aide |
+| 23.12 | Cube de 40 x 25 x 3 **m** (ou scène en mm), construire | Question « très gros mur : environ N briques… Construire quand même ? » avec l'unité | Non = rien n'est créé. Oui puis Ctrl+Z = tout retiré |
+| 23.13 | Faces + 🎲 Nouveau tirage | Le mur change, la maison reste visible | Pas de second mur empilé |
+| 23.14 | Scene Setup / Labo : « Ouvrir le dossier » sur un dossier supprimé | Message clair dans la barre | Aucune erreur Python rouge |
