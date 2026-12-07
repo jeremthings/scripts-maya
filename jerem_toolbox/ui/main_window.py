@@ -249,6 +249,8 @@ class ToolCard(QtWidgets.QFrame):
     def mouseReleaseEvent(self, event):
         if event.button() == QtCore.Qt.LeftButton and self.rect().contains(event.pos()):
             launcher.run_tool(self.tool.id)
+        elif event.button() == QtCore.Qt.MiddleButton and self.rect().contains(event.pos()):
+            self.pin_toggled.emit(self.tool)          # clic molette = épingler / retirer de la barre
         super(ToolCard, self).mouseReleaseEvent(event)
 
 
@@ -665,7 +667,7 @@ class MainWindow(MayaQWidgetDockableMixin, QtWidgets.QWidget):
         rec_ids = prefs.get(launcher.RECENT_KEY, []) or []
         recents = [t for t in (registry.get_tool(i) for i in rec_ids) if t is not None and t.id not in self.favorites]
         v = self._show_cards(u"Accueil", u"Tes favoris et tes derniers outils. En haut : tes gestes épinglés "
-                                         u"(clic droit sur un bouton ou une carte pour changer la barre).",
+                                         u"(clic droit sur un bouton ou une carte, ou clic molette sur une carte, pour changer la barre).",
                              style.C["accent"], [])
         self._section(v, u"FAVORIS", u"" if favs else u"Clique l'étoile d'un outil pour le retrouver ici.")
         self._add_cards(v, favs, compact=True)

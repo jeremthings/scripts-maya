@@ -227,6 +227,9 @@ def smart_combine():
         warn(u"Un des objets vient d'une référence : import ou duplique-le d'abord.", TOOL)
         return None
     first = sel[0]
+    from jerem_toolbox.core import settings
+    keep_first = settings.get("combine_pivot") == "first"
+    first_piv = cmds.xform(first, query=True, worldSpace=True, rotatePivot=True) if keep_first else None
     parent = (cmds.listRelatives(first, parent=True, fullPath=True) or [None])[0]
     name, parent = combine_plan([short_name(first)], [parent])
     # ce qui sera vidé par le combine : les transforms d'origine et leurs groupes
@@ -240,12 +243,15 @@ def smart_combine():
     if parent and cmds.objExists(parent):
         res = cmds.parent(res, parent)[0]
     res = cmds.rename(res, naming.legalize(name))
-    cmds.xform(res, centerPivots=True)
+    if first_piv:
+        cmds.xform(res, worldSpace=True, pivots=first_piv)
+    else:
+        cmds.xform(res, centerPivots=True)
     for shp in cmds.listRelatives(res, shapes=True, fullPath=True) or []:
         cmds.rename(shp, short_name(res) + "Shape")
     cmds.select(res, replace=True)
-    info(u"%d objet(s) combinés en '%s' (historique supprimé, pivot recentré)." % (len(meshes), short_name(res)),
-         TOOL)
+    info(u"%d objet(s) combinés en '%s' (historique supprimé, %s)." % (
+        len(meshes), short_name(res), u"pivot du 1er gardé" if first_piv else u"pivot recentré"), TOOL)
     return res
 
 

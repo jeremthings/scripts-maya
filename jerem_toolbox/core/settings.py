@@ -40,6 +40,8 @@ SECTIONS = [  # (id, titre, phrase d'intro)
      u"Les dossiers par défaut des outils (tu peux toujours en choisir un autre sur le moment)."),
     ("export", u"Export & versions",
      u"Formats de fichier et numérotation des versions."),
+    ("gestures", u"Gestes rapides",
+     u"Comment se comportent les actions en un clic (barre d'actions, Plus ▾, raccourcis)."),
     ("interface", u"Interface",
      u"Messages, aperçus et confort d'affichage."),
     ("backup", u"Sauvegarde des réglages",
@@ -107,6 +109,11 @@ SETTINGS = [
     Setting("health_auto", u"Pastille Santé automatique", "interface", "bool", True,
             u"Recalcule la pastille Santé à l'ouverture de la toolbox, d'une scène et à chaque sauvegarde "
             u"(contrôles rapides, une seconde au plus). Décoche sur une machine très lente.", used_by=("health",)),
+    Setting("combine_pivot", u"Combiner : où mettre le pivot", "gestures", "choice", "center",
+            u"Au centre du mesh combiné, ou là où était le pivot du PREMIER objet sélectionné (utile quand "
+            u"ce pivot était posé exprès : bas de l'asset, charnière...).",
+            [("center", u"Recentré sur le résultat"), ("first", u"Pivot du 1er sélectionné")],
+            used_by=("qa_combine",)),
     Setting("help_gifs", u"Aperçus animés (GIF) dans l'aide", "interface", "bool", True,
             u"Désactive-les sur une machine lente ou en partage d'écran.", used_by=()),
 ]

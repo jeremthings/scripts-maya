@@ -736,7 +736,8 @@ QUICK_ACTIONS += [
              u"clique. Un seul Ctrl+Z.",
          level="edit", quick=True,
          notes=u"Les objets venant d'une référence sont refusés. Les UV sets sont fusionnés par nom. "
-               u"Les shaders sont conservés par face.",
+               u"Les shaders sont conservés par face. Pivot du 1er objet gardé au lieu de recentrer : "
+               u"Paramètres > Gestes rapides.",
          origin=u"Demande Jérémie (v0.14, « Smart Combine ») ; code original",
          keywords="combine combiner fusion fusionner merge unite polyunite outliner propre"),
     Tool("qa_copy_names", "Copier les noms", "scene",

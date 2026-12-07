@@ -1120,9 +1120,9 @@ def show():
 
         def _fix(self, cid):
             n = fix(cid, self.results.get(cid))
-            self.status(u"%s : %d réparé(s). Ctrl+Z pour annuler. Relance VÉRIFIER." % (
+            self._run()                                # relance tout seul : le résultat est à jour
+            self.status(u"%s : %d réparé(s), contrôle relancé. Ctrl+Z pour annuler." % (
                 BY_ID[cid].label, n), "ok")
-            self._run()
 
         def _open(self, cid, tool_id):
             select_result(cid, self.results.get(cid))
