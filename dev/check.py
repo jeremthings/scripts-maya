@@ -1547,7 +1547,17 @@ try:
     check(len(_rp.passes_per_item(_m3)) == 6, "passes : une pass solo par élément")
     from jerem_toolbox.tools.lighting import fog_card as _fc
     check(_fc.vitesse_valeurs(0.5) == {"flowSpeed": 0.3, "flowIntensity": 0.2, "detailEvolve": 0.15,
-                                       "detailDriftY": 8.0}, "fog : vitesse 0.5 = réglages d'origine")
+                                       "detailDriftX": 0.0, "detailDriftY": 8.0}, "fog : vitesse 0.5 = réglages d'origine")
+    _dx, _dy = _fc.derive(1.0, 90)
+    check(abs(_dx - 16.0) < 1e-6 and abs(_dy) < 1e-6, "fog : direction 90° = dérive vers la droite")
+    _t1 = _fc.tirages(["a", "b", "c"], 0.2, 0.6, 3)
+    check(_t1 == _fc.tirages(["c", "b", "a"], 0.2, 0.6, 3)
+          and all(0.2 <= v <= 0.6 and 0 <= o <= 10 for v, o in _t1.values())
+          and _t1["a"] != _t1["b"] and _t1 != _fc.tirages(["a", "b", "c"], 0.2, 0.6, 4),
+          "fog : tirages au hasard stables par carte, bornés, changent avec la seed")
+    check(_fc.tirages(["a"], 0.7, 0.3)["a"][0] <= 0.7, "fog : min/max inversés tolérés")
+    check(_fc.taille_carte((300, 2, 100)) == (300, 100) and _fc.taille_carte((0, 0, 0)) == (1, 1),
+          "fog : taille de carte devinée depuis la boîte")
     check(_fc.vitesse_de({"flowSpeed": 0.3}) == 0.5 and _fc.vitesse_de({"flowSpeed": 9}) == 1.0,
           "fog : vitesse relue")
     check(_fc.bruit_valeurs(2) == {"detailStrength": 1.0, "detailColor": 0.8}, "fog : bruit borné")

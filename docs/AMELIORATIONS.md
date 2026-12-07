@@ -29,6 +29,33 @@ Il complète les autres fichiers sans les répéter :
 
 ---
 
+## Itération 0.31.0 - 2026-12-07 : Fog Card : retrouver ses anciennes cartes et les animer d'un coup
+
+Demandes : « est-ce que ça peut reconnaître mes fog cards dans la scène, ou d'un groupe que je sélectionne, ou
+des meshes que je sélectionne, et appliquer l'animation à toutes dans l'axe que je veux ? » ; « mes cartes sont
+posées depuis longtemps, je veux juste rajouter l'animation sur toutes d'un coup ; une vitesse au hasard entre
+certaines, ce serait sympa » ; « ça crée de l'offset ».
+
+| Domaine | Amélioration | Statut |
+|---|---|---|
+| OUT | Cartes reconnues dans la sélection ET dans les groupes sélectionnés (descendants), même marqueur que l'outil d'origine : les vieilles cartes sont retrouvées | ✅ 🧪 |
+| OUT | [ANIMER LES CARTES] : sélection, groupes ou toute la scène ; vitesse au hasard entre deux bornes + décalage dans le temps (0 à 10 s) par carte ; seed | ✅ 🧪 |
+| OUT | Tirage stable : le hasard d'une carte ne dépend que de son nom (ajouter une carte ne change pas les autres) | ✅ |
+| OUT | Direction ↑ → ↓ ← ou un angle : sens où file le bruit dans la nappe (le contour ondule toujours sur place) | ✅ 🧪 |
+| OUT | [Convertir en fog cards] : tes propres planes (ou leur groupe) deviennent des nappes, gardent place, forme et UV | ✅ 🧪 |
+| UI | Case « Régler toutes les cartes de la scène » ; ligne « N carte(s) dans la scène · sélection : ... » | ✅ |
+| CODE | Tests : dérive par angle, tirages (bornes, stabilité, seed), taille de carte devinée | ✅ |
+
+| Domaine | Risque | Problème possible | Prévention / parade |
+|---|---|---|---|
+| OUT | 🟠 | Une carte convertie a des UV tordus : la nappe suit les UV | Dit dans la doc ; Convertir = un Ctrl+Z |
+| OUT | 🟢 | Animer toute la scène sans le vouloir (rien de sélectionné) | Message « N carte(s) animée(s) », un seul Ctrl+Z |
+| OUT | 🟢 | Deux cartes au même nom court dans deux groupes = même tirage | Sans gravité (décalage identique) ; seed différente si gênant |
+
+### Idées de micro-gains
+- Fog Card : « Direction = vers la caméra » (angle deviné depuis la caméra de rendu).
+- Fog Card : bouton « Désanimer tout » dans ⋯ (l'inverse d'ANIMER LES CARTES).
+
 ## Itération 0.30.0 - 2026-12-07 : Fog 3D, démo Labo « Brume 3D » (volumes + OSL), dossier de textures libre
 
 Demandes : « une démo dans le Labo de ce qu'on peut sortir en OSL : du fog 3D optimisé, vraiment cool » ;

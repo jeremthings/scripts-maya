@@ -3,6 +3,18 @@
 Format : [version] - date. Sections : Ajouté / Modifié / Corrigé / Retiré.
 Versionnement : voir docs/CONVENTIONS.md.
 
+## [0.31.0] - 2026-12-07
+
+### Ajouté
+- Fog Card : [ANIMER LES CARTES] anime d'un coup les cartes sélectionnées, d'un groupe ou de toute la scène,
+  avec une vitesse au hasard entre deux bornes et un décalage dans le temps par carte (seed).
+- Fog Card : Direction du mouvement (↑ → ↓ ← ou un angle).
+- Fog Card : [Convertir en fog cards] pour des planes posés à la main.
+- Fog Card : case « Régler toutes les cartes de la scène ».
+
+### Modifié
+- Fog Card : les cartes sont aussi trouvées dans les groupes sélectionnés.
+
 ## [0.30.0] - 2026-12-07
 
 ### Ajouté

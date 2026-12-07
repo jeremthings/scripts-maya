@@ -547,8 +547,15 @@ TOOLS = [
              u"2. Clique une forme, règle la largeur, [CRÉER UNE CARTE] : un plane à l'origine, face à +Z, déjà "
              u"animé. Place-le dans le décor (le bas peut rentrer dans le sol : il s'efface au contact).\n"
              u"3. Avec des cartes sélectionnées : Couleur, Densité, Relief, [Animation] (oui / non), Vitesse, "
-             u"Bruit (le bruit global dans la nappe). Un clic sur une forme change celle des cartes sélectionnées.\n"
-             u"4. IPR Arnold : la nappe ondule, prend la lumière du ciel et du soleil.",
+             u"Bruit (le bruit global dans la nappe), Direction (↑ → ↓ ← ou un angle : le sens où file le bruit). "
+             u"Un clic sur une forme change celle des cartes sélectionnées. Case « toutes les cartes de la scène » : "
+             u"règle tout d'un coup.\n"
+             u"4. Cartes posées il y a longtemps : sélectionne-les, ou leur groupe, ou rien (= toute la scène), "
+             u"[ANIMER LES CARTES] : chacune reçoit une vitesse au hasard entre tes deux bornes et un décalage dans "
+             u"le temps, pour que rien ne bouge en même temps. Autre seed = autre tirage.\n"
+             u"5. Des planes à toi qui ne sont pas des fog cards : sélectionne-les (ou leur groupe), "
+             u"[Convertir en fog cards] : ils gardent leur place, leur forme et leurs UV.\n"
+             u"6. IPR Arnold : la nappe ondule, prend la lumière du ciel et du soleil.",
          level="edit",
          notes=u"Tout le reste (fondus caméra / décor, vent, émission, flowmap...) vit dans la Channel Box > "
                u"Extra Attributes de la carte : les maths de l'outil d'origine tournent derrière, intactes. "
@@ -556,7 +563,8 @@ TOOLS = [
                u"EasyFog ne sont pas dans la toolbox (licence du pack) : en rendu sur une autre machine, le "
                u"dossier doit y être accessible au même chemin.",
          origin=u"Fog Card 1.7 de Jérémie (EasyFogMaya), fenêtre simplifiée",
-         keywords="fog brouillard brume nappe card carte easyfog unreal mist atmosphere nuage volume"),
+         keywords="fog brouillard brume nappe card carte easyfog unreal mist atmosphere nuage volume animer "
+                  "random hasard offset direction convertir"),
     Tool("fog_volume", "Fog 3D", "lighting",
          T + "lighting.fog_volume", "show", "fog_volume",
          short=u"🧪 Ton fog procédural en VRAI volume (fluide texturé, sans simulation) : posé en un clic sur la "

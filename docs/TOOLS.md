@@ -1,4 +1,4 @@
-# Jerem Toolbox - les outils (v0.30.0)
+# Jerem Toolbox - les outils (v0.31.0)
 
 > Fichier généré par `dev/gen_docs.py` depuis `jerem_toolbox/registry.py`. Ne pas éditer à la main.
 
@@ -643,8 +643,10 @@ Disperse des lights Arnold sur des meshes (centre, surface, vertices) avec coule
 
   1. La première fois : « Textures » = ton dossier EasyFogMaya (celui qui contient textures/). Pas de pack ? [Créer des textures de secours].  
   2. Clique une forme, règle la largeur, [CRÉER UNE CARTE] : un plane à l'origine, face à +Z, déjà animé. Place-le dans le décor (le bas peut rentrer dans le sol : il s'efface au contact).  
-  3. Avec des cartes sélectionnées : Couleur, Densité, Relief, [Animation] (oui / non), Vitesse, Bruit (le bruit global dans la nappe). Un clic sur une forme change celle des cartes sélectionnées.  
-  4. IPR Arnold : la nappe ondule, prend la lumière du ciel et du soleil.  
+  3. Avec des cartes sélectionnées : Couleur, Densité, Relief, [Animation] (oui / non), Vitesse, Bruit (le bruit global dans la nappe), Direction (↑ → ↓ ← ou un angle : le sens où file le bruit). Un clic sur une forme change celle des cartes sélectionnées. Case « toutes les cartes de la scène » : règle tout d'un coup.  
+  4. Cartes posées il y a longtemps : sélectionne-les, ou leur groupe, ou rien (= toute la scène), [ANIMER LES CARTES] : chacune reçoit une vitesse au hasard entre tes deux bornes et un décalage dans le temps, pour que rien ne bouge en même temps. Autre seed = autre tirage.  
+  5. Des planes à toi qui ne sont pas des fog cards : sélectionne-les (ou leur groupe), [Convertir en fog cards] : ils gardent leur place, leur forme et leurs UV.  
+  6. IPR Arnold : la nappe ondule, prend la lumière du ciel et du soleil.  
 
 > **À savoir** : Tout le reste (fondus caméra / décor, vent, émission, flowmap...) vit dans la Channel Box > Extra Attributes de la carte : les maths de l'outil d'origine tournent derrière, intactes. L'animation est une expression sur le temps : elle tourne aussi en rendu batch. Les textures EasyFog ne sont pas dans la toolbox (licence du pack) : en rendu sur une autre machine, le dossier doit y être accessible au même chemin.
 

@@ -531,3 +531,16 @@ Sur une COPIE d'une vraie scène, avec tes layers (n'importe quels noms).
 | 36.4 | Sur ta scène : sélection du décor, AJOUTER LE FOG | Le fog couvre la sélection | |
 | 36.5 | Labo > Brume 3D > LANCER | Temple dans la nappe, nuage OSL qui tourbillonne | Script Editor : « Nuage : OSL » (sinon repli natif) |
 | 36.6 | Fog Card : choisir directement V:/.../textures | Les formes apparaissent | Le parent marche aussi |
+
+## 37. Fog Card : animer d'anciennes cartes (10 min) - v0.31
+
+| # | Fais | Tu dois voir | Piège à vérifier |
+|---|---|---|---|
+| 37.1 | Ouvre une vieille scène avec des fog cards posées, Fog Card | Liste remplie, « N carte(s) dans la scène » | Cartes de l'ancien outil reconnues |
+| 37.2 | Sélectionne leur GROUPE, ANIMER LES CARTES (0.3 / 0.7) | Toutes animées, vitesses différentes, pas en phase | Un Ctrl+Z = tout annulé |
+| 37.3 | Rien de sélectionné, ANIMER LES CARTES | Toute la scène animée | |
+| 37.4 | Seed 2, ANIMER | Autre tirage ; seed 1 = le premier revient | |
+| 37.5 | Direction → sur une carte, IPR | Le bruit file vers la droite de la carte | Le contour ondule toujours sur place |
+| 37.6 | Coche « toutes les cartes de la scène », Vitesse 0.8 | Toutes changent | Décoche = retour à la sélection |
+| 37.7 | Un plane à toi + son groupe, Convertir en fog cards | Il devient une nappe animée, garde place et UV | Pas d'ombre portée |
+| 37.8 | Rendu batch 10 images | Chaque carte bouge à sa vitesse | |

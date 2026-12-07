@@ -459,6 +459,59 @@ def noeuds_manquants():
     return [t for t in TYPES_GRAPHE if connus and t not in connus]
 
 
+def _textes(opacite=None, r=None):
+    textes = {}
+    for cle, tex in TEXTURES_DEFAUT.items():
+        textes[cle] = trouver(tex, r) or trouver(PROVISOIRES[cle], r)
+    if opacite:
+        textes["opacityMap"] = trouver(opacite, r) or textes["opacityMap"]
+    textes["normalMap"] = normale_de(textes["opacityMap"], r) or textes["normalMap"]
+    return textes
+
+
+def taille_carte(dims):
+    """Taille locale d'un mesh (x, y, z) -> (largeur, hauteur) de la carte : ses deux plus grandes dimensions
+    (un plane couché ou debout, peu importe). Pur, testé."""
+    a, b = sorted((abs(float(d)) for d in dims), reverse=True)[:2]
+    return max(a, 1.0), max(b, 1.0)
+
+
+def convertir(cibles, fichier=None, r=None):
+    """Tes meshes (planes posés à la main...) deviennent des fog cards : même shader, mêmes réglages. Ils
+    gardent leur place, leur forme et leurs UV (la nappe suit les UV). Rend les cartes."""
+    if not cmds.pluginInfo("mtoa", q=True, loaded=True):
+        cmds.loadPlugin("mtoa")
+    manquants = noeuds_manquants()
+    if manquants:
+        raise RuntimeError(u"Arnold (MtoA) ne connaît pas : %s. Mets MtoA à jour." % ", ".join(manquants))
+    textes = _textes(fichier or forme_choisie(r) or None, r)
+    faites = []
+    for t in cibles:
+        sh = (cmds.listRelatives(t, shapes=True, type="mesh", noIntermediate=True, fullPath=True) or [None])[0]
+        if not sh:
+            continue
+        largeur, hauteur = taille_carte(cmds.getAttr(sh + ".boundingBoxSize")[0])
+        cmds.setAttr(sh + ".aiOpaque", 0)
+        cmds.setAttr(sh + ".castsShadows", 0)
+        cmds.setAttr(sh + ".aiTraceSets", TRACE_SET, type="string")
+        _ajouter_reglages(t)
+        if not cmds.attributeQuery(CONVERTI, node=t, exists=True):
+            cmds.addAttr(t, ln=CONVERTI, at="bool", dv=True, hidden=True)
+        cmds.setAttr(t + ".cardWidth", largeur)
+        cmds.setAttr(t + ".cardHeight", hauteur)
+        for cle, f in textes.items():
+            cmds.setAttr("%s.%s" % (t, cle), f, type="string")
+        construire_shader(t)
+        regler_simple("vitesse", VITESSE_DEFAUT, [t])
+        faites.append(t)
+    if faites:
+        cmds.select(faites)
+    return faites
+
+
+CONVERTI = "fogCardConverti"        # un mesh de l'artiste : sa taille n'est jamais touchée (pas de ratio)
+
+
 def creer_carte(nom="fogCard", largeur=LARGEUR_DEFAUT, hauteur=None, opacite=None, r=None):
     """Un plane vertical (face a +Z) portant UNE nappe : la forme vient de la map d'opacite.
     hauteur=None : prise sur le ratio de la map (2048x1024 -> deux fois plus large que haut).
@@ -468,12 +521,7 @@ def creer_carte(nom="fogCard", largeur=LARGEUR_DEFAUT, hauteur=None, opacite=Non
     manquants = noeuds_manquants()
     if manquants:                                   # rien de créé : pas de carte à moitié construite
         raise RuntimeError(u"Arnold (MtoA) ne connaît pas : %s. Mets MtoA à jour." % ", ".join(manquants))
-    textes = {}
-    for cle, tex in TEXTURES_DEFAUT.items():
-        textes[cle] = trouver(tex, r) or trouver(PROVISOIRES[cle], r)
-    if opacite:
-        textes["opacityMap"] = trouver(opacite, r) or textes["opacityMap"]
-    textes["normalMap"] = normale_de(textes["opacityMap"], r) or textes["normalMap"]
+    textes = _textes(opacite, r)
     if hauteur is None:
         hauteur = largeur * _ratio(textes["opacityMap"])
     ctl = cmds.polyPlane(name=nom, width=largeur, height=hauteur, sx=1, sy=1, axis=(0, 0, 1), ch=False)[0]
@@ -495,7 +543,8 @@ def construire_shader(ctl):
     """Le reseau Arnold de la carte (et son apercu viewport, et l'expression du temps), lu sur ses
     attributs. Appele a la creation, et par mettre_a_jour() sur une carte d'une version d'avant."""
     c = ctl
-    g = Graphe(ctl)
+    base = ctl.split("|")[-1]                        # noms de noeuds : jamais de « | » (carte dans un groupe)
+    g = Graphe(base)
     p = "%s.%s" % (c, "%s")
     raw = _espace(False)
 
@@ -620,14 +669,14 @@ def construire_shader(ctl):
     n_flow = g.lerp("normalFlow", i_na + ".outColor", i_nb + ".outColor", alpha)
     nm = g.n("aiNormalMap", "normalMap", input=n_flow, strength=p % "normalIntensity", invertY=True)
 
-    surf = cmds.shadingNode("aiStandardSurface", asShader=True, name=ctl + "_MAT")
-    sg = cmds.sets(renderable=True, noSurfaceShader=True, empty=True, name=ctl + "_SG")
+    surf = cmds.shadingNode("aiStandardSurface", asShader=True, name=base + "_MAT")
+    sg = cmds.sets(renderable=True, noSurfaceShader=True, empty=True, name=base + "_SG")
     # Arnold rend aiSurfaceShader ; le viewport montre surfaceShader : une lambert avec la FORME en
     # transparence, pour voir et placer la nappe sans rendu (le flow et les fondus : au rendu seulement)
     cmds.connectAttr(surf + ".outColor", sg + ".aiSurfaceShader", force=True)
-    vp = cmds.shadingNode("lambert", asShader=True, name=ctl + "_VP")
-    vp_f = cmds.shadingNode("file", asTexture=True, isColorManaged=True, name=ctl + "_VPforme")
-    vp_p = cmds.shadingNode("place2dTexture", asUtility=True, name=ctl + "_VPplace")
+    vp = cmds.shadingNode("lambert", asShader=True, name=base + "_VP")
+    vp_f = cmds.shadingNode("file", asTexture=True, isColorManaged=True, name=base + "_VPforme")
+    vp_p = cmds.shadingNode("place2dTexture", asUtility=True, name=base + "_VPplace")
     cmds.connectAttr(vp_p + ".outUV", vp_f + ".uvCoord")
     cmds.connectAttr(vp_p + ".outUvFilterSize", vp_f + ".uvFilterSize")
     cmds.connectAttr(p % "opacityMap", vp_f + ".fileTextureName", force=True)
@@ -650,21 +699,40 @@ def construire_shader(ctl):
     cmds.connectAttr(nm + ".outValue", surf + ".normalCamera", force=True)
     cmds.sets(ctl, edit=True, forceElement=sg)
 
-    cmds.expression(name=ctl + "_temps", string=EXPRESSION.format(c=ctl), alwaysEvaluate=True)
+    cmds.expression(name=base + "_temps", string=EXPRESSION.format(c=ctl), alwaysEvaluate=True)
     return sg
 
 
 # ---------------------------------------------------------------------------
 # actions sur des cartes existantes
 
-def cartes(selection=None):
+def _transforms(selection=None):
+    """Les transforms d'une sélection, et tout ce que contiennent les groupes sélectionnés."""
     sel = cmds.ls(selection if selection is not None else cmds.ls(selection=True), long=False) or []
     out = []
     for s in sel:
         if not cmds.objExists(s):
             continue
         t = s if cmds.nodeType(s) == "transform" else (cmds.listRelatives(s, parent=True) or [s])[0]
-        if cmds.attributeQuery(MARQUEUR, node=t, exists=True) and t not in out:
+        for x in [t] + (cmds.listRelatives(t, allDescendents=True, type="transform") or []):
+            if x not in out:
+                out.append(x)
+    return out
+
+
+def cartes(selection=None):
+    """Les fog cards d'une sélection (un groupe sélectionné donne toutes celles qu'il contient). Les cartes de
+    l'outil d'origine (EasyFogMaya) sont reconnues : même marqueur."""
+    return [t for t in _transforms(selection) if cmds.attributeQuery(MARQUEUR, node=t, exists=True)]
+
+
+def meshes_a_convertir(selection=None):
+    """Les meshes de la sélection (groupes compris) qui ne sont pas encore des fog cards."""
+    out = []
+    for t in _transforms(selection):
+        if cmds.attributeQuery(MARQUEUR, node=t, exists=True):
+            continue
+        if cmds.listRelatives(t, shapes=True, type="mesh", noIntermediate=True):
             out.append(t)
     return out
 
@@ -685,6 +753,8 @@ def regler_texture(ctl, cle, fichier, ratio=True):
 
 def ajuster_ratio(ctl):
     """scaleY pour que hauteur / largeur du plane = celui de la map d'opacite (scaleX garde)."""
+    if cmds.attributeQuery(CONVERTI, node=ctl, exists=True):
+        return                                      # ton mesh : on ne le déforme pas
     l, h = cmds.getAttr(ctl + ".cardWidth"), cmds.getAttr(ctl + ".cardHeight")
     if l and h:
         voulu = l * _ratio(cmds.getAttr(ctl + ".opacityMap"))
@@ -1154,14 +1224,34 @@ def normale_secours(haut, force=12.0):
 #   Animation (case)  : la carte bouge ou est figée
 #   Vitesse 0..1      : tout le mouvement (contour qui ondule, détail qui évolue et monte) ; 0.5 = l'origine
 #   Bruit 0..1        : le bruit global DANS la nappe (il creuse l'opacité et nuance la couleur)
-VITESSE_PLEIN = {"flowSpeed": 0.6, "flowIntensity": 0.4, "detailEvolve": 0.3, "detailDriftY": 16.0}
+#   Direction (°)     : le sens dans lequel le bruit dérive DANS la carte : 0 = monte, 90 = droite, 180 = descend,
+#                       270 = gauche (le contour, lui, ondule sur place : le principe d'EasyFog)
+VITESSE_PLEIN = {"flowSpeed": 0.6, "flowIntensity": 0.4, "detailEvolve": 0.3}
+DERIVE_PLEINE = 16.0                 # cm/s à Vitesse 1 (8 cm/s à 0.5 : l'origine)
 VITESSE_DEFAUT = 0.5
+DIRECTION = "fogCardDirection"       # l'angle, mémorisé sur la carte
+DIRECTIONS = ((u"↑", 0.0, u"Monte"), (u"→", 90.0, u"Vers la droite"), (u"↓", 180.0, u"Descend"),
+              (u"←", 270.0, u"Vers la gauche"))
 
 
-def vitesse_valeurs(v):
-    """Vitesse 0..1 -> les attributs du mouvement. Pur, testé."""
+def derive(v, angle):
+    """Vitesse 0..1 et angle (0 = monte, 90 = droite) -> (detailDriftX, detailDriftY) en cm/s. Pur, testé."""
+    import math as _m
+    v = max(0.0, min(1.0, float(v))) * DERIVE_PLEINE
+    a = _m.radians(float(angle))
+    return round(v * _m.sin(a), 6), round(v * _m.cos(a), 6)
+
+
+def vitesse_valeurs(v, angle=0.0):
+    """Vitesse 0..1 (+ direction) -> les attributs du mouvement. Pur, testé."""
     v = max(0.0, min(1.0, float(v)))
-    return dict((k, x * v) for k, x in VITESSE_PLEIN.items())
+    out = dict((k, x * v) for k, x in VITESSE_PLEIN.items())
+    out["detailDriftX"], out["detailDriftY"] = derive(v, angle)
+    return out
+
+
+def direction_de(ctl):
+    return cmds.getAttr("%s.%s" % (ctl, DIRECTION)) if cmds.attributeQuery(DIRECTION, node=ctl, exists=True) else 0.0
 
 
 def vitesse_de(valeurs):
@@ -1194,19 +1284,62 @@ def lire(ctl):
             v[a] = cmds.getAttr("%s.%s" % (ctl, a))
     v["vitesse"] = vitesse_de(v)
     v["bruit"] = v.get("detailStrength", 0.5)
+    v["direction"] = direction_de(ctl)
     v["tint"] = tuple(cmds.getAttr(ctl + ".tint")[0])
     return v
 
 
 def regler_simple(attr, valeur, cibles=None):
-    """Un réglage de la fenêtre sur les cartes (sélectionnées par défaut)."""
-    groupe = vitesse_valeurs(valeur) if attr == "vitesse" else bruit_valeurs(valeur) if attr == "bruit" else None
+    """Un réglage de la fenêtre sur les cartes (sélectionnées par défaut ; une liste = celles-là, par exemple
+    toutes les cartes de la scène). Vitesse et Direction : chaque carte garde l'autre réglage."""
+    if attr in ("vitesse", "direction"):
+        faites = []
+        for ctl in cartes(cibles):
+            if attr == "direction":
+                if not cmds.attributeQuery(DIRECTION, node=ctl, exists=True):
+                    cmds.addAttr(ctl, ln=DIRECTION, nn="Direction", at="double", dv=0.0, keyable=True)
+                cmds.setAttr("%s.%s" % (ctl, DIRECTION), float(valeur) % 360.0)
+                v = vitesse_de({"flowSpeed": cmds.getAttr(ctl + ".flowSpeed")})
+            else:
+                v = valeur
+            for k, x in vitesse_valeurs(v, direction_de(ctl)).items():
+                regler(k, x, [ctl])
+            faites.append(ctl)
+        return faites
+    groupe = bruit_valeurs(valeur) if attr == "bruit" else None
     if groupe is None:
         return regler(attr, valeur, cibles)
     faites = set()
     for k, v in groupe.items():
         faites.update(regler(k, v, cibles))
     return sorted(faites)
+
+
+def tirages(noms, vmin, vmax, graine=1):
+    """Pour chaque carte : (vitesse au hasard entre vmin et vmax, décalage dans le temps 0..10 s). Même seed
+    = même tirage, et le tirage d'une carte ne dépend que de SON nom (ajouter une carte ne change pas les
+    autres). Pur, testé."""
+    import zlib
+    lo, hi = sorted((max(0.0, min(1.0, float(vmin))), max(0.0, min(1.0, float(vmax)))))
+    out = {}
+    for n in noms:
+        rng = random.Random((zlib.crc32(n.split("|")[-1].encode("utf-8")) & 0xffffffff) ^ (int(graine) * 7919))
+        out[n] = (round(lo + (hi - lo) * rng.random(), 4), round(10.0 * rng.random(), 3))
+    return out
+
+
+def animer_tout(cibles=None, vmin=0.3, vmax=0.7, graine=1):
+    """Anime d'un coup les cartes (sélection, groupes compris ; rien de sélectionné = toutes celles de la
+    scène) : Animation cochée, vitesse au hasard entre vmin et vmax, décalage dans le temps au hasard (elles ne
+    bougent pas en même temps). Chaque carte garde sa direction. Rend {carte: (vitesse, décalage)}."""
+    liste = cartes(cibles) if cibles is not None else (cartes() or toutes_les_cartes())
+    faits = tirages(liste, vmin, vmax, graine)
+    for ctl, (v, decal) in faits.items():
+        regler("animate", True, [ctl])
+        regler("timeOffset", decal, [ctl])
+        for k, x in vitesse_valeurs(v, direction_de(ctl)).items():
+            regler(k, x, [ctl])
+    return faits
 
 
 def creer_simple(largeur=None, fichier=None):
@@ -1300,9 +1433,39 @@ def show():
             self.cards.setFixedHeight(84)
             self.cards.itemSelectionChanged.connect(self._cards_clicked)
             body.addWidget(self.cards)
+            self.sel_info = label(u"", "faint")
+            body.addLayout(row(self.sel_info, None,
+                               button(u"Convertir en fog cards", self._convert, kind="flat",
+                                      tip=u"Tes meshes sélectionnés (des planes posés à la main, un groupe...) "
+                                          u"deviennent des fog cards : ils gardent leur place et leurs UV.")))
+            # animer d'un coup
+            body.addWidget(label(u"Animer d'un coup", "h2"))
+            self.vmin = QtWidgets.QDoubleSpinBox()
+            self.vmax = QtWidgets.QDoubleSpinBox()
+            for sp_, v_ in ((self.vmin, 0.3), (self.vmax, 0.7)):
+                sp_.setRange(0.0, 1.0)
+                sp_.setDecimals(2)
+                sp_.setSingleStep(0.05)
+                sp_.setValue(v_)
+                sp_.setMinimumWidth(64)
+            self.seed = QtWidgets.QSpinBox()
+            self.seed.setRange(0, 9999)
+            self.seed.setValue(1)
+            self.seed.setMinimumWidth(56)
+            self.seed.setToolTip(u"Même seed = même tirage. Change-la pour un autre mélange.")
+            body.addLayout(row(label(u"Vitesse au hasard entre", wrap=False), self.vmin, label(u"et", wrap=False),
+                               self.vmax, label(u"seed", wrap=False), self.seed, None))
+            body.addWidget(button(u"ANIMER LES CARTES", self._animate_all, kind="primary",
+                                  tip=u"Sélection (groupes compris) ou, si rien n'est sélectionné, TOUTES les cartes "
+                                      u"de la scène : animation activée, vitesse au hasard, chacune décalée dans "
+                                      u"le temps. Un clic = un Ctrl+Z."))
             # 3. réglages
             self.who = label(u"", "dim")
-            body.addWidget(label(u"3. Réglages des cartes sélectionnées", "h2"))
+            body.addWidget(label(u"3. Réglages", "h2"))
+            self.all = QtWidgets.QCheckBox(u"Régler toutes les cartes de la scène")
+            self.all.setToolTip(u"Coché : chaque réglage part sur toutes les cartes, sélectionnées ou non.")
+            self.all.toggled.connect(lambda *_a: self._read())
+            body.addWidget(self.all)
             body.addWidget(self.who)
             self.box = QtWidgets.QWidget()
             g = QtWidgets.QGridLayout(self.box)
@@ -1324,6 +1487,27 @@ def show():
                     r += 1
                 self._slider(g, r, attr, text, lo, hi, tip)
                 r += 1
+                if attr == "vitesse":                  # le sens, juste sous la vitesse
+                    self.dir_sp = QtWidgets.QDoubleSpinBox()
+                    self.dir_sp.setRange(0.0, 359.0)
+                    self.dir_sp.setDecimals(0)
+                    self.dir_sp.setSuffix(u"°")
+                    self.dir_sp.setWrapping(True)
+                    self.dir_sp.setMinimumWidth(70)
+                    self.dir_sp.setToolTip(u"Le sens dans lequel la brume dérive dans la carte : 0 monte, 90 droite, "
+                                           u"180 descend, 270 gauche (le contour ondule sur place).")
+                    self.dir_sp.valueChanged.connect(lambda *_a: self._live("direction", self.dir_sp.value()))
+                    fleches = QtWidgets.QHBoxLayout()
+                    fleches.setSpacing(4)
+                    for txt, ang, tip_ in DIRECTIONS:
+                        b = button(txt, lambda a=ang: self.dir_sp.setValue(a), kind="flat", tip=tip_)
+                        b.setFixedWidth(34)
+                        fleches.addWidget(b)
+                    fleches.addStretch(1)
+                    g.addWidget(label(u"Direction", wrap=False), r, 0)
+                    g.addLayout(fleches, r, 1)
+                    g.addWidget(self.dir_sp, r, 2)
+                    r += 1
             body.addWidget(self.box)
             body.addWidget(label(u"Les cartes prennent l'éclairage de la scène (ciel, soleil). Le reste des "
                                    u"réglages : Channel Box > Extra Attributes de la carte.", "faint"))
@@ -1373,10 +1557,10 @@ def show():
                 return
             try:
                 if self._drag:
-                    n = regler_simple(attr, value)
+                    n = regler_simple(attr, value, self._cibles())
                 else:
                     with undo_chunk("fogTune"):
-                        n = regler_simple(attr, value)
+                        n = regler_simple(attr, value, self._cibles())
                 if not n:
                     self.status(u"Sélectionne une ou plusieurs fog cards.", "warn")
             except Exception as e:  # noqa : on veut savoir pourquoi
@@ -1389,11 +1573,11 @@ def show():
             if self._loading:
                 return
             with undo_chunk("fogAnim"):
-                n = regler("animate", bool(self.anim.isChecked()))
+                n = regler("animate", bool(self.anim.isChecked()), self._cibles())
             if n:
                 self.status(u"Animation %s sur %d carte(s)." % (u"activée" if self.anim.isChecked() else u"coupée",
                                                                len(n)), "ok")
-            for w in self.ctrls["vitesse"]:
+            for w in list(self.ctrls["vitesse"]) + [self.dir_sp]:
                 w.setEnabled(self.anim.isChecked())
 
         def _drag_start(self):
@@ -1508,6 +1692,9 @@ def show():
                 it.setSelected(c in sel)
             self.cards.blockSignals(False)
             self._loading = False
+            nsel, nmesh = len(cartes()), len(meshes_a_convertir())
+            self.sel_info.setText(u"%d carte(s) dans la scène · sélection : %d carte(s)%s" % (
+                self.cards.count(), nsel, (u", %d mesh(es) à convertir" % nmesh) if nmesh else u""))
             self._read()
 
         @sur
@@ -1526,12 +1713,16 @@ def show():
                 pass
 
         @sur
+        def _cibles(self):
+            """Les cartes réglées : toutes celles de la scène si la case est cochée, sinon la sélection."""
+            return toutes_les_cartes() if self.all.isChecked() else None
+
         def _read(self):
-            sel = cartes()
+            sel = cartes(self._cibles())
             self.box.setEnabled(bool(sel))
-            self.who.setText((u"%d carte(s) : %s" % (len(sel), u", ".join(sel[:3]) + (u" ..." if len(sel) > 3
-                                                                                       else u"")))
-                             if sel else u"Sélectionne une ou plusieurs fog cards (dans la liste ou le viewport).")
+            self.who.setText((u"%s%d carte(s) : %s" % (u"Toute la scène, " if self.all.isChecked() else u"", len(sel),
+                                                       u", ".join(sel[:3]) + (u" ..." if len(sel) > 3 else u"")))
+                             if sel else u"Sélectionne des fog cards ou leur groupe (ou coche « toutes les cartes »).")
             if not sel:
                 return
             v = lire(sel[0])
@@ -1539,9 +1730,10 @@ def show():
             for attr, (sl, sp) in self.ctrls.items():
                 if attr in v:
                     sp.setValue(float(v[attr]))
+            self.dir_sp.setValue(float(v.get("direction", 0.0)))
             on = bool(v.get("animate", True))
             self.anim.setChecked(on)
-            for w in self.ctrls["vitesse"]:
+            for w in list(self.ctrls["vitesse"]) + [self.dir_sp]:
                 w.setEnabled(on)
             col = QtGui.QColor.fromRgbF(*[max(0.0, min(1.0, c)) for c in v["tint"]])
             self.tint.setStyleSheet("background:%s;border:1px solid %s;border-radius:4px;" % (
@@ -1550,7 +1742,7 @@ def show():
 
         @sur
         def _pick_tint(self):
-            sel = cartes()
+            sel = cartes(self._cibles())
             if not sel:
                 return
             cur = cmds.getAttr(sel[0] + ".tint")[0]
@@ -1558,8 +1750,31 @@ def show():
                                                 self, u"Couleur de la brume")
             if c.isValid():
                 with undo_chunk("fogTint"):
-                    regler("tint", (c.redF(), c.greenF(), c.blueF()))
+                    regler("tint", (c.redF(), c.greenF(), c.blueF()), sel)
                 self._read()
+
+        @sur
+        def _convert(self):
+            meshes = meshes_a_convertir()
+            if not meshes:
+                self.status(u"Sélectionne des meshes (ou leur groupe) qui ne sont pas encore des fog cards.", "warn")
+                return
+            with undo_chunk("fogConvert"):
+                faites = convertir(meshes)
+            self._cards()
+            self.status(u"%d mesh(es) devenu(s) fog cards, déjà animé(s). Ctrl+Z pour revenir." % len(faites), "ok")
+
+        @sur
+        def _animate_all(self):
+            with undo_chunk("fogAnimateAll"):
+                faits = animer_tout(None, self.vmin.value(), self.vmax.value(), self.seed.value())
+            if not faits:
+                self.status(u"Aucune fog card dans la sélection ni dans la scène.", "warn")
+                return
+            vs = [v for v, _d in faits.values()]
+            self._read()
+            self.status(u"%d carte(s) animée(s) : vitesse %.2f à %.2f, chacune décalée dans le temps (seed %d)." % (
+                len(faits), min(vs), max(vs), self.seed.value()), "ok")
 
         @sur
         def _update(self):
