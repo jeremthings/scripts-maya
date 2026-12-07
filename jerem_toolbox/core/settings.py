@@ -104,6 +104,9 @@ SETTINGS = [
     Setting("viewport_messages", u"Messages dans le viewport", "interface", "bool", True,
             u"Les bulles vertes / jaunes en haut du viewport. Le Script Editor garde tout de toute façon.",
             used_by=()),
+    Setting("health_auto", u"Pastille Santé automatique", "interface", "bool", True,
+            u"Recalcule la pastille Santé à l'ouverture de la toolbox, d'une scène et à chaque sauvegarde "
+            u"(contrôles rapides, une seconde au plus). Décoche sur une machine très lente.", used_by=("health",)),
     Setting("help_gifs", u"Aperçus animés (GIF) dans l'aide", "interface", "bool", True,
             u"Désactive-les sur une machine lente ou en partage d'écran.", used_by=()),
 ]

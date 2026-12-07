@@ -2,10 +2,11 @@
 """
 Fenetre principale de la Jerem Toolbox (dockable dans Maya).
 
-    [logo] JEREM TOOLBOX v1.0      [recherche.............] [Checklists] [Doc] [Recharger]
-    [Scene Doctor] [Save +1] [History] [Freeze] [Pivot centre] [Pivot bas] [Noms] [Isoler] ...
+    [logo] JEREM TOOLBOX v0.15   [recherche.........] [✔ Santé] [Param.] [Doc] [Recharger]
+    [Save +1] [Snapshot] [History] ... (mes épingles)          [Maya ▾] [Vue ▾] [Plus ▾]
+    SETS (seulement s'il y en a)
     +-------------+-----------------------------------------------------------+
-    | * Favoris   |  Scene & Clean - diagnostiquer et nettoyer...              |
+    | ⌂ Accueil   |  Favoris + Récents (on reprend là où on s'est arrêté)      |
     | > Scene     |  [icone] Scene Doctor                  SUR   [*] [?]      |
     | > Set Dress |          Scanne la scene, liste les problemes...           |
     | > Shading   |  [icone] Renamer ...                                       |
@@ -15,6 +16,7 @@ Fenetre principale de la Jerem Toolbox (dockable dans Maya).
     | Quand l'utiliser : (texte de l'outil survole)                            |
 
 Clic sur une carte = lance l'outil. Etoile = favori. ? = aide complete.
+Clic droit sur un bouton de la barre ou une carte = épingler / retirer de la barre (v0.15).
 """
 from __future__ import print_function
 
@@ -26,6 +28,7 @@ import jerem_toolbox
 from jerem_toolbox import launcher, registry
 from jerem_toolbox.core import prefs
 from jerem_toolbox.core.qt import QActionGroup, QShortcut, QtCore, QtGui, QtWidgets, qexec
+from jerem_toolbox.ui import pins as _pins
 from jerem_toolbox.ui import style
 from jerem_toolbox.ui.widgets import level_badge, show_help
 
@@ -40,6 +43,10 @@ except ImportError:  # hors Maya
 WINDOW_NAME = "JeremToolboxMain"
 CONTROL_NAME = WINDOW_NAME + "WorkspaceControl"
 FAV_KEY = "favorites"
+HOME = "home"
+# vieux ids de la barre latérale (préférences, 2e icône d'étagère) -> page actuelle
+CATEGORY_ALIASES = {"favorites": HOME, "recent": HOME, "labo": "pipeline"}
+HIDDEN_CATEGORIES = ("labo",)          # rangé en bas de la page Pipeline (moins de lecture)
 
 MAIN_QSS = style.QSS + """
 QWidget#jtbHeader { background: #232323; border-bottom: 1px solid #1A1A1A; }
@@ -77,6 +84,14 @@ QLabel#cardShort { color: #A8A8A8; }
 QToolButton#cardBtn { background: transparent; border: none; border-radius: 4px; padding: 2px; }
 QToolButton#cardBtn:hover { background: #4A4A4A; }
 QTextBrowser#helpPanel { background: #232323; border: none; border-top: 1px solid #1A1A1A; padding: 6px 10px; }
+QToolButton#healthPill { border-radius: 11px; padding: 3px 10px; font-weight: 700; font-size: 11px; }
+QToolButton#barMenu {
+    background: transparent; border: 1px solid #3A3A3A; border-radius: 6px;
+    padding: 3px 4px; color: #BDBDBD; font-size: 10px;
+}
+QToolButton#barMenu:hover { background: #3A3A3A; border-color: #5A5A5A; color: white; }
+QToolButton#barMenu::menu-indicator { image: none; }
+QLabel#sectionTitle { color: #7A7A7A; font-size: 10px; font-weight: 700; letter-spacing: 1px; padding-top: 6px; }
 QLabel#gifPanel { background: #232323; border-top: 1px solid #1A1A1A; border-left: 1px solid #1A1A1A; }
 """
 
@@ -96,10 +111,12 @@ def _icon(name):
 class ToolCard(QtWidgets.QFrame):
     hovered = QtCore.Signal(object)
     fav_toggled = QtCore.Signal(object)
+    pin_toggled = QtCore.Signal(object)
 
-    def __init__(self, tool, is_fav, parent=None):
+    def __init__(self, tool, is_fav, parent=None, compact=False, pinned=False):
         super(ToolCard, self).__init__(parent)
         self.tool = tool
+        self.pinned = pinned
         self.setObjectName("card")
         self.setCursor(QtCore.Qt.PointingHandCursor)
         self.setToolTip(u"Clic : ouvrir  |  Clic droit : étagère, raccourci clavier...  |  %s"
@@ -111,13 +128,33 @@ class ToolCard(QtWidgets.QFrame):
         h = QtWidgets.QHBoxLayout(self)
         h.setContentsMargins(10, 8, 8, 8)
         h.setSpacing(10)
+        size = 24 if compact else 40
 
         ic = QtWidgets.QLabel()
         p = style.icon_path(tool.icon)
         if p:
-            ic.setPixmap(QtGui.QPixmap(p).scaled(40, 40, QtCore.Qt.KeepAspectRatio,
+            ic.setPixmap(QtGui.QPixmap(p).scaled(size, size, QtCore.Qt.KeepAspectRatio,
                                                  QtCore.Qt.SmoothTransformation))
-        ic.setFixedSize(40, 40)
+        ic.setFixedSize(size, size)
+        if compact:   # action d'un clic : une ligne, moins de poids visuel qu'un outil à fenêtre
+            h.setContentsMargins(10, 4, 6, 4)
+            h.addWidget(ic)
+            name = QtWidgets.QLabel(tool.name)
+            name.setObjectName("cardName")
+            h.addWidget(name)
+            short = QtWidgets.QLabel(tool.short if len(tool.short) < 70 else tool.short[:67] + u"...")
+            short.setObjectName("cardShort")
+            short.setToolTip(tool.short)
+            short.setMinimumWidth(0)       # coupé à la largeur dispo, jamais de défilement horizontal
+            short.setSizePolicy(QtWidgets.QSizePolicy.Ignored, QtWidgets.QSizePolicy.Preferred)
+            h.addWidget(short, 1)
+            self.fav_btn = self._small_btn("favorites", u"Ajouter / retirer des favoris")
+            self.fav_btn.setCheckable(True)
+            self.fav_btn.setChecked(is_fav)
+            self._paint_fav()
+            self.fav_btn.toggled.connect(self._on_fav)
+            h.addWidget(self.fav_btn)
+            return
         h.addWidget(ic, 0, QtCore.Qt.AlignTop)
 
         col = QtWidgets.QVBoxLayout()
@@ -180,6 +217,8 @@ class ToolCard(QtWidgets.QFrame):
         menu.addAction(_icon("favorites"),
                        u"Retirer des favoris" if self.fav_btn.isChecked() else u"Ajouter aux favoris",
                        lambda: self.fav_btn.setChecked(not self.fav_btn.isChecked()))
+        menu.addAction(_icon("pin"), u"Retirer de la barre d'actions" if self.pinned
+                       else u"Épingler dans la barre d'actions", lambda: self.pin_toggled.emit(self.tool))
         menu.addSeparator()
         menu.addAction(u"Ajouter à l'étagère JeremToolbox", lambda: shortcuts.add_to_shelf(self.tool))
         menu.addAction(u"Assigner un raccourci clavier...",
@@ -270,10 +309,8 @@ class SetsBar(_qs.SetsMixin, QtWidgets.QWidget):
         except Exception:
             sets = []
         self._sig = [(d["name"], d["count"], d["color"]) for d in sets]
-        if not sets:
-            hint = QtWidgets.QLabel(u"sélectionne des objets ou des faces, puis +")
-            hint.setStyleSheet("color:#6F6F6F;font-size:10px;")
-            self.row.addWidget(hint)
+        # v0.15 : pas de set = pas de bandeau (« Nouveau set » est dans Plus ▾ et dans Quick Sets)
+        self.setVisible(bool(sets))
         for d in sets:
             self.row.addWidget(_qs.chip(d, self))
         self.host.updateGeometry()
@@ -293,11 +330,16 @@ class MainWindow(MayaQWidgetDockableMixin, QtWidgets.QWidget):
         root = QtWidgets.QVBoxLayout(self)
         root.setContentsMargins(0, 0, 0, 0)
         root.setSpacing(0)
+        self.pins = _pins.load()
         root.addWidget(self._header())
-        root.addWidget(self._quick_bar())
-        root.addWidget(self._windows_bar())
-        root.addWidget(self._view_bar())
-        self.sets_bar = SetsBar()
+        self.sets_bar = SetsBar()           # avant la barre : son menu Plus ▾ en a besoin
+        self.action_bar = QtWidgets.QWidget()
+        self.action_bar.setObjectName("quickBar")
+        self._bar_layout = QtWidgets.QHBoxLayout(self.action_bar)
+        self._bar_layout.setContentsMargins(10, 6, 10, 6)
+        self._bar_layout.setSpacing(4)
+        self._rebuild_bar()
+        root.addWidget(self.action_bar)
         root.addWidget(self.sets_bar)
 
         body = QtWidgets.QHBoxLayout()
@@ -323,7 +365,7 @@ class MainWindow(MayaQWidgetDockableMixin, QtWidgets.QWidget):
         help_row.setSpacing(0)
         self.help_panel = QtWidgets.QTextBrowser()
         self.help_panel.setObjectName("helpPanel")
-        self.help_panel.setFixedHeight(100)
+        self.help_panel.setFixedHeight(84)
         help_row.addWidget(self.help_panel, 1)
         self.gif_label = QtWidgets.QLabel()
         self.gif_label.setObjectName("gifPanel")
@@ -336,8 +378,13 @@ class MainWindow(MayaQWidgetDockableMixin, QtWidgets.QWidget):
         root.addLayout(help_row)
         self._idle_help()
 
-        last = prefs.get("last_category", "scene")
-        self.select_category(last, fallback_row=2)
+        self.select_category(HOME, fallback_row=0)     # on démarre toujours sur Accueil (favoris + récents)
+        _WINDOW["w"] = self
+        self._apply_health(_health().last())
+        _start_health_jobs()
+        from jerem_toolbox.core import settings
+        if settings.get("health_auto"):
+            QtCore.QTimer.singleShot(600, _auto_health)   # après l'affichage : la fenêtre ne rame pas
 
     # ------------------------------------------------------------------ header
     def _header(self):
@@ -371,9 +418,13 @@ class MainWindow(MayaQWidgetDockableMixin, QtWidgets.QWidget):
         self.search.setClearButtonEnabled(True)
         self.search.textChanged.connect(self._on_search)
         h.addWidget(self.search, 1)
+        self.health_pill = QtWidgets.QToolButton()
+        self.health_pill.setObjectName("healthPill")
+        self.health_pill.setCursor(QtCore.Qt.PointingHandCursor)
+        self.health_pill.clicked.connect(lambda *_: launcher.run_tool("health"))
+        h.addWidget(self.health_pill)
         for icon, tip, slot in (("settings_flat", u"Paramètres : nomenclature, colorspaces, hiérarchie...",
                                  lambda: launcher.run_tool("settings")),
-                                ("checklist", u"Checklists", lambda: launcher.run_tool("checklist")),
                                 ("docs", u"Documentation complète (dans Maya, hors ligne)", self._open_docs),
                                 ("reload", u"Recharger la toolbox (après une mise à jour)",
                                  launcher.reload_toolbox)):
@@ -386,63 +437,137 @@ class MainWindow(MayaQWidgetDockableMixin, QtWidgets.QWidget):
             h.addWidget(b)
         return w
 
-    def _quick_bar(self):
-        w = QtWidgets.QWidget()
-        w.setObjectName("quickBar")
-        h = QtWidgets.QHBoxLayout(w)
-        h.setContentsMargins(10, 6, 10, 6)
-        h.setSpacing(4)
-        order = ["scene_doctor", "save_incremental", "qa_snapshot", "qa_delete_history",
-                 "qa_freeze", "qa_center_pivot", "qa_bottom_pivot", "qa_to_origin", "qa_group_smart",
-                 "qa_clean_names"]
-        labels = {"scene_doctor": "Doctor", "save_incremental": "Save +1",
-                  "qa_center_pivot": "Piv. centre", "qa_bottom_pivot": "Piv. bas",
-                  "qa_to_origin": "Origine", "qa_clean_names": "Noms"}
-        for tid in order:
-            t = registry.get_tool(tid)
-            if t is None:
+    # ------------------------------------------------------------------ barre d'actions (v0.15)
+    def _rebuild_bar(self):
+        """Mes épingles à gauche, puis Maya ▾ / Vue ▾ / Plus ▾. Remplace les 3 bandeaux d'avant."""
+        h = self._bar_layout
+        while h.count():
+            it = h.takeAt(0)
+            w = it.widget() if it is not None else None
+            if w is not None:
+                w.setParent(None)
+                w.deleteLater()
+        for pid in self.pins:
+            r = _pins.resolve(pid)
+            if r is None:
                 continue
+            text, icon, tip, func = r
             b = QtWidgets.QToolButton()
             b.setObjectName("quick")
             b.setToolButtonStyle(QtCore.Qt.ToolButtonTextUnderIcon)
-            b.setIcon(_icon(t.icon))
+            b.setIcon(_icon(icon))
             b.setIconSize(QtCore.QSize(22, 22))
-            b.setText(labels.get(tid, t.name))
-            b.setToolTip(u"<b>%s</b><br>%s<br><i>%s</i>" % (t.name, t.short, t.when))
+            b.setText(text)
+            b.setToolTip(tip + u"<br><span style='color:#888'>Clic droit : retirer, déplacer</span>")
             b.setMinimumWidth(46)
-            b.clicked.connect(lambda *_, i=tid: launcher.run_tool(i))
+            b.clicked.connect(lambda *_, f=func: f())
+            b.setContextMenuPolicy(QtCore.Qt.CustomContextMenu)
+            b.customContextMenuRequested.connect(lambda pos, p=pid, w=b: self._pin_menu(p, w.mapToGlobal(pos)))
             h.addWidget(b)
-        h.addWidget(self._more_button([
-            "qa_assign_plus", "qa_clip_copy", "qa_clip_paste", "qa_render_region", "open_scene_folder", "qa_open_snapshots", "qa_copy_names",
-            "qa_copy_scene_path"], u"Autres actions rapides", extra=self._plus_extra))
+        if not self.pins:
+            hint = QtWidgets.QLabel(u"Barre vide : épingle tes gestes depuis Maya ▾ / Vue ▾ / Plus ▾")
+            hint.setObjectName("faint")
+            h.addWidget(hint)
         h.addStretch(1)
-        return w
+        h.addWidget(self._menu_button(u"Maya", "win_hypershade", u"Fenêtres de Maya (Hypershade, Outliner...)",
+                                      self._fill_maya_menu))
+        h.addWidget(self._menu_button(u"Vue", "view_textures", u"Bascules du viewport (textures, wire, isoler...)",
+                                      self._fill_view_menu))
+        h.addWidget(self._menu_button(u"Plus", "win_more", u"Toutes les autres actions rapides",
+                                      self._fill_plus_menu))
 
-    def _more_button(self, tool_ids, tip, extra=None):
-        more = QtWidgets.QToolButton()
-        more.setObjectName("quick")
-        more.setToolButtonStyle(QtCore.Qt.ToolButtonTextUnderIcon)
-        more.setIcon(_icon("win_more"))
-        more.setIconSize(QtCore.QSize(22, 22))
-        more.setText(u"Plus")
-        more.setToolTip(tip)
-        more.setPopupMode(QtWidgets.QToolButton.InstantPopup)
-        menu = QtWidgets.QMenu(more)
-        for tid in tool_ids:
-            t = registry.get_tool(tid)
-            if t is None:
+    def _menu_button(self, text, icon, tip, fill):
+        b = QtWidgets.QToolButton()
+        b.setObjectName("barMenu")
+        b.setToolButtonStyle(QtCore.Qt.ToolButtonTextUnderIcon)
+        b.setIcon(_icon(icon))
+        b.setIconSize(QtCore.QSize(18, 18))
+        b.setText(text + u" ▾")
+        b.setToolTip(tip)
+        b.setCursor(QtCore.Qt.PointingHandCursor)
+        b.setPopupMode(QtWidgets.QToolButton.InstantPopup)
+        menu = QtWidgets.QMenu(b)
+        menu.aboutToShow.connect(lambda m=menu, f=fill: (m.clear(), f(m)))   # toujours à jour des épingles
+        b.setMenu(menu)
+        return b
+
+    def _add_entries(self, menu, ids):
+        """Une ligne par entrée (épinglées marquées 📌), puis « Épingler dans la barre » en sous-menu."""
+        for pid in ids:
+            r = _pins.resolve(pid)
+            if r is None:
                 continue
-            act = menu.addAction(_icon(t.icon), t.name)
-            act.setToolTip(t.short)
-            act.triggered.connect(lambda *_, i=tid: launcher.run_tool(i))
-        if extra:
-            menu.addSeparator()
-            extra(menu)
-        more.setMenu(menu)
-        return more
+            text, icon, tip, func = r
+            name = self._long_name(pid) or text
+            act = menu.addAction(_icon(icon), name + (u"   📌" if pid in self.pins else u""))
+            act.triggered.connect(lambda *_, f=func: f())
+        menu.addSeparator()
+        sub = menu.addMenu(_icon("pin"), u"Épingler dans la barre")
+        for pid in ids:
+            r = _pins.resolve(pid)
+            if r is None:
+                continue
+            act = sub.addAction(self._long_name(pid) or r[0])
+            act.setCheckable(True)
+            act.setChecked(pid in self.pins)
+            act.triggered.connect(lambda *_, p=pid: self.toggle_pin(p))
+
+    @staticmethod
+    def _long_name(pid):
+        if pid.startswith("win:"):
+            return None
+        t = registry.get_tool(pid)
+        return t.name if t else None
+
+    def _fill_maya_menu(self, menu):
+        self._add_entries(menu, [e[0] for e in _pins.window_entries()])
+
+    def _fill_view_menu(self, menu):
+        self._add_entries(menu, ["qa_isolate"] + [t.id for t in registry.VIEW_ACTIONS])
+
+    def _fill_plus_menu(self, menu):
+        ids = [t.id for t in registry.QUICK_ACTIONS
+               if t.id != "qa_isolate" and not t.id.startswith(("qa_sel_",))]
+        ids = ["scene_doctor", "save_incremental"] + ids
+        self._add_entries(menu, ids)
+        menu.addSeparator()
+        self._plus_extra(menu)
+        menu.addSeparator()
+        menu.addAction(u"Réinitialiser la barre (boutons par défaut)", self._reset_pins)
+
+    def _pin_menu(self, pid, pos):
+        menu = QtWidgets.QMenu(self)
+        menu.addAction(u"Retirer de la barre", lambda: self.toggle_pin(pid))
+        menu.addAction(u"◀  Déplacer à gauche", lambda: self._move_pin(pid, -1))
+        menu.addAction(u"Déplacer à droite  ▶", lambda: self._move_pin(pid, 1))
+        menu.addSeparator()
+        menu.addAction(u"Réinitialiser la barre (boutons par défaut)", self._reset_pins)
+        qexec(menu, pos)
+
+    def _set_pins(self, pins, msg=None):
+        self.pins = _pins.clean(pins)
+        _pins.save(self.pins)
+        self._rebuild_bar()
+        if msg:
+            cmds.inViewMessage(amg=msg, pos="topCenter", fade=True)
+        if self.sidebar.currentRow() >= 0 and not self.search.text():
+            self._on_category(self.sidebar.currentRow())       # les cartes savent si elles sont épinglées
+
+    def toggle_pin(self, pid):
+        pins, msg = _pins.toggle(self.pins, pid)
+        r = _pins.resolve(pid)
+        self._set_pins(pins, u"%s : %s" % ((self._long_name(pid) or (r[0] if r else pid)), msg))
+
+    def _move_pin(self, pid, delta):
+        self._set_pins(_pins.move(self.pins, pid, delta))
+
+    def _reset_pins(self):
+        self._set_pins(list(_pins.DEFAULT_PINS), u"Barre d'actions : boutons par défaut")
 
     def _plus_extra(self, menu):
         from jerem_toolbox.tools.setdress import transform_tools
+        menu.addAction(_icon("quick_sets"), u"Nouveau set depuis la sélection",
+                       lambda: self.sets_bar.create_set())
         sub = menu.addMenu(_icon("qa_sel_material"), u"Sélectionner")
         for tid in ("qa_sel_material", "qa_sel_size", "qa_sel_hidden"):
             t = registry.get_tool(tid)
@@ -476,88 +601,22 @@ class MainWindow(MayaQWidgetDockableMixin, QtWidgets.QWidget):
             cmds.inViewMessage(amg=msg, pos="topCenter", fade=True)
             print("[Jerem Toolbox] " + msg)
 
-    def _view_bar(self):
-        """Bascules du viewport : textures, wire, x-ray, gris, geo seule, lights, polys, cadrer."""
-        w = QtWidgets.QWidget()
-        w.setObjectName("winBar")
-        h = QtWidgets.QHBoxLayout(w)
-        h.setContentsMargins(10, 3, 10, 4)
-        h.setSpacing(3)
-        lb = QtWidgets.QLabel(u"VUE")
-        lb.setObjectName("winBarLabel")
-        lb.setToolTip(u"Bascules du viewport actif (ou de toutes les vues)")
-        h.addWidget(lb)
-        for t in [registry.get_tool("qa_isolate")] + list(registry.VIEW_ACTIONS):
-            b = QtWidgets.QToolButton()
-            b.setObjectName("winBtn")
-            b.setToolButtonStyle(QtCore.Qt.ToolButtonTextUnderIcon)
-            b.setIcon(_icon(t.icon))
-            b.setIconSize(QtCore.QSize(18, 18))
-            b.setText(t.name)
-            b.setToolTip(u"<b>%s</b><br>%s" % (t.name, t.short))
-            b.setCursor(QtCore.Qt.PointingHandCursor)
-            b.clicked.connect(lambda *_, i=t.id: launcher.run_tool(i))
-            h.addWidget(b)
-        h.addStretch(1)
-        return w
-
-    def _windows_bar(self):
-        """Raccourcis vers les fenetres Maya (Hypershade, Render Settings, Layers...)."""
-        from jerem_toolbox.ui import maya_windows
-        w = QtWidgets.QWidget()
-        w.setObjectName("winBar")
-        h = QtWidgets.QHBoxLayout(w)
-        h.setContentsMargins(10, 3, 10, 4)
-        h.setSpacing(3)
-        lb = QtWidgets.QLabel(u"MAYA")
-        lb.setObjectName("winBarLabel")
-        lb.setToolTip(u"Raccourcis vers les fenêtres de Maya")
-        h.addWidget(lb)
-        for wid, text, icon, tip, commands in maya_windows.MAIN:
-            b = QtWidgets.QToolButton()
-            b.setObjectName("winBtn")
-            b.setToolButtonStyle(QtCore.Qt.ToolButtonTextUnderIcon)
-            b.setIcon(_icon(icon))
-            b.setIconSize(QtCore.QSize(18, 18))
-            b.setText(text)
-            b.setToolTip(tip)
-            b.setCursor(QtCore.Qt.PointingHandCursor)
-            b.clicked.connect(lambda *_, c=commands, t=text: maya_windows.open_window(c, t))
-            h.addWidget(b)
-        more = QtWidgets.QToolButton()
-        more.setObjectName("winBtn")
-        more.setToolButtonStyle(QtCore.Qt.ToolButtonTextUnderIcon)
-        more.setIcon(_icon("win_more"))
-        more.setIconSize(QtCore.QSize(18, 18))
-        more.setText(u"Plus")
-        more.setToolTip(u"Autres fenêtres Maya")
-        more.setPopupMode(QtWidgets.QToolButton.InstantPopup)
-        menu = QtWidgets.QMenu(more)
-        for wid, text, tip, commands in maya_windows.MORE:
-            act = menu.addAction(text)
-            act.setToolTip(tip)
-            act.triggered.connect(lambda *_, c=commands, t=text: maya_windows.open_window(c, t))
-        more.setMenu(menu)
-        h.addWidget(more)
-        h.addStretch(1)
-        return w
-
     # ------------------------------------------------------------------ sidebar / cartes
     def _fill_sidebar(self):
-        it = QtWidgets.QListWidgetItem(_icon("favorites"), u"Favoris")
-        it.setData(QtCore.Qt.UserRole, "favorites")
-        self.sidebar.addItem(it)
-        it = QtWidgets.QListWidgetItem(_icon("recent"), u"Récents")
-        it.setData(QtCore.Qt.UserRole, "recent")
-        it.setToolTip(u"Les derniers outils que tu as ouverts.")
+        it = QtWidgets.QListWidgetItem(_icon("home"), u"Accueil")
+        it.setData(QtCore.Qt.UserRole, HOME)
+        it.setToolTip(u"Tes favoris et tes derniers outils : on reprend là où on s'est arrêté.")
         self.sidebar.addItem(it)
         for c in registry.CATEGORIES:
+            if c.id in HIDDEN_CATEGORIES:
+                continue
             it = QtWidgets.QListWidgetItem(_icon(c.icon), c.name)
             it.setData(QtCore.Qt.UserRole, c.id)
             it.setToolTip(c.tagline)
             self.sidebar.addItem(it)
 
     def select_category(self, category_id, fallback_row=None):
+        category_id = CATEGORY_ALIASES.get(category_id, category_id)
         ids = [self.sidebar.item(i).data(QtCore.Qt.UserRole) for i in range(self.sidebar.count())]
         if category_id in ids:
             self.sidebar.setCurrentRow(ids.index(category_id))
@@ -573,22 +632,53 @@ class MainWindow(MayaQWidgetDockableMixin, QtWidgets.QWidget):
             self.search.blockSignals(True)
             self.search.clear()
             self.search.blockSignals(False)
-        if cid == "favorites":
-            tools = [registry.get_tool(t) for t in self.favorites]
-            tools = [t for t in tools if t is not None]
-            self._show_cards(u"Favoris", u"Clique l'étoile d'une carte pour l'épingler ici.",
-                             style.C["edit"], tools,
-                             empty=u"Aucun favori pour l'instant.\nClique l'étoile d'un outil "
-                                   u"pour le retrouver ici.")
-        elif cid == "recent":
-            ids = prefs.get(launcher.RECENT_KEY, []) or []
-            tools = [t for t in (registry.get_tool(i) for i in ids) if t is not None]
-            self._show_cards(u"Récents", u"Les derniers outils ouverts, du plus récent au plus ancien.",
-                             style.C["info"], tools,
-                             empty=u"Aucun outil ouvert pour l'instant.")
+        if cid == HOME:
+            self._show_home()
         else:
             c = registry.get_category(cid)
-            self._show_cards(c.name, c.tagline, c.color, registry.tools_in(cid))
+            v = self._show_cards(c.name, c.tagline, c.color, registry.tools_in(cid))
+            if cid == "pipeline":                      # Labo rangé ici : tes scripts à l'essai
+                for lab in HIDDEN_CATEGORIES:
+                    lc = registry.get_category(lab)
+                    if lc:
+                        self._section(v, lc.name.upper(), lc.tagline)
+                        self._add_cards(v, registry.tools_in(lab))
+            v.addStretch(1)
+
+    def _show_home(self):
+        favs = [t for t in (registry.get_tool(i) for i in self.favorites) if t is not None]
+        rec_ids = prefs.get(launcher.RECENT_KEY, []) or []
+        recents = [t for t in (registry.get_tool(i) for i in rec_ids) if t is not None and t.id not in self.favorites]
+        v = self._show_cards(u"Accueil", u"Tes favoris et tes derniers outils. En haut : tes gestes épinglés "
+                                         u"(clic droit sur un bouton ou une carte pour changer la barre).",
+                             style.C["accent"], [])
+        self._section(v, u"FAVORIS", u"" if favs else u"Clique l'étoile d'un outil pour le retrouver ici.")
+        self._add_cards(v, favs, compact=True)
+        self._section(v, u"RÉCENTS", u"" if recents else u"Les outils que tu ouvres apparaîtront ici.")
+        self._add_cards(v, recents, compact=True)
+        self._section(v, u"PAR CATÉGORIE", u"")
+        grid = QtWidgets.QGridLayout()
+        grid.setSpacing(6)
+        cats = [c for c in registry.CATEGORIES if c.id not in HIDDEN_CATEGORIES]
+        for n, c in enumerate(cats):
+            b = QtWidgets.QPushButton(_icon(c.icon), u"  %s  (%d)" % (c.name.replace("&", "&&"),
+                                                                   len(registry.tools_in(c.id))))
+            b.setToolTip(c.tagline)
+            b.setCursor(QtCore.Qt.PointingHandCursor)
+            b.setStyleSheet("QPushButton{text-align:left;padding:7px 10px;border-left:3px solid %s;}" % c.color)
+            b.clicked.connect(lambda *_, i=c.id: self.select_category(i))
+            grid.addWidget(b, n // 2, n % 2)
+        v.addLayout(grid)
+        v.addStretch(1)
+
+    def _section(self, v, title, hint):
+        t = QtWidgets.QLabel(title)
+        t.setObjectName("sectionTitle")
+        v.addWidget(t)
+        if hint:
+            e = QtWidgets.QLabel(hint)
+            e.setObjectName("faint")
+            v.addWidget(e)
 
     def _open_first_result(self):
         """Entrée dans la recherche : ouvre le premier outil trouvé."""
@@ -613,8 +703,9 @@ class MainWindow(MayaQWidgetDockableMixin, QtWidgets.QWidget):
             hay = _fold(" ".join([t.name, t.short, t.when, t.keywords, t.category]))
             if all(w in hay for w in words):
                 found.append(t)
-        self._show_cards(u"Recherche : %s" % text, u"%d outil(s)" % len(found),
-                         style.C["accent"], found, empty=u"Aucun outil ne correspond.")
+        v = self._show_cards(u"Recherche : %s" % text, u"%d outil(s)" % len(found),
+                             style.C["accent"], found, empty=u"Aucun outil ne correspond.")
+        v.addStretch(1)
 
     def _show_cards(self, title, subtitle, color, tools, empty=""):
         host = QtWidgets.QWidget()
@@ -635,13 +726,21 @@ class MainWindow(MayaQWidgetDockableMixin, QtWidgets.QWidget):
             e.setObjectName("faint")
             e.setAlignment(QtCore.Qt.AlignCenter)
             v.addWidget(e)
+        self._add_cards(v, tools)
+        self.scroll.setWidget(host)
+        return v
+
+    def _add_cards(self, v, tools, compact=None):
+        """compact=None : les actions d'un clic en petit, les outils à fenêtre en grand."""
+        quick = set(t.id for t in registry.QUICK_ACTIONS) | set(t.id for t in registry.VIEW_ACTIONS)
         for tool in tools:
-            card = ToolCard(tool, tool.id in self.favorites)
+            card = ToolCard(tool, tool.id in self.favorites,
+                            compact=(tool.id in quick) if compact is None else compact,
+                            pinned=tool.id in self.pins)
             card.hovered.connect(self._show_help)
             card.fav_toggled.connect(self._toggle_fav)
+            card.pin_toggled.connect(lambda t: self.toggle_pin(t.id))
             v.addWidget(card)
-        v.addStretch(1)
-        self.scroll.setWidget(host)
 
     def _toggle_fav(self, tool):
         if tool.id in self.favorites:
@@ -649,6 +748,18 @@ class MainWindow(MayaQWidgetDockableMixin, QtWidgets.QWidget):
         else:
             self.favorites.append(tool.id)
         prefs.set(FAV_KEY, self.favorites)
+
+    # ------------------------------------------------------------------ santé (v0.15)
+    def _apply_health(self, result):
+        text, sev, tip = _health().pill(result)
+        col = {"error": style.C["danger"], "warn": style.C["edit"], "ok": style.C["safe"]}.get(
+            sev, style.C["text_dim"])
+        from jerem_toolbox.ui.widgets import rgba
+        self.health_pill.setText(text)
+        self.health_pill.setToolTip(tip)
+        self.health_pill.setStyleSheet("QToolButton#healthPill{color:%s;background:%s;border:1px solid %s;}"
+                                       "QToolButton#healthPill:hover{background:%s;}"
+                                       % (col, rgba(col, 0.12), rgba(col, 0.45), rgba(col, 0.25)))
 
     # ------------------------------------------------------------------ aide
     def _idle_help(self):
@@ -693,7 +804,58 @@ class MainWindow(MayaQWidgetDockableMixin, QtWidgets.QWidget):
 _WINDOW = {"w": None}
 
 
+def _health():
+    from jerem_toolbox.tools.scene import health
+    return health
+
+
+def health_changed(result):
+    """Appelé par la fenêtre Santé après un contrôle : la pastille suit tout de suite."""
+    w = _WINDOW.get("w")
+    if w is not None:
+        try:
+            w._apply_health(result)
+        except RuntimeError:        # fenêtre détruite entre-temps
+            _WINDOW["w"] = None
+
+
+def _auto_health():
+    """Pastille automatique : contrôles rapides avec un plafond de temps (jamais de gel)."""
+    from jerem_toolbox.core import settings
+    if not settings.get("health_auto") or _WINDOW.get("w") is None:
+        return
+    h = _health()
+    try:
+        h.remember(h.scan(budget=h.AUTO_BUDGET))
+    except Exception as e:
+        print("[Jerem Toolbox] Santé : %s" % e)
+
+
+_JOBS = []
+
+
+def _start_health_jobs():
+    """Recalcule la pastille à l'ouverture / la sauvegarde / une nouvelle scène (tués à la fermeture)."""
+    _kill_health_jobs()
+    for ev in ("SceneOpened", "SceneSaved", "NewSceneOpened"):
+        try:
+            _JOBS.append(cmds.scriptJob(event=[ev, lambda: QtCore.QTimer.singleShot(300, _auto_health)]))
+        except Exception:
+            pass
+
+
+def _kill_health_jobs():
+    while _JOBS:
+        j = _JOBS.pop()
+        try:
+            if cmds.scriptJob(exists=j):
+                cmds.scriptJob(kill=j, force=True)
+        except Exception:
+            pass
+
+
 def close():
+    _kill_health_jobs()
     if cmds.workspaceControl(CONTROL_NAME, exists=True):
         cmds.deleteUI(CONTROL_NAME)
     w = _WINDOW.get("w")

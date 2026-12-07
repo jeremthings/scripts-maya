@@ -776,10 +776,11 @@ def show():
     from jerem_toolbox.core import prefs, settings_io
     from jerem_toolbox.core.qt import QtCore, QtGui, QtWidgets
     from jerem_toolbox.ui import style
-    from jerem_toolbox.ui.widgets import ToolDialog, big_button, button, label, rgba, row, stat_box
+    from jerem_toolbox.ui.widgets import (ToolDialog, big_button, button, clear_layout, issue_card, label, row,
+                                          set_verdict, sev_color, stat_box, verdict_label)
 
-    SEV_TXT = {"error": u"Erreur", "warn": u"À vérifier", "info": u"Info"}
-    SEV_COL = {"error": style.C["danger"], "warn": style.C["edit"], "info": style.C["text_dim"]}
+    from jerem_toolbox.ui.widgets import SEV_TXT
+    SEV_COL = {k: sev_color(k) for k in ("error", "warn", "info")}
 
     class ModelCheck(ToolDialog):
         TOOL_ID = "model_check"
@@ -810,9 +811,7 @@ def show():
             layout.addLayout(row(label(u"Profil", "dim", False), self.profile, more))
             layout.addWidget(big_button(u"VÉRIFIER", self._run,
                                         tip=u"Sélection (avec ses enfants), sinon toute la scène."))
-            self.verdict = QtWidgets.QLabel()
-            self.verdict.setObjectName("mcVerdict")
-            self.verdict.setWordWrap(True)
+            self.verdict = verdict_label()
             layout.addWidget(self.verdict)
             self.s_err = stat_box(u"ERREURS")
             self.s_warn = stat_box(u"À VÉRIFIER")
@@ -870,18 +869,10 @@ def show():
             self.stack.setCurrentIndex(1 if on else 0)
 
         def _clear_results(self):
-            while self.res_layout.count():
-                it = self.res_layout.takeAt(0)
-                w = it.widget() if it is not None else None
-                if w is not None:
-                    w.setParent(None)                      # disparaît tout de suite
-                    w.deleteLater()
+            clear_layout(self.res_layout)
 
         def _set_verdict(self, text, col):
-            self.verdict.setText(text)
-            self.verdict.setStyleSheet(
-                "#mcVerdict{font-size:15px;font-weight:700;color:%s;background:%s;border-radius:8px;"
-                "padding:10px 12px;}" % (col, rgba(col, 0.12)))
+            set_verdict(self.verdict, text, col)
 
         def _render(self):
             self._clear_results()
@@ -932,38 +923,17 @@ def show():
 
         def _card(self, cid, sev):
             c = BY_ID[cid]
-            n = count(self.results.get(cid))
-            col = SEV_COL[sev]
-            f = QtWidgets.QFrame()
-            f.setObjectName("mcCard")
-            f.setAttribute(QtCore.Qt.WA_StyledBackground, True)
-            f.setStyleSheet("#mcCard{background:%s;border:1px solid %s;border-left:3px solid %s;"
-                            "border-radius:6px;}" % (rgba(col, 0.07), rgba(col, 0.25), col))
-            h = QtWidgets.QHBoxLayout(f)
-            h.setContentsMargins(10, 6, 6, 6)
-            v = QtWidgets.QVBoxLayout()
-            v.setSpacing(1)
-            title = QtWidgets.QLabel(u"<b>%s</b> &nbsp;<span style='color:%s'>%d</span> &nbsp;"
-                                     u"<span style='color:%s;font-size:10px'>%s · %s</span>" % (
-                                         c.label, col, n, style.C["text_faint"], SEV_TXT[sev], c.group))
-            title.setStyleSheet("background:transparent;")
-            v.addWidget(title)
-            hl = QtWidgets.QLabel(c.help)
-            hl.setWordWrap(True)
-            hl.setStyleSheet("color:%s;font-size:11px;background:transparent;" % style.C["text_dim"])
-            v.addWidget(hl)
-            h.addLayout(v, 1)
-            h.addWidget(button(u"Voir", lambda i=cid: self._select(i), kind="flat",
-                               tip=u"Sélectionne les objets / faces / arêtes en cause."))
+            btns = [button(u"Voir", lambda i=cid: self._select(i), kind="flat",
+                           tip=u"Sélectionne les objets / faces / arêtes en cause.")]
             if c.fix:
-                h.addWidget(button(c.fix_label, lambda i=cid: self._fix(i), kind="flat",
+                btns.append(button(c.fix_label, lambda i=cid: self._fix(i), kind="flat",
                                    tip=u"Répare ce contrôle (un seul Ctrl+Z)."))
             elif c.link:
                 from jerem_toolbox import registry
                 t = registry.get_tool(c.link)
-                h.addWidget(button(u"→ " + (t.name if t else c.link), lambda i=cid, l=c.link: self._open(i, l),
+                btns.append(button(u"→ " + (t.name if t else c.link), lambda i=cid, l=c.link: self._open(i, l),
                                    kind="flat", tip=u"Sélectionne les éléments et ouvre l'outil qui règle ça."))
-            return f
+            return issue_card(c.label, count(self.results.get(cid)), sev, c.group, c.help, btns)
 
         def _stale(self):
             if self.results:

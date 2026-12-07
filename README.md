@@ -2,7 +2,7 @@
 
 <h1 align="center">Jerem Toolbox</h1>
 <p align="center"><b>La boîte à outils Maya du set dress, du nettoyage de scène et des shaders Arnold.</b><br>
-Maya 2022 (Python 3.7 / PySide2), compatible 2023-2025 · Arnold (MtoA) · v0.14.0</p>
+Maya 2022 (Python 3.7 / PySide2), compatible 2023-2025 · Arnold (MtoA) · v0.15.0</p>
 
 ---
 
@@ -12,19 +12,21 @@ Maya 2022 (Python 3.7 / PySide2), compatible 2023-2025 · Arnold (MtoA) · v0.14
 
 Des dizaines de scripts accumulés en production (nettoyage, builders de shaders,
 set dress...) étaient éparpillés dans des fichiers texte et une ancienne toolbox de
-80 boutons. Cette version les **réunit en 39 outils clairs**, pensés pour l'artiste et pour **gagner du temps** :
+80 boutons. Cette version les **réunit en 40 outils clairs**, pensés pour l'artiste et pour **gagner du temps** :
 
-- **une fenêtre** dockable, une recherche, des favoris, les outils récents ;
-- des **aperçus animés** (GIF) qui montrent ce que fait l'outil ;
-- des barres **MAYA** (Hypershade, Render Settings, Layers, Références, UV Editor...) et
-  **VUE** (textures, x-ray, gris, polys...) en un clic ;
-- **Quick Sets** : sélections mémorisées (objets ou faces) en pastilles dans la barre SETS, un clic pour les rappeler ;
+- **une fenêtre** dockable qui s'ouvre sur l'**Accueil** (tes favoris + tes derniers outils), une recherche ;
+- **une seule barre d'actions** avec TES gestes épinglés (clic droit pour en ajouter / retirer), et les
+  menus **Maya ▾** (Hypershade, Outliner, Render...), **Vue ▾** (textures, wire, isoler...), **Plus ▾** ;
+- une **pastille Santé** (✔ / ● / ✖) qui dit tout de suite si la scène est propre, et une fenêtre Santé
+  qui mène à Scene Doctor, Model Check et Checklists ;
+- des **aperçus animés** (GIF) qui montrent ce que fait l'outil ; la doc se lit dans Maya, hors ligne ;
+- **Quick Sets** : sélections mémorisées (objets ou faces) en pastilles dans la barre SETS (visible dès qu'il y a un set), un clic pour les rappeler ;
 - **Assign+** : shader, SG ou textures (Hypershade) + objets / faces (viewport) = assigné QUOI QU'IL ARRIVE (répare « Connection not made ») ;
 - **Labo 🧪** : tes propres scripts .py / .mel à l'essai, lancés depuis la toolbox (dossier perso, jamais dans le dépôt) ;
 - **Paramètres** : TA nomenclature (_SH ou _MAT, _mesh ou _geo...), colorspaces, hiérarchie, sécurité, dossiers ; tous les outils la suivent, une passe de nettoyage remet l'existant d'aplomb ;
 - **Path Mapper** et **StandIn Tools** : chemins remappés d'un coup, StandIns exportés / versionnés / bouclés ;
 - **Enchaînements** : tes recettes (nettoyer un import, publier, avant rendu...) en UN clic et un seul Ctrl+Z ;
-- **Model Check** : 27 contrôles qualité de modélisation, jusqu'à la face fautive ;
+- **Model Check** : sanity check de 39 contrôles (scène, noms, transforms, topologie, UV), jusqu'à la face fautive ;
 - **Modeling & UV** : UV redressées, n-gons convertis, trous bouchés en quads (2e bouton d'étagère) ;
 - tes **réglages en JSON** (export / import), presets Wetness à partager ;
 - **Ingest** : n'importe quel asset (Sketchfab, Blender...) importé propre, shaders compris ;

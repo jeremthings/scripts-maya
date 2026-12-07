@@ -94,6 +94,9 @@ GLYPHS = {
     "win_script_editor": '<rect x="2.5" y="4" width="19" height="16" rx="2"/><path d="M7 10l3 2.5L7 15M12 15h5"/>',
     "qa_snapshot": '<rect x="3" y="6" width="18" height="14" rx="2"/><path d="M8 6l1.5-2.5h5L16 6"/><circle cx="12" cy="13" r="3.5"/>',
     "qa_group": '<path d="M7 4H4v16h3M17 4h3v16h-3"/><rect x="8.5" y="8" width="7" height="7" rx="1"/><circle cx="12" cy="18.5" r="1"/>',
+    "health": '<path d="M12 20.5s-7.5-4.6-7.5-10.2A4.3 4.3 0 0 1 12 7.6a4.3 4.3 0 0 1 7.5 2.7c0 5.6-7.5 10.2-7.5 10.2z"/><path d="M6.5 12.5h3l1.5-2.5 2 4 1.5-1.5h3" opacity=".8"/>',
+    "home": '<path d="M3.5 11L12 4l8.5 7"/><path d="M6 9.5V20h12V9.5"/><path d="M10 20v-5.5h4V20" opacity=".7"/>',
+    "pin": '<path d="M9 3.5h6l-1 5.5 3.5 3.5h-11L10 9z"/><path d="M12 12.5V21"/>',
     "qa_combine": '<rect x="3" y="3" width="7" height="7" rx="1.2"/><rect x="14" y="3" width="7" height="7" rx="1.2" opacity=".55"/><path d="M6.5 10.5v2.5l5.5 3 5.5-3v-2.5" opacity=".75"/><rect x="8.5" y="15" width="7" height="6" rx="1.2"/>',
     "qa_copy_names": '<rect x="8" y="8" width="12" height="13" rx="2"/><path d="M16 8V5a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h2"/><path d="M11 12.5h6M11 16h4"/>',
     "view_textures": '<rect x="3" y="3" width="18" height="18" rx="1.5"/><path d="M3 9h18M3 15h18M9 3v18M15 3v18" opacity=".5"/><rect x="3" y="3" width="6" height="6"/><rect x="9" y="9" width="6" height="6"/><rect x="15" y="15" width="6" height="6"/>',
@@ -216,7 +219,7 @@ def main():
         write(name, FLAT_SVG.format(s=64, c="#C8C8C8", glyph=GLYPHS[name]), 64)
     for name, color in (("favorites", "#F0C060"), ("recent", "#61AFEF"), ("help", "#BBBBBB"),
                         ("reload", "#BBBBBB"), ("settings_io", "#BBBBBB"), ("settings_flat", "#BBBBBB"),
-                        ("docs", "#BBBBBB"), ("launch", "#FFFFFF")):
+                        ("docs", "#BBBBBB"), ("launch", "#FFFFFF"), ("home", "#4FC1A6"), ("pin", "#BBBBBB")):
         write(name, FLAT_SVG.format(s=64, c=color, glyph=GLYPHS[name]), 64)
         done.add(name)
     # icone wetness si l'outil n'est pas encore au registry

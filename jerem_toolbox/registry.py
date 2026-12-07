@@ -76,6 +76,25 @@ CATEGORIES = [
 
 TOOLS = [
     # ===================================================================== SCENE
+    Tool("health", "Santé", "scene",
+         T + "scene.health", "show", "health",
+         short=u"Est-ce que ma scène est propre ? Verdict en quelques secondes, Voir / Corriger sur chaque "
+               u"problème, puis Scene Doctor, Model Check ou Checklists pour aller plus loin.",
+         when=u"Dès que la pastille en haut de la toolbox n'est pas verte ; avant de sauver une version, "
+              u"d'envoyer une scène ou de livrer.",
+         how=u"1. Clique la pastille Santé (en haut à droite de la toolbox) ou cette carte.\n"
+             u"2. Le verdict et les problèmes s'affichent tout de suite, les erreurs en haut.\n"
+             u"3. [Voir] sélectionne, [Corriger] répare (un Ctrl+Z), [→ outil] ouvre l'outil qui règle ça. "
+             u"[Corriger le sûr] fait tout le sûr d'un coup.\n"
+             u"4. ALLER PLUS LOIN : Toute la scène (Scene Doctor), Le modèle (Model Check), Avant livraison "
+             u"(Checklists).",
+         level="safe",
+         notes=u"La pastille se recalcule toute seule à l'ouverture, la sauvegarde et une nouvelle scène, "
+               u"sur 8 contrôles rapides seulement, avec un plafond d'une seconde : sur une scène lourde, "
+               u"ce qui n'a pas eu le temps est marqué « non vérifié » au lieu de geler Maya. "
+               u"Désactivable : Paramètres > Interface > Pastille Santé automatique. Tout reste sur ton poste.",
+         origin=u"Nouvel outil (feuille de route UX, phase 2) : réutilise les contrôles de Scene Doctor",
+         keywords="sante health propre verdict pastille scene doctor model check checklist livraison verifier"),
     Tool("scene_doctor", "Scene Doctor", "scene",
          T + "scene.scene_doctor", "show", "scene_doctor",
          short=u"Scanne la scène, liste les problèmes et les répare en un clic.",
@@ -509,7 +528,7 @@ TOOLS = [
          T + "pipeline.workflow", "open_scene_folder", "open_scene_folder",
          short=u"Ouvre le dossier de la scène courante dans l'explorateur.",
          when=u"Pour retrouver vite les fichiers à côté de la scène.",
-         how=u"Un clic depuis la barre du haut (bouton Dossier).", level="safe", quick=True,
+         how=u"Barre d'actions > Plus ▾ > Dossier de la scène (ou épingle-le).", level="safe", quick=True,
          origin=u"workflow/open_scene_folder.py",
          keywords="explorer dossier folder"),
     Tool("checklist", "Checklists", "pipeline",
@@ -728,7 +747,7 @@ QUICK_ACTIONS += [
          T + "scene.quick_actions", "copy_scene_path", "qa_copy_names",
          short=u"Copie le chemin complet de la scène dans le presse-papier.",
          when=u"Pour envoyer la scène à quelqu'un ou la noter dans un ticket.",
-         how=u"Un clic depuis le menu ... de la barre d'actions.", level="safe", quick=True,
+         how=u"Barre d'actions > Plus ▾ (ou épingle-le : clic droit sur sa carte).", level="safe", quick=True,
          keywords="chemin path scene copier"),
     Tool("qa_clip_copy", "Copier ⇄", "scene",
          T + "pipeline.maya_clipboard", "copy_to_clipboard", "qa_clip_copy",
@@ -774,11 +793,11 @@ QUICK_ACTIONS += [
          T + "scene.quick_actions", "open_snapshots_folder", "open_scene_folder",
          short=u"Ouvre le dossier _snapshots de la scène courante.",
          when=u"Pour récupérer une version d'avant un nettoyage.",
-         how=u"Un clic depuis le menu ... de la barre d'actions.", level="safe", quick=True,
+         how=u"Barre d'actions > Plus ▾ (ou épingle-le : clic droit sur sa carte).", level="safe", quick=True,
          keywords="snapshot backup dossier"),
 ]
 
-# Bascules du viewport (barre VUE). Agissent sur la vue active, sinon sur toutes les vues.
+# Bascules du viewport (menu Vue ▾ de la barre d'actions). Agissent sur la vue active, sinon sur toutes les vues.
 VIEW_ACTIONS = [
     Tool("view_textures", "Textures", "scene", T + "scene.viewport", "toggle_textures",
          "view_textures", short=u"Affiche / cache les textures dans le viewport (touche 6).",

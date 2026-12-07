@@ -274,6 +274,23 @@ si possible, une capture. Un outil qui passe tous ses scénarios peut perdre son
 | 19.7 | Combiner avec un seul objet, ou avec un objet référencé | Message clair, rien ne change | - |
 | 19.8 | Bouton Documentation (en-tête) | La doc s'ouvre **dans Maya**, sans navigateur ; la recherche marche ; un lien http ne s'ouvre pas | Maya 2022 : rendu Markdown (sinon texte brut) |
 
+## 20. Accueil, barre d'actions, Santé (6 min) - v0.15
+
+| # | Fais | Tu dois voir | Piège à vérifier |
+|---|---|---|---|
+| 20.1 | Ouvre la toolbox | Elle s'ouvre sur **Accueil** (Favoris, Récents, catégories), une seule barre de 7 boutons + Maya ▾ / Vue ▾ / Plus ▾ | Pas de défilement horizontal, même dockée étroite |
+| 20.2 | Vue ▾ > Épingler dans la barre > Textures | Le bouton Textures apparaît dans la barre ; dans Vue ▾ il porte un 📌 | - |
+| 20.3 | Clic droit sur Textures dans la barre > Déplacer à gauche, puis Retirer | Il bouge, puis disparaît | - |
+| 20.4 | Ferme et rouvre Maya, puis la toolbox | Tes épingles sont gardées | - |
+| 20.5 | Plus ▾ > Réinitialiser la barre | Les 7 boutons par défaut reviennent | - |
+| 20.6 | Clic droit sur une carte (ex. Combiner) > Épingler dans la barre d'actions | Le bouton apparaît dans la barre | - |
+| 20.7 | Ouvre une scène avec une texture manquante | La pastille passe rouge (Santé ✖) en moins d'une seconde ; l'infobulle dit pourquoi | Scène lourde : pas de gel |
+| 20.8 | Clique la pastille | Fenêtre Santé : verdict, cartes ; [Voir], [Corriger] sur un pasted__ ; Ctrl+Z annule | La pastille suit la fenêtre |
+| 20.9 | Portes « Toute la scène / Le modèle / Avant livraison » | Scene Doctor, Model Check, Checklists s'ouvrent | - |
+| 20.10 | Plus ▾ > Nouveau set depuis la sélection | Le bandeau SETS apparaît avec le set | Sans set, le bandeau reste caché |
+| 20.11 | Paramètres > Interface > décoche « Pastille Santé automatique », rouvre une scène | La pastille ne se recalcule plus seule (clic = vérifier) | - |
+| 20.12 | 2e icône d'étagère (Modeling) | La toolbox s'ouvre sur Modeling & UV | - |
+
 ## Après les tests
 
 - Note les retours dans une issue GitHub ou envoie-les directement : ils deviennent la P1

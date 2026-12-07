@@ -11,12 +11,14 @@ Format : une entrée par session, la plus récente en haut.
 ## EN ATTENTE (à relire en premier après une coupure)
 
 > Mémoire de travail qui survit aux coupures de session. Mise à jour à chaque itération.
-> Dernière mise à jour : v0.14.0 (sanity check, doc hors ligne, Combiner, roadmap UX), 2026-12-07.
+> Dernière mise à jour : v0.15.0 (roadmap UX phases 1 et 2 : barre épinglable, Accueil, Santé), 2026-12-07.
 
 ### État
-- Version **0.14.0** sur `main` (Jérémie crée les tags / releases ; la session ne peut pas pousser de tags).
-- **39 outils + 21 actions rapides + 9 bascules de vue**, barre SETS (Quick Sets), 9 catégories : Scène & Clean, Set Dress,
+- Version **0.15.0** sur `main` (Jérémie crée les tags / releases ; la session ne peut pas pousser de tags).
+- **40 outils + 21 actions rapides + 9 bascules de vue**, barre SETS (Quick Sets), 9 catégories : Scène & Clean, Set Dress,
   Shading, Modeling & UV, Lighting, Pipeline, Labo 🧪 (+ Favoris, Récents).
+  v0.15 : la barre latérale affiche Accueil + 6 catégories (Labo rangé en bas de Pipeline) ; une seule
+  barre d'actions épinglable (pins.py) ; pastille + fenêtre Santé (health.py).
 - **Rien n'a encore tourné dans Maya** : Jérémie commence ses tests (docs/TESTS.md, sections 1 à 13,
   scène Pipeline > Crash Test, checklist « Test de la toolbox »). Tout reste 🧪 jusqu'à ses retours.
 
@@ -58,8 +60,9 @@ Format : une entrée par session, la plus récente en haut.
 - **Pluie 0.12.1/0.12.2** : confirmer : plus de fatal error en IPR, sélection gardée, et l'aperçu du
   masque visible (sinon : ce que dit la barre d'état / le Script Editor).
 
-- **Roadmap UX (docs/ROADMAP_UX.md)** : valider les phases 1 (barre de 6 boutons épinglables,
-  accueil Récents + Favoris, 6 catégories) et 2 (pastille Santé + hub) avant de coder.
+- **Roadmap UX** : phases 1 et 2 FAITES en v0.15 (🧪). Attendre les retours de Jérémie sur la barre,
+  l'Accueil et la Santé avant la phase 3 (gabarit unique, Assign+ porte unique). L'UI/UX est au cœur
+  de la toolbox (dit par Jérémie) : chaque itération passe par des captures relues.
 - **Règle absolue : studio HORS LIGNE**, jamais de navigateur ni de réseau (check.py bloque).
 - Pluie : quel aperçu montre les traînées sur les toits ? Agrandir le panneau des réglages de calque (AO) ?
 
@@ -77,6 +80,46 @@ Format : une entrée par session, la plus récente en haut.
 - P2 : paramètres par projet (JSON à côté de la scène) ; préfixes de nomenclature.
 - P2 : Assign+ glisser des textures de l'explorateur, pipette de shader ; Labo : compteur de lancements.
 - P2 : tests automatiques dans mayapy sur la scène Crash Test.
+
+---
+
+## 2026-12-07 : v0.15.0, feuille de route UX phases 1 et 2
+
+**Demande.** « Fais la phase 1 et 2 de la roadmap, bien par rapport à mon workflow ; ne touche rien au
+studio, tout en local ; rien de dingue. » Puis : « l'UI UX est au cœur de ce tool ».
+
+**Décisions (prudentes).**
+- **Rien n'est supprimé, tout est rangé.** Les boutons des 3 bandeaux sont tous dans Maya ▾, Vue ▾ et
+  Plus ▾. Les ids d'outils, les enchaînements et les étagères ne changent pas.
+- **Épingles par défaut** = les gestes de set dress / shading : Save +1, Snapshot, History, Freeze,
+  Pivot bas, Grouper, Isoler.
+  - Doctor sort de la barre : la pastille Santé le remplace.
+  - Piv. centre, Origine et Noms passent dans Plus ▾ ; chacun s'épingle en un clic.
+- **Hub Santé avec des portes, pas des onglets.** Emboîter les trois fenêtres aurait touché à leur
+  code ; chacune garde sa fenêtre.
+- **La pastille ne lance que 8 contrôles rapides**, avec un budget d'une seconde en automatique. Elle
+  se recalcule par scriptJobs (ouverture, sauvegarde, nouvelle scène), tués à la fermeture. Un
+  réglage permet de la couper.
+- **Tout est local** : préférences Maya du poste (optionVar), aucun fichier, aucun réseau. `check.py`
+  bloque toujours le réseau.
+- **Anciens ids redirigés** : favorites et recent vers Accueil, labo vers pipeline. La 2e icône
+  d'étagère marche toujours.
+
+**Testé (hors Maya).**
+- `check.py` est OK, avec les nouveaux tests purs pour les épingles, le scan Santé et les alias.
+- Les captures PySide6 ont été relues : Accueil avec favoris et récents, Pipeline + Labo, fenêtre
+  Santé avec résultats.
+- Trois défauts corrigés grâce aux captures :
+  - le « & » de « Scène & Clean » était mangé (mnémonique Qt) ;
+  - les cartes compactes débordaient en largeur ;
+  - la pastille seule (« ✖ 2 ») n'était pas lisible : elle dit maintenant « Santé ✖ 2 ».
+- vermin 3.7 est OK.
+
+**Non testé (🧪).** Dans Maya :
+- les scriptJobs ;
+- la pastille sur une vraie scène lourde ;
+- le menu instantané des QToolButton dans un panneau docké ;
+- les épingles gardées après un redémarrage de Maya.
 
 ---
 

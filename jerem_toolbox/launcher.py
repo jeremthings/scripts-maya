@@ -105,7 +105,7 @@ def _offer_snapshot(tool):
 
 
 RECENT_KEY = "recent"
-RECENT_MAX = 6
+RECENT_MAX = 8
 
 
 def _remember_recent(tool_id):

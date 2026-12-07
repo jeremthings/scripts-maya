@@ -42,6 +42,20 @@ def main():
     from jerem_toolbox.ui import main_window
     w = main_window.MainWindow()
     grab(w, "main_window", (600, 760))
+    w.favorites = ["wetness", "assign_plus", "qa_combine", "model_check"]
+    from jerem_toolbox.core import prefs as _prefs
+    _get = _prefs.get
+    _prefs.get = lambda k, d=None: (["health", "qa_bottom_pivot", "scene_setup", "wetness", "view_textures"]
+                                    if k == "recent" else _get(k, d))
+    w.select_category("scene")
+    w.select_category("home")
+    from jerem_toolbox.tools.scene import health as _h, scene_doctor as _sd
+    _g = _sd.get_check
+    w._apply_health({"found": [(_g("missing_textures"), ["a", "b"]), (_g("pasted"), ["c"])], "ok": ["turtle"],
+                     "skipped": [], "failed": [], "counts": {"error": 1, "warn": 1, "info": 0}, "seconds": 0.2})
+    grab(w, "main_window_home", (600, 760))
+    w.select_category("pipeline")
+    grab(w, "main_window_pipeline", (600, 760))
     w.sidebar.setCurrentRow(3)
     grab(w, "main_window_shading", (600, 760))
     w.select_category("modeling")
@@ -92,6 +106,16 @@ def main():
                 dlg.show_ok.setChecked(True)
                 grab(dlg, "tool_model_check_ok")
                 dlg.show_ok.setChecked(False)
+            if tid == "health":
+                _g = __import__("jerem_toolbox.tools.scene.scene_doctor", fromlist=["x"]).get_check
+                dlg.result = {"found": [(_g("missing_textures"), ["tex_a", "tex_b"]),
+                                        (_g("unknown_nodes"), ["rsMaterial1"]), (_g("pasted"), ["pasted__mur"]),
+                                        (_g("orphan_sgs"), ["brique_SG"])],
+                              "ok": ["suspect_scripts", "turtle", "unknown_plugins", "empty_meshes"],
+                              "skipped": [], "failed": [], "seconds": 0.3,
+                              "counts": {"error": 1, "warn": 3, "info": 0}}
+                dlg._render()
+                grab(dlg, "tool_health_results")
             if tid == "wetness":
                 dlg.layers = [{"name": u"Pied de mur", "type": "height", "mode": "add", "opacity": 0.9},
                               {"name": u"Taches perso", "type": "texture", "mode": "multiply", "opacity": 0.6,

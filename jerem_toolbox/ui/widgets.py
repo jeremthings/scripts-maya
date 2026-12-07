@@ -218,6 +218,71 @@ def row(*widgets, **kw):
     return h
 
 
+# --------------------------------------------------------------------------- cartes de problème
+# Le langage commun des écrans « où regarder » (Model Check, Santé) : rouge = à corriger,
+# orange = à vérifier, gris = info, vert = propre. Toujours les mêmes couleurs et les mêmes mots.
+SEV_TXT = {"error": u"Erreur", "warn": u"À vérifier", "info": u"Info"}
+
+
+def sev_color(sev):
+    return {"error": style.C["danger"], "warn": style.C["edit"], "info": style.C["text_dim"],
+            "ok": style.C["safe"]}.get(sev, style.C["text_dim"])
+
+
+def issue_card(title, count, sev, group, help_text, buttons=()):
+    """Carte d'un problème : titre + nombre + gravité · rubrique, une ligne d'explication, et les
+    boutons d'action à droite (Voir, Corriger, → outil). buttons = widgets déjà construits."""
+    col = sev_color(sev)
+    f = QtWidgets.QFrame()
+    f.setObjectName("issueCard")
+    f.setAttribute(QtCore.Qt.WA_StyledBackground, True)
+    f.setStyleSheet("#issueCard{background:%s;border:1px solid %s;border-left:3px solid %s;"
+                    "border-radius:6px;}" % (rgba(col, 0.07), rgba(col, 0.25), col))
+    h = QtWidgets.QHBoxLayout(f)
+    h.setContentsMargins(10, 6, 6, 6)
+    v = QtWidgets.QVBoxLayout()
+    v.setSpacing(1)
+    t = QtWidgets.QLabel(u"<b>%s</b> &nbsp;<span style='color:%s'>%s</span> &nbsp;"
+                         u"<span style='color:%s;font-size:10px'>%s%s</span>" % (
+                             title, col, count, style.C["text_faint"], SEV_TXT.get(sev, sev),
+                             (u" · " + group) if group else u""))
+    t.setStyleSheet("background:transparent;")
+    v.addWidget(t)
+    if help_text:
+        hl = QtWidgets.QLabel(help_text)
+        hl.setWordWrap(True)
+        hl.setStyleSheet("color:%s;font-size:11px;background:transparent;" % style.C["text_dim"])
+        v.addWidget(hl)
+    h.addLayout(v, 1)
+    for b in buttons:
+        if b is not None:
+            h.addWidget(b)
+    return f
+
+
+def verdict_label():
+    lb = QtWidgets.QLabel()
+    lb.setObjectName("verdict")
+    lb.setWordWrap(True)
+    return lb
+
+
+def set_verdict(lb, text, col):
+    lb.setText(text)
+    lb.setStyleSheet("#verdict{font-size:15px;font-weight:700;color:%s;background:%s;border-radius:8px;"
+                     "padding:10px 12px;}" % (col, rgba(col, 0.12)))
+
+
+def clear_layout(layout):
+    """Vide un layout tout de suite (les widgets disparaissent avant le prochain affichage)."""
+    while layout.count():
+        it = layout.takeAt(0)
+        w = it.widget() if it is not None else None
+        if w is not None:
+            w.setParent(None)
+            w.deleteLater()
+
+
 def level_badge(level):
     color = style.C.get(level, style.C["text_dim"])
     lb = QtWidgets.QLabel(style.LEVEL_LABEL.get(level, level.upper()))

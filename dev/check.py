@@ -251,6 +251,54 @@ check(MC.safe_fixable({"unknown_nodes": ["x"], "hidden": ["a"], "empty_groups": 
 from jerem_toolbox.tools.scene import quick_actions as _QA
 check(_QA.combine_plan(["|grp|ns:SodaCan"], ["|grp"]) == ("SodaCan", "|grp"), "combine : garde le nom du 1er")
 check(_QA.combine_plan([], []) == ("combined", None), "combine : rien -> nom par defaut")
+# v0.15 : barre d'actions épinglable (pur)
+from jerem_toolbox.ui import pins as _PN
+check(_PN.clean(["a", "a", "zz", "b"], known={"a", "b"}) == ["a", "b"], "pins : doublons et inconnus retires")
+_p, _m = _PN.toggle(["a"], "b")
+check(_p == ["a", "b"] and "épinglé" in _m, "pins : epingler")
+check(_PN.toggle(["a", "b"], "a")[0] == ["b"], "pins : retirer")
+check(_PN.toggle(list("abcdefghij"), "z")[0] == list("abcdefghij"), "pins : barre pleine refusee")
+check(_PN.move(["a", "b", "c"], "c", -1) == ["a", "c", "b"] and _PN.move(["a", "b"], "a", -1) == ["a", "b"],
+      "pins : deplacer (bornes)")
+check(all(p in _PN.known_ids() for p in _PN.DEFAULT_PINS), "pins : les boutons par defaut existent")
+check(all(_PN.resolve(p) for p in _PN.DEFAULT_PINS) and _PN.resolve("win:hypershade") and
+      _PN.resolve("n_existe_pas") is None, "pins : resolve (outils, fenetres Maya, inconnu)")
+# v0.15 : Santé (scan à budget de temps, pastille)
+from jerem_toolbox.tools.scene import health as _HL
+
+
+class _FC(object):
+    def __init__(self, cid, sev, nodes, boom=False):
+        self.id, self.severity, self.label, self._n, self._boom = cid, sev, cid, nodes, boom
+        self.fix, self.auto = None, False
+
+    def find(self):
+        if self._boom:
+            raise RuntimeError("casse")
+        return self._n
+
+
+_t = [0.0]
+
+
+def _clk():
+    _t[0] += 0.2
+    return _t[0]
+
+
+_r = _HL.scan(checks=[_FC("a", "warn", ["x"]), _FC("b", "error", ["y", "z"]), _FC("c", "info", []),
+                      _FC("d", "warn", [], boom=True), _FC("e", "warn", ["w"])], budget=0.9, clock=_clk)
+check([c.id for c, n in _r["found"]] == ["b", "a"], "sante : erreurs d'abord %r" % [c.id for c, n in _r["found"]])
+check(_r["ok"] == ["c"] and _r["failed"] == ["d"] and _r["skipped"] == ["e"],
+      "sante : ok / casse / budget depasse %r" % ((_r["ok"], _r["failed"], _r["skipped"]),))
+check(_HL.pill(_r)[1] == "error" and _HL.pill(None)[1] == "none", "sante : pastille rouge / neutre")
+check(_HL.pill({"found": [], "ok": ["a"], "skipped": [], "failed": [], "counts": {}})[0].endswith(u"✔"),
+      "sante : pastille verte")
+check(set(_HL.FAST) <= set(c.id for c in __import__("jerem_toolbox.tools.scene.scene_doctor",
+                                                     fromlist=["x"]).CHECKS), "sante : controles rapides existent")
+from jerem_toolbox.ui import main_window as _MW
+check(_MW.CATEGORY_ALIASES["labo"] == "pipeline" and _MW.CATEGORY_ALIASES["favorites"] == _MW.HOME,
+      "accueil : anciens ids de categorie rediriges")
 from jerem_toolbox.tools.pipeline import chains as CH  # noqa: E402
 for _s in CH.STEPS:
     check(callable(getattr(CH, _s.func, None)), "etape sans fonction %s" % _s.id)

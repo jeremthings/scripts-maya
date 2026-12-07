@@ -1,4 +1,4 @@
-# Jerem Toolbox - les outils (v0.14.0)
+# Jerem Toolbox - les outils (v0.15.0)
 
 > Fichier généré par `dev/gen_docs.py` depuis `jerem_toolbox/registry.py`. Ne pas éditer à la main.
 
@@ -13,6 +13,7 @@ Chaque fiche répond à trois questions : **ce que ça fait**, **quand l'utilise
 ## Sommaire
 
 - **Scène & Clean** - Diagnostiquer et nettoyer une scène, renommer proprement.
+  - [Santé](#health) - Est-ce que ma scène est propre ? Verdict en quelques secondes, Voir / Corriger sur chaque problème, puis Scene Doctor, Model Check ou Checklists pour aller plus loin.
   - [Scene Doctor](#scene-doctor) - Scanne la scène, liste les problèmes et les répare en un clic.
   - [Renamer](#renamer) - Renommer en lot avec aperçu : préfixe, suffixe, chercher/remplacer, numérotation, nettoyage des noms FBX.
   - [Quick Sets](#quick-sets) - Sélections mémorisées (objets ou faces) rappelées en un clic : barre SETS toujours visible.
@@ -97,6 +98,25 @@ Chaque fiche répond à trois questions : **ce que ça fait**, **quand l'utilise
 ## Scène & Clean
 
 _Diagnostiquer et nettoyer une scène, renommer proprement._
+
+<a id="health"></a>
+
+### <img src="../jerem_toolbox/resources/icons/health.png" width="22"> Santé
+
+Est-ce que ma scène est propre ? Verdict en quelques secondes, Voir / Corriger sur chaque problème, puis Scene Doctor, Model Check ou Checklists pour aller plus loin.
+
+- **Niveau** : 🟢 Sûr - ne détruit rien
+- **Quand l'utiliser** : Dès que la pastille en haut de la toolbox n'est pas verte ; avant de sauver une version, d'envoyer une scène ou de livrer.
+- **Comment** :
+
+  1. Clique la pastille Santé (en haut à droite de la toolbox) ou cette carte.  
+  2. Le verdict et les problèmes s'affichent tout de suite, les erreurs en haut.  
+  3. [Voir] sélectionne, [Corriger] répare (un Ctrl+Z), [→ outil] ouvre l'outil qui règle ça. [Corriger le sûr] fait tout le sûr d'un coup.  
+  4. ALLER PLUS LOIN : Toute la scène (Scene Doctor), Le modèle (Model Check), Avant livraison (Checklists).  
+
+> **À savoir** : La pastille se recalcule toute seule à l'ouverture, la sauvegarde et une nouvelle scène, sur 8 contrôles rapides seulement, avec un plafond d'une seconde : sur une scène lourde, ce qui n'a pas eu le temps est marqué « non vérifié » au lieu de geler Maya. Désactivable : Paramètres > Interface > Pastille Santé automatique. Tout reste sur ton poste.
+
+<sub>Module `jerem_toolbox.tools.scene.health.show` · origine : Nouvel outil (feuille de route UX, phase 2) : réutilise les contrôles de Scene Doctor</sub>
 
 <a id="scene-doctor"></a>
 
@@ -624,7 +644,7 @@ Ouvre le dossier de la scène courante dans l'explorateur.
 - **Quand l'utiliser** : Pour retrouver vite les fichiers à côté de la scène.
 - **Comment** :
 
-  Un clic depuis la barre du haut (bouton Dossier).  
+  Barre d'actions > Plus ▾ > Dossier de la scène (ou épingle-le).  
 
 <sub>Module `jerem_toolbox.tools.pipeline.workflow.open_scene_folder` · origine : workflow/open_scene_folder.py</sub>
 

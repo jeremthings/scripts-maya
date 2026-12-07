@@ -29,6 +29,43 @@ Il complète les autres fichiers sans les répéter :
 
 ---
 
+## Itération 0.15.0 - 2026-12-07 : phases 1 et 2 de la feuille de route UX
+
+Demande : « fais la phase 1 et 2 de la roadmap, bien par rapport à mon workflow ; ne touche rien au
+studio, tout en local ; rien de dingue », puis « l'UI UX est au cœur de ce tool ».
+
+### Améliorations faites
+| Domaine | Amélioration | Statut |
+|---|---|---|
+| UI | Une seule barre d'actions : 7 épingles par défaut (Save +1, Snapshot, History, Freeze, Pivot bas, Grouper, Isoler) + Maya ▾ / Vue ▾ / Plus ▾ ; plus de 30 boutons visibles avant -> 10 | 🧪 |
+| UI | Épingler / retirer / déplacer : sous-menu « Épingler dans la barre » de chaque menu, clic droit sur un bouton ou une carte ; Réinitialiser la barre | 🧪 |
+| UI | Accueil : Favoris + Récents (8) en cartes compactes, tuiles de catégories ; ouverture toujours sur Accueil | 🧪 |
+| UI | Barre latérale : 9 entrées -> 7 (Labo en bas de Pipeline ; Favoris + Récents fusionnés dans Accueil) | 🧪 |
+| UI | SETS : bandeau caché tant qu'il n'y a pas de set (Plus ▾ > Nouveau set depuis la sélection) | 🧪 |
+| UI | Pastille Santé dans l'en-tête (verte / orange / rouge, infobulle = détail) | 🧪 |
+| OUT | Fenêtre Santé : 8 contrôles rapides de Scene Doctor, cartes Voir / Corriger / → outil, Corriger le sûr, 3 portes (Scene Doctor, Model Check, Checklists) | 🧪 |
+| CODE | `ui/pins.py` (pur), `tools/scene/health.py` (scan à budget de temps, contrôle qui casse = ignoré), cartes / verdict partagés dans `ui/widgets.py` | ✅ |
+| CODE | Tests purs : épingles (doublons, barre pleine, déplacer, ids), scan Santé (tri, budget, erreurs), pastille, alias de catégories | ✅ |
+| INST | Tout en local : préférences Maya du poste (optionVar), aucun fichier ni réseau ; anciens ids de catégorie (2e icône d'étagère, Labo) redirigés | ✅ |
+| DOC | README, ROADMAP_UX (résultat v0.15), TESTS § 20, captures | ✅ |
+
+### Problèmes potentiels repérés
+| Domaine | Risque | Problème possible | Prévention / parade |
+|---|---|---|---|
+| UI | 🟠 | Jérémie cherche un bouton qui a quitté la barre (Doctor, Piv. centre, Origine, Noms, fenêtres MAYA, VUE) | Tout est dans Maya ▾ / Vue ▾ / Plus ▾, avec un 📌 sur ceux qui sont épinglés ; la recherche trouve tout ; un clic pour épingler |
+| UI | 🟠 | Une fenêtre Maya ou une bascule de vue utilisée sans arrêt coûte maintenant 2 clics | Épingler dans la barre (au plus 10) |
+| OUT | 🟠 | Pastille lente sur une très grosse scène (textures sur un lecteur réseau) | Plafond d'une seconde en automatique ; le reste est « non vérifié » ; réglage pour la couper |
+| OUT | 🟢 | scriptJobs de la pastille laissés derrière après fermeture | Tués à la fermeture de la toolbox et avant d'en recréer |
+| OUT | 🟢 | Pastille fausse après une modification sans sauvegarde | Elle se recalcule à la sauvegarde ; un clic sur la pastille re-vérifie tout de suite |
+| UI | 🟢 | Un ancien favori ou un ancien Récent pointe vers un outil disparu | Ignoré à l'affichage (filtré par le registry) |
+
+### Idées de micro-gains
+- Glisser un bouton de la barre pour le déplacer (aujourd'hui : clic droit > Déplacer).
+- Pastille Santé : clic milieu = re-vérifier sans ouvrir la fenêtre.
+- Accueil : un 3e bloc « Suggérés » d'après la scène (ex. textures manquantes -> Path Mapper).
+
+---
+
 ## Itération 0.14.0 - 2026-12-07 : sanity check, doc hors ligne, Combiner, feuille de route UX
 
 Demandes : « un model sanity check nickel chrome », « un truc vraiment neat en design », « trop de
@@ -826,8 +863,7 @@ Repris et réordonné à chaque itération. Un point fait passe dans l'itératio
 |---|---|
 | P3 | GIF illustratifs gardés (choix de Jérémie) ; une vraie capture perso peut les remplacer (Documents/maya/jerem_toolbox/previews/) |
 | P2 | GIF d'aperçu pour Ingest, Anti-tiling, Grouper, barres MAYA / VUE |
-| P1 | ROADMAP_UX phase 1 : une barre de 6 boutons épinglables (fusion MAYA / Fenêtres / VUE), accueil Récents + Favoris, 6 catégories |
-| P1 | ROADMAP_UX phase 2 : pastille Santé + hub (Scene Doctor, Model Check, Checklist) au design de Model Check |
+| P1 | Retours de Jérémie sur la nouvelle barre / l'Accueil / la Santé (v0.15) avant la phase 3 |
 | P2 | ROADMAP_UX phase 3 : gabarit unique des fenêtres ; Assign+ = porte unique « mettre un shader » |
 | P3 | ROADMAP_UX phase 4 : compteur d'usage local (jamais de réseau) |
 | P3 | Habillage commun des outils intégrés (en-tête Quand / ? / pastille) |

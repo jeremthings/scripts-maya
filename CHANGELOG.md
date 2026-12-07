@@ -3,6 +3,29 @@
 Format : [version] - date. Sections : Ajouté / Modifié / Corrigé / Retiré.
 Versionnement : voir docs/CONVENTIONS.md.
 
+## [0.15.0] - 2026-12-07
+
+### Ajouté
+- **Pastille Santé** dans l'en-tête (Santé ✔ / ● n / ✖ n) :
+  - elle passe par 8 contrôles rapides avec un plafond d'une seconde, donc jamais de gel ;
+  - elle se recalcule à l'ouverture, à la sauvegarde et à chaque nouvelle scène ;
+  - elle se coupe dans Paramètres > Interface.
+- **Fenêtre Santé**, au design de Model Check :
+  - un verdict, trois compteurs et une carte par problème, avec Voir / Corriger / → outil ;
+  - « Corriger le sûr » ;
+  - trois portes « Aller plus loin » : Scene Doctor, Model Check et Checklists.
+- **Barre d'actions épinglable** : tes gestes dans la barre, le reste dans Maya ▾, Vue ▾ et Plus ▾.
+  On épingle ou retire depuis chaque menu, par clic droit sur un bouton ou sur une carte.
+- **Accueil** : favoris, récents (8) et tuiles de catégories. La toolbox s'ouvre dessus.
+
+### Modifié
+- Les trois bandeaux (actions, MAYA, VUE) deviennent **une seule barre**. Tout reste accessible.
+- Le bandeau SETS n'apparaît que s'il existe des sets.
+- Les actions d'un clic ont des cartes compactes.
+- Labo est rangé en bas de Pipeline. Le bouton Checklists quitte l'en-tête pour la fenêtre Santé et
+  la catégorie Pipeline.
+- Model Check et Santé partagent les mêmes cartes et le même verdict (`ui/widgets.py`).
+
 ## [0.14.0] - 2026-12-07
 
 ### Ajouté

@@ -4,7 +4,7 @@ Demande de Jérémie (v0.14) : « j'ai l'impression d'avoir beaucoup trop de bou
 peu alors que ça devrait être super utile au quotidien ; je devrais savoir direct où regarder ».
 Contrainte studio : **pas d'internet, jamais de navigateur** (la doc s'ouvre dans Maya depuis la v0.14).
 
-Statut : 📋 proposition à valider. Rien de cette feuille de route n'est codé sauf la phase 0.
+Statut : phases 0, 1 et 2 faites (v0.14 et v0.15, 🧪 à tester dans Maya) ; phases 3 et 4 📋 à valider.
 
 ---
 
@@ -55,23 +55,26 @@ Les problèmes, par ordre d'impact :
 - Le garde-fou `check.py` interdit navigateur et réseau dans la toolbox.
 - « Combiner » arrive en action rapide (dans le menu ⋯ : pas de bouton de plus dans la barre).
 
-### Phase 1 : désencombrer l'accueil (P1, ~1 itération)
+### Phase 1 : désencombrer l'accueil ✅ v0.15
 | Changement | Avant -> après |
 |---|---|
 | Fusionner les bandeaux MAYA, Fenêtres et VUE en **une barre de 6 boutons épinglables** + « ⋯ » | 28 -> 7 boutons visibles |
 | **Épingler** : clic droit sur n'importe quelle action -> « Épingler dans la barre » | barre à soi, sans réglage |
 | SETS repliable (fermé par défaut s'il est vide) | un bandeau de moins |
 | Accueil = **Récents + Favoris** (6 cartes), catégories en dessous | la journée commence là où elle s'est arrêtée |
-| 9 catégories -> 6 : Scène, Set dress, Shading, Modeling, Lumière, Pipeline. Labo passe dans « ⋯ ». | moins de lecture |
+| 9 entrées -> 7 : Accueil + Scène, Set dress, Shading, Modeling, Lighting, Pipeline. Labo est rangé en bas de Pipeline. | moins de lecture |
 | Cartes « actions d'un clic » plus petites que les cartes « outils à fenêtre » | les poids visuels se distinguent |
 
-### Phase 2 : un hub « Santé » (P1-P2)
+### Phase 2 : un hub « Santé » ✅ v0.15
 - **Une pastille dans l'en-tête** : ✔ / ● n / ✖ n. Elle est calculée sur les contrôles rapides
   seulement, à l'ouverture et à la sauvegarde. Clic = le hub.
-- **Le hub** a trois onglets, avec le même design de cartes que Model Check :
-  - **Scène** (Scene Doctor),
-  - **Modèle** (Model Check),
-  - **Avant livraison** (Checklist).
+- **Le hub** (fenêtre Santé), avec le même design de cartes que Model Check : le verdict des
+  contrôles rapides, puis trois portes « ALLER PLUS LOIN » :
+  - **Toute la scène** (Scene Doctor),
+  - **Le modèle** (Model Check),
+  - **Avant livraison** (Checklists).
+- Choix fait en v0.15 : des portes plutôt que des onglets qui emboîteraient les trois fenêtres.
+  C'est moins risqué, et chaque outil garde sa fenêtre et ses habitudes.
 - Les trois outils restent appelables seuls (enchaînements, scripts), mais l'artiste n'a plus qu'**une
   porte d'entrée** pour « est-ce que c'est propre ? ».
 
@@ -106,6 +109,21 @@ Les problèmes, par ordre d'impact :
 | Réglages cachés oubliés | « ⋯ » marqué d'un point quand un réglage diffère du défaut |
 | Pastille Santé lente sur une grosse scène | Contrôles rapides seulement, avec un plafond de temps ; désactivable dans Paramètres |
 | Casser les enchaînements ou les scripts | Les ids d'outils et les fonctions ne changent pas ; seule l'interface bouge (check.py) |
+
+## 4 bis. Résultat v0.15
+
+![Accueil et Santé v0.15](img/accueil_sante_v015.png)
+
+- **Barre d'actions** : 7 boutons par défaut (Save +1, Snapshot, History, Freeze, Pivot bas, Grouper,
+  Isoler), puis Maya ▾ / Vue ▾ / Plus ▾. Chaque menu a « Épingler dans la barre » ; clic droit sur un
+  bouton = retirer / déplacer ; Plus ▾ > Réinitialiser la barre. Au plus 10 épingles. Elles sont
+  gardées dans les préférences de Maya du poste (optionVar), donc rien ne part ailleurs.
+- **Accueil** : Favoris, Récents (8), puis les catégories en tuiles. Les actions d'un clic ont des
+  cartes compactes. La toolbox s'ouvre toujours ici.
+- **Santé** : la pastille passe par 8 contrôles rapides, avec un plafond d'une seconde quand elle se
+  lance toute seule. Elle est recalculée à l'ouverture de la toolbox, d'une scène et à chaque
+  sauvegarde. Paramètres > Interface permet de la couper.
+- **SETS** : le bandeau n'apparaît que s'il y a des sets (Plus ▾ > Nouveau set depuis la sélection).
 
 ## 5. Le modèle à copier : Model Check v0.14
 
