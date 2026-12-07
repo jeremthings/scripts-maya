@@ -114,15 +114,12 @@ def show(mode=None):
             layout.addWidget(big_button(u"ASSIGNER (FORCÉ)", self._assign,
                                         tip=u"Assigne ; si Maya refuse, répare puis réassigne. Un seul Ctrl+Z."))
             # réglages (gabarit v0.16) : rangés dans « ⋯ », tous cochés par défaut = le cas normal
-            self.repair = self.add_more(u"Réparer si Maya refuse (connexions fantômes, verrous, lambert1)")
-            self.rebuild = self.add_more(u"Dernier recours : reconstruire le mesh (copie propre, même nom)",
-                                         tip=u"Seulement si tout le reste a échoué : le mesh est remplacé par "
-                                             u"une copie propre (même nom, parent, position, UV). Pas sur les "
-                                             u"instances.")
-            self.from_tex = self.add_more(u"Textures seules : créer un aiStandardSurface")
-            for act in (self.repair, self.rebuild, self.from_tex):
-                act.setCheckable(True)
-                act.setChecked(True)
+            self.repair = self.add_option(u"Réparer si Maya refuse (connexions fantômes, verrous, lambert1)", True)
+            self.rebuild = self.add_option(u"Dernier recours : reconstruire le mesh (copie propre, même nom)", True,
+                                           tip=u"Seulement si tout le reste a échoué : le mesh est remplacé par "
+                                               u"une copie propre (même nom, parent, position, UV). Pas sur les "
+                                               u"instances.")
+            self.from_tex = self.add_option(u"Textures seules : créer un aiStandardSurface", True)
             self.add_more(u"Remettre la sélection sur lambert1 (réparer)", self._reset, separator=True,
                           tip=u"Coupe les assignations cassées des objets sélectionnés et les pose sur "
                               u"lambert1, pour repartir propre.")

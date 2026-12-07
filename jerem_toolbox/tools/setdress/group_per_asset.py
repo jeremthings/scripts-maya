@@ -755,10 +755,8 @@ def show():
             lay.addWidget(big_button(u"CRÉER LES GROUPES", self._go,
                                      tip=u"Un groupe %s par asset coché, sous la racine. Un seul Ctrl+Z."
                                          % GROUP_SUFFIX))
-            self.sel_only = self.add_more(u"Seulement la sélection (sinon toute la scène)")
-            self.sel_only.setCheckable(True)
-            self.sel_only.setChecked(SELECTION_ONLY)
-            self.sel_only.toggled.connect(lambda *_: self._scan())
+            self.sel_only = self.add_option(u"Seulement la sélection (sinon toute la scène)", False,
+                                            SELECTION_ONLY, on_change=lambda *_: self._scan())
             self.add_more(u"Rapport dans le Script Editor", self._report, separator=True)
             self.plan = []
             self._scan()

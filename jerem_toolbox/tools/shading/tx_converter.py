@@ -1090,6 +1090,17 @@ def launch_cmds():
     return main()
 
 
+def scene_textures_dir():
+    """Pas de dossier retenu : propose le sourceimages du projet Maya (s'il existe), au lieu d'une liste vide."""
+    try:
+        root = cmds.workspace(query=True, rootDirectory=True) or ""
+        sub = cmds.workspace(fileRuleEntry="sourceImages") or "sourceimages"
+        path = os.path.normpath(os.path.join(root, sub))
+        return path if os.path.isdir(path) else ""
+    except Exception:
+        return ""
+
+
 def counts_text(rows, checked):
     """Résumé des lignes (pur, testé hors Maya)."""
     c = {}
@@ -1146,12 +1157,11 @@ def launch():
             self.go = big_button(u"CONVERTIR", self._run, tip=u"Lance maketx sur les lignes cochées et visibles "
                                                               u"(plusieurs à la fois). Annulable.")
             lay.addWidget(self.go)
-            self.use_tx = self.add_more(u"Activer « Use Existing .tx » dans Arnold après conversion")
-            self.use_tx.setCheckable(True)
-            self.use_tx.setChecked(ENABLE_USE_EXISTING_TX)
+            self.use_tx = self.add_option(u"Activer « Use Existing .tx » dans Arnold après conversion",
+                                          ENABLE_USE_EXISTING_TX)
             self.add_more(u"Rafraîchir", self._refresh, separator=True)
             self.items = {}
-            STATE["dir"] = remembered_dir()
+            STATE["dir"] = remembered_dir() or scene_textures_dir()
             STATE["failed"] = {}
             self._build(STATE["dir"])
 

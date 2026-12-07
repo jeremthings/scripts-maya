@@ -532,6 +532,33 @@ class ToolDialog(QtWidgets.QDialog):
         self.more_btn.show()
         return act
 
+    def add_option(self, text, default, value=None, tip=None, on_change=None, separator=False):
+        """Option cochable dans « ⋯ ». default = la valeur habituelle ; value = valeur de départ
+        (mémorisée par l'outil). Quand une option diffère de l'habitude, « ⋯ » porte un point (v0.17) :
+        un réglage caché ne s'oublie pas."""
+        act = self.add_more(text, tip=tip, separator=separator)
+        if act is None:
+            return None
+        act.setCheckable(True)
+        act.setChecked(default if value is None else bool(value))
+        act.setData(bool(default))
+        act.toggled.connect(lambda *_: self._more_dot())
+        if on_change:
+            act.toggled.connect(lambda on: on_change(bool(on)))
+        self._more_dot()
+        return act
+
+    def _more_dot(self):
+        if not hasattr(self, "more_btn"):
+            return
+        off = [a.text() for a in self.more_menu.actions()
+               if a.isCheckable() and a.data() is not None and a.isChecked() != bool(a.data())]
+        self.more_btn.setText(u"⋯•" if off else u"⋯")
+        self.more_btn.setToolTip(u"Réglé autrement que d'habitude : " + u" ; ".join(off) if off
+                                 else u"Réglages, presets, import / export")
+        self.more_btn.setStyleSheet("QToolButton#moreBtn{color:%s;border-color:%s;}" % (
+            style.C["edit"], style.C["edit"]) if off else "")
+
     def loading(self, i, n, text=u""):
         """Avance la barre de chargement (i sur n) ; i >= n la cache. Rafraîchit l'affichage pour que
         l'artiste voie que ça travaille (et sur quoi), même pendant un long contrôle."""

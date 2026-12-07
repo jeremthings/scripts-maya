@@ -290,10 +290,8 @@ def show():
                                  button(u"Effacer", lambda: self._run(reset), kind="flat",
                                         tip=u"Enlève toutes les couleurs de la sélection (viewport + outliner).")))
             layout.addStretch(1)
-            self.outl = self.add_more(TXT_OUTL)
-            self.outl.setCheckable(True)
-            self.outl.setChecked(bool(prefs.get("color_tags_outliner", True)))
-            self.outl.toggled.connect(self._outl_changed)
+            self.outl = self.add_option(TXT_OUTL, True, prefs.get("color_tags_outliner", True),
+                                        on_change=self._outl_changed)
             self._outl_changed(self.outl.isChecked())
             self.add_more(TXT_RM_OUTL, lambda: self._run(remove_outliner_color), separator=True)
             self._timer = QtCore.QTimer(self)

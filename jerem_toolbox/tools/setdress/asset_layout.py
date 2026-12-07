@@ -277,12 +277,10 @@ def show():
             lay.addWidget(button(u"Restaurer les positions d'origine", self._restore, kind="flat",
                                  tip=u"Remet chaque asset aligné là où il était avant le premier ALIGNER."))
             lay.addStretch(1)
-            self.ground = self.add_more(u"Poser sur Y = 0")
-            self.center = self.add_more(u"Centrer sur les autres axes")
-            for a, key in ((self.ground, "asset_layout_ground"), (self.center, "asset_layout_center")):
-                a.setCheckable(True)
-                a.setChecked(bool(prefs.get(key, True)))
-                a.toggled.connect(lambda on, k=key: prefs.set(k, bool(on)))
+            self.ground = self.add_option(u"Poser sur Y = 0", True, prefs.get("asset_layout_ground", True),
+                                          on_change=lambda on: prefs.set("asset_layout_ground", on))
+            self.center = self.add_option(u"Centrer sur les autres axes", True, prefs.get("asset_layout_center", True),
+                                          on_change=lambda on: prefs.set("asset_layout_center", on))
 
         def _axis(self):
             return AXES[self.axis.currentIndex()]

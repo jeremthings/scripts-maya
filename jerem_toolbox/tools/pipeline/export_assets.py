@@ -1003,9 +1003,10 @@ def show():
             self.filter = QtWidgets.QLineEdit()
             self.filter.setPlaceholderText(u"Filtrer (nom d'asset)...")
             self.filter.textChanged.connect(lambda *_: self._apply_filter())
+            from jerem_toolbox.core import prefs
             self.by_state = QtWidgets.QComboBox()
             self.by_state.addItems([u"Tri : nom", u"Tri : état"])
-            self.by_state.currentIndexChanged.connect(lambda *_: self._fill())
+            self.by_state.currentIndexChanged.connect(lambda i: (prefs.set("export_assets_sort", i), self._fill()))
             lay.addLayout(row(self.filter, self.by_state))
             self.tree = QtWidgets.QTreeWidget()
             self.tree.setHeaderLabels([u"Asset", u"État", u"Meshes", u"Mat.", u"Fichier"])
@@ -1031,19 +1032,21 @@ def show():
             self.go = big_button(u"EXPORTER", self._export, tip=u"Un fichier %s par asset coché. Annulable."
                                  % EXTENSION)
             lay.addWidget(self.go)
-            self.zero = self.add_more(u"Recentrer chaque asset à l'origine (%s)" % ZERO_MODE)
-            self.absolute = self.add_more(u"Chemins de textures en absolu")
-            self.skip = self.add_more(u"Ignorer les fichiers existants")
-            self.show_empty = self.add_more(u"Afficher les assets vides")
-            for act, val in ((self.zero, ZERO_TRANSFORM), (self.absolute, ABSOLUTE_TEXTURE_PATHS),
-                             (self.skip, SKIP_EXISTING), (self.show_empty, SHOW_EMPTY_ASSETS)):
-                act.setCheckable(True)
-                act.setChecked(val)
+            self.zero = self.add_option(u"Recentrer chaque asset à l'origine (%s)" % ZERO_MODE, ZERO_TRANSFORM)
+            self.absolute = self.add_option(u"Chemins de textures en absolu", ABSOLUTE_TEXTURE_PATHS)
+            self.skip = self.add_option(u"Ignorer les fichiers existants", SKIP_EXISTING)
+            self.show_empty = self.add_option(u"Afficher les assets vides", SHOW_EMPTY_ASSETS)
             self.show_empty.toggled.connect(lambda *_: self._apply_filter())
             self.add_more(u"Sélectionner les cochés dans la scène", self._select_checked, separator=True)
             self.add_more(u"Rapport CSV (inventaire) dans la destination", self._report)
             self.add_more(u"Rafraîchir", self._refresh)
             self.items = []
+            from jerem_toolbox.core import prefs
+            self.by_state.blockSignals(True)
+            self.by_state.setCurrentIndex(1 if prefs.get("export_assets_sort", 0) else 0)
+            self.by_state.blockSignals(False)
+            self.filter.setText(prefs.get("export_assets_filter", u"") or u"")      # tri et filtre retenus
+            self.filter.textChanged.connect(lambda t: prefs.set("export_assets_filter", t))
             STATE["dir"] = remembered_dir()
             self._refresh()
 
