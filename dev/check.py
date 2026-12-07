@@ -1268,7 +1268,7 @@ try:
     check(_rp.safe_name(u"3D pass é!") == "p_3D_pass" and _rp.layer_name(_pc) == "rp_CHARS", "passes : noms de layer")
     _plan = _rp.plan(_m)
     _cm = [_c for _x in _plan if _x["layer"] == "rp_CHARS" for _c in _x["collections"] if _c["state"] == "matte"]
-    check(len(_plan) == 3 and _cm and _cm[0]["override"] == ("aiMatte", 1) and _cm[0]["members"] == ["|SET_grp"],
+    check(len(_plan) == 3 and _cm and ("aiMatte", 1) in _cm[0]["overrides"] and _cm[0]["members"] == ["|SET_grp"],
           "passes : plan des layers et override matte")
     _pd["enabled"] = False
     check(len(_rp.plan(_m)) == 2, "passes : pass désactivée = pas de layer")
@@ -1278,6 +1278,48 @@ try:
           "passes : nouvel élément absent, nouvelle lumière allumée")
     _rp.remove_item(_m, "|FX")
     check(all("|FX" not in _p["states"] for _p in _m["passes"]), "passes : retrait d'une ligne")
+    # v0.20 : réglages Arnold, StandIn, attrape-ombres, scène d'exemple
+    _ex = _rp.example_model()
+    _sc = {"aovs": set(_rp.EXAMPLE_AOVS), "atmosphere": True, "options": {"ignoreAtmosphere", "ignoreMotionBlur"},
+           "renderer": "arnold", "cameras": 1, "standins_missing": []}
+    check(len(_ex["passes"]) == 9 and not [_x for _x in _rp.validate(_ex, None, _sc) if _x[0] != "info"],
+          "passes : l'exemple (9 cas) ne lève aucune alerte")
+    _pl = dict((_x["layer"], _x) for _x in _rp.plan(_ex, _rp.EXAMPLE_AOVS))
+    _sm = [_c for _c in _pl["rp_STANDIN_MATTE"]["collections"] if _c["state"] == "matte"][0]
+    check(_sm["members"] == ["|rochers_standin"] and ("overrideMatte", 1) in _sm["overrides"],
+          "passes : StandIn en matte = aiMatte + overrideMatte")
+    _sh = _pl["rp_SHADOW"]
+    check([_c["shader"] for _c in _sh["collections"] if _c["state"] == "catcher"] == [_rp.CATCHER]
+          and (_rp.OPTIONS, "ignoreAtmosphere", 1) in _sh["settings"] and not any(_sh["aovs"].values()),
+          "passes : ombres = aiShadowMatte, atmosphère coupée, beauty seule")
+    check((_rp.OPTIONS, "ignoreAtmosphere", 0) in _pl["rp_ATMOS"]["settings"], "passes : atmosphère forcée")
+    check(_pl["rp_UTILITY"]["create_aovs"] == ["crypto_object", "crypto_material"]
+          and _pl["rp_UTILITY"]["aovs"]["Z"] and not _pl["rp_UTILITY"]["aovs"]["diffuse"]
+          and (_rp.OPTIONS, "ignoreMotionBlur", 1) in _pl["rp_UTILITY"]["settings"],
+          "passes : utilitaires (AOV choisis, crypto créés, motion blur coupé)")
+    check(_pl["rp_BEAUTY"]["aovs"] is None and _pl["rp_BEAUTY"]["settings"] == [], "passes : beauty ne touche à rien")
+    _key = [_c for _c in _pl["rp_KEY"]["collections"] if _c["state"] == "on"][0]["members"]
+    check("|LIGHTS_grp|key_light" in _key and "|LIGHTS_grp|fill_light" not in _key, "passes : lumière solo")
+    _bad = dict(_sc, atmosphere=False, renderer="mayaSoftware", cameras=0, standins_missing=["rochers_standinShape"],
+                options=set())
+    _txt = u" ".join(_t for _l, _t in _rp.validate(_ex, None, _bad))
+    check(all(_w in _txt for _w in (u"moteur", u"caméra", u"rochers_standinShape", u"atmosphère demandée",
+                                    u"ignoreMotionBlur")), "passes : pièges Arnold signalés")
+    _m2 = _rp.new_model()
+    _rp.add_items(_m2, [{"node": "|G", "label": "G", "kind": "group"}, {"node": "|L", "label": "L", "kind": "light"}])
+    _p2 = _rp.add_pass(_m2, "empty")
+    _p2["states"]["|G"] = "catcher"
+    _p2["states"]["|L"] = "on"
+    check(any(u"attrape-ombres sans" in _t for _l, _t in _rp.validate(_m2)), "passes : attrape-ombres seul signalé")
+    check(_rp.cycle("shadow") == "catcher" and _rp.cycle("catcher") == "off", "passes : 5 états dans l'ordre")
+    import gen_exemple_ma as _gem
+    _txt_ma, _mod = _gem.build()
+    check(not _gem.lint(_txt_ma), "exemple .ma : forme valide (%s)" % _gem.lint(_txt_ma)[:2])
+    _fma = os.path.join(ROOT, "exemple", "render_passes", "scene_render_passes.ma")
+    check(os.path.isfile(_fma) and io.open(_fma, encoding="utf-8").read() == _txt_ma,
+          "exemple .ma pas à jour : python dev/gen_exemple_ma.py")
+    check(os.path.isfile(os.path.join(ROOT, "exemple", "render_passes", "standins", "rochers.ass")),
+          "exemple : standins/rochers.ass absent")
     from jerem_toolbox.core import shelf_defaults as _sd
     for _lab, _tip, _img, _cmd in _sd.BUTTONS:
         check(os.path.isfile(os.path.join(ROOT, "jerem_toolbox", "resources", "icons", _img)),

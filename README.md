@@ -2,7 +2,7 @@
 
 <h1 align="center">Jerem Toolbox</h1>
 <p align="center"><b>La boîte à outils Maya du set dress, du nettoyage de scène et des shaders Arnold.</b><br>
-Maya 2022 (Python 3.7 / PySide2), compatible 2023-2025 · Arnold (MtoA) · v0.19.0</p>
+Maya 2022 (Python 3.7 / PySide2), compatible 2023-2025 · Arnold (MtoA) · v0.20.0</p>
 
 ---
 
@@ -89,6 +89,7 @@ haut de la toolbox. Détails et installation studio : [docs/INSTALL.md](docs/INS
 | [docs/CONVENTIONS.md](docs/CONVENTIONS.md) | Conventions de noms, versionnement, ajouter un outil |
 | [docs/INVENTAIRE.md](docs/INVENTAIRE.md) | D'où vient chaque outil : script d'origine -> outil actuel, ou pourquoi il a été écarté |
 | [docs/TESTS.md](docs/TESTS.md) | **Scénarios de test rapides** sur la scène Crash Test |
+| [exemple/render_passes/](exemple/render_passes/LISEZMOI.md) | **Scène d'exemple Render Passes** : 9 passes, des cas simples aux complexes (matte, ombres, atmosphère, AOV, StandIn) |
 | [docs/RECETTES.md](docs/RECETTES.md) | **Workflows complets** : asset externe, kit FBX, scène reçue, set dress, pluie, rendu, livraison |
 | [docs/OSL.md](docs/OSL.md) | Analyse des shaders OSL : lesquels valent le coup |
 | [docs/DESIGN.md](docs/DESIGN.md) | Charte de design : anatomie d'une fenêtre, boutons, textes, couleurs |
@@ -111,10 +112,11 @@ scripts-maya/
 │   │   ├── scene/              <- Scene Doctor, Renamer, Scene Setup, actions rapides
 │   │   ├── setdress/           <- Organizer, Group per Asset, Transform Tools, Layout, Color Tags
 │   │   ├── shading/            <- Texture Builder, Unifier, Texture Manager, Wetness...
-│   │   ├── lighting/           <- Light Scatter, Light Tools
+│   │   ├── lighting/           <- Light Scatter, Light Tools, Render Passes 🧪
 │   │   └── pipeline/           <- Save +1, Checklists, Export, Thumb Cam, Clipboard
 │   ├── data/                   <- presets Scene Setup, modèles de checklists
 │   └── resources/icons/        <- icônes PNG + sources SVG
+├── exemple/render_passes/      <- scène .ma d'exemple + StandIn .ass + LISEZMOI
 ├── shader_library/             <- bibliothèque de shaders (Glass/, Metal/, Rock/...)
 ├── docs/                       <- documentation
 └── dev/                        <- outils de développement (icônes, doc, tests hors Maya)

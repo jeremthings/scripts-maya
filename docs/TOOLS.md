@@ -1,4 +1,4 @@
-# Jerem Toolbox - les outils (v0.19.0)
+# Jerem Toolbox - les outils (v0.20.0)
 
 > Fichier généré par `dev/gen_docs.py` depuis `jerem_toolbox/registry.py`. Ne pas éditer à la main.
 
@@ -45,7 +45,7 @@ Chaque fiche répond à trois questions : **ce que ça fait**, **quand l'utilise
 - **Lighting** - Poser, disperser et régler les lights rapidement.
   - [Light Scatter](#light-scatter) - Disperse des lights Arnold sur des meshes (centre, surface, vertices) avec couleurs en température, dégradé ou palette.
   - [Light Tools](#light-tools) - Exposure +/- en stops, sélection de toutes les lights, area light -> plane, light groups AOV.
-  - [Render Passes](#render-passes) - 🧪 Les render layers en un tableau coloré : éléments × passes, un clic par case (visible, matte, ombres seules, absent), alertes, puis les layers Maya d'un coup.
+  - [Render Passes](#render-passes) - 🧪 Les render layers en un tableau coloré : éléments × passes, un clic par case (visible, matte, ombres seules, attrape-ombres, absent), atmosphère et AOV par pass, alertes Arnold, puis les layers Maya d'un coup.
 - **Pipeline** - Sauver, exporter, organiser, checklists de livraison.
   - [Ingest (importer propre)](#ingest) - Importe n'importe quel asset (FBX, OBJ, ABC, USD, zip Sketchfab, dossier) et le rend propre : échelle, noms, historique, textures retrouvées, shaders Arnold.
   - [Save +1](#save-incremental) - Sauve la scène en version suivante : scene_v003.ma -> scene_v004.ma.
@@ -622,19 +622,20 @@ Exposure +/- en stops, sélection de toutes les lights, area light -> plane, lig
 
 ### <img src="../jerem_toolbox/resources/icons/render_passes.png" width="22"> Render Passes
 
-🧪 Les render layers en un tableau coloré : éléments × passes, un clic par case (visible, matte, ombres seules, absent), alertes, puis les layers Maya d'un coup.
+🧪 Les render layers en un tableau coloré : éléments × passes, un clic par case (visible, matte, ombres seules, attrape-ombres, absent), atmosphère et AOV par pass, alertes Arnold, puis les layers Maya d'un coup.
 
 - **Niveau** : 🟠 Modifie la scène - Ctrl+Z annule tout le clic
 - **Quand l'utiliser** : Dès qu'un plan a plus d'un layer (persos / décor / FX, matte, ombres) : on voit toutes les passes d'un coup d'œil au lieu de fouiller les collections de Render Setup.
 - **Comment** :
 
   1. Sélectionne tes groupes et tes lumières, [+ Sélection] (ou ⋯ > Remplir avec la scène).  
-  2. [+ Pass] : Beauty, Personnages (la sélection visible, le reste en matte), Décor (la sélection en ombres seules) ou Vide.  
-  3. Clique une case pour changer son état : ● Visible > ◐ Matte > ◌ Ombres seules > · Absent. Plusieurs cases : sélectionne-les, puis la légende ou les touches 1 à 4.  
-  4. Lis les alertes (élément rendu nulle part, pass sans lumière, deux passes identiques).  
-  5. [APPLIQUER AUX RENDER LAYERS] : un layer rp_<pass> par pass. [Voir la pass dans le viewport] pour vérifier.  
+  2. [+ Pass] : simples (Beauty, Personnages, Décor), standards (Ombres, Atmosphère seule, Utilitaires) ou complexes (Lumière solo, FX, Vide). La sélection sert de sujet.  
+  3. Clique une case : ● Visible > ◐ Matte > ◌ Ombres seules > ▢ Attrape-ombres > · Absent. Plusieurs cases : sélectionne-les, puis la légende ou les touches 1 à 5.  
+  4. Sous les pastilles, réglages Arnold de la pass en focus : atmosphère et motion blur (comme la scène / oui / non), [AOV] (tous, ou seulement ceux cochés).  
+  5. Lis les alertes (pass sans lumière, AOV ou atmosphère absents, StandIn sans .ass, moteur pas sur Arnold, caméras...).  
+  6. [APPLIQUER AUX RENDER LAYERS] : un layer rp_<pass> par pass. [Rendre la pass] pour vérifier. Tous les cas d'un coup : ⋯ > Créer la scène exemple, ou exemple/render_passes/.  
 
-> **À savoir** : Expérimental (🧪). Le tableau est enregistré dans la scène (noeud JTB_renderPasses). Réappliquer remplace seulement les layers rp_ créés par l'outil : tes layers faits à la main ne sont jamais touchés (⋯ > Importer les render layers existants pour les voir). Matte = override aiMatte ; Ombres seules = override primaryVisibility 0.
+> **À savoir** : Expérimental (🧪). Le tableau est enregistré dans la scène (noeud JTB_renderPasses). Réappliquer remplace seulement les layers rp_ créés par l'outil : tes layers faits à la main ne sont jamais touchés (⋯ > Importer les render layers existants pour les voir). Matte = override aiMatte (+ overrideMatte sur les StandIns) ; Ombres seules = primaryVisibility 0 ; Attrape-ombres = shader aiShadowMatte (+ overrideShaders sur les StandIns) ; atmosphère / motion blur = ignoreAtmosphere / ignoreMotionBlur dans le layer ; AOV = collection AOV du layer (les absents sont créés).
 
 <sub>Module `jerem_toolbox.tools.lighting.render_passes.show` · origine : Nouvel outil (demande « render layers plus simples, façon passes de Karma »)</sub>
 

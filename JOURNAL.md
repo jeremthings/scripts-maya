@@ -11,10 +11,10 @@ Format : une entrée par session, la plus récente en haut.
 ## EN ATTENTE (à relire en premier après une coupure)
 
 > Mémoire de travail qui survit aux coupures de session. Mise à jour à chaque itération.
-> Dernière mise à jour : v0.19.0 (coins harpés, Render Passes 🧪 ; v0.18.2 : ré-audit complet, test singe, Brick Wall sans crash ; v0.18.1 : Save +1 toutes conventions ; v0.18.0 : audit UI automatique, étagère 7 boutons, Brick Wall + Houdini), 2026-12-07.
+> Dernière mise à jour : v0.20.0 (Render Passes : atmosphère, AOV, StandIn, attrape-ombres, scène exemple ; v0.19.0 : coins harpés, Render Passes 🧪 ; v0.18.2 : ré-audit complet, test singe, Brick Wall sans crash ; v0.18.1 : Save +1 toutes conventions ; v0.18.0 : audit UI automatique, étagère 7 boutons, Brick Wall + Houdini), 2026-12-07.
 
 ### État
-- Version **0.19.0** sur `main` (Jérémie crée les tags / releases ; la session ne peut pas pousser de tags).
+- Version **0.20.0** sur `main` (Jérémie crée les tags / releases ; la session ne peut pas pousser de tags).
 - **42 outils (v0.19 : Render Passes 🧪 ; v0.18 : Brick Wall) + 21 actions rapides + 9 bascules de vue**, barre SETS (Quick Sets), 9 catégories : Scène & Clean, Set Dress,
   Shading, Modeling & UV, Lighting, Pipeline, Labo 🧪 (+ Favoris, Récents).
   v0.15 : la barre latérale affiche Accueil + 6 catégories (Labo rangé en bas de Pipeline) ; une seule
@@ -48,8 +48,9 @@ Format : une entrée par session, la plus récente en haut.
 ### En attente de Jérémie
 - **Brick Wall (v0.18-0.19)** : premier mur dans Maya (TESTS §23-24). Harpage fait ; prochaine étape à
   choisir : linteaux et arcs, ou rangs de chant ?
-- **Render Passes (v0.19, 🧪)** : premier essai dans Maya (TESTS §24.8-24.14) : l'API renderSetup est la
-  grande inconnue. Veut-il des AOV / une caméra par pass ? Ses briques sculptées sont-elles couchées sur X ?
+- **Render Passes (v0.19-0.20, 🧪)** : premier essai dans Maya avec `exemple/render_passes/` (TESTS §25).
+  Les grandes inconnues : l'API renderSetup (AOV par layer) et le .ma écrit sans Maya. Veut-il une
+  caméra par pass, ou une pass par lumière automatique ? Ses briques sculptées sont-elles couchées sur X ?
 - **Aperçu interactif** publié en page privée claude.ai : https://claude.ai/artifact/7weCNEKiF5ANSzpxhB66ph
   (republier le même fichier de la session garde le lien).
 - **Retours de test dans Maya** (priorité absolue -> versions 0.10.x de correction). Points fragiles
@@ -92,6 +93,32 @@ Format : une entrée par session, la plus récente en haut.
 - P2 : tests automatiques dans mayapy sur la scène Crash Test.
 
 ---
+
+## 2026-12-07 : v0.20.0, Render Passes : tous les cas Arnold + scène d'exemple
+
+- **Demande :**
+  - atmosphère et AOV par pass ;
+  - StandIn en matte (override) ;
+  - pouvoir tester tous les cas, simples, standards et complexes ;
+  - une scène .ma d'exemple.
+- **Décisions :**
+  - Atmosphère et motion blur passent par les « feature overrides » d'Arnold (`ignoreAtmosphere`,
+    `ignoreMotionBlur`), en override dans le layer. On ne débranche pas l'atmosphère : un override de
+    connexion est fragile dans Render Setup.
+  - AOV : collection AOV du layer (`AOVChildCollection`), avec un repli sur un override d'`enabled`.
+    Liste vide = beauty seule ; None = on ne touche pas.
+  - StandIn : `overrideMatte` / `overrideShaders` sont posés en plus. Un override est sauté s'il
+    n'existe sur aucune shape, ce qui évite une erreur sur les meshes.
+  - Nouvel état Attrape-ombres (aiShadowMatte), sinon une passe d'ombres est impossible.
+- **Scène d'exemple :** générée par `dev/gen_exemple_ma.py` à partir de `example_model()`, donc le même
+  tableau que l'outil.
+  - Ma seule garantie est sa forme (lint) : je ne peux pas ouvrir Maya ici.
+  - Parade : `build_example_scene()` (⋯) construit la même scène avec cmds.
+- **Testé hors Maya :**
+  - check.py : 12 nouveaux tests et le lint du .ma ;
+  - audit UI à 0 erreur, singe à 518 clics ;
+  - captures envoyées à Jérémie (tableau à 9 passes, dialogue AOV).
+- **Non testé :** l'ouverture du .ma, l'API renderSetup et MtoA, les rendus (TESTS §25, 🧪).
 
 ## 2026-12-07 : v0.19.0, coins harpés, problèmes de scène, Render Passes 🧪
 

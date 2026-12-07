@@ -29,6 +29,39 @@ Il complète les autres fichiers sans les répéter :
 
 ---
 
+## Itération 0.20.0 - 2026-12-07 : Render Passes, tous les cas Arnold + scène d'exemple
+
+Demande de Jérémie : « dans les render layers on peut override l'atmosphérique, choisir les AOV pour chaque
+pass ; pour les StandIns on doit override aussi pour les mettre en matte ; il faut pouvoir tester tous ces
+cas pour qu'Arnold fonctionne nickel. Pousse plus loin les cas simples, standards et complexes, et fais une
+scène .ma dans un dossier exemple. »
+
+### Améliorations faites
+| Domaine | Amélioration | Statut |
+|---|---|---|
+| OUT | Atmosphère / motion blur par pass (ignoreAtmosphere / ignoreMotionBlur en override de layer) | ✅ 🧪 |
+| OUT | AOV par pass (collection AOV du layer, repli sur un override d'enabled), AOV absents créés | ✅ 🧪 |
+| OUT | StandIn : overrideMatte avec aiMatte, overrideShaders avec l'attrape-ombres | ✅ 🧪 |
+| OUT | État Attrape-ombres (shader override aiShadowMatte partagé) | ✅ 🧪 |
+| OUT | 9 préréglages en 3 niveaux, Lumière solo (la sélection de lumières seule allumée) | ✅ 🧪 |
+| OUT | Alertes Arnold : moteur, caméras, .ass introuvable, atmosphère, attributs MtoA, AOV | ✅ 🧪 |
+| OUT | Rendre la pass ; scène exemple construite dans Maya (⋯) | ✅ 🧪 |
+| UI | Barre « réglages Arnold de la pass en focus », dialogue AOV à groupes rapides, repères sur les pastilles, cases réduites au symbole si étroites, tableau sans ascenseur | ✅ |
+| CODE | 12 nouveaux tests (exemple sans alerte, StandIn, ombres, utilitaires, pièges Arnold), lint du .ma | ✅ |
+| DOC | exemple/render_passes/LISEZMOI.md (9 cas, pièges), TESTS §25, fiche outil | ✅ |
+
+### Problèmes potentiels repérés
+| Domaine | Risque | Problème possible | Prévention / parade |
+|---|---|---|---|
+| INST | 🟠 | Le .ma est écrit sans Maya : un nom d'attribut MtoA mal deviné fait échouer une ligne à l'ouverture | Noms longs uniquement, lint dans check.py ; parade ⋯ > Créer la scène exemple (construite par Maya) ; TESTS 25.1 |
+| OUT | 🟠 | Script node du chemin StandIn bloqué par la sécurité de Maya | Le chemin relatif marche si le projet Maya est le dossier exemple ; l'alerte « .ass introuvable » le dit |
+| OUT | 🟠 | AOV par layer : l'API `AOVChildCollection` peut différer selon la version | Repli sur un override d'`enabled` dans les réglages de rendu ; souci listé dans le Script Editor |
+| OUT | 🟢 | crypto_object / crypto_material créés par `AOVInterface.addAOV` sans shader cryptomatte selon la version de MtoA | TESTS 25.8 ; à défaut, ajouter les AOV crypto dans Render Settings une fois |
+
+### Idées de micro-gains
+- Render Passes : « Rendre toutes les passes » (batch local), avec une vignette par pass dans le tableau.
+- Render Passes : préréglage « Une pass par lumière » (Lumière solo répété automatiquement).
+
 ## Itération 0.19.0 - 2026-12-07 : coins harpés, problèmes de scène, Render Passes 🧪
 
 Demandes de Jérémie :
@@ -1123,7 +1156,7 @@ Repris et réordonné à chaque itération. Un point fait passe dans l'itératio
 | P2 | Grid Fill : remplir plusieurs trous d'un coup (une arête par trou) |
 | P1 | Brick Wall : retours du premier mur dans Maya (blocs, faces, sculptées, export Houdini) |
 | P2 | Brick Wall : rangs de chant, linteaux et arcs (harpage fait en 0.19) |
-| P2 | Render Passes : AOV et caméra par pass, suivre les éléments par UUID, « Rendre la pass » |
+| P2 | Render Passes : caméra par pass, suivre les éléments par UUID, une pass par lumière, rendu de toutes les passes |
 | P1 | Render Passes : premier essai dans Maya 2022 (API renderSetup) |
 | P3 | Brick Wall : appareil en chevrons / à bâtons rompus pour les sols |
 | P2 | NGon Fixer : aperçu avant conversion (faces colorées) |

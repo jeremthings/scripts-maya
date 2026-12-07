@@ -525,22 +525,29 @@ TOOLS = [
     Tool("render_passes", "Render Passes", "lighting",
          T + "lighting.render_passes", "show", "render_passes",
          short=u"🧪 Les render layers en un tableau coloré : éléments × passes, un clic par case "
-               u"(visible, matte, ombres seules, absent), alertes, puis les layers Maya d'un coup.",
+               u"(visible, matte, ombres seules, attrape-ombres, absent), atmosphère et AOV par pass, "
+               u"alertes Arnold, puis les layers Maya d'un coup.",
          when=u"Dès qu'un plan a plus d'un layer (persos / décor / FX, matte, ombres) : on voit toutes "
               u"les passes d'un coup d'œil au lieu de fouiller les collections de Render Setup.",
          how=u"1. Sélectionne tes groupes et tes lumières, [+ Sélection] (ou ⋯ > Remplir avec la scène).\n"
-             u"2. [+ Pass] : Beauty, Personnages (la sélection visible, le reste en matte), Décor (la "
-             u"sélection en ombres seules) ou Vide.\n"
-             u"3. Clique une case pour changer son état : ● Visible > ◐ Matte > ◌ Ombres seules > · Absent. "
-             u"Plusieurs cases : sélectionne-les, puis la légende ou les touches 1 à 4.\n"
-             u"4. Lis les alertes (élément rendu nulle part, pass sans lumière, deux passes identiques).\n"
-             u"5. [APPLIQUER AUX RENDER LAYERS] : un layer rp_<pass> par pass. [Voir la pass dans le "
-             u"viewport] pour vérifier.",
+             u"2. [+ Pass] : simples (Beauty, Personnages, Décor), standards (Ombres, Atmosphère seule, "
+             u"Utilitaires) ou complexes (Lumière solo, FX, Vide). La sélection sert de sujet.\n"
+             u"3. Clique une case : ● Visible > ◐ Matte > ◌ Ombres seules > ▢ Attrape-ombres > · Absent. "
+             u"Plusieurs cases : sélectionne-les, puis la légende ou les touches 1 à 5.\n"
+             u"4. Sous les pastilles, réglages Arnold de la pass en focus : atmosphère et motion blur "
+             u"(comme la scène / oui / non), [AOV] (tous, ou seulement ceux cochés).\n"
+             u"5. Lis les alertes (pass sans lumière, AOV ou atmosphère absents, StandIn sans .ass, moteur "
+             u"pas sur Arnold, caméras...).\n"
+             u"6. [APPLIQUER AUX RENDER LAYERS] : un layer rp_<pass> par pass. [Rendre la pass] pour "
+             u"vérifier. Tous les cas d'un coup : ⋯ > Créer la scène exemple, ou exemple/render_passes/.",
          level="edit",
          notes=u"Expérimental (🧪). Le tableau est enregistré dans la scène (noeud JTB_renderPasses). "
                u"Réappliquer remplace seulement les layers rp_ créés par l'outil : tes layers faits à la "
                u"main ne sont jamais touchés (⋯ > Importer les render layers existants pour les voir). "
-               u"Matte = override aiMatte ; Ombres seules = override primaryVisibility 0.",
+               u"Matte = override aiMatte (+ overrideMatte sur les StandIns) ; Ombres seules = "
+               u"primaryVisibility 0 ; Attrape-ombres = shader aiShadowMatte (+ overrideShaders sur les "
+               u"StandIns) ; atmosphère / motion blur = ignoreAtmosphere / ignoreMotionBlur dans le layer ; "
+               u"AOV = collection AOV du layer (les absents sont créés).",
          origin=u"Nouvel outil (demande « render layers plus simples, façon passes de Karma »)",
          keywords="render layer layers pass passes setup collection matte holdout ombre shadow aov karma"),
 

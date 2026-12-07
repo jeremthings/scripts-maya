@@ -1,0 +1,20 @@
+### Jerem Toolbox : rochers pour la scène d'exemple Render Passes (StandIn)
+### Trois sphères Arnold : léger, sans texture, lisible par n'importe quel Arnold 5+.
+sphere
+{
+ name rocher_A
+ center 0 18 0
+ radius 22
+}
+sphere
+{
+ name rocher_B
+ center 34 11 8
+ radius 14
+}
+sphere
+{
+ name rocher_C
+ center -26 8 14
+ radius 10
+}

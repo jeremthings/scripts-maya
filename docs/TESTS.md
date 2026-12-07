@@ -368,3 +368,26 @@ si possible, une capture. Un outil qui passe tous ses scénarios peut perdre son
 | 24.12 | Rendu de rp_CHARS dans l'Arnold RenderView | Persos rendus, décor en noir (alpha 0) | Ombres seules : objet invisible mais son ombre est là |
 | 24.13 | Change une case, APPLIQUER encore | Les layers rp_ sont remplacés, pas dupliqués | Enregistrer, rouvrir la scène : le tableau est revenu |
 | 24.14 | ⋯ > Importer les render layers existants | Chaque layer fait à la main devient une colonne | |
+
+## 25. Render Passes : tous les cas Arnold (20 min) - v0.20
+
+Scène : `exemple/render_passes/scene_render_passes.ma`, ou Render Passes > ⋯ > Créer la scène exemple.
+Le détail de chaque cas est dans `exemple/render_passes/LISEZMOI.md`.
+
+| # | Fais | Tu dois voir | Piège à vérifier |
+|---|---|---|---|
+| 25.1 | Ouvre le .ma (autorise le script node), ouvre Render Passes | 9 passes, 9 lignes, alertes bleues seulement (crypto / volume à créer) | Si le .ma bloque : ⋯ > Créer la scène exemple |
+| 25.2 | APPLIQUER | 9 layers rp_ dans Render Setup ; AOV crypto_object, crypto_material, volume créés | Aucune erreur dans le Script Editor (sinon copie-la-moi) |
+| 25.3 | Rendre BEAUTY | Scène complète avec brouillard | |
+| 25.4 | Rendre CHARS | Perso seul, décor noir (alpha 0) | Le StandIn est AUSSI noir (overrideMatte) |
+| 25.5 | Rendre BG | Décor seul avec l'ombre du perso | Perso invisible, son reflet / ombre présents |
+| 25.6 | Rendre SHADOW | Seulement l'ombre du perso au sol, fond transparent, sans brouillard | Seul le RGBA : AOV coupés |
+| 25.7 | Rendre ATMOS | Brouillard seul, découpé par les objets | Atmosphère allumée même si elle est coupée ailleurs |
+| 25.8 | Rendre UTILITY | AOV Z, N, P, crypto ; pas de brouillard ni de motion blur | Render Settings dans ce layer : Ignore Atmosphere coché |
+| 25.9 | Rendre KEY | Contribution de la key seule (fill / rim éteintes) | AOV diffuse + specular seulement |
+| 25.10 | Rendre STANDIN_MATTE | Rochers en trou noir, reste normal | Les 3 sphères du .ass sont noires, pas seulement la boîte |
+| 25.11 | Rendre FX | Orbe bleue seule, découpée par le décor | AOV emission présent |
+| 25.12 | Change l'atmosphère de BEAUTY sur Non, APPLIQUER, rendre | Plus de brouillard dans BEAUTY seulement | Les autres passes ne bougent pas |
+| 25.13 | Renomme rochers.ass, rouvre Render Passes | Alerte rouge « StandIn ... introuvable » | |
+| 25.14 | Render Settings > Common > moteur = Maya Software | Alerte rouge « moteur de rendu » | |
+| 25.15 | Batch render (Render > Batch Render) | Un dossier d'images par layer rp_ | AOV par layer différents |

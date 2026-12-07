@@ -3,6 +3,41 @@
 Format : [version] - date. Sections : Ajouté / Modifié / Corrigé / Retiré.
 Versionnement : voir docs/CONVENTIONS.md.
 
+## [0.20.0] - 2026-12-07
+
+### Ajouté
+- **Render Passes : réglages Arnold par pass.**
+  - **Atmosphère** et **motion blur** : comme la scène, oui ou non. Override de `ignoreAtmosphere` /
+    `ignoreMotionBlur` dans le layer.
+  - **AOV** : tous, ou seulement ceux cochés, avec des groupes rapides Beauty seule, Lumière,
+    Utilitaires, FX. Les AOV absents de la scène sont créés à l'application.
+- **Nouvel état ▢ Attrape-ombres** : shader `aiShadowMatte`, pour une vraie passe d'ombres au sol.
+- **StandIns** : un matte ajoute `overrideMatte`, un attrape-ombres ajoute `overrideShaders`, pour que le
+  contenu du `.ass` suive vraiment.
+- **Préréglages par niveau** :
+  - Simples : Beauty, Personnages, Décor ;
+  - Standards : Ombres, Atmosphère seule, Utilitaires ;
+  - Complexes : Lumière solo, FX, Vide.
+- **Alertes Arnold** : moteur pas sur Arnold, 0 ou plusieurs caméras renderable, StandIn dont le `.ass`
+  est introuvable, atmosphère demandée sans `aiAtmosphereVolume`, attribut absent de MtoA, AOV à
+  créer, attrape-ombres sans rien qui projette d'ombre.
+- **Rendre la pass** : bascule sur le layer et lance le rendu.
+- **Scène d'exemple** `exemple/render_passes/` :
+  - un `.ma` avec 9 passes qui couvrent tous les cas ;
+  - un StandIn `rochers.ass` ;
+  - un brouillard et 6 AOV ;
+  - une notice `LISEZMOI.md`.
+
+  Sa parade, si le `.ma` s'ouvre mal : ⋯ > Créer la scène exemple, qui la construit dans Maya.
+  `dev/gen_exemple_ma.py` génère la scène et vérifie sa forme dans check.py.
+
+### Modifié
+- Render Passes :
+  - 5 états, touches 1 à 5 ;
+  - les cases deviennent un simple symbole quand les colonnes sont étroites ;
+  - le tableau grandit avec ses lignes ;
+  - les pastilles portent leurs repères Arnold.
+
 ## [0.19.0] - 2026-12-07
 
 ### Ajouté
