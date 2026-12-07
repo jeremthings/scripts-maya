@@ -2,7 +2,7 @@
 
 <h1 align="center">Jerem Toolbox</h1>
 <p align="center"><b>La boîte à outils Maya du set dress, du nettoyage de scène et des shaders Arnold.</b><br>
-Maya 2022 (Python 3.7 / PySide2), compatible 2023-2025 · Arnold (MtoA) · v0.21.1</p>
+Maya 2022 (Python 3.7 / PySide2), compatible 2023-2025 · Arnold (MtoA) · v0.21.2</p>
 
 ---
 
@@ -94,6 +94,7 @@ haut de la toolbox. Détails et installation studio : [docs/INSTALL.md](docs/INS
 | [docs/RECETTES.md](docs/RECETTES.md) | **Workflows complets** : asset externe, kit FBX, scène reçue, set dress, pluie, rendu, livraison |
 | [docs/OSL.md](docs/OSL.md) | Analyse des shaders OSL : lesquels valent le coup |
 | [docs/DESIGN.md](docs/DESIGN.md) | Charte de design : anatomie d'une fenêtre, boutons, textes, couleurs |
+| [LICENSE](LICENSE) | **Licence MIT** : libre d'utiliser, modifier et redistribuer, en gardant la notice |
 | [docs/THIRD_PARTY.md](docs/THIRD_PARTY.md) | Code et idées tiers, avec leur licence |
 | [docs/AMELIORATIONS.md](docs/AMELIORATIONS.md) | Améliorations par itération (UI/UX, outils, code, installation, doc), risques repérés, backlog |
 | [JOURNAL.md](JOURNAL.md) | Journal de bord : décisions, état, pistes |
@@ -145,3 +146,7 @@ python dev/capture_windows.py   # captures de chaque fenêtre d'outil pour l'ape
 ```
 
 Ajouter un outil : voir [docs/CONVENTIONS.md](docs/CONVENTIONS.md#ajouter-un-outil).
+
+## Licence
+
+[MIT](LICENSE). Le code repris d'ailleurs garde sa propre licence : voir [docs/THIRD_PARTY.md](docs/THIRD_PARTY.md).

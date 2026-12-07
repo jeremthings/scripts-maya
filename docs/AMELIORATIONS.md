@@ -29,6 +29,19 @@ Il complète les autres fichiers sans les répéter :
 
 ---
 
+## Itération 0.21.2 - 2026-12-07 : licence MIT
+
+### Améliorations faites
+| Domaine | Amélioration | Statut |
+|---|---|---|
+| INST | Fichier LICENSE (MIT), section Licence du README, lien avec THIRD_PARTY.md | ✅ |
+
+### Problèmes potentiels repérés
+| Domaine | Risque | Problème possible | Prévention / parade |
+|---|---|---|---|
+| INST | 🟢 | Le titulaire est le pseudo GitHub (jeremthings) | Jérémie peut y mettre son nom complet quand il veut |
+| INST | 🟢 | Code tiers futur sous licence incompatible (GPL) | Règle existante : rien sans licence compatible, listé dans THIRD_PARTY.md |
+
 ## Itération 0.21.1 - 2026-12-07 : tailles de fenêtre
 
 ### Améliorations faites

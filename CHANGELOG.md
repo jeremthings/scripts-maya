@@ -3,6 +3,11 @@
 Format : [version] - date. Sections : Ajouté / Modifié / Corrigé / Retiré.
 Versionnement : voir docs/CONVENTIONS.md.
 
+## [0.21.2] - 2026-12-07
+
+### Ajouté
+- **Licence MIT** (`LICENSE` à la racine), mentionnée dans le README et dans THIRD_PARTY.md.
+
 ## [0.21.1] - 2026-12-07
 
 ### Modifié

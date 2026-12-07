@@ -2,6 +2,7 @@
 
 La toolbox est publique : tout ce qui vient d'ailleurs est listé ici, avec sa licence.
 Rien n'est intégré sans licence qui l'autorise (règle vérifiée à chaque itération).
+La toolbox elle-même est sous licence MIT (`LICENSE` à la racine) ; le code ci-dessous garde la sienne.
 
 ## modelChecker - Jakob Kousholt (licence MIT)
 
