@@ -114,8 +114,13 @@ studio, tout en local ; rien de dingue. » Puis : « l'UI UX est au cœur de ce 
   - les cartes compactes débordaient en largeur ;
   - la pastille seule (« ✖ 2 ») n'était pas lisible : elle dit maintenant « Santé ✖ 2 ».
 - vermin 3.7 est OK.
+- **Passe lisibilité** (« les paddings, les logos parlants, des barres de chargement ») :
+  - une planche des 100 icônes a été relue ; 6 sont redessinées ;
+  - les marges suivent maintenant une échelle commune ;
+  - `ToolDialog.loading(i, n, texte)` sert à toutes les fenêtres, et sa capture a été relue.
 
 **Non testé (🧪).** Dans Maya :
+- l'affichage de la barre de chargement pendant un vrai calcul (processEvents) ;
 - les scriptJobs ;
 - la pastille sur une vraie scène lourde ;
 - le menu instantané des QToolButton dans un panneau docké ;

@@ -17,6 +17,8 @@ Versionnement : voir docs/CONVENTIONS.md.
 - **Barre d'actions épinglable** : tes gestes dans la barre, le reste dans Maya ▾, Vue ▾ et Plus ▾.
   On épingle ou retire depuis chaque menu, par clic droit sur un bouton ou sur une carte.
 - **Accueil** : favoris, récents (8) et tuiles de catégories. La toolbox s'ouvre dessus.
+- **Barre de chargement** fine dans les fenêtres d'outils : elle montre l'avancement et ce qui est
+  en cours de contrôle (Santé, Model Check mesh par mesh, Scene Doctor contrôle par contrôle).
 
 ### Modifié
 - Les trois bandeaux (actions, MAYA, VUE) deviennent **une seule barre**. Tout reste accessible.
@@ -25,6 +27,14 @@ Versionnement : voir docs/CONVENTIONS.md.
 - Labo est rangé en bas de Pipeline. Le bouton Checklists quitte l'en-tête pour la fenêtre Santé et
   la catégorie Pipeline.
 - Model Check et Santé partagent les mêmes cartes et le même verdict (`ui/widgets.py`).
+- **Marges harmonisées** (échelle 4 / 8 / 12 / 14 px) : fenêtres d'outils, cartes, barre, aide.
+- **Icônes plus parlantes** :
+  - History : horloge barrée (« supprimer ») ;
+  - Pivot centre / Pivot bas : un cube et son pivot ;
+  - Maya ▾ : des fenêtres ; Vue ▾ : un viewport ;
+  - Dossier de la scène : en tuile, comme les autres outils (elle était écrasée par l'icône plate
+    d'une action).
+- Les descriptions des cartes compactes se terminent par « … » quand la place manque.
 
 ## [0.14.0] - 2026-12-07
 

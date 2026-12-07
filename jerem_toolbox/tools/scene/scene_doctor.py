@@ -990,7 +990,8 @@ def show():
             total = 0
             QtWidgets.QApplication.setOverrideCursor(QtCore.Qt.WaitCursor)
             try:
-                for c in CHECKS:
+                for i, c in enumerate(CHECKS):
+                    self.loading(i, len(CHECKS), c.label)
                     try:
                         nodes = c.find() or []
                     except Exception as e:  # un controle casse ne bloque pas les autres
@@ -1011,6 +1012,7 @@ def show():
                         if c.fix and c.auto:
                             it.setCheckState(0, QtCore.Qt.Checked)
             finally:
+                self.loading(0, 0)
                 QtWidgets.QApplication.restoreOverrideCursor()
             self.status(u"Analyse terminée : %d problème(s) à regarder (hors infos)." % total,
                         "ok" if total == 0 else "warn")

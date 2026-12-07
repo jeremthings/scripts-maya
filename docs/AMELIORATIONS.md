@@ -48,6 +48,9 @@ studio, tout en local ; rien de dingue », puis « l'UI UX est au cœur de ce to
 | CODE | Tests purs : épingles (doublons, barre pleine, déplacer, ids), scan Santé (tri, budget, erreurs), pastille, alias de catégories | ✅ |
 | INST | Tout en local : préférences Maya du poste (optionVar), aucun fichier ni réseau ; anciens ids de catégorie (2e icône d'étagère, Labo) redirigés | ✅ |
 | DOC | README, ROADMAP_UX (résultat v0.15), TESTS § 20, captures | ✅ |
+| UI | Passe « lisibilité » demandée par Jérémie : marges sur une échelle 4 / 8 / 12 / 14 px (fenêtres, cartes, barre, aide), « … » sur les textes coupés, recherche plus courte | 🧪 |
+| UI | Icônes revues : History barré, pivots sur un cube, Maya ▾ = fenêtres, Vue ▾ = viewport, Dossier en tuile (bug d'écrasement de l'icône par une action qui la partage) | 🧪 |
+| UI | Barre de chargement fine dans toutes les fenêtres d'outils (`ToolDialog.loading`) : Santé, Model Check (par mesh), Scene Doctor (par contrôle), avec le nom de ce qui tourne | 🧪 |
 
 ### Problèmes potentiels repérés
 | Domaine | Risque | Problème possible | Prévention / parade |

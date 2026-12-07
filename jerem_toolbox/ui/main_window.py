@@ -83,7 +83,7 @@ QLabel#cardName { font-size: 13px; font-weight: 600; color: #F0F0F0; }
 QLabel#cardShort { color: #A8A8A8; }
 QToolButton#cardBtn { background: transparent; border: none; border-radius: 4px; padding: 2px; }
 QToolButton#cardBtn:hover { background: #4A4A4A; }
-QTextBrowser#helpPanel { background: #232323; border: none; border-top: 1px solid #1A1A1A; padding: 6px 10px; }
+QTextBrowser#helpPanel { background: #232323; border: none; border-top: 1px solid #1A1A1A; padding: 8px 14px; }
 QToolButton#healthPill { border-radius: 11px; padding: 3px 10px; font-weight: 700; font-size: 11px; }
 QToolButton#barMenu {
     background: transparent; border: 1px solid #3A3A3A; border-radius: 6px;
@@ -108,6 +108,21 @@ def _icon(name):
 
 
 # =========================================================================== carte
+class _ElidedLabel(QtWidgets.QLabel):
+    """Une ligne qui se termine par « … » quand la place manque (le texte entier est en infobulle)."""
+
+    def __init__(self, text, parent=None):
+        super(_ElidedLabel, self).__init__(parent)
+        self._full = text
+        self.setMinimumWidth(0)
+        self.setSizePolicy(QtWidgets.QSizePolicy.Ignored, QtWidgets.QSizePolicy.Preferred)
+        self.setText(text)
+
+    def resizeEvent(self, event):
+        self.setText(self.fontMetrics().elidedText(self._full, QtCore.Qt.ElideRight, max(10, self.width())))
+        super(_ElidedLabel, self).resizeEvent(event)
+
+
 class ToolCard(QtWidgets.QFrame):
     hovered = QtCore.Signal(object)
     fav_toggled = QtCore.Signal(object)
@@ -126,8 +141,8 @@ class ToolCard(QtWidgets.QFrame):
         self.setStyleSheet("QFrame#card { border-left: 3px solid %s; }" % accent)
 
         h = QtWidgets.QHBoxLayout(self)
-        h.setContentsMargins(10, 8, 8, 8)
-        h.setSpacing(10)
+        h.setContentsMargins(12, 10, 10, 10)
+        h.setSpacing(12)
         size = 24 if compact else 40
 
         ic = QtWidgets.QLabel()
@@ -137,16 +152,15 @@ class ToolCard(QtWidgets.QFrame):
                                                  QtCore.Qt.SmoothTransformation))
         ic.setFixedSize(size, size)
         if compact:   # action d'un clic : une ligne, moins de poids visuel qu'un outil à fenêtre
-            h.setContentsMargins(10, 4, 6, 4)
+            h.setContentsMargins(12, 6, 8, 6)
+            h.setSpacing(10)
             h.addWidget(ic)
             name = QtWidgets.QLabel(tool.name)
             name.setObjectName("cardName")
             h.addWidget(name)
-            short = QtWidgets.QLabel(tool.short if len(tool.short) < 70 else tool.short[:67] + u"...")
+            short = _ElidedLabel(tool.short)     # « … » à la largeur dispo, jamais de défilement horizontal
             short.setObjectName("cardShort")
             short.setToolTip(tool.short)
-            short.setMinimumWidth(0)       # coupé à la largeur dispo, jamais de défilement horizontal
-            short.setSizePolicy(QtWidgets.QSizePolicy.Ignored, QtWidgets.QSizePolicy.Preferred)
             h.addWidget(short, 1)
             self.fav_btn = self._small_btn("favorites", u"Ajouter / retirer des favoris")
             self.fav_btn.setCheckable(True)
@@ -336,7 +350,7 @@ class MainWindow(MayaQWidgetDockableMixin, QtWidgets.QWidget):
         self.action_bar = QtWidgets.QWidget()
         self.action_bar.setObjectName("quickBar")
         self._bar_layout = QtWidgets.QHBoxLayout(self.action_bar)
-        self._bar_layout.setContentsMargins(10, 6, 10, 6)
+        self._bar_layout.setContentsMargins(12, 6, 12, 6)
         self._bar_layout.setSpacing(4)
         self._rebuild_bar()
         root.addWidget(self.action_bar)
@@ -391,7 +405,7 @@ class MainWindow(MayaQWidgetDockableMixin, QtWidgets.QWidget):
         w = QtWidgets.QWidget()
         w.setObjectName("jtbHeader")
         h = QtWidgets.QHBoxLayout(w)
-        h.setContentsMargins(10, 8, 10, 8)
+        h.setContentsMargins(12, 8, 12, 8)
         logo = QtWidgets.QLabel()
         p = style.icon_path("logo")
         if p:
@@ -409,7 +423,7 @@ class MainWindow(MayaQWidgetDockableMixin, QtWidgets.QWidget):
         h.addSpacing(10)
         self.search = QtWidgets.QLineEdit()
         self.search.setObjectName("search")
-        self.search.setPlaceholderText(u"🔍  Rechercher un outil  (Ctrl+F)  : pivot, orm, pluie, assign...")
+        self.search.setPlaceholderText(u"🔍  Rechercher un outil")
         self.search.setToolTip(u"Cherche dans les noms, les descriptions et les mots-clés de TOUS les outils "
                                u"(accents ignorés). Entrée = ouvre le premier résultat. Échap = vider.")
         sc = QShortcut(QtGui.QKeySequence("Ctrl+F"), self)
@@ -469,9 +483,9 @@ class MainWindow(MayaQWidgetDockableMixin, QtWidgets.QWidget):
             hint.setObjectName("faint")
             h.addWidget(hint)
         h.addStretch(1)
-        h.addWidget(self._menu_button(u"Maya", "win_hypershade", u"Fenêtres de Maya (Hypershade, Outliner...)",
+        h.addWidget(self._menu_button(u"Maya", "menu_maya", u"Fenêtres de Maya (Hypershade, Outliner...)",
                                       self._fill_maya_menu))
-        h.addWidget(self._menu_button(u"Vue", "view_textures", u"Bascules du viewport (textures, wire, isoler...)",
+        h.addWidget(self._menu_button(u"Vue", "menu_view", u"Bascules du viewport (textures, wire, isoler...)",
                                       self._fill_view_menu))
         h.addWidget(self._menu_button(u"Plus", "win_more", u"Toutes les autres actions rapides",
                                       self._fill_plus_menu))
@@ -711,7 +725,7 @@ class MainWindow(MayaQWidgetDockableMixin, QtWidgets.QWidget):
         host = QtWidgets.QWidget()
         host.setObjectName("cardsHost")
         v = QtWidgets.QVBoxLayout(host)
-        v.setContentsMargins(12, 10, 12, 12)
+        v.setContentsMargins(14, 12, 14, 14)
         v.setSpacing(8)
         t = QtWidgets.QLabel(title)
         t.setStyleSheet("font-size: 15px; font-weight: 700; color: %s;" % color)

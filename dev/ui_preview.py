@@ -116,6 +116,9 @@ def main():
                               "counts": {"error": 1, "warn": 3, "info": 0}}
                 dlg._render()
                 grab(dlg, "tool_health_results")
+                dlg.loading(3, 8, u"Textures introuvables")
+                grab(dlg, "tool_health_loading")
+                dlg.loading(0, 0)
             if tid == "wetness":
                 dlg.layers = [{"name": u"Pied de mur", "type": "height", "mode": "add", "opacity": 0.9},
                               {"name": u"Taches perso", "type": "texture", "mode": "multiply", "opacity": 0.6,

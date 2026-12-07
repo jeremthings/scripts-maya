@@ -528,20 +528,28 @@ def _mesh_checks(shape, enabled, res):
                 add("uv_overlap", int(m.group(1)))
 
 
-def run(profile=None, roots=None):
+def run(profile=None, roots=None, progress=None):
     """Lance les contrôles du profil. Retourne (results, profile, cibles).
 
     results = {id: [transforms]} (contrôles d'objets) ou {id: {shape: [indices]}}.
+    progress(i, n, libellé) : barre de chargement (un pas par mesh, la partie longue), puis (n, n).
     """
     import maya.cmds as cmds
     profile = resolve_profile(profile if profile is not None else PROFILES[DEFAULT_PROFILE])
     trs = targets(roots)
     enabled = set(profile)
+    n = len(trs) + 1
+    if progress:
+        progress(0, n, u"Scène et noms")
     results = _node_checks(trs, enabled)
     results.update(_scene_checks(trs, enabled))
-    for t in trs:
+    for i, t in enumerate(trs):
+        if progress:
+            progress(i + 1, n, t.split("|")[-1])
         for sh in cmds.listRelatives(t, shapes=True, fullPath=True, noIntermediate=True, type="mesh") or []:
             _mesh_checks(sh, enabled, results)
+    if progress:
+        progress(n, n)
     results = {k: v for k, v in results.items() if k in enabled}
     return results, profile, trs
 
@@ -830,7 +838,7 @@ def show():
             host.setObjectName("jtbPage")
             self.res_layout = QtWidgets.QVBoxLayout(host)
             self.res_layout.setContentsMargins(0, 0, 4, 0)
-            self.res_layout.setSpacing(6)
+            self.res_layout.setSpacing(8)
             scroll.setWidget(host)
             self.stack.addWidget(scroll)
 
@@ -1097,7 +1105,10 @@ def show():
         def _run(self):
             self.status(u"Vérification...", "info")
             QtWidgets.QApplication.processEvents()
-            self.results, self.current, self.trs = run(self.current)
+            try:
+                self.results, self.current, self.trs = run(self.current, progress=self.loading)
+            finally:
+                self.loading(0, 0)
             s = summarize(self.results, self.current)
             self.s_err.set_value(s["error"])
             self.s_warn.set_value(s["warn"])

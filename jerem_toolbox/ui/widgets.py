@@ -41,6 +41,10 @@ def button(text, slot=None, kind=None, tip=None, icon=None, min_width=None):
     return b
 
 
+LOAD_QSS = ("QProgressBar#loadBar{background:#1E1E1E;border:none;border-radius:8px;color:#CFCFCF;font-size:10px;"
+            "text-align:center;}QProgressBar#loadBar::chunk{border-radius:8px;background:qlineargradient("
+            "x1:0,y1:0,x2:1,y2:0,stop:0 #39B6F0, stop:1 #4FC1A6);}")
+
 BIG_QSS = ("QPushButton{border:none;border-radius:8px;color:white;font-size:14px;font-weight:700;"
            "letter-spacing:1px;padding:12px;background:qlineargradient(x1:0,y1:0,x2:1,y2:0,"
            "stop:0 #39B6F0, stop:1 #4FC1A6);} QPushButton:hover{background:qlineargradient("
@@ -239,9 +243,10 @@ def issue_card(title, count, sev, group, help_text, buttons=()):
     f.setStyleSheet("#issueCard{background:%s;border:1px solid %s;border-left:3px solid %s;"
                     "border-radius:6px;}" % (rgba(col, 0.07), rgba(col, 0.25), col))
     h = QtWidgets.QHBoxLayout(f)
-    h.setContentsMargins(10, 6, 6, 6)
+    h.setContentsMargins(12, 8, 8, 8)
+    h.setSpacing(6)
     v = QtWidgets.QVBoxLayout()
-    v.setSpacing(1)
+    v.setSpacing(2)
     t = QtWidgets.QLabel(u"<b>%s</b> &nbsp;<span style='color:%s'>%s</span> &nbsp;"
                          u"<span style='color:%s;font-size:10px'>%s%s</span>" % (
                              title, col, count, style.C["text_faint"], SEV_TXT.get(sev, sev),
@@ -438,8 +443,8 @@ class ToolDialog(QtWidgets.QDialog):
         self.resize(*self.DEFAULT_SIZE)
 
         outer = QtWidgets.QVBoxLayout(self)
-        outer.setContentsMargins(10, 10, 10, 8)
-        outer.setSpacing(8)
+        outer.setContentsMargins(14, 12, 14, 10)      # échelle commune : 4 / 8 / 12 / 14 px
+        outer.setSpacing(10)
 
         if self.tool:
             outer.addLayout(self._header())
@@ -447,9 +452,17 @@ class ToolDialog(QtWidgets.QDialog):
             outer.addWidget(when)
 
         self.body = QtWidgets.QVBoxLayout()
-        self.body.setSpacing(8)
+        self.body.setSpacing(10)
         outer.addLayout(self.body, 1)
 
+        # barre de chargement fine (v0.15) : visible seulement pendant un calcul long
+        self.load_bar = QtWidgets.QProgressBar()
+        self.load_bar.setObjectName("loadBar")
+        self.load_bar.setTextVisible(True)
+        self.load_bar.setFixedHeight(16)
+        self.load_bar.setStyleSheet(LOAD_QSS)
+        self.load_bar.hide()
+        outer.addWidget(self.load_bar)
         self.status_label = label("", "faint")
         outer.addWidget(self.status_label)
 
@@ -479,6 +492,24 @@ class ToolDialog(QtWidgets.QDialog):
         hb.setFixedWidth(28)
         h.addWidget(hb, 0, QtCore.Qt.AlignTop)
         return h
+
+    def loading(self, i, n, text=u""):
+        """Avance la barre de chargement (i sur n) ; i >= n la cache. Rafraîchit l'affichage pour que
+        l'artiste voie que ça travaille (et sur quoi), même pendant un long contrôle."""
+        if n <= 0 or i >= n:
+            self.load_bar.hide()
+            if self.load_bar.property("busy"):
+                QtWidgets.QApplication.restoreOverrideCursor()
+            self.load_bar.setProperty("busy", False)
+            return
+        if not self.load_bar.property("busy"):
+            self.load_bar.setProperty("busy", True)
+            QtWidgets.QApplication.setOverrideCursor(QtCore.Qt.WaitCursor)
+        self.load_bar.setMaximum(n)
+        self.load_bar.setValue(i)
+        self.load_bar.setFormat(u"%s  %d / %d" % (text, i + 1, n) if text else u"%d / %d" % (i + 1, n))
+        self.load_bar.show()
+        QtWidgets.QApplication.processEvents(QtCore.QEventLoop.ExcludeUserInputEvents)
 
     def status(self, text, level="info"):
         color = {"ok": style.C["safe"], "warn": style.C["edit"],

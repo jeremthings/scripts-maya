@@ -32,10 +32,11 @@ def _checks(ids):
     return [c for c in (sd.get_check(i) for i in ids) if c is not None]
 
 
-def scan(ids=FAST, budget=None, checks=None, clock=time.time):
+def scan(ids=FAST, budget=None, checks=None, clock=time.time, progress=None):
     """Lance les contrôles rapides sur TOUTE la scène.
     budget = secondes max (None = pas de limite) : au-delà, les contrôles restants sont « non
     vérifiés » au lieu de geler Maya. checks = objets Check (tests) ; sinon ceux de Scene Doctor.
+    progress(i, n, libellé) : appelé avant chaque contrôle (barre de chargement), puis (n, n).
     Retourne {"found": [(check, noeuds)], "ok": [ids], "skipped": [ids], "failed": [ids],
     "counts": {"error": n, "warn": n, "info": n}, "seconds": s}."""
     if checks is None:
@@ -51,7 +52,9 @@ def scan(ids=FAST, budget=None, checks=None, clock=time.time):
            "counts": {"error": 0, "warn": 0, "info": 0}, "seconds": 0.0}
     t0 = clock()
     try:
-        for c in checks:
+        for i, c in enumerate(checks):
+            if progress:
+                progress(i, len(checks), c.label)
             if budget is not None and clock() - t0 > budget:
                 out["skipped"].append(c.id)
                 continue
@@ -69,6 +72,8 @@ def scan(ids=FAST, budget=None, checks=None, clock=time.time):
     finally:
         if sd is not None:
             sd._SCOPE["roots"] = scope
+        if progress:
+            progress(len(checks), len(checks), u"")
     out["found"].sort(key=lambda cn: SEV_RANK.get(cn[0].severity, 3))
     out["seconds"] = clock() - t0
     return out
@@ -166,7 +171,7 @@ def show():
             host.setObjectName("jtbPage")
             self.cards = QtWidgets.QVBoxLayout(host)
             self.cards.setContentsMargins(0, 0, 4, 0)
-            self.cards.setSpacing(6)
+            self.cards.setSpacing(8)
             scroll.setWidget(host)
             layout.addWidget(scroll, 1)
             layout.addWidget(label(u"ALLER PLUS LOIN", "faint", False))
@@ -194,7 +199,7 @@ def show():
             return len(sd.CHECKS)
 
         def _run(self):
-            self.result = remember(scan())
+            self.result = remember(scan(progress=self.loading))
             self._render()
             self.status(u"Vérifié en %.1f s : %d contrôle(s) rapide(s)." % (
                 self.result["seconds"], len(FAST)), "ok")
