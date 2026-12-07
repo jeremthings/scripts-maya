@@ -25,6 +25,8 @@ WIN = "setDressToolboxWin"
 CAT_ATTR = "setDressCategory"
 ETAT = {"verrou": None}
 UI = {}
+# v0.23 : fenêtre Qt. Quand elle est ouverte, ces crochets remplacent les contrôles cmds (le moteur ne bouge pas)
+QT = {"opts": None, "log": None, "label": None, "lock_off": None}
 
 # Mapping des types de shapes Lighting -> (suffixe, nom_par_defaut, ordre_tri)
 LIGHT_TYPES = {
@@ -179,6 +181,9 @@ def _nettoyer(nom):
 def _log(lignes):
     txt = "\n".join(lignes)
     print(txt)
+    if QT["log"]:
+        QT["log"](txt)
+        return
     if UI.get("log") and cmds.scrollField(UI["log"], exists=True):
         cmds.scrollField(UI["log"], edit=True, text=txt)
 
@@ -387,8 +392,7 @@ def _contexte(besoin_selection=False, silencieux=False):
         cible = None if v == "WORLD" else _path(v)
         if v != "WORLD" and cible is None:
             ETAT["verrou"] = None
-            if UI.get("lock") and cmds.checkBox(UI["lock"], exists=True):
-                cmds.checkBox(UI["lock"], edit=True, value=False)
+            _lock_off()
             return avert("La cible verrouillée n'existe plus, verrou retiré")
         prefix = (cible + "|") if cible else "|"
         items = [s for s in sel if s.startswith(prefix) and s != cible]
@@ -412,7 +416,16 @@ def _contexte(besoin_selection=False, silencieux=False):
         items = _enfants(cible)
     return cible, items, explicite
 
+def _lock_off():
+    if QT["lock_off"]:
+        QT["lock_off"]()
+    elif UI.get("lock") and cmds.checkBox(UI["lock"], exists=True):
+        cmds.checkBox(UI["lock"], edit=True, value=False)
+
+
 def _opt(cle):
+    if QT["opts"]:
+        return QT["opts"](cle)
     c = UI.get(cle)
     if not c:
         return None
@@ -429,7 +442,7 @@ def _maj_label(*_):
         pass
 
 def _maj_label_impl():
-    if not UI.get("cible") or not cmds.text(UI["cible"], exists=True):
+    if not QT["label"] and (not UI.get("cible") or not cmds.text(UI["cible"], exists=True)):
         return
     ctx = _contexte(silencieux=True)
     if not ctx:
@@ -439,6 +452,9 @@ def _maj_label_impl():
         t1 = "Cible : {}{}".format(_nom_cible(cible), "   [verrouillée]" if ETAT["verrou"] else "")
         t2 = "Portée : {} objet(s) sélectionné(s)".format(len(items)) if expl \
             else "Portée : tous les enfants ({})".format(len(items))
+    if QT["label"]:
+        QT["label"](t1, t2)
+        return
     cmds.text(UI["cible"], edit=True, label=t1)
     cmds.text(UI["portee"], edit=True, label=t2)
 
@@ -451,9 +467,9 @@ def _toggle_lock(valeur):
         if ctx:
             ETAT["verrou"] = "WORLD" if ctx[0] is None else _uuid(ctx[0])
             if ETAT["verrou"] is None:
-                cmds.checkBox(UI["lock"], edit=True, value=False)
+                _lock_off()
         else:
-            cmds.checkBox(UI["lock"], edit=True, value=False)
+            _lock_off()
     _maj_label()
 
 
@@ -1374,6 +1390,202 @@ def ouvrir():
     _maj_label()
 
 
-def show():
-    """Point d'entree Toolbox."""
+def show_cmds():
+    """Ancienne fenêtre cmds (secours)."""
     return ouvrir()
+
+
+SD_ACTIONS = [
+    (u"Lister", "act_lister", u"Liste par famille + problèmes (format, doublons, vides, cachés)"),
+    (u"Trier", "act_trier", u"Ordre naturel dans l'Outliner"),
+    (u"Normaliser noms", "act_normaliser", u"X_mesh06 / X_mesh1 / X_grp2 -> Nom_NN_mesh / Nom_NN_grp"),
+    (u"Renommer...", "act_renommer", u"Un nom -> Nom_01_mesh, Nom_02_mesh... / Nom_01_grp..."),
+    (u"Regrouper", "act_regrouper", u"Crée Famille_grp et met les objets dedans"),
+    (u"Dégrouper", "act_degrouper", u"Sans sélection : défait les groupes créés par Regrouper"),
+    (u"Mettre dans parent...", "act_parent", u"Met la sélection dans un groupe parent"),
+    (u"Dupliquer", "act_dupliquer", u"Copie avec le numéro suivant"),
+    (u"Suppr. groupes vides", "act_vides", u"Supprime les groupes vides"),
+    (u"Suppr. historique", "act_historique", u"Delete by Type > History sur les meshes"),
+    (u"Sélect. famille", "act_selectionner_famille", u"Sélectionne toute la famille du 1er objet"),
+    (u"Sélect. cachés", "act_selectionner_caches", u"Sélectionne les meshes et groupes cachés"),
+]
+LGT_ACTIONS = [
+    (u"Lister lights", "act_lgt_lister", u"Bilan par type (Area, Point, Dome, Photo, Spot, Blocker)"),
+    (u"Renommer...", "act_lgt_renommer", u"Renomme les lights / blockers sélectionnés avec suffixe auto"),
+    (u"Trier par type", "act_lgt_trier", u"Groupes > Dome > Area > Photo > Spot > Point > Blockers"),
+    (u"Sélect. même type", "act_lgt_select_type", u"Sélectionne toutes les lights du même type dans la cible"),
+    (u"Sélect. cachées", "act_lgt_select_caches", u"Sélectionne les lights / blockers cachés"),
+    (u"Suppr. vides", "act_vides", u"Supprime les groupes vides"),
+]
+MODES = [u"Famille", u"Nom de base"]
+ORDRES = [u"Groupes d'abord", u"Nom", u"Meshes d'abord"]
+
+
+def show():
+    """Point d'entrée Toolbox : fenêtre Qt au gabarit (v0.23). L'ancienne fenêtre reste : show_cmds()."""
+    from jerem_toolbox.core import prefs
+    from jerem_toolbox.core.qt import QtCore, QtGui, QtWidgets
+    from jerem_toolbox.ui import style
+    from jerem_toolbox.ui.widgets import ToolDialog, big_button, button, label
+
+    class Organizer(ToolDialog):
+        TOOL_ID = "setdress_organizer"
+        DEFAULT_SIZE = (460, 760)
+
+        def build(self, layout):
+            # ---- la cible, commune aux deux onglets
+            card = QtWidgets.QFrame()
+            card.setObjectName("orgTarget")
+            card.setStyleSheet("#orgTarget{background:%s;border:1px solid %s;border-left:4px solid %s;"
+                               "border-radius:8px;}" % (style.C["card"], style.C["line"], style.C["accent"]))
+            cl = QtWidgets.QVBoxLayout(card)
+            cl.setContentsMargins(12, 8, 12, 8)
+            cl.setSpacing(2)
+            self.cible = label(u"Cible : -", "h2", wrap=False)
+            self.portee = label(u"Portée : -", "dim", wrap=False)
+            self.lock = QtWidgets.QCheckBox(u"Verrouiller la cible (puis sélectionner dedans)")
+            self.lock.setChecked(bool(ETAT["verrou"]))
+            self.lock.setToolTip(u"La cible reste fixe : sélectionne ce que tu veux dedans (rien = tous ses enfants). "
+                                 u"La cible n'est JAMAIS renommée.")
+            self.lock.toggled.connect(self._lock)
+            cl.addWidget(self.cible)
+            cl.addWidget(self.portee)
+            cl.addWidget(self.lock)
+            layout.addWidget(card)
+
+            self.tabs = QtWidgets.QTabWidget()
+            self.tabs.addTab(self._tab_setdress(), u"SetDress")
+            self.tabs.addTab(self._tab_lighting(), u"Lighting")
+            self.tabs.setCurrentIndex(int(prefs.get("organizer_tab", 0) or 0))
+            self.tabs.currentChanged.connect(lambda i: prefs.set("organizer_tab", int(i)))
+            layout.addWidget(self.tabs)
+
+            layout.addWidget(label(u"Journal", "h2", wrap=False))
+            self.log = QtWidgets.QPlainTextEdit()
+            self.log.setReadOnly(True)
+            self.log.setLineWrapMode(QtWidgets.QPlainTextEdit.NoWrap)
+            f = QtGui.QFont("Consolas")
+            f.setStyleHint(QtGui.QFont.Monospace)
+            self.log.setFont(f)
+            self.log.setPlaceholderText(u"Sélectionne un dossier (ex : LIGHTING_VALIDE), puis un bouton.")
+            self.log.setMinimumHeight(140)
+            layout.addWidget(self.log, 1)
+            self.add_more(u"Ancienne fenêtre (cmds)", show_cmds, separator=True)
+
+            QT.update({"opts": self._opt, "log": self._log, "label": self._label,
+                       "lock_off": lambda: self._set_lock(False)})
+            self._timer = QtCore.QTimer(self)
+            self._timer.timeout.connect(_maj_label)
+            self._timer.start(600)
+            _maj_label()
+
+        # ---------------------------------------------------------------- onglets
+        def _grid(self, actions):
+            g = QtWidgets.QGridLayout()
+            g.setSpacing(6)
+            for i, (txt, fn, tip) in enumerate(actions):
+                g.addWidget(button(txt, lambda *_a, n=fn: self._run(n), kind="flat", tip=tip), i // 3, i % 3)
+            return g
+
+        def _tab_setdress(self):
+            w = QtWidgets.QWidget()
+            v = QtWidgets.QVBoxLayout(w)
+            v.setContentsMargins(8, 10, 8, 8)
+            v.setSpacing(8)
+            v.addWidget(big_button(u"AUTO : ANALYSER, RENOMMER, RANGER", lambda: self._run("act_auto"),
+                                   tip=u"Tout le dossier : vides, historique, namespaces, noms, hiérarchie par "
+                                       u"famille, meshes isolés, tri. Un clic = un Ctrl+Z."))
+            form = QtWidgets.QFormLayout()
+            form.setHorizontalSpacing(10)
+            self.rec = QtWidgets.QCheckBox(u"Récursif (sous-groupes aussi)")
+            self.renum = QtWidgets.QCheckBox(u"Renuméroter 01, 02... sans trous")
+            for cb, key in ((self.rec, "organizer_rec"), (self.renum, "organizer_renum")):
+                cb.setChecked(bool(prefs.get(key, True)))
+                cb.toggled.connect(lambda on, k=key: prefs.set(k, bool(on)))
+            self.mode = QtWidgets.QComboBox()
+            self.mode.addItems(MODES)
+            self.mini = QtWidgets.QSpinBox()
+            self.mini.setRange(1, 99)
+            self.mini.setMinimumHeight(30)
+            self.mini.setValue(int(prefs.get("organizer_min", 2) or 2))
+            self.mini.valueChanged.connect(lambda n: prefs.set("organizer_min", int(n)))
+            self.ordre = QtWidgets.QComboBox()
+            self.ordre.addItems(ORDRES)
+            for cb, key in ((self.mode, "organizer_mode"), (self.ordre, "organizer_ordre")):
+                cb.setMinimumHeight(30)
+                cb.setCurrentIndex(int(prefs.get(key, 0) or 0))
+                cb.currentIndexChanged.connect(lambda i, k=key: prefs.set(k, int(i)))
+            form.addRow(self.rec)
+            form.addRow(self.renum)
+            form.addRow(u"Regrouper par", self.mode)
+            form.addRow(u"Min. par groupe", self.mini)
+            form.addRow(u"Ordre de tri", self.ordre)
+            v.addLayout(form)
+            v.addWidget(label(u"Actions une par une", "h2", wrap=False))
+            v.addLayout(self._grid(SD_ACTIONS))
+            v.addStretch(1)
+            return w
+
+        def _tab_lighting(self):
+            w = QtWidgets.QWidget()
+            v = QtWidgets.QVBoxLayout(w)
+            v.setContentsMargins(8, 10, 8, 8)
+            v.setSpacing(8)
+            v.addWidget(big_button(u"AUTO LIGHTING : NOMS, BLOCKERS, TRI", lambda: self._run("act_lgt_auto"),
+                                   tip=u"Renomme toutes les lights et aiLightBlocker selon leur type, nettoie les "
+                                       u"préfixes, supprime les vides et trie. Un clic = un Ctrl+Z."))
+            v.addWidget(button(u"Grouper la sélection et renommer (_grp)...", lambda: self._run("act_lgt_grouper_renommer"),
+                               kind="primary", tip=u"Met les lights / blockers sélectionnés dans <Nom>_grp et les "
+                                                   u"renomme selon leur type."))
+            self.lgt_rec = QtWidgets.QCheckBox(u"Récursif (sous-groupes aussi)")
+            self.lgt_renum = QtWidgets.QCheckBox(u"Renuméroter 01, 02... sans trous")
+            self.lgt_grp = QtWidgets.QCheckBox(u"Renommer les lights dedans lors du « Grouper et renommer »")
+            for cb, key in ((self.lgt_rec, "organizer_lgt_rec"), (self.lgt_renum, "organizer_lgt_renum"),
+                            (self.lgt_grp, "organizer_lgt_grp")):
+                cb.setChecked(bool(prefs.get(key, True)))
+                cb.toggled.connect(lambda on, k=key: prefs.set(k, bool(on)))
+                v.addWidget(cb)
+            v.addWidget(label(u"Actions une par une", "h2", wrap=False))
+            v.addLayout(self._grid(LGT_ACTIONS))
+            v.addStretch(1)
+            return w
+
+        # ---------------------------------------------------------------- crochets du moteur
+        def _opt(self, cle):
+            return {"rec": self.rec.isChecked(), "renum": self.renum.isChecked(),
+                    "lgt_rec": self.lgt_rec.isChecked(), "lgt_renum": self.lgt_renum.isChecked(),
+                    "lgt_grp_rename": self.lgt_grp.isChecked(), "min": self.mini.value(),
+                    "mode": self.mode.currentText(), "ordre": self.ordre.currentText()}.get(cle)
+
+        def _log(self, txt):
+            self.log.setPlainText(txt)
+
+        def _label(self, t1, t2):
+            self.cible.setText(t1)
+            self.portee.setText(t2)
+
+        def _set_lock(self, on):
+            self.lock.blockSignals(True)
+            self.lock.setChecked(on)
+            self.lock.blockSignals(False)
+
+        def _lock(self, on):
+            _toggle_lock(on)
+
+        def _run(self, name):
+            try:
+                r = globals()[name]()
+            except Exception as e:  # noqa : jamais d'erreur Python brute pour l'artiste
+                import traceback
+                traceback.print_exc()
+                self.status(u"Échec : %s (détail dans le Script Editor). Ctrl+Z annule." % e, "error")
+                return
+            self.status(u"Fait. Détail dans le journal ; Ctrl+Z annule." if r is not False else u"Rien à faire.",
+                        "ok" if r is not False else "info")
+
+        def closeEvent(self, e):
+            self._timer.stop()
+            QT.update({"opts": None, "log": None, "label": None, "lock_off": None})
+            super(Organizer, self).closeEvent(e)
+
+    return Organizer.launch()
