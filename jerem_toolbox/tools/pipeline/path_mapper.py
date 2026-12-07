@@ -285,9 +285,9 @@ def show():
                              button(u"✨ Deviner depuis un dossier...", self._guess, kind="primary",
                                     tip=u"Indique où sont VRAIMENT les fichiers : les règles sont "
                                         u"calculées d'après les fichiers introuvables de la scène."),
-                             None,
-                             button(u"Importer...", self._import, kind="flat"),
-                             button(u"Exporter...", self._export, kind="flat")))
+                             None))
+            self.add_more(u"Importer une table (JSON)...", self._import)
+            self.add_more(u"Exporter la table (JSON)...", self._export)
             layout.addWidget(box)
 
             fam = QtWidgets.QHBoxLayout()

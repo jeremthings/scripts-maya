@@ -119,6 +119,11 @@ QPushButton[kind="primary"] { background: #2F6F60; border-color: #3E8C7A; font-w
 QPushButton[kind="primary"]:hover { background: #378270; }
 QPushButton[kind="danger"] { background: #7A3A40; border-color: #96474F; font-weight: 600; }
 QPushButton[kind="danger"]:hover { background: #8C434A; }
+QLabel#question { color: %(text_dim)s; font-size: 12px; }
+QToolButton#moreBtn { background: transparent; border: 1px solid #4A4A4A; border-radius: 5px; color: #CFCFCF;
+    font-size: 14px; font-weight: 700; padding: 0; }
+QToolButton#moreBtn:hover { background: #3F3F3F; border-color: #5A5A5A; }
+QToolButton#moreBtn::menu-indicator { image: none; width: 0; }
 QPushButton[kind="flat"] { background: transparent; border: 1px solid #4A4A4A; color: #CFCFCF; }
 QPushButton[kind="flat"]:hover { background: #3F3F3F; border-color: #555555; }
 QToolButton {

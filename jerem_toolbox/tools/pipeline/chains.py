@@ -636,8 +636,8 @@ def show():
             lv.addWidget(self.list, 1)
             lv.addLayout(row(button(u"+ Nouveau", self._new, kind="flat"),
                              button(u"Dupliquer", self._duplicate, kind="flat")))
-            lv.addLayout(row(button(u"Importer...", self._import, kind="flat"),
-                             button(u"Exporter...", self._export, kind="flat")))
+            self.add_more(u"Importer un enchaînement (JSON)...", self._import)
+            self.add_more(u"Exporter cet enchaînement (JSON)...", self._export)
             lv.addWidget(button(u"Supprimer", self._delete, kind="flat"))
             split.addWidget(left)
             # ---------------------------------------------------- droite : l'éditeur

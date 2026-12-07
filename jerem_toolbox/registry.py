@@ -851,6 +851,56 @@ def get_category(cat_id):
     return None
 
 
+# Gabarit v0.16 : la QUESTION à laquelle chaque outil répond, affichée sous son nom.
+# L'artiste lit sa situation, pas une description technique.
+QUESTIONS = {
+    "health": u"Est-ce que ma scène est propre ?",
+    "scene_doctor": u"Qu'est-ce qui ne va pas dans toute ma scène ?",
+    "renamer": u"Comment renommer tout ça d'un coup, proprement ?",
+    "quick_sets": u"Comment retrouver cette sélection en un clic ?",
+    "scene_setup": u"Ma scène a-t-elle la bonne hiérarchie de groupes ?",
+    "setdress_organizer": u"Comment ranger ce set sans y passer l'après-midi ?",
+    "group_per_asset": u"Comment mettre chaque asset dans son propre groupe ?",
+    "transform_tools": u"Comment poser, aligner ou varier mes objets vite ?",
+    "asset_layout": u"Comment passer mes assets en revue un par un ?",
+    "color_tags": u"Comment repérer mes groupes d'un coup d'oeil ?",
+    "texture_builder": u"Comment transformer un dossier de textures en shaders Arnold ?",
+    "assign_by_name": u"Quel shader va sur quel mesh, automatiquement ?",
+    "assign_plus": u"Comment mettre un shader sur ces objets, quoi qu'il arrive ?",
+    "material_unifier": u"Comment nettoyer et fusionner les matériaux d'un import ?",
+    "texture_manager": u"Mes textures sont-elles trouvées, avec le bon colorspace ?",
+    "roughness_gamma": u"Comment rendre ces shaders plus ou moins brillants ?",
+    "shader_preview": u"Comment voir d'un coup d'oeil où commence chaque matériau ?",
+    "wetness": u"Comment mouiller cet asset sous la pluie ?",
+    "shader_library": u"Où sont mes shaders préférés ?",
+    "uv_tools": u"Comment redresser ces UV ?",
+    "ngon_fixer": u"Comment me débarrasser de ces n-gons ?",
+    "grid_fill": u"Comment boucher ce trou avec des quads propres ?",
+    "model_check": u"Est-ce que ce modèle est livrable ?",
+    "anti_tiling": u"Comment casser la répétition de cette texture ?",
+    "tx_converter": u"Mes textures sont-elles prêtes pour Arnold (.tx) ?",
+    "light_scatter": u"Comment disperser des lights sur ces objets ?",
+    "light_tools": u"Comment régler toutes mes lights vite ?",
+    "ingest": u"Comment importer cet asset propre, shaders compris ?",
+    "save_incremental": u"Comment sauver une nouvelle version ?",
+    "open_scene_folder": u"Où est le fichier de ma scène ?",
+    "checklist": u"Est-ce que je n'ai rien oublié avant de livrer ?",
+    "export_assets": u"Comment exporter chaque asset dans son propre fichier ?",
+    "thumb_cam": u"Comment faire des vignettes propres de mes assets ?",
+    "maya_clipboard": u"Comment copier ces objets dans une autre scène, proprement ?",
+    "path_mapper": u"Comment remapper tous mes chemins d'un coup ?",
+    "standin_tools": u"Comment passer ces assets en StandIns et les tenir à jour ?",
+    "chains": u"Comment faire ma recette habituelle en un seul clic ?",
+    "settings": u"Comment adapter la toolbox à mes habitudes ?",
+    "labo": u"Comment lancer mes propres scripts à l'essai ?",
+    "crash_test": u"Comment éprouver la toolbox sur une scène piégée ?",
+}
+
+
+def question(tool_id):
+    return QUESTIONS.get(tool_id, u"")
+
+
 def all_tools():
     return list(TOOLS) + list(QUICK_ACTIONS) + list(VIEW_ACTIONS)
 

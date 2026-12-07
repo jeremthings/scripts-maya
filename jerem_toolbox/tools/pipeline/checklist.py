@@ -167,8 +167,8 @@ def show():
             lv.addWidget(self.tpl)
             lv.addLayout(row(button(u"Nouvelle liste", self.create, kind="primary"),
                              button(u"Supprimer", self.delete_list, kind="flat")))
-            lv.addLayout(row(button(u"Exporter JSON", self.export_json, kind="flat"),
-                             button(u"Importer JSON", self.import_json, kind="flat")))
+            self.add_more(u"Exporter les listes (JSON)...", self.export_json)
+            self.add_more(u"Importer des listes (JSON)...", self.import_json)
             split.addWidget(left)
 
             # droite : les points

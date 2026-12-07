@@ -485,14 +485,43 @@ class ToolDialog(QtWidgets.QDialog):
         col = QtWidgets.QVBoxLayout()
         col.setSpacing(0)
         col.addWidget(label(self.tool.name, "h1", wrap=False))
-        col.addWidget(label(self.tool.short, "faint"))
+        q = registry.question(self.tool.id)          # gabarit v0.16 : la question à laquelle l'outil répond
+        sub = label(q if q else self.tool.short, "question" if q else "faint")
+        sub.setToolTip(self.tool.short)
+        col.addWidget(sub)
         h.addLayout(col, 1)
         h.addWidget(level_badge(self.tool.level), 0, QtCore.Qt.AlignTop)
+        # « ⋯ » : réglages, presets, import / export, rapports. Caché tant qu'il est vide.
+        self.more_menu = QtWidgets.QMenu(self)
+        self.more_btn = QtWidgets.QToolButton()
+        self.more_btn.setObjectName("moreBtn")
+        self.more_btn.setText(u"⋯")
+        self.more_btn.setToolTip(u"Réglages, presets, import / export")
+        self.more_btn.setPopupMode(QtWidgets.QToolButton.InstantPopup)
+        self.more_btn.setMenu(self.more_menu)
+        self.more_btn.setCursor(QtCore.Qt.PointingHandCursor)
+        self.more_btn.setFixedSize(28, 26)
+        self.more_btn.hide()
+        h.addWidget(self.more_btn, 0, QtCore.Qt.AlignTop)
         hb = button("?", lambda: show_help(self.tool, self), kind="flat",
                     tip=u"Aide complète de l'outil")
         hb.setFixedWidth(28)
         h.addWidget(hb, 0, QtCore.Qt.AlignTop)
         return h
+
+    def add_more(self, text, slot=None, tip=None, separator=False):
+        """Range une action secondaire dans « ⋯ » (en-tête). Retourne la QAction (cochable au besoin)."""
+        if not hasattr(self, "more_menu"):
+            return None
+        if separator and self.more_menu.actions():
+            self.more_menu.addSeparator()
+        act = self.more_menu.addAction(text)
+        if tip:
+            act.setToolTip(tip)
+        if slot:
+            act.triggered.connect(lambda *_: slot())
+        self.more_btn.show()
+        return act
 
     def loading(self, i, n, text=u""):
         """Avance la barre de chargement (i sur n) ; i >= n la cache. Rafraîchit l'affichage pour que

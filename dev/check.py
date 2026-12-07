@@ -307,6 +307,10 @@ _bad = ["%s/%s %.1f" % (k, b, _ST.contrast(_ST.C[k], bc))
 _bad += ["blanc/gros bouton %s %.1f" % (c, _ST.contrast("#FFFFFF", c)) for c in _ST.BIG_GRADIENT
          if _ST.contrast("#FFFFFF", c) < 4.5]
 check(not _bad, "contrastes insuffisants (WCAG AA 4.5:1) : %r" % _bad)
+# v0.16 : gabarit : chaque outil à fenêtre a sa question, posée comme une question
+from jerem_toolbox import registry as _RG
+_noq = [t.id for t in _RG.TOOLS if not _RG.question(t.id).endswith("?")]
+check(not _noq, "gabarit : question manquante pour %r" % _noq)
 from jerem_toolbox.tools.pipeline import chains as CH  # noqa: E402
 for _s in CH.STEPS:
     check(callable(getattr(CH, _s.func, None)), "etape sans fonction %s" % _s.id)
