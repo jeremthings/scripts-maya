@@ -34,6 +34,7 @@ Chaque fiche répond à trois questions : **ce que ça fait**, **quand l'utilise
   - [Roughness Gamma](#roughness-gamma) - Monte / baisse la roughness des shaders sélectionnés en un clic (gamma de l'aiColorCorrect).
   - [Shader Split Preview](#shader-preview) - Couleur aléatoire par shading group pour voir le découpage des matériaux, puis restauration exacte.
   - [Wetness (pluie & coulures)](#wetness) - Pluie automatique sur les shaders d'un asset : taches d'humidité façon marbre, flaques au sol, coulures depuis le haut des objets. 100 % noeuds natifs, réversible.
+  - [Grunge (usure en 2 clics)](#grunge) - Rouille, saleté, poussière, mousse, coulures, arêtes usées : posées PAR-DESSUS les textures d'un asset en deux clics, réglables couche par couche, retirables.
   - [Shader Library](#shader-library) - Ta bibliothèque de shaders préférés : enregistrer, ranger par catégorie, importer (et assigner) en un clic, avec vignette et description.
   - [Anti-tiling & OSL](#anti-tiling) - Casse la répétition des textures : rotation / décalage d'UV aléatoires par objet, en noeuds natifs. + bibliothèque de shaders OSL.
   - [TX Converter](#tx-converter) - Convertit les textures d'un dossier en .tx Arnold (maketx), avec le bon colorspace et le nom attendu par Arnold.
@@ -452,6 +453,26 @@ Pluie automatique sur les shaders d'un asset : taches d'humidité façon marbre,
 > **À savoir** : Les coulures lisent la hauteur de chaque objet (attributs mtoa_constant_jtbTop / jtbHeight posés sur les shapes) : si tu déplaces un objet, clique [Coulures : recalculer les sommets]. Taches et flaques sont en espace monde, continues d'un asset à l'autre. Un shader qui utilise déjà le coat garde son coat.
 
 <sub>Module `jerem_toolbox.tools.shading.wetness.show` · origine : Nouvel outil (demande Jérémie), aperçu du masque : dev/preview_wetness.py</sub>
+
+<a id="grunge"></a>
+
+### <img src="../jerem_toolbox/resources/icons/grunge.png" width="22"> Grunge (usure en 2 clics)
+
+Rouille, saleté, poussière, mousse, coulures, arêtes usées : posées PAR-DESSUS les textures d'un asset en deux clics, réglables couche par couche, retirables.
+
+- **Niveau** : 🟠 Modifie la scène - Ctrl+Z annule tout le clic
+- **Quand l'utiliser** : Un asset texturé trop propre : métal qui a vécu, béton sale, bois abîmé.
+- **Comment** :
+
+  1. Sélectionne l'asset (objets, faces ou shaders aiStandardSurface).  
+  2. Choisis une vignette : un matériau intelligent (plusieurs couches) ou une couche seule ; dosage Léger / Moyen / Abîmé.  
+  3. [AJOUTER SUR LA SÉLECTION] (ou double-clic sur la vignette).  
+  4. Dans « Couches du shader », choisis une couche : quantité, taille, douceur, portée, relief, couleur. [Voir le masque] montre où elle est dans l'IPR.  
+  5. Optionnel : [Préparer l'asset] calcule une fois arêtes / haut / bas de chaque pièce (colorSet) : rendu plus rapide et plus juste sur un maillage dense.  
+
+> **À savoir** : Rien n'est remplacé : chaque couche se mélange à la texture d'origine, la normal map reste dessous ; [Retirer] et ⋯ > Tout retirer remettent le shader exactement comme avant. Un seul shader, un seul BSDF (rapide). 7 couches au plus par shader. Un shader partagé par plusieurs objets les change tous (prévenu). Outil à côté de la toolbox (paquet jerem_grunge), 🧪 : à valider dans Maya.
+
+<sub>Module `jerem_grunge.fenetre.show` · origine : Nouvel outil (demande Jérémie) inspiré du principe de Damage Control (add-on Blender) : techniques réécrites pour Arnold, aucun fichier ni valeur repris. Règles : docs/GRUNGE.md</sub>
 
 <a id="shader-library"></a>
 

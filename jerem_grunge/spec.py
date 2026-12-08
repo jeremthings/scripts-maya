@@ -1,0 +1,355 @@
+# -*- coding: utf-8 -*-
+"""
+Grunge - la partie PURE : couches, masques, matériaux intelligents, et le plan de réseau.
+
+Aucun import Maya ici : tout se teste hors Maya (dev/check.py -> jerem_grunge.autotest).
+Règles suivies : docs/GRUNGE.md §5 (P / C / I / S / E / A).
+
+Vocabulaire
+    famille   d'où vient le masque : arêtes, creux, dessus, coulures, sol, partout
+    couche    ce qu'on pose : rouille, saleté, poussière, mousse, coulures, terre, usure
+    SMT       matériau intelligent = plusieurs couches réglées ensemble (préréglage)
+    chaîne    chaque couche mélange couleur / rugosité / métal avec son masque, par-dessus ce qu'il
+              y avait dessous ; tout en bas : l'original de l'artiste (7 couches au plus)
+    préparé   l'asset porte le colorSet jtbGrunge (calculé une fois, voir preparer.py) : les masques
+              le lisent au lieu de lancer des rayons -> quasi gratuit au rendu
+"""
+from __future__ import division
+
+TAG = "jtbGrunge"                 # sur chaque noeud créé : le shader servi
+PREFIXE = "_GRG_"
+COLORSET = "jtbGrunge"            # R = dist. arête (cm), G = dist. du haut (cm), B = dist. du bas (cm), A = hasard d'îlot
+MAX_COUCHES = 7                   # aiLayerRgba : 8 entrées, la 1re garde l'original
+
+# --------------------------------------------------------------------------- familles de masques
+FAMILLES = {
+    "aretes": u"Arêtes : l'usure mord depuis les angles vifs",
+    "creux": u"Creux : la crasse s'accumule dans les recoins",
+    "dessus": u"Dessus : ce qui se dépose par le haut (poussière, mousse)",
+    "coulures": u"Coulures : traînées qui descendent depuis le haut des pièces",
+    "sol": u"Pied : remonte depuis le bas (terre, humidité)",
+    "partout": u"Partout : taches réparties par le bruit seul",
+}
+
+# --------------------------------------------------------------------------- réglages artiste
+# clé: (libellé, min, max, décimales, infobulle)
+REGLAGES = {
+    "quantite": (u"Quantité", 0.0, 1.0, 2, u"0 = rien, 1 = partout. Le reste du réseau suit."),
+    "echelle": (u"Taille des taches (cm)", 0.5, 500.0, 1, u"Taille du bruit qui casse le masque, en cm de scène."),
+    "douceur": (u"Douceur", 0.01, 1.0, 2, u"Bord net (bas) ou fondu (haut)."),
+    "portee": (u"Portée (cm)", 0.1, 500.0, 1, u"Jusqu'où la couche mord depuis l'arête / le haut / le bas."),
+    "relief": (u"Relief", 0.0, 1.0, 2, u"Petit relief (bump) dans la couche. 0 = plat."),
+}
+ORDRE_REGLAGES = ("quantite", "echelle", "douceur", "portee", "relief")
+
+# --------------------------------------------------------------------------- couches
+# famille, couleur, rugosité, métal, relief possible, valeurs par défaut, texte
+COUCHES = {
+    "usure": dict(nom=u"Arêtes usées", famille="aretes", couleur=(0.55, 0.54, 0.52), rough=0.32, metal=1.0,
+                  relief=True, defauts=dict(quantite=0.35, echelle=4.0, douceur=0.25, portee=1.5, relief=0.2),
+                  texte=u"Le métal ou la matière nue apparaît sur les angles (peinture écaillée)."),
+    "rouille": dict(nom=u"Rouille", famille="creux", couleur=(0.20, 0.075, 0.03), rough=0.8, metal=0.0,
+                    relief=True, defauts=dict(quantite=0.45, echelle=12.0, douceur=0.3, portee=6.0, relief=0.35),
+                    texte=u"Oxyde orangé dans les creux et les jointures, rugueux, non métallique."),
+    "salete": dict(nom=u"Saleté", famille="creux", couleur=(0.075, 0.06, 0.045), rough=0.92, metal=0.0,
+                   relief=False, defauts=dict(quantite=0.4, echelle=20.0, douceur=0.45, portee=8.0, relief=0.0),
+                   texte=u"Crasse sombre dans les recoins ; assombrit et rend mat."),
+    "poussiere": dict(nom=u"Poussière", famille="dessus", couleur=(0.42, 0.40, 0.36), rough=0.96, metal=0.0,
+                      relief=False, defauts=dict(quantite=0.35, echelle=15.0, douceur=0.5, portee=10.0, relief=0.0),
+                      texte=u"Voile clair et mat sur les faces tournées vers le haut."),
+    "mousse": dict(nom=u"Mousse", famille="dessus", couleur=(0.06, 0.11, 0.03), rough=0.9, metal=0.0,
+                   relief=True, defauts=dict(quantite=0.25, echelle=25.0, douceur=0.35, portee=10.0, relief=0.5),
+                   texte=u"Végétation sur le dessus, par plaques, avec du volume."),
+    "coulures": dict(nom=u"Coulures", famille="coulures", couleur=(0.05, 0.045, 0.04), rough=0.6, metal=0.0,
+                     relief=False, defauts=dict(quantite=0.4, echelle=6.0, douceur=0.4, portee=60.0, relief=0.0),
+                     texte=u"Traînées sombres qui descendent depuis le haut des pièces."),
+    "terre": dict(nom=u"Terre au pied", famille="sol", couleur=(0.11, 0.085, 0.06), rough=0.88, metal=0.0,
+                  relief=False, defauts=dict(quantite=0.4, echelle=18.0, douceur=0.5, portee=40.0, relief=0.0),
+                  texte=u"Boue et humidité qui remontent depuis le bas."),
+    "taches": dict(nom=u"Taches", famille="partout", couleur=(0.13, 0.11, 0.09), rough=0.75, metal=0.0,
+                   relief=False, defauts=dict(quantite=0.3, echelle=30.0, douceur=0.4, portee=10.0, relief=0.0),
+                   texte=u"Taches réparties partout par le bruit : casse l'aspect neuf."),
+}
+ORDRE_COUCHES = ("usure", "rouille", "salete", "poussiere", "mousse", "coulures", "terre", "taches")
+
+# --------------------------------------------------------------------------- matériaux intelligents
+# Préréglages À NOUS (aucune valeur reprise d'un add-on) : (id, nom, texte, [(couche, {réglages})])
+SMART = [
+    ("SMT_Metal_Rouille", u"Métal rouillé", u"Arêtes nues, rouille dans les creux, un peu de crasse.",
+     [("usure", {"quantite": 0.3}), ("rouille", {"quantite": 0.5}), ("salete", {"quantite": 0.25})]),
+    ("SMT_Metal_Peint_Use", u"Métal peint usé", u"Peinture écaillée sur les angles, coulures sombres.",
+     [("usure", {"quantite": 0.55, "portee": 2.5}), ("coulures", {"quantite": 0.3}), ("salete", {"quantite": 0.2})]),
+    ("SMT_Beton_Sale", u"Béton sale", u"Coulures, pied humide, un peu de mousse.",
+     [("salete", {"quantite": 0.35}), ("coulures", {"quantite": 0.45, "portee": 120.0}),
+      ("terre", {"quantite": 0.3}), ("mousse", {"quantite": 0.12})]),
+    ("SMT_Brique_Ancienne", u"Brique ancienne", u"Joints encrassés, mousse en haut, terre en bas.",
+     [("salete", {"quantite": 0.4, "echelle": 10.0}), ("mousse", {"quantite": 0.22}), ("terre", {"quantite": 0.35})]),
+    ("SMT_Bois_Abime", u"Bois abîmé", u"Angles éclaircis, crasse, un soupçon de mousse.",
+     [("usure", {"quantite": 0.25, "portee": 1.0}), ("salete", {"quantite": 0.35}), ("mousse", {"quantite": 0.15})]),
+    ("SMT_Platre_Vieux", u"Plâtre vieilli", u"Longues coulures, crasse, poussière.",
+     [("coulures", {"quantite": 0.5, "portee": 150.0}), ("salete", {"quantite": 0.3}), ("poussiere", {"quantite": 0.2})]),
+    ("SMT_Entrepot_Poussiere", u"Entrepôt poussiéreux", u"Poussière épaisse sur le dessus, crasse légère.",
+     [("poussiere", {"quantite": 0.6}), ("salete", {"quantite": 0.2})]),
+]
+PRESETS_DOSAGE = [("leger", u"Léger", 0.6), ("moyen", u"Moyen", 1.0), ("abime", u"Abîmé", 1.45)]
+
+
+def borne(cle, v):
+    lo, hi = REGLAGES[cle][1], REGLAGES[cle][2]
+    try:
+        v = float(v)
+    except (TypeError, ValueError):
+        return lo
+    return max(lo, min(hi, v))
+
+
+def valeurs(couche, v=None):
+    """Réglages complets et bornés d'une couche (manquants = défauts de la couche). Pur, testé."""
+    c = COUCHES.get(couche) or COUCHES["taches"]
+    out = dict(c["defauts"])
+    out["couleur"] = tuple(c["couleur"])
+    for k, x in (v or {}).items():
+        if k in REGLAGES:
+            out[k] = borne(k, x)
+        elif k == "couleur":
+            try:
+                out[k] = tuple(max(0.0, min(1.0, float(a))) for a in x)[:3]
+            except (TypeError, ValueError):
+                pass
+    if not c["relief"]:
+        out["relief"] = 0.0
+    return out
+
+
+def smart(smt_id, dosage=1.0):
+    """Couches d'un matériau intelligent, quantités multipliées par le dosage (léger / moyen / abîmé)."""
+    for sid, _n, _t, couches in SMART:
+        if sid == smt_id:
+            out = []
+            for couche, v in couches:
+                v = dict(v)
+                v["quantite"] = borne("quantite", v.get("quantite", COUCHES[couche]["defauts"]["quantite"]) * dosage)
+                out.append((couche, valeurs(couche, v)))
+            return out
+    return []
+
+
+def seuils(quantite, douceur):
+    """Bornes d'entrée de l'aiRange : quantité 0 -> rien, 1 -> tout ; douceur = largeur du fondu."""
+    q = max(0.0, min(1.0, quantite))
+    d = max(0.01, min(1.0, douceur))
+    centre = 1.0 - q
+    lo, hi = centre - d / 2.0, centre + d / 2.0
+    if q <= 0.0:                     # rien : la rampe sort de la plage du masque
+        lo, hi = 1.0, 1.0 + d
+    elif q >= 1.0:
+        lo, hi = -1.0 - d, -1.0
+    return lo, hi
+
+
+def masque_attendu(valeur_famille, bruit, quantite, douceur):
+    """Ce que calcule le réseau d'une couche, en Python (doc + tests) : famille x bruit -> rampe."""
+    x = max(0.0, valeur_famille) * max(0.0, bruit)
+    lo, hi = seuils(quantite, douceur)
+    t = (x - lo) / max(hi - lo, 1e-6)
+    t = max(0.0, min(1.0, t))
+    return t * t * (3.0 - 2.0 * t)          # smoothstep, comme aiRange
+
+
+# --------------------------------------------------------------------------- noms
+def base(shader):
+    return shader.split(":")[-1].split("|")[-1]
+
+
+def nom(shader, role, uid=None, couche=None):
+    """<shader>_GRG_<couche>_<uid>_<role> ; nœuds partagés : <shader>_GRG_<role>."""
+    b = base(shader) + PREFIXE
+    if uid:
+        return "%s%s_%s_%s" % (b, couche or "c", uid, role)
+    return b + role
+
+
+# Chaque couche mélange 3 entrées du shader avec SON masque (blendColors : color1 = la couche,
+# color2 = ce qu'il y avait dessous, blender = masque). Les couches s'empilent en chaîne :
+# shader.baseColor <- couche N <- ... <- couche 1 <- original de l'artiste (texture ou valeur).
+# Nœud natif Maya traduit par MtoA, déjà éprouvé par Wetness. Un seul shader, un seul BSDF (P1).
+ENTREES = (("mixC", "baseColor", "output", True),
+           ("mixR", "specularRoughness", "outputR", False),
+           ("mixM", "metalness", "outputR", False))
+
+
+def accepte(n_couches):
+    """Encore de la place ? (au-delà de MAX_COUCHES : le shader devient lourd et illisible)."""
+    return n_couches < MAX_COUCHES
+
+
+def reseau_couche(shader, couche, uid, v, prepare=False):
+    """Plan d'une couche : {"noeuds": {nom: (type, {attr: valeur})}, "liens": [(src, dst)],
+    "masque": plug, "partages": {nom: (type, attrs)}, "relief": (bump, entree_normale) ou None}.
+
+    Les nœuds partagés (courbure, normale, colorSet) ne servent qu'une fois par shader (P2).
+    Pur : testé sans Maya. La réalisation est dans maya_grunge.construire()."""
+    c = COUCHES[couche]
+    v = valeurs(couche, v)
+    fam = c["famille"]
+    N = lambda role: nom(shader, role, uid, couche)  # noqa: E731
+    partages, noeuds, liens = {}, {}, []
+    ech = 1.0 / max(v["echelle"], 1e-3)
+
+    # --- 1. la famille -> un plug 0..1 (1 = la couche est là)
+    fam_plug = None
+    if prepare and fam in ("aretes", "coulures", "sol"):
+        prep = nom(shader, "prep")
+        partages[prep] = ("aiUserDataColor", {"attribute": COLORSET, "default": (1000.0, 1000.0, 1000.0)})
+        canal = {"aretes": "R", "coulures": "G", "sol": "B"}[fam]
+        noeuds[N("famille")] = ("aiRange", {"inputMin": 0.0, "inputMax": float(v["portee"]),
+                                            "outputMin": 1.0, "outputMax": 0.0, "smoothstep": True})
+        liens.append((prep + ".outColor" + canal, N("famille") + ".inputR"))
+        fam_plug = N("famille") + ".outColorR"
+    elif fam == "aretes":
+        curv = nom(shader, "curv")
+        partages[curv] = ("aiCurvature", {"output": 0, "samples": 3, "radius": float(v["portee"])})
+        fam_plug = curv + ".outColorR"
+    elif fam == "creux":
+        creux = nom(shader, "creux")
+        partages[creux] = ("aiCurvature", {"output": 1, "samples": 3, "radius": float(v["portee"])})
+        fam_plug = creux + ".outColorR"
+    elif fam in ("dessus", "coulures"):
+        haut = nom(shader, "normale")
+        partages[haut] = ("aiStateVector", {"variable": "N"})
+        if fam == "dessus":
+            noeuds[N("famille")] = ("aiRange", {"inputMin": 0.35, "inputMax": 0.9, "outputMin": 0.0,
+                                                "outputMax": 1.0, "smoothstep": True})
+        else:                       # sans préparation : faces verticales seulement (|Ny| petit)
+            noeuds[N("famille")] = ("aiRange", {"inputMin": 0.0, "inputMax": 0.6, "outputMin": 1.0,
+                                                "outputMax": 0.0, "smoothstep": True})
+        liens.append((haut + ".outValueY", N("famille") + ".inputR"))
+        fam_plug = N("famille") + ".outColorR"
+    elif fam == "sol":
+        pos = nom(shader, "position")
+        partages[pos] = ("aiStateVector", {"variable": "P"})
+        noeuds[N("famille")] = ("aiRange", {"inputMin": 0.0, "inputMax": float(v["portee"]), "outputMin": 1.0,
+                                            "outputMax": 0.0, "smoothstep": True})
+        liens.append((pos + ".outValueY", N("famille") + ".inputR"))
+        fam_plug = N("famille") + ".outColorR"
+    # "partout" : pas de famille, le bruit seul
+
+    # --- 2. le bruit qui casse (espace objet : ne glisse pas quand l'asset bouge, E1)
+    sy = ech * (0.12 if fam == "coulures" else 1.0)          # coulures : bruit étiré en hauteur
+    noeuds[N("bruit")] = ("aiNoise", {"octaves": 4, "distortion": 0.6, "coordSpace": 1,
+                                      "scale": (ech, sy, ech)})
+    bruit = N("bruit") + ".outColorR"
+    if fam_plug:
+        noeuds[N("mul")] = ("aiMultiply", {})
+        liens.append((fam_plug, N("mul") + ".input1R"))
+        liens.append((bruit, N("mul") + ".input2R"))
+        x = N("mul") + ".outColorR"
+    else:
+        x = bruit
+
+    # --- 3. la rampe : quantité + douceur (un seul nœud, curseurs = setAttr seulement, S2)
+    lo, hi = seuils(v["quantite"], v["douceur"])
+    noeuds[N("masque")] = ("aiRange", {"inputMin": lo, "inputMax": hi, "outputMin": 0.0, "outputMax": 1.0,
+                                       "smoothstep": True})
+    liens.append((x, N("masque") + ".inputR"))
+    masque = N("masque") + ".outColorR"
+
+    # --- 4. relief : bump sur le BRUIT seul, le masque ne fait que doser la profondeur (P3)
+    relief = None
+    if c["relief"]:
+        noeuds[N("dose")] = ("aiMultiply", {"input2R": float(v["relief"]) * 0.05})
+        noeuds[N("relief")] = ("bump2d", {"bumpInterp": 0})
+        liens.append((masque, N("dose") + ".input1R"))
+        liens.append((N("dose") + ".outColorR", N("relief") + ".bumpDepth"))
+        liens.append((bruit, N("relief") + ".bumpValue"))
+        relief = (N("relief"), N("relief") + ".normalCamera")
+    # --- 5. le mélange dans les entrées du shader (chaînes branchées par maya_grunge)
+    noeuds[N("mixC")] = ("blendColors", {"color1": tuple(v["couleur"])})
+    noeuds[N("mixR")] = ("blendColors", {"color1": (c["rough"],) * 3})
+    noeuds[N("mixM")] = ("blendColors", {"color1": (c["metal"],) * 3})
+    for m in ("mixC", "mixR", "mixM"):
+        liens.append((masque, N(m) + ".blender"))
+    return {"noeuds": noeuds, "liens": liens, "masque": masque, "partages": partages, "relief": relief,
+            "valeurs": v}
+
+
+def role_portee(famille, prepare):
+    """Quel nœud porte le réglage « portée » : (role, attr, partagé ?). None = pas de portée."""
+    if prepare and famille in ("aretes", "coulures", "sol"):
+        return ("famille", "inputMax", False)
+    if famille == "sol":
+        return ("famille", "inputMax", False)
+    if famille == "aretes":
+        return ("curv", "radius", True)
+    if famille == "creux":
+        return ("creux", "radius", True)
+    return None
+
+
+def reglages_noeuds(couche, v, prepare=False):
+    """Ce qu'un curseur change (setAttr seulement, aucun nœud créé : S2/S4).
+    Retour {(role, attr): valeur} ; role « curv » / « creux » = nœud partagé du shader. Pur, testé."""
+    c = COUCHES[couche]
+    v = valeurs(couche, v)
+    lo, hi = seuils(v["quantite"], v["douceur"])
+    ech = 1.0 / max(v["echelle"], 1e-3)
+    sy = ech * (0.12 if c["famille"] == "coulures" else 1.0)
+    out = {("masque", "inputMin"): lo, ("masque", "inputMax"): hi, ("bruit", "scale"): (ech, sy, ech),
+           ("mixC", "color1"): tuple(v["couleur"])}
+    rp = role_portee(c["famille"], prepare)
+    if rp:
+        out[(rp[0], rp[1])] = float(v["portee"])
+    if c["relief"]:
+        out[("dose", "input2R")] = float(v["relief"]) * 0.05
+    return out
+
+
+def valeurs_depuis_noeuds(couche, lus, prepare=False):
+    """Inverse de reglages_noeuds : relit les curseurs depuis les attributs lus {"role.attr": valeur}."""
+    v = valeurs(couche)
+    try:
+        v["couleur"] = tuple(max(0.0, min(1.0, float(x))) for x in lus["mixC.color1"])[:3]
+    except (KeyError, TypeError, ValueError):
+        pass
+    rp = role_portee(COUCHES.get(couche, COUCHES["taches"])["famille"], prepare)
+    if rp and ("%s.%s" % rp[:2]) in lus:
+        lus = dict(lus)
+        lus["famille.inputMax"] = lus["%s.%s" % rp[:2]]
+    try:
+        lo, hi = float(lus["masque.inputMin"]), float(lus["masque.inputMax"])
+        d = max(0.01, min(1.0, hi - lo))
+        centre = (lo + hi) / 2.0
+        v["douceur"] = round(d, 4)
+        if lo >= 1.0:
+            v["quantite"] = 0.0
+        elif hi <= -1.0:
+            v["quantite"] = 1.0
+        else:
+            v["quantite"] = round(max(0.0, min(1.0, 1.0 - centre)), 4)
+    except (KeyError, TypeError, ValueError):
+        pass
+    try:
+        sc = lus["bruit.scale"]
+        sx = float(sc[0] if isinstance(sc, (list, tuple)) else sc)
+        v["echelle"] = round(borne("echelle", 1.0 / max(sx, 1e-6)), 3)
+    except (KeyError, TypeError, ValueError, IndexError):
+        pass
+    try:
+        v["relief"] = round(borne("relief", float(lus["dose.input2R"]) / 0.05), 4)
+    except (KeyError, TypeError, ValueError):
+        pass
+    try:
+        v["portee"] = round(borne("portee", float(lus["famille.inputMax"])), 3)
+    except (KeyError, TypeError, ValueError):
+        pass
+    return v
+
+
+def nouvel_uid(pris, graine=None):
+    """uid court jamais réutilisé (S3 : jamais recréer un nœud sous le nom d'un nœud supprimé)."""
+    import random
+    r = random.Random(graine)
+    while True:
+        u = "u%05x" % r.randrange(16 ** 5)
+        if u not in pris:
+            return u

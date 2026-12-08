@@ -61,8 +61,8 @@ for t in registry.all_tools():
     for field in ("short", "when", "how"):
         check(len(getattr(t, field)) > 10, "%s : champ '%s' vide" % (t.id, field))
 
-# 3 imports
-for root, _, files in os.walk(os.path.join(ROOT, "jerem_toolbox")):
+# 3 imports (la toolbox et l'outil à côté : jerem_grunge)
+for root, _, files in [w for pk in ("jerem_toolbox", "jerem_grunge") for w in os.walk(os.path.join(ROOT, pk))]:
     for f in files:
         if f.endswith(".py"):
             rel = os.path.relpath(os.path.join(root, f), ROOT)[:-3].replace(os.sep, ".")
@@ -72,6 +72,13 @@ for root, _, files in os.walk(os.path.join(ROOT, "jerem_toolbox")):
                 importlib.import_module(rel)
             except Exception as e:  # noqa
                 errors.append("import %s : %s: %s" % (rel, type(e).__name__, e))
+
+# 4-grunge : moteur de couches (pur + graphe simulé), voir dev/test_grunge.py
+try:
+    import test_grunge as _tg  # noqa: E402
+    errors.extend(_tg.lancer())
+except Exception as e:  # noqa
+    errors.append("grunge : %s: %s" % (type(e).__name__, e))
 
 # 4 fonctions pures
 from jerem_toolbox.core import naming, colorspace  # noqa: E402
@@ -446,7 +453,7 @@ for _c in SDX.CHECKS:
 _ENGLISH = re.compile(r"^(?:[^\w]*)(Apply|Cancel|Refresh|Export|Import|Select|Browse|Save|Load|Delete|Close|"
                       r"Arrange|Sort|Rectify|Rotate|Straight|Repath|Run|Reset|Remove|Add)\b")
 _LABEL_OBJ = {"h1", "h2", "section", "dim", "faint", "when"}
-for _root, _dirs, _files in os.walk(os.path.join(ROOT, "jerem_toolbox")):
+for _root, _dirs, _files in [w for pk in ("jerem_toolbox", "jerem_grunge") for w in os.walk(os.path.join(ROOT, pk))]:
     for _f in _files:
         if not _f.endswith(".py"):
             continue

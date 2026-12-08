@@ -378,6 +378,29 @@ TOOLS = [
                u"continues d'un asset à l'autre. Un shader qui utilise déjà le coat garde son coat.",
          origin=u"Nouvel outil (demande Jérémie), aperçu du masque : dev/preview_wetness.py",
          keywords="pluie rain wet mouille flaque puddle humide eau coulure leak drip streak taches"),
+    Tool("grunge", "Grunge (usure en 2 clics)", "shading",
+         "jerem_grunge.fenetre", "show", "grunge",
+         short=u"Rouille, saleté, poussière, mousse, coulures, arêtes usées : posées PAR-DESSUS les "
+               u"textures d'un asset en deux clics, réglables couche par couche, retirables.",
+         when=u"Un asset texturé trop propre : métal qui a vécu, béton sale, bois abîmé.",
+         how=u"1. Sélectionne l'asset (objets, faces ou shaders aiStandardSurface).\n"
+             u"2. Choisis une vignette : un matériau intelligent (plusieurs couches) ou une couche seule ; "
+             u"dosage Léger / Moyen / Abîmé.\n"
+             u"3. [AJOUTER SUR LA SÉLECTION] (ou double-clic sur la vignette).\n"
+             u"4. Dans « Couches du shader », choisis une couche : quantité, taille, douceur, portée, "
+             u"relief, couleur. [Voir le masque] montre où elle est dans l'IPR.\n"
+             u"5. Optionnel : [Préparer l'asset] calcule une fois arêtes / haut / bas de chaque pièce "
+             u"(colorSet) : rendu plus rapide et plus juste sur un maillage dense.",
+         level="edit",
+         notes=u"Rien n'est remplacé : chaque couche se mélange à la texture d'origine, la normal map "
+               u"reste dessous ; [Retirer] et ⋯ > Tout retirer remettent le shader exactement comme "
+               u"avant. Un seul shader, un seul BSDF (rapide). 7 couches au plus par shader. Un shader "
+               u"partagé par plusieurs objets les change tous (prévenu). Outil à côté de la toolbox "
+               u"(paquet jerem_grunge), 🧪 : à valider dans Maya.",
+         origin=u"Nouvel outil (demande Jérémie) inspiré du principe de Damage Control (add-on Blender) : "
+                u"techniques réécrites pour Arnold, aucun fichier ni valeur repris. Règles : docs/GRUNGE.md",
+         keywords="grunge rouille rust sale dirt poussiere dust mousse moss coulure leak usure wear edge "
+                  "damage control smart material vieillir abime weathering"),
     Tool("shader_library", "Shader Library", "shading",
          T + "shading.shader_library", "show", "shader_library",
          short=u"Ta bibliothèque de shaders préférés : enregistrer, ranger par catégorie, "
@@ -1038,6 +1061,7 @@ QUESTIONS = {
     "color_tags": u"Comment repérer mes groupes d'un coup d'oeil ?",
     "texture_builder": u"Comment créer mes shaders Arnold depuis mes textures ?",
     "breakup_edges": u"Comment user les arêtes de ce shader ?",
+    "grunge": u"Comment vieillir cet asset sans retoucher ses textures ?",
     "assign_by_name": u"Quel shader va sur quel mesh, automatiquement ?",
     "assign_plus": u"Comment mettre un shader sur ces objets, quoi qu'il arrive ?",
     "material_unifier": u"Comment nettoyer et fusionner les matériaux d'un import ?",

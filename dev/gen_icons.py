@@ -64,6 +64,9 @@ GLYPHS = {
     "breakup_edges": '<path d="M4 20V8l4-4h12"/><path d="M8 4l1.5 2.5L8 8l2 1.5" opacity=".8"/>'
                      '<path d="M4 8l2.5 1L5 11l2 1.5-2 2" opacity=".8"/><circle cx="14" cy="14" r="1"/>'
                      '<circle cx="17.5" cy="10.5" r=".7"/>',
+    "grunge": '<path d="M4 20V4h16v16z" opacity=".45"/><path d="M4 4l3 2.5 2-1 2.5 2L14 5l2.5 2.5L20 6" />'
+              '<path d="M9 12c0 1.6-1.2 3-1.2 4.5M14.5 11c0 2 1.3 3.5 1.3 5.5" opacity=".8"/>'
+              '<circle cx="11.5" cy="15" r="1"/><circle cx="17" cy="18" r=".7"/>',
     "wetness": '<path d="M8 3c2.5 3.5 4 5.7 4 7.5a4 4 0 0 1-8 0C4 8.7 5.5 6.5 8 3z"/>'
                '<path d="M17 9c1.8 2.5 3 4.2 3 5.5a3 3 0 0 1-6 0c0-1.3 1.2-3 3-5.5z"/><path d="M3 20.5h18" opacity=".6"/>',
     "fog_card": '<path d="M3 9.5c2-1.6 4-1.6 6 0s4 1.6 6 0 4-1.6 6 0"/><path d="M3 14c2-1.6 4-1.6 6 0s4 1.6 6 0 4-1.6 6 0" opacity=".75"/>'
