@@ -286,6 +286,11 @@ def ajouter(shader, couche, v=None, prepare=None):
             continue
         src, val = _valeur_entree(shader, attr)
         _brancher_dessous(N(role), couleur, src, val)
+        if role == "mixC" and plan.get("teinte"):           # salissure : la teinte multiplie ce qu'il y a dessous
+            if src:
+                cmds.connectAttr(src, plug(plan["teinte"]), force=True)
+            else:
+                _set(plug(plan["teinte"]), tuple(val) if isinstance(val, (list, tuple)) else (val, val, val))
         cmds.connectAttr("%s.%s" % (N(role), sortie), "%s.%s" % (shader, attr), force=True)
 
     # relief : le bump s'empile sur la normale existante (I3)
@@ -308,6 +313,8 @@ def regler(shader, uid, v):
         nds = noeuds_couche(shader, mixc)
         n = 0
         for (role, a), val in spec.reglages_noeuds(couche, v, prep).items():
+            if role == "teinte" and role not in nds:          # couche posée avant la teinte : couleur à plat
+                role, a = "mixC", "color1"
             if role in nds and _set("%s.%s" % (nds[role], a), val):
                 n += 1
         return n
@@ -346,7 +353,7 @@ def retirer(shader, uid):
                 else:
                     cmds.disconnectAttr("%s.%s" % (node, sortie), dst)
                     dn, da = dst.split(".", 1)
-                    if da in ("color2", "baseColor"):
+                    if da in ("color2", "baseColor", "input1", "color1"):     # entrées couleur (teinte comprise)
                         _set(dst, val)
                     else:
                         _set(dst, val[0] if isinstance(val, tuple) else val)

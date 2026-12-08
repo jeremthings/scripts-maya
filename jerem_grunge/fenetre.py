@@ -258,7 +258,7 @@ def show():
             # --- 4. le résultat : couches du shader
             layout.addWidget(label(u"Couches du shader", "section"))
             self.couches = QtWidgets.QListWidget()
-            self.couches.setFixedHeight(88)
+            self.couches.setFixedHeight(76)
             self.couches.setToolTip(u"De haut en bas : la couche du dessus en premier. Choisis-en une pour la régler.")
             self.couches.itemSelectionChanged.connect(self._couche_choisie)
             layout.addWidget(self.couches)
@@ -284,8 +284,22 @@ def show():
             self.grille.setColumnStretch(1, 1)
             self.grille.setColumnMinimumWidth(0, 150)
             self.spins = {}
-            for i, k in enumerate(spec.ORDRE_REGLAGES):
-                self._ligne(i, k)
+            VAR = ("grand", "moyen", "petit")
+            i = 0
+            for k in spec.ORDRE_REGLAGES:
+                if k not in VAR:
+                    self._ligne(i, k)
+                    i += 1
+            # les 3 variations de bruit sur UNE ligne (fenêtre qui tient sur un portable)
+            lbv = label(u"Variations (grand · moyen · petit)", wrap=False)
+            lbv.setToolTip(u"Trois bruits mélangés : grandes taches, taille des taches, petits détails. "
+                           u"Chaque curseur dose le sien.")
+            self._var_row = QtWidgets.QHBoxLayout()
+            self._var_row.setSpacing(6)
+            self.grille.addWidget(lbv, i, 0)
+            self.grille.addLayout(self._var_row, i, 1, 1, 2)
+            for k in VAR:
+                self._ligne(i, k, compact=lbv)
             layout.addLayout(self.grille)
 
             r2 = QtWidgets.QHBoxLayout()
@@ -329,10 +343,11 @@ def show():
             QtCore.QTimer.singleShot(0, self._tick)
 
         # ------------------------------------------------------------------ bibliothèque
-        def _ligne(self, i, k):
+        def _ligne(self, i, k, compact=None):
             txt, lo, hi, dec, tip = spec.REGLAGES[k]
-            lb = label(txt, wrap=False)
-            lb.setToolTip(tip)
+            lb = compact or label(txt, wrap=False)
+            if not compact:
+                lb.setToolTip(tip)
             sl = QtWidgets.QSlider(QtCore.Qt.Horizontal)
             sl.setRange(0, 1000)
             sp = QtWidgets.QDoubleSpinBox()
@@ -355,6 +370,8 @@ def show():
 
             def slot_sl(*_a):
                 sp.setValue(depuis_sl(sl.value()))
+                if compact:
+                    sl.setToolTip(u"%s : %.2f" % (txt, sp.value()))
 
             def slot_sp(*_a):
                 sl.blockSignals(True)
@@ -366,9 +383,16 @@ def show():
             sp.valueChanged.connect(slot_sp)
             sl.sliderPressed.connect(self._drag_debut)
             sl.sliderReleased.connect(self._drag_fin)
-            self.grille.addWidget(lb, i, 0)
-            self.grille.addWidget(sl, i, 1)
-            self.grille.addWidget(sp, i, 2)
+            if compact:                                  # ligne partagée : curseur seul, valeur en infobulle
+                sl.setToolTip(u"%s : %s" % (txt, tip))
+                sl.setAccessibleName(txt)
+                self._var_row.addWidget(sl, 1)
+                sp.hide()
+                sp.setParent(self)
+            else:
+                self.grille.addWidget(lb, i, 0)
+                self.grille.addWidget(sl, i, 1)
+                self.grille.addWidget(sp, i, 2)
             self.spins[k] = (sp, sl, lb)
 
         @sur

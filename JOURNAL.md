@@ -46,6 +46,8 @@ Format : une entrée par session, la plus récente en haut.
   renommer l'installeur, gen_docs, check OK, push, zip (git archive) envoyé à Jérémie.
 
 ### En attente de Jérémie
+- **0.36.6 Grunge** : salissure = texture x teinte (plus de noir plein), 3 variations de bruit (grand / moyen /
+  petit). Couches posées avant : à retirer puis reposer. TESTS §40.35-40.36.
 - **0.36.5 Grunge** : Retirer supprimait les nœuds partagés (corrigé, test). Crash Ctrl+Z : cause NON confirmée
   (piste IPR + nœuds recréés par l'annulation) : lui demander si l'IPR était ouverte, et le log de crash.
   Couche Crasse (occlusion) + préréglage « Sali (occlusion) ». TESTS §40.32-40.34. jerem_grunge/ modifié

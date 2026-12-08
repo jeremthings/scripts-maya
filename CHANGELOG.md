@@ -3,6 +3,17 @@
 Format : [version] - date. Sections : Ajouté / Modifié / Corrigé / Retiré.
 Versionnement : voir docs/CONVENTIONS.md.
 
+## [0.36.6] - 2026-12-08
+
+### Ajouté
+- Grunge : trois variations de bruit pour TOUTES les couches : grandes taches (4x plus grand), moyennes, petits
+  détails (4x plus fin), chacune dosée par son curseur (une seule ligne « Variations »).
+
+### Modifié
+- Grunge, Crasse (occlusion) et Saleté : elles SALISSENT ta texture (texture x teinte, bouton Couleur) au lieu de
+  la remplacer par un aplat presque noir. Teintes par défaut plus douces ; crasse moins étendue (portée 10 cm).
+  Les couches déjà posées gardent leur ancien rendu (Retirer puis reposer pour le nouveau).
+
 ## [0.36.5] - 2026-12-08
 
 ### Ajouté

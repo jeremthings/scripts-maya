@@ -29,6 +29,27 @@ Il complète les autres fichiers sans les répéter :
 
 ---
 
+## Itération 0.36.6 - 2026-12-08 : salissure qui salit (et pas noir plein), variations grand / moyen / petit
+
+Retour de Jérémie : « la salissure est noir noir noir et marche pas bien, la couleur, et les variations de noise
+big medium small ».
+
+| Domaine | Amélioration | Statut |
+|---|---|---|
+| OUT | Couches « teinte » (Crasse, Saleté) : blendColors.color1 = aiMultiply(ce qu'il y a dessous, couleur) : la texture reste visible, assombrie et teintée ; Couleur… règle la teinte ; retirer une couche dessous recolle aussi la teinte | ✅ 🧪 |
+| OUT | 3 bruits (x1/4, x1, x4 de la taille des taches) dosés par 3 curseurs, moyenne normalisée (aiAdd x2 + aiRange) ; relus depuis les nœuds | ✅ 🧪 |
+| UI | Une seule ligne « Variations (grand · moyen · petit) » ; liste des couches un peu plus basse : la fenêtre tient sur un portable (audit G4) | ✅ |
+| CODE | test_grunge : teinte branchée sur la texture, couleur réglée, variations relues, normalisation, retirer dessous | ✅ |
+
+| Domaine | Risque | Problème possible | Prévention / parade |
+|---|---|---|---|
+| OUT | 🟠 | Couches posées AVANT : pas de teinte ni de variations (les curseurs Variation n'agissent pas) | Couleur retombe sur l'ancien réglage ; Retirer puis reposer |
+| OUT | 🟢 | 2 bruits de plus par couche : un peu plus de calcul en IPR | Bruit = peu coûteux devant l'occlusion / la courbure |
+| CODE | 🟢 | En réorganisant la grille des curseurs, elle n'était plus ajoutée à la fenêtre (vu sur capture, pas par l'audit) | Relire la capture à chaque changement de fenêtre (DESIGN §9) |
+
+### Idées de micro-gains
+- Grunge : préréglages de teinte (suie, boue, rouille sèche, poussière de béton) à côté de Couleur….
+
 ## Itération 0.36.5 - 2026-12-08 : Grunge, Retirer réparé, Ctrl+Z, couche Crasse (occlusion)
 
 Retours de Jérémie : « le bouton Retirer de Grunge ne marche pas et Ctrl+Z fait crasher Maya » ; « juste un truc

@@ -40,8 +40,12 @@ REGLAGES = {
     "douceur": (u"Douceur", 0.01, 1.0, 2, u"Bord net (bas) ou fondu (haut)."),
     "portee": (u"Portée (cm)", 0.1, 500.0, 1, u"Jusqu'où la couche mord depuis l'arête / le haut / le bas."),
     "relief": (u"Relief", 0.0, 1.0, 2, u"Petit relief (bump) dans la couche. 0 = plat."),
+    "grand": (u"Variation : grandes taches", 0.0, 1.0, 2, u"Poids du bruit 4x plus grand que la taille des taches."),
+    "moyen": (u"Variation : moyennes", 0.0, 1.0, 2, u"Poids du bruit à la taille des taches."),
+    "petit": (u"Variation : petits détails", 0.0, 1.0, 2, u"Poids du bruit 4x plus fin : grain, piqûres."),
 }
-ORDRE_REGLAGES = ("quantite", "echelle", "douceur", "portee", "relief")
+ORDRE_REGLAGES = ("quantite", "echelle", "douceur", "portee", "relief", "grand", "moyen", "petit")
+VARIATIONS_DEFAUT = dict(grand=0.5, moyen=1.0, petit=0.35)
 
 # --------------------------------------------------------------------------- couches
 # famille, couleur, rugosité, métal, relief possible, valeurs par défaut, texte
@@ -52,9 +56,9 @@ COUCHES = {
     "rouille": dict(nom=u"Rouille", famille="creux", couleur=(0.20, 0.075, 0.03), rough=0.8, metal=0.0,
                     relief=True, defauts=dict(quantite=0.45, echelle=12.0, douceur=0.3, portee=6.0, relief=0.35),
                     texte=u"Oxyde orangé dans les creux et les jointures, rugueux, non métallique."),
-    "salete": dict(nom=u"Saleté", famille="creux", couleur=(0.075, 0.06, 0.045), rough=0.92, metal=0.0,
+    "salete": dict(nom=u"Saleté", famille="creux", couleur=(0.45, 0.39, 0.32), rough=0.92, metal=0.0, teinte=True,
                    relief=False, defauts=dict(quantite=0.4, echelle=20.0, douceur=0.45, portee=8.0, relief=0.0),
-                   texte=u"Crasse sombre dans les recoins ; assombrit et rend mat."),
+                   texte=u"Crasse dans les recoins : salit TA texture (la couleur la teinte) et rend mat."),
     "poussiere": dict(nom=u"Poussière", famille="dessus", couleur=(0.42, 0.40, 0.36), rough=0.96, metal=0.0,
                       relief=False, defauts=dict(quantite=0.35, echelle=15.0, douceur=0.5, portee=10.0, relief=0.0),
                       texte=u"Voile clair et mat sur les faces tournées vers le haut."),
@@ -67,11 +71,11 @@ COUCHES = {
     "terre": dict(nom=u"Terre au pied", famille="sol", couleur=(0.11, 0.085, 0.06), rough=0.88, metal=0.0,
                   relief=False, defauts=dict(quantite=0.4, echelle=18.0, douceur=0.5, portee=40.0, relief=0.0),
                   texte=u"Boue et humidité qui remontent depuis le bas."),
-    "crasse": dict(nom=u"Crasse (occlusion)", famille="occlusion", couleur=(0.018, 0.016, 0.014), rough=0.85,
-                   metal=0.0, relief=False, defauts=dict(quantite=0.5, echelle=12.0, douceur=0.55, portee=15.0,
-                                                          relief=0.0),
-                   texte=u"Noir sali : occlusion ambiante + creux, cassé par le bruit. Portée = jusqu'où "
-                         u"l'occlusion cherche (cm)."),
+    "crasse": dict(nom=u"Crasse (occlusion)", famille="occlusion", couleur=(0.30, 0.26, 0.22), rough=0.85,
+                   metal=0.0, relief=False, teinte=True,
+                   defauts=dict(quantite=0.45, echelle=12.0, douceur=0.6, portee=10.0, relief=0.0),
+                   texte=u"Noir sali : occlusion ambiante + creux, cassé par 3 bruits. Salit TA texture (la couleur "
+                         u"la teinte, elle ne la remplace pas). Portée = jusqu'où l'occlusion cherche (cm)."),
     "taches": dict(nom=u"Taches", famille="partout", couleur=(0.13, 0.11, 0.09), rough=0.75, metal=0.0,
                    relief=False, defauts=dict(quantite=0.3, echelle=30.0, douceur=0.4, portee=10.0, relief=0.0),
                    texte=u"Taches réparties partout par le bruit : casse l'aspect neuf."),
@@ -114,7 +118,8 @@ def borne(cle, v):
 def valeurs(couche, v=None):
     """Réglages complets et bornés d'une couche (manquants = défauts de la couche). Pur, testé."""
     c = COUCHES.get(couche) or COUCHES["taches"]
-    out = dict(c["defauts"])
+    out = dict(VARIATIONS_DEFAUT)
+    out.update(c["defauts"])
     out["couleur"] = tuple(c["couleur"])
     for k, x in (v or {}).items():
         if k in REGLAGES:
@@ -255,16 +260,33 @@ def reseau_couche(shader, couche, uid, v, prepare=False):
 
     # --- 2. le bruit qui casse (espace objet : ne glisse pas quand l'asset bouge, E1)
     sy = ech * (0.12 if fam == "coulures" else 1.0)          # coulures : bruit étiré en hauteur
+    #     trois tailles (grandes taches, moyennes, petits détails), dosées par l'artiste, moyenne normalisée
     noeuds[N("bruit")] = ("aiNoise", {"octaves": 4, "distortion": 0.6, "coordSpace": 1,
                                       "scale": (ech, sy, ech)})
+    noeuds[N("bruitG")] = ("aiNoise", {"octaves": 2, "distortion": 0.4, "coordSpace": 1,
+                                       "scale": (ech / 4.0, sy / 4.0, ech / 4.0)})
+    noeuds[N("bruitP")] = ("aiNoise", {"octaves": 3, "distortion": 0.8, "coordSpace": 1,
+                                       "scale": (ech * 4.0, sy * 4.0, ech * 4.0)})
     bruit = N("bruit") + ".outColorR"
+    for role, src, k in (("poidsG", N("bruitG"), "grand"), ("poidsM", N("bruit"), "moyen"),
+                         ("poidsP", N("bruitP"), "petit")):
+        noeuds[N(role)] = ("aiMultiply", {"input2R": float(v[k])})
+        liens.append((src + ".outColorR", N(role) + ".input1R"))
+    noeuds[N("addA")] = ("aiAdd", {})
+    noeuds[N("addB")] = ("aiAdd", {})
+    liens += [(N("poidsG") + ".outColorR", N("addA") + ".input1R"), (N("poidsM") + ".outColorR", N("addA") + ".input2R"),
+              (N("addA") + ".outColorR", N("addB") + ".input1R"), (N("poidsP") + ".outColorR", N("addB") + ".input2R")]
+    noeuds[N("norme")] = ("aiRange", {"inputMin": 0.0, "inputMax": somme_poids(v), "outputMin": 0.0,
+                                      "outputMax": 1.0, "smoothstep": False})
+    liens.append((N("addB") + ".outColorR", N("norme") + ".inputR"))
+    variation = N("norme") + ".outColorR"
     if fam_plug:
         noeuds[N("mul")] = ("aiMultiply", {})
         liens.append((fam_plug, N("mul") + ".input1R"))
-        liens.append((bruit, N("mul") + ".input2R"))
+        liens.append((variation, N("mul") + ".input2R"))
         x = N("mul") + ".outColorR"
     else:
-        x = bruit
+        x = variation
 
     # --- 3. la rampe : quantité + douceur (un seul nœud, curseurs = setAttr seulement, S2)
     lo, hi = seuils(v["quantite"], v["douceur"])
@@ -283,13 +305,25 @@ def reseau_couche(shader, couche, uid, v, prepare=False):
         liens.append((bruit, N("relief") + ".bumpValue"))
         relief = (N("relief"), N("relief") + ".normalCamera")
     # --- 5. le mélange dans les entrées du shader (chaînes branchées par maya_grunge)
-    noeuds[N("mixC")] = ("blendColors", {"color1": tuple(v["couleur"])})
+    teinte = None
+    if c.get("teinte"):             # salissure : TA texture x la couleur (assombrie, teintée), pas un aplat
+        noeuds[N("teinte")] = ("aiMultiply", {"input2": tuple(v["couleur"])})
+        noeuds[N("mixC")] = ("blendColors", {})
+        liens.append((N("teinte") + ".outColor", N("mixC") + ".color1"))
+        teinte = N("teinte") + ".input1"
+    else:
+        noeuds[N("mixC")] = ("blendColors", {"color1": tuple(v["couleur"])})
     noeuds[N("mixR")] = ("blendColors", {"color1": (c["rough"],) * 3})
     noeuds[N("mixM")] = ("blendColors", {"color1": (c["metal"],) * 3})
     for m in ("mixC", "mixR", "mixM"):
         liens.append((masque, N(m) + ".blender"))
     return {"noeuds": noeuds, "liens": liens, "masque": masque, "partages": partages, "relief": relief,
-            "valeurs": v}
+            "valeurs": v, "teinte": teinte}
+
+
+def somme_poids(v):
+    """Total des 3 variations (normalise leur mélange en 0..1). Jamais 0. Pur."""
+    return max(1e-3, float(v.get("grand", 0)) + float(v.get("moyen", 0)) + float(v.get("petit", 0)))
 
 
 def role_portee(famille, prepare):
@@ -316,7 +350,10 @@ def reglages_noeuds(couche, v, prepare=False):
     ech = 1.0 / max(v["echelle"], 1e-3)
     sy = ech * (0.12 if c["famille"] == "coulures" else 1.0)
     out = {("masque", "inputMin"): lo, ("masque", "inputMax"): hi, ("bruit", "scale"): (ech, sy, ech),
-           ("mixC", "color1"): tuple(v["couleur"])}
+           ("bruitG", "scale"): (ech / 4.0, sy / 4.0, ech / 4.0), ("bruitP", "scale"): (ech * 4.0, sy * 4.0, ech * 4.0),
+           ("poidsG", "input2R"): float(v["grand"]), ("poidsM", "input2R"): float(v["moyen"]),
+           ("poidsP", "input2R"): float(v["petit"]), ("norme", "inputMax"): somme_poids(v),
+           (("teinte", "input2") if c.get("teinte") else ("mixC", "color1")): tuple(v["couleur"])}
     rp = role_portee(c["famille"], prepare)
     if rp:
         out[(rp[0], rp[1])] = float(v["portee"])
@@ -329,9 +366,15 @@ def valeurs_depuis_noeuds(couche, lus, prepare=False):
     """Inverse de reglages_noeuds : relit les curseurs depuis les attributs lus {"role.attr": valeur}."""
     v = valeurs(couche)
     try:
-        v["couleur"] = tuple(max(0.0, min(1.0, float(x))) for x in lus["mixC.color1"])[:3]
+        coul = lus.get("teinte.input2", lus.get("mixC.color1"))
+        v["couleur"] = tuple(max(0.0, min(1.0, float(x))) for x in coul)[:3]
     except (KeyError, TypeError, ValueError):
         pass
+    for k, role in (("grand", "poidsG"), ("moyen", "poidsM"), ("petit", "poidsP")):
+        try:
+            v[k] = round(borne(k, float(lus[role + ".input2R"])), 4)
+        except (KeyError, TypeError, ValueError):
+            pass
     rp = role_portee(COUCHES.get(couche, COUCHES["taches"])["famille"], prepare)
     if rp and ("%s.%s" % rp[:2]) in lus:
         lus = dict(lus)

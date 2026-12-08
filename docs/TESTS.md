@@ -606,6 +606,8 @@ Prends une scène de décor avec un asset déplacé, tourné et mis à l'échell
 | 40.32 | Grunge : pose Poussière puis Coulures, Retirer la Poussière | Les coulures restent intactes (rendu inchangé) | Statut vert |
 | 40.33 | Puis Ctrl+Z (IPR FERMÉE), puis Ctrl+Y | La poussière revient puis repart, la liste des couches suit | Si crash : IPR ouverte ou pas ? envoie le log de crash |
 | 40.34 | Grunge > Sali (occlusion) sur un asset | Noir sali dans les recoins, sous les pièces, aux jointures | Portée : plus grande = l'ombre de contact s'étale |
+| 40.35 | Grunge > Sali (occlusion) sur un asset TEXTURÉ, IPR | La texture reste visible dans les recoins, assombrie (pas de noir plein) | Couleur… : une teinte brune salit en brun |
+| 40.36 | Variations : grand à fond, moyen et petit à 0, puis l'inverse | Grandes plaques, puis grain fin | Aucun noir plein dans les deux cas |
 
 ## 41. Rapport Grunge (5 min) - v0.35
 

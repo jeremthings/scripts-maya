@@ -341,7 +341,24 @@ def _graphe(m, mg, spec, ok):
     ok(abs(m.getAttr(ndk["ao"] + ".farClip") - 42.0) < 1e-6 if "ao" in ndk else False, "crasse : portée = farClip")
     ok(abs(mg.lire("rock_SH")[0]["valeurs"]["portee"] - 42.0) < 1e-3, "crasse : portée relue")
     ok(not m.ls("rock_SH_GRG_creux*"), "crasse : ne touche pas la courbure partagée de la Saleté")
+    # « noir noir noir » (0.36.5) : la crasse TEINTE la texture, elle ne la remplace pas
+    ok(m.con.get(ndk.get("teinte", "?") + ".input1") == "tex.outColor", "crasse : la texture passe dans la teinte")
+    ok(m.con.get(ndk.get("mixC", "?") + ".color1") == ndk.get("teinte", "?") + ".outColor",
+       "crasse : la couche montre texture x teinte, pas un aplat noir")
+    mg.regler("rock_SH", k, spec.valeurs("crasse", {"couleur": (0.5, 0.2, 0.1), "grand": 0.9, "petit": 0.0}))
+    ok(m.getAttr(ndk["teinte"] + ".input2") == [(0.5, 0.2, 0.1)] if "teinte" in ndk else False,
+       "crasse : le bouton Couleur règle la teinte")
+    lu = mg.lire("rock_SH")[0]["valeurs"]
+    ok(abs(lu["grand"] - 0.9) < 1e-3 and abs(lu["petit"]) < 1e-3 and abs(lu["couleur"][1] - 0.2) < 1e-3,
+       "crasse : variations et couleur relues %r" % lu)
+    ok(abs(m.getAttr(ndk["norme"] + ".inputMax") - (0.9 + lu["moyen"])) < 1e-3, "variations : moyenne normalisée")
+    # retirer la couche SOUS une saleté : la teinte de la saleté relit ce qu'il y avait dessous
+    s1, _ = mg.ajouter("rock_SH", "salete")
     mg.retirer("rock_SH", k)
+    nds_s = mg.noeuds_couche("rock_SH", mg.chaine("rock_SH")[0])
+    ok(m.con.get(nds_s.get("teinte", "?") + ".input1") == "tex.outColor",
+       "retirer dessous : la teinte de la saleté relit la texture")
+    mg.retirer("rock_SH", s1)
     ok(not [n for n in m.types if "_GRG_" in n], "crasse retirée : plus aucun nœud _GRG_")
     a, _ = mg.ajouter("rock_SH", "usure")
     b, _ = mg.ajouter("rock_SH", "poussiere")
