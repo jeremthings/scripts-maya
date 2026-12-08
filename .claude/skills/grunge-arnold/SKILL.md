@@ -6,6 +6,8 @@ description: Règles pour construire un shader complexe ou une couche de grunge 
 # Grunge pour Arnold : les règles
 
 Feuille de route et état : `docs/GRUNGE.md`. Labos : `labo/grunge_*.py`.
+**Les règles détaillées P / C / I / S / E / A / O (avec l'outil ou le bug d'où chacune vient)
+sont dans `docs/GRUNGE.md` §4-5 : les relire avant de coder.** Ce qui suit en est le résumé.
 
 ## 1. Performances (Arnold CPU, MtoA 5.x)
 
@@ -23,7 +25,10 @@ Feuille de route et état : `docs/GRUNGE.md`. Labos : `labo/grunge_*.py`.
    sans équivalent natif (échantillonnage stochastique, interior mapping, paillettes, mélange
    de normales RNM...). Code OSL dans aiOslShader (voyage avec la scène), repli natif prévu.
 5. Bruits en espace **objet** (Pref si déformé) : le grunge ne glisse pas quand l'asset bouge.
-6. Mesurer plutôt que supposer : `labo/grunge_perf.py` rend les variantes et compare les temps.
+6. OSL = accélérateur ponctuel, jamais le moteur : une interface, deux réalisations (native
+   obligatoire, OSL facultative), code dans aiOslShader, repli natif si la compilation échoue,
+   licence libre seulement.
+7. Mesurer plutôt que supposer : `labo/grunge_perf.py` rend les variantes et compare les temps.
 
 ## 2. Insertion sur un asset existant (« deux clics »)
 
@@ -33,6 +38,8 @@ Feuille de route et état : `docs/GRUNGE.md`. Labos : `labo/grunge_*.py`.
 - [Retirer] remet exactement les branchements d'origine (mémorisés sur le contrôleur).
 - Shader partagé par plusieurs assets : prévenir (la couche touche tous ceux qui l'utilisent).
 - Tout dans `undo_chunk` : un clic = un Ctrl+Z. Un objet qui échoue est sauté, les autres passent.
+- Retrouver le réseau par les branchements + tag, pas par les noms. Curseurs = setAttr seulement
+  si la valeur change. Jamais supprimer / recréer un nœud sous le même nom pendant l'IPR (uid).
 
 ## 3. Nomenclature
 

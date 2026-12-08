@@ -92,3 +92,20 @@ outil **« OSL Library »** dans l'onglet Shading :
 
 Ce n'est pas fait dans la v1.0 : je préfère que tu valides d'abord ces deux shaders sur
 un vrai plan. Voir [JOURNAL.md](../JOURNAL.md), section « Pistes ».
+
+## Archive OSL-Shaders (reçue le 08/12/2026) : tri par licence
+
+33 shaders. **Aucun n'est copié dans le dépôt pour l'instant** ; ceux sous licence libre pourront
+l'être avec leur en-tête et une ligne dans `docs/THIRD_PARTY.md`. Usage pour le grunge :
+`docs/GRUNGE.md` §4.
+
+| Licence | Shaders | Verdict |
+|---|---|---|
+| Domaine public | StochasticBitmapRandomizer, RPGrids, VolumeDisplacement | ✅ **Stochastic** retenu (casser la répétition des masques de grunge) |
+| MIT | NormalBlend (RNM), Flakes, Normal_CustomColor, Triplanar, ifCase | ✅ **NormalBlend** retenu (deux normal maps) ; Flakes pour plus tard ; Triplanar redondant (aiTriplanar) |
+| Apache 2.0 (Autodesk) | SimpleTiles, SimpleTiles_herring, Layers, Flowmap, FrontBack, HDRIEnviron_blur, OSLBitmap_albedo, RPSmoke, RPUVW | 🟡 SimpleTiles utile (briques, carrelage) ; Layers redondant (aiLayerRgba) |
+| « Free » (sans texte) | VectorDispMIX | 🟡 à clarifier avant usage |
+| CC BY-NC-SA (non commercial) | FractalMarble, Shapes, SubstanceFlow, TileNoise, smoketunnel | ❌ exclus |
+| Aucune licence | DirectionalMask, FlakesAlpha, NeuralAI_*, RPFlowmap, RPPBR, Scratches, UV2Spherical, jiWindowBox_Arnold | ❌ exclus ; technique étudiable seulement (jiWindowBox : faux intérieurs, intéressant pour les bâtiments, à réécrire) |
+
+`arnold_osl_shaders.zip` contient les mêmes `lc_*` que l'archive du 30/11 (voir plus haut).

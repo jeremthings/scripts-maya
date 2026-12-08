@@ -11,10 +11,10 @@
     "magasin"
   ],
   "textures": [
-    "shop_pizzaAlicia_Glass.png",
-    "shop_pizzaAlicia_Glass_alpha.png",
-    "shop_pizzaAlicia_sticker_BaseColor.png",
-    "shop_pizzaAlicia_sticker_Opacity.png"
+    "shopWindow_Glass.png",
+    "shopWindow_Glass_alpha.png",
+    "shopWindow_sticker_BaseColor.png",
+    "shopWindow_sticker_Opacity.png"
   ],
   "nodes": 13,
   "maya": "2022",

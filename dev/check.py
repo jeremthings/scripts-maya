@@ -1149,13 +1149,19 @@ check(not _net, "studio hors ligne : ouverture de navigateur / reseau interdite 
 # 5. depot public : aucun chemin studio / donnee perso
 import re  # noqa: E402
 FORBIDDEN = re.compile(r"(/s/prods|[A-Z]:[\\/]+VFXBOX|vfxbox/tmp|Dams_joe|sgtk|@gmail\.com)", re.I)
+# Noms de prod : liste LOCALE, jamais publiée (dev/mots_interdits_local.txt, un mot par ligne, ignoré par git)
+_LOCAL = os.path.join(ROOT, "dev", "mots_interdits_local.txt")
+if os.path.isfile(_LOCAL):
+    _mots = [l.strip() for l in io.open(_LOCAL, encoding="utf-8") if l.strip() and not l.startswith("#")]
+    if _mots:
+        FORBIDDEN = re.compile(FORBIDDEN.pattern[:-1] + "|" + "|".join(re.escape(m) for m in _mots) + ")", re.I)
 for root, dirs, files in os.walk(ROOT):
     dirs[:] = [d for d in dirs if d not in (".git", "screenshots", "__pycache__")]
     for f in files:
         if not f.endswith((".py", ".json", ".md", ".html", ".txt", ".ma")) or f in ("JOURNAL.md", "AMELIORATIONS.md"):
             continue
         path = os.path.join(root, f)
-        if os.path.abspath(path) == os.path.abspath(__file__):
+        if os.path.abspath(path) in (os.path.abspath(__file__), os.path.abspath(_LOCAL)):
             continue
         for n, line in enumerate(io.open(path, encoding="utf-8", errors="replace"), 1):
             if FORBIDDEN.search(line):

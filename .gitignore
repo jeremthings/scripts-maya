@@ -6,3 +6,4 @@ Thumbs.db
 *.swp
 .vscode/
 .idea/
+dev/mots_interdits_local.txt
