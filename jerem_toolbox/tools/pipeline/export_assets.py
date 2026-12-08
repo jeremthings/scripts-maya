@@ -1198,6 +1198,7 @@ CLEAN_DEFAULTS = {
     "copy_textures": False,     # textures copiées dans <dossier>/textures
     "per_child": False,         # un groupe sélectionné = un fichier par enfant
     "overwrite": False,         # False = jamais écraser : Rock_grp.ma existe -> Rock_grp_2.ma
+    "single_file": False,       # True = toute la sélection dans UN fichier (disposition gardée, ensemble en 0,0,0)
     "file_type": "",            # vide = Paramètres > Export & versions
 }
 TEX_SUBDIR = "textures"
@@ -1306,6 +1307,31 @@ def rotation_text(rot, tol=0.01):
     """« X -90 · Y 37 » (seulement les axes non nuls), « 0 » si droit. Pur."""
     parts = [u"%s %s" % (a, (u"%.1f" % r).rstrip("0").rstrip(".")) for a, r in zip("XYZ", rot) if abs(r) > tol]
     return u" · ".join(parts) or u"0"
+
+
+SINGLE_KEY = u"__un_seul_fichier__"     # clé du nom choisi quand tout part dans un seul fichier
+
+
+def set_name(roots):
+    """Nom du fichier unique : le groupe parent commun s'il y en a un (« SET »), sinon « Assets_<n> ». Pur."""
+    parents = set(r.rsplit("|", 1)[0] for r in roots)
+    if len(parents) == 1:
+        par = parents.pop()
+        if par:
+            return clean_root_name(par)
+    return u"Assets_%d" % len(roots)
+
+
+def single_plan(roots, out_dir, ext, existing=None, overwrite=False, names=None):
+    """Plan d'UN fichier pour toute la sélection : [{..., nodes: [racines]}] (même règles de nom que
+    extract_plan : jamais d'écrasement par défaut, nom choisi sous SINGLE_KEY). Pur."""
+    if not roots:
+        return []
+    pseudo = u"|" + set_name(roots)
+    custom = (names or {}).get(SINGLE_KEY, u"")
+    item = extract_plan([pseudo], out_dir, ext, existing, overwrite, {pseudo: custom} if custom else None)[0]
+    item.update(node=roots[0], nodes=list(roots))
+    return [item]
 
 
 def same_matrix(a, b, tol=_TOL):
@@ -1685,30 +1711,47 @@ def _restore(undo):
 
 
 def extract_one(item, out_dir, opts, used_textures=None):
-    """Exporte UNE racine via une copie. Retourne {name, file, error, moved, size, textures}."""
+    """Exporte UNE racine (ou, avec item["nodes"], plusieurs dans un seul fichier, disposition gardée) via des
+    copies. Retourne {name, file, error, moved, size, textures}."""
     opts = clean_options(opts)
     ftype = opts["file_type"] or refresh_file_type()
-    node = item["node"]
+    nodes = list(item.get("nodes") or [item["node"]])
     res = {"name": item["name"], "file": item["file"], "error": None, "moved": [], "size": 0.0, "textures": 0,
            "bumped": bool(item.get("bumped")), "overwritten": bool(item.get("exists"))}
-    if not cmds.objExists(node):
-        res["error"] = u"introuvable"
+    missing = [n for n in nodes if not cmds.objExists(n)]
+    if missing:
+        res["error"] = u"introuvable : %s" % missing[0].split("|")[-1]
         return res
-    if not cmds.listRelatives(node, allDescendents=True, type="mesh"):
+    nodes = [n for n in nodes if cmds.listRelatives(n, allDescendents=True, type="mesh")]
+    if not nodes:
         res["error"] = u"aucune géométrie"
         return res
-    before = _world_matrices(node)
-    orig_uid = _uuid(node)
-    orig_name = node.split("|")[-1]
+    before = {}
+    for n in nodes:
+        before.update(_world_matrices(n))
+    origs = [(_uuid(n), n.split("|")[-1]) for n in nodes]
     undo = []
     cuid = None
+    copies = []                                    # toutes les copies, suivies dès leur création (finally)
     try:
-        copy = cmds.duplicate(node, returnRootsOnly=True)[0]
-        copy = (cmds.ls(copy, long=True) or [copy])[0]
-        cuid = _uuid(copy)
-        _unlock(_hierarchy(copy))                  # un canal verrouillé bloquerait parent / freeze
-        if cmds.listRelatives(copy, parent=True):
-            cmds.parent(copy, world=True)          # garde la place et la taille monde
+        for n in nodes:
+            c = cmds.duplicate(n, returnRootsOnly=True)[0]
+            c = (cmds.ls(c, long=True) or [c])[0]
+            copies.append(_uuid(c))
+            _unlock(_hierarchy(c))                 # un canal verrouillé bloquerait parent / freeze
+            if cmds.listRelatives(c, parent=True):
+                cmds.parent(c, world=True)         # garde la place et la taille monde
+        if len(copies) == 1:
+            cuid = copies[0]
+        else:                                      # un seul fichier : un groupe, chacun à sa place
+            grp = cmds.group(empty=True, world=True, name="jtbExtractGrp#")
+            cuid = _uuid(grp)
+            for (_ouid, oname), cu in zip(origs, copies):
+                cmds.parent(_by_uuid(cu), _by_uuid(cuid))
+                try:
+                    cmds.rename(_by_uuid(cu), clean_root_name(oname))   # « Crate1 » de la copie -> « Crate »
+                except RuntimeError:
+                    pass
         copy = _by_uuid(cuid)
         copy = _strip_namespaces(copy)
         _delete_history(copy)
@@ -1757,21 +1800,28 @@ def extract_one(item, out_dir, opts, used_textures=None):
         res["error"] = u"%s" % e
         print("[Asset propre] %s : %s" % (item["name"], e))
     finally:
-        c = _by_uuid(cuid)
-        if c:
-            try:
-                cmds.delete(c)
-            except RuntimeError as e:
-                print("[Asset propre] copie non supprimée (%s) : %s" % (c, e))
+        for uid in [cuid] + copies:                # le groupe, puis toute copie encore là
+            c = _by_uuid(uid)
+            if c:
+                try:
+                    cmds.delete(c)
+                except RuntimeError as e:
+                    print("[Asset propre] copie non supprimée (%s) : %s" % (c, e))
         _restore(undo)
-        n = _by_uuid(orig_uid)
-        if n and n.split("|")[-1] != orig_name:
-            try:
-                cmds.rename(n, orig_name)
-            except RuntimeError:
-                pass
-        n = _by_uuid(orig_uid)
-        res["moved"] = moved_nodes(before, _world_matrices(n)) if n else [u"original disparu"]
+        after = {}
+        for ouid, oname in origs:
+            n = _by_uuid(ouid)
+            if n and n.split("|")[-1] != oname:
+                try:
+                    cmds.rename(n, oname)
+                except RuntimeError:
+                    pass
+            n = _by_uuid(ouid)
+            if n:
+                after.update(_world_matrices(n))
+            else:
+                res["moved"].append(u"original disparu : %s" % oname)
+        res["moved"] += moved_nodes(before, after)
     return res
 
 
@@ -1785,7 +1835,10 @@ def extract_batch(roots, out_dir, opts=None, on_step=None, names=None):
     if not os.path.isdir(out_dir):
         os.makedirs(out_dir)
     existing = [f.lower() for f in os.listdir(out_dir)]
-    plan = extract_plan(roots, out_dir, ext, existing, bool(opts["overwrite"]), names)
+    if opts["single_file"] and len(roots) > 1:
+        plan = single_plan(roots, out_dir, ext, existing, bool(opts["overwrite"]), names)
+    else:
+        plan = extract_plan(roots, out_dir, ext, existing, bool(opts["overwrite"]), names)
     prev = cmds.ls(selection=True, long=True) or []
     results = []
     used = {}
@@ -1936,6 +1989,13 @@ def show_clean():
                 rot_row.append(cb)
             rot_row.append(None)
             g.addLayout(row(*rot_row))
+            self.single = QtWidgets.QCheckBox(u"Tout dans un seul fichier (les assets gardent leur disposition)")
+            self.single.setToolTip(u"Plusieurs assets sélectionnés -> UN fichier : ils sont rangés sous un groupe, "
+                                   u"chacun à sa place par rapport aux autres, et c'est l'ensemble qui est posé "
+                                   u"en 0,0,0. Décoché : un fichier par asset.")
+            self.single.setChecked(bool(o["single_file"]))
+            self.single.toggled.connect(lambda *_: (self._save(), self._plan()))
+            g.addWidget(self.single)
             self.boxes = {}
             for k, txt, tip in CLEAN_BOXES:
                 cb = QtWidgets.QCheckBox(txt)
@@ -2000,6 +2060,7 @@ def show_clean():
             o["per_child"] = bool(self.per_child and self.per_child.isChecked())
             o["file_type"] = "mayaBinary" if (self.binary and self.binary.isChecked()) else "mayaAscii"
             o["overwrite"] = bool(getattr(self, "overwrite", None) and self.overwrite.isChecked())
+            o["single_file"] = bool(getattr(self, "single", None) and self.single.isChecked())
             return clean_options(o)
 
         def _save(self):
@@ -2020,7 +2081,12 @@ def show_clean():
                 existing = [f.lower() for f in os.listdir(d)] if d and os.path.isdir(d) else []
             except OSError:
                 existing = []
-            self.items = extract_plan(roots, d, self._ext(), existing, self._opts()["overwrite"], self.custom)
+            o = self._opts()
+            self.single_mode = o["single_file"] and len(roots) > 1
+            if self.single_mode:
+                self.items = single_plan(roots, d, self._ext(), existing, o["overwrite"], self.custom)
+            else:
+                self.items = extract_plan(roots, d, self._ext(), existing, o["overwrite"], self.custom)
             self.tree.blockSignals(True)
             self.tree.clear()
             for it in self.items:
@@ -2036,9 +2102,15 @@ def show_clean():
                     rot = [0, 0, 0]
                 keep = [self.keep[a].isChecked() for a in "xyz"] if getattr(self, "keep", None) else [1, 0, 0]
                 rtxt = rotation_text(rot)
-                w = QtWidgets.QTreeWidgetItem([it["name"], it["file"], rtxt, etat])
+                if it.get("nodes"):                         # un seul fichier pour toute la sélection
+                    rtxt = u"gardées"
+                    w = QtWidgets.QTreeWidgetItem([u"%d assets" % len(it["nodes"]), it["file"], rtxt, etat])
+                    w.setToolTip(0, u"\n".join(n.split("|")[-1] for n in it["nodes"]))
+                else:
+                    w = QtWidgets.QTreeWidgetItem([it["name"], it["file"], rtxt, etat])
                 w.setFlags(w.flags() | QtCore.Qt.ItemIsEditable)
-                w.setToolTip(0, it["node"])
+                if not it.get("nodes"):
+                    w.setToolTip(0, it["node"])
                 w.setToolTip(1, u"Double-clic pour changer le nom du fichier.")
                 w.setToolTip(2, u"Rotation de l'asset dans la scène : %s\nDans le fichier : %s" % (
                     rtxt, rotation_text(kept_rotation(rot, keep))))
@@ -2050,7 +2122,16 @@ def show_clean():
                 self.target.setText(u"%d asset(s) sélectionné(s)" % n)
             else:
                 self.target.setText(u"Sélectionne un asset ou un groupe dans la scène")
-            self.go.setText(u"EXTRAIRE %d ASSETS PROPRES" % n if n > 1 else u"EXTRAIRE L'ASSET PROPRE")
+            for cb in getattr(self, "keep", {}).values():   # un seul fichier : chacun garde sa rotation
+                cb.setEnabled(not self.single_mode)
+            if self.single_mode:
+                for cb in self.keep.values():
+                    cb.setToolTip(u"Un seul fichier : chaque asset garde sa rotation (sinon la disposition "
+                                  u"changerait). Décoche « Tout dans un seul fichier » pour choisir.")
+                self.target.setText(u"%d assets sélectionnés -> un seul fichier" % len(roots))
+                self.go.setText(u"EXTRAIRE EN UN SEUL FICHIER")
+            else:
+                self.go.setText(u"EXTRAIRE %d ASSETS PROPRES" % n if n > 1 else u"EXTRAIRE L'ASSET PROPRE")
             self.go.setEnabled(bool(n))
 
         def _double(self, w, col=0):
@@ -2066,7 +2147,7 @@ def show_clean():
             if not 0 <= i < len(self.items):
                 return
             base = file_base(w.text(1))
-            node = self.items[i]["node"]
+            node = SINGLE_KEY if self.items[i].get("nodes") else self.items[i]["node"]
             if base:
                 self.custom[node] = base
             else:
@@ -2075,8 +2156,10 @@ def show_clean():
 
         def _select_one(self, w, _col=0):
             i = self.tree.indexOfTopLevelItem(w)
-            if 0 <= i < len(self.items) and cmds.objExists(self.items[i]["node"]):
-                cmds.select(self.items[i]["node"], replace=True)
+            if 0 <= i < len(self.items):
+                nodes = [n for n in (self.items[i].get("nodes") or [self.items[i]["node"]]) if cmds.objExists(n)]
+                if nodes:
+                    cmds.select(nodes, replace=True)
 
         def _pick(self):
             d = QtWidgets.QFileDialog.getExistingDirectory(self, u"Dossier d'export", self.folder.text())
@@ -2100,7 +2183,7 @@ def show_clean():
                 if not d:
                     self.status(u"Aucun dossier choisi : rien n'est exporté.", "warn")
                     return
-            roots = [it["node"] for it in self.items]
+            roots = [n for it in self.items for n in (it.get("nodes") or [it["node"]])]
             if not roots:
                 self.status(u"Rien à exporter : sélectionne un asset ou un groupe.", "warn")
                 return

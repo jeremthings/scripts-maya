@@ -29,6 +29,24 @@ Il complète les autres fichiers sans les répéter :
 
 ---
 
+## Itération 0.36.4 - 2026-12-08 : Asset propre, tout dans un seul fichier
+
+Demande : « si je sélectionne plein de trucs, je ne peux pas tout exporter en un ? ».
+
+| Domaine | Amélioration | Statut |
+|---|---|---|
+| OUT | Case « Tout dans un seul fichier » : copies regroupées sous un groupe (disposition gardée), ensemble posé en 0,0,0, freeze, noms, export ; toutes les copies suivies et supprimées même en cas d'erreur ; position de CHAQUE original vérifiée | ✅ 🧪 |
+| UI | Une ligne « N assets » (double-clic : les sélectionne tous), nom deviné du groupe parent commun, modifiable ; « Rotation à garder » grisé dans ce mode (chacun garde la sienne) ; gros bouton « EXTRAIRE EN UN SEUL FICHIER » | ✅ |
+| CODE | Scène simulée : caisse (dans un groupe) + tonneau (racine) dans un fichier, ensemble en 0,0,0, scène identique ; un échec au milieu laisse la scène propre ; tests purs (nom deviné, plan, nom choisi) | ✅ |
+
+| Domaine | Risque | Problème possible | Prévention / parade |
+|---|---|---|---|
+| OUT | 🟠 | Freeze du groupe : les transforms de chaque asset sont figés dans la géométrie (normal pour un export propre) | Dit dans l'infobulle ; un fichier par asset si besoin de garder les transforms |
+| OUT | 🟢 | Deux assets de même nom dans le fichier : le 2e prend un numéro | Nommer les assets avant, ou Nomenclature |
+
+### Idées de micro-gains
+- Un seul fichier : option « un sous-groupe par asset » nommé d'après l'asset (déjà le cas : chaque copie garde son nom).
+
 ## Itération 0.36.3 - 2026-12-08 : Origine bouge vraiment l'objet, rotations à garder dans Asset propre
 
 Retours de Jérémie : « Origine bouge LE pivot et pas le mesh » ; « le pivot doit aller en 0 0 0 même si les

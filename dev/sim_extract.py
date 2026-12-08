@@ -212,14 +212,23 @@ class Scene(object):
                 mem += [mapping[x] for x in list(mem) if x in mapping]
             return [S.path(root)]
 
-        def parent(node, world=False):
+        def parent(node, target=None, world=False):
             uid = S.find(node)
             t = S.world_t(uid)
             r = S.matrix(uid)[:3]
             sc = S.matrix(uid)[4:7]
-            S.nodes[uid]["parent"] = None
+            dest = S.find(target) if target else None
+            if dest:                              # sous un groupe : place monde gardée (groupe sans rotation)
+                gt = S.world_t(dest)
+                t = [a - b for a, b in zip(t, gt)]
+            S.nodes[uid]["parent"] = dest
             S.nodes[uid]["attrs"].update(t=t, r=r, s=sc)
+            S.nodes[uid]["name"] = S.unique(S.nodes[uid]["name"], dest, True, skip=uid)
             return [S.nodes[uid]["name"]]
+
+        def group(*a, **k):
+            uid = S.add(S.unique(k.get("name", "group#"), None, True))
+            return S.nodes[uid]["name"]
 
         def setAttr(attr, *vals, **k):
             node, _, at = attr.partition(".")
@@ -488,6 +497,22 @@ def run(verbose=True):
                 errs.append("X et Y gardées : %s" % S.frozen_rot.get("Statue"))
             if S.nodes[statue]["attrs"]["r"] != [-90.0, 25.0, 0.0]:
                 errs.append("l'original de la statue a été tourné")
+            # tout dans UN fichier : caisse (dans SET) + tonneau (racine), disposition gardée, ensemble en 0,0,0
+            before1 = snapshot(S)
+            S.sel = [ids["crate"], ids["barrel"]]
+            r1 = EA.extract_batch(EA.extract_roots(), out, {"file_type": "mayaAscii", "single_file": True})
+            if len(r1) != 1 or r1[0]["error"] or r1[0]["moved"]:
+                errs.append("un seul fichier : %s" % r1)
+            else:
+                one = json.load(open(os.path.join(out, r1[0]["file"])))
+                kids = [d for d in one["dag"] if d.count("|") == 2]
+                if len(kids) != 2 or not any("Crate" in k for k in kids) or not any("Barrel" in k for k in kids):
+                    errs.append("un seul fichier : contenu %s" % one["dag"])
+                bb = one["bbox"]
+                if abs((bb[0] + bb[3]) / 2) > 1e-6 or abs(bb[1]) > 1e-6 or abs((bb[2] + bb[5]) / 2) > 1e-6:
+                    errs.append("un seul fichier : ensemble pas posé en 0,0,0 : %s" % bb)
+            if snapshot(S) != before1:
+                errs.append("un seul fichier : la scène a changé (copie restée ?)")
         finally:
             EA.cmds, MU.cmds = old_ea, old_mu
             import shutil

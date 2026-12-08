@@ -1776,6 +1776,11 @@ try:
           and _EA.clean_options({"unrotate": False})["keep_ry"] is True
           and _EA.clean_options({})["keep_rx"] is True and _EA.clean_options({})["keep_ry"] is False,
           "asset propre : rotations gardées (X par défaut)")
+    check(_EA.set_name(["|SET|A", "|SET|B"]) == "SET" and _EA.set_name(["|SET|A", "|B"]) == "Assets_2"
+          and [(i["file"], len(i["nodes"])) for i in _EA.single_plan(["|SET|A", "|SET|B"], "/x", ".ma", ["set.ma"])]
+          == [("SET_2.ma", 2)]
+          and _EA.single_plan(["|A", "|B"], "/x", ".ma", names={_EA.SINGLE_KEY: u"Ma rue"})[0]["file"] == "Ma_rue.ma"
+          and _EA.single_plan([], "/x", ".ma") == [], "asset propre : tout dans un seul fichier")
     _wc = {"steps": [{"step": "clean_names"}, {"step": "freeze"}, {"step": "sanitize_names", "enabled": False}]}
     check(len(CH.wide_without_selection(_wc, False)) == 1 and CH.wide_without_selection(_wc, True) == []
           and CH.wide_without_selection({"steps": [{"step": "sel_top_groups"}, {"step": "clean_names"}]}, False) == []

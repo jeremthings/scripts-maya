@@ -46,6 +46,7 @@ Format : une entrée par session, la plus récente en haut.
   renommer l'installeur, gen_docs, check OK, push, zip (git archive) envoyé à Jérémie.
 
 ### En attente de Jérémie
+- **0.36.4** : Asset propre « Tout dans un seul fichier » (disposition gardée, ensemble en 0,0,0). TESTS §40.31.
 - **0.36.3** : Origine (« bouge le pivot et pas le mesh ») : cause SUPPOSÉE = translate verrouillé / refusé ; le
   nouveau code déverrouille, a une 2e méthode et vérifie, et dit la raison sinon -> s'il échoue encore, son message
   donne la vraie cause. Asset propre : rotation à garder par axe (X par défaut). Bouton Origine ajouté à sa barre.

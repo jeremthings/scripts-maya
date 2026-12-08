@@ -3,6 +3,14 @@
 Format : [version] - date. Sections : Ajouté / Modifié / Corrigé / Retiré.
 Versionnement : voir docs/CONVENTIONS.md.
 
+## [0.36.4] - 2026-12-08
+
+### Ajouté
+- Asset propre : case « Tout dans un seul fichier ». Plusieurs assets sélectionnés -> UN fichier : rangés sous
+  un groupe, chacun à sa place par rapport aux autres (rotations gardées), l'ensemble posé en 0,0,0 et nettoyé
+  comme d'habitude ; la scène ne bouge pas. Nom deviné (groupe parent commun, sinon « Assets_<n> »),
+  modifiable d'un double-clic, jamais d'écrasement. Même réglage dans l'étape de recette.
+
 ## [0.36.3] - 2026-12-08
 
 ### Ajouté
