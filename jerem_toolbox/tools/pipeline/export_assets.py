@@ -1678,6 +1678,9 @@ def extract_one(item, out_dir, opts, used_textures=None):
             if other != copy and other.count("|") == 1:
                 uid = _uuid(other)
                 old = other.split("|")[-1]
+                if cmds.referenceQuery(other, isNodeReferenced=True):
+                    raise RuntimeError(u"« %s » existe déjà à la racine de la scène (référencé) : décoche "
+                                       u"Nomenclature ou renomme l'asset" % old)
                 cmds.rename(other, old + "_JTBtmp#")
                 undo.append(("name", uid, old))
         copy = _by_uuid(cuid)
@@ -1890,6 +1893,8 @@ def show_clean():
             return ".mb" if self._opts()["file_type"] == "mayaBinary" else ".ma"
 
         def _plan(self):
+            if getattr(self, "_busy", False):
+                return                    # pendant l'export la sélection bouge (la copie) : on attend la fin
             try:
                 roots = extract_roots(self._opts()["per_child"])
             except Exception:
@@ -1948,6 +1953,7 @@ def show_clean():
                 return
             prefs.set("export_clean_dir", d)
             remember_recent("export_clean", d)
+            self._busy = True
             try:
                 res = extract_batch(roots, d, self._opts(),
                                     on_step=lambda i, n, name: self.loading(i, n, name))
@@ -1957,6 +1963,8 @@ def show_clean():
                 self.loading(1, 1)
                 self.status(u"Arrêté : %s (détail : Script Editor)." % e, "error")
                 return
+            finally:
+                self._busy = False
             self.loading(1, 1)
             txt, lvl = status_line(res)
             self.status(txt, lvl)

@@ -1745,6 +1745,12 @@ try:
     check([s_["step"] for s_ in _ck["steps"] if s_["enabled"]] == ["export_clean"]
           and not CH.needs_snapshot(_ck) and set(CH.default_params("export_clean")) - {"folder"}
           <= set(_EA.CLEAN_DEFAULTS), "asset propre : recette des Enchaînements")
+    from jerem_toolbox.ui import pins as _PN
+    _r = _PN.resolve(_PN.chain_pid(u"Asset propre pour export"))
+    check(_r is not None and _r[0] == u"▶ Asset propr…" and _r[1] == "chains"
+          and _PN.resolve(u"chain:recette inconnue") is None
+          and _PN.chain_pid(u"Asset propre pour export") in _PN.known_ids()
+          and _PN.chain_label(u"Court") == u"▶ Court", "recettes : épingle dans la barre")
     import sim_extract as _SX
     for _e in _SX.run(verbose=False):
         errors.append(u"asset propre (scène simulée) : %s" % _e)

@@ -6,8 +6,9 @@ L'artiste garde dans la barre les gestes qu'il fait vraiment ; tout le reste est
 menus Maya ▾, Vue ▾ et Plus ▾. Épingler / retirer : clic droit sur un bouton, sur une carte, ou
 « Épingler dans la barre » en bas de chaque menu. Stocké dans les préférences du poste (local).
 
-Un id d'épingle = l'id d'un outil du registry (action rapide, bascule de vue, ou outil), ou
-"win:<id>" pour une fenêtre de Maya (ui/maya_windows.py).
+Un id d'épingle = l'id d'un outil du registry (action rapide, bascule de vue, ou outil),
+"win:<id>" pour une fenêtre de Maya (ui/maya_windows.py), ou "chain:<nom>" pour une recette
+d'Enchaînements (un clic = la recette lancée sur la sélection, sans fenêtre).
 """
 PREF_KEY = "action_bar_pins"
 PIN_MAX = 10
@@ -72,9 +73,31 @@ def window_entries():
     return out
 
 
+CHAIN = "chain:"
+
+
+def chain_pid(name):
+    return CHAIN + name
+
+
+def chain_label(name, n=12):
+    """Libellé court d'une recette dans la barre (▶ + début du nom). Pur."""
+    name = (name or u"").strip()
+    return u"▶ " + (name if len(name) <= n else name[:n - 1].rstrip() + u"…")
+
+
+def chain_names():
+    try:
+        from jerem_toolbox.tools.pipeline import chains
+        return [c["name"] for c in chains.load_all()]
+    except Exception:
+        return []
+
+
 def known_ids():
     from jerem_toolbox import registry
-    return set(t.id for t in registry.all_tools()) | set(e[0] for e in window_entries())
+    return set(t.id for t in registry.all_tools()) | set(e[0] for e in window_entries()) \
+        | set(chain_pid(n) for n in chain_names())
 
 
 def resolve(pid):
@@ -86,6 +109,15 @@ def resolve(pid):
                 return text, icon, u"<b>%s</b><br>Fenêtre de Maya" % tip, \
                     (lambda c=commands, t=text: mw.open_window(c, t))
         return None
+    if pid.startswith(CHAIN):
+        name = pid[len(CHAIN):]
+        if name not in chain_names():
+            return None
+        import jerem_toolbox
+        return (chain_label(name), "chains",
+                u"<b>Recette : %s</b><br>Lancée sur la sélection, sans fenêtre. Un Ctrl+Z.<br>"
+                u"<i>La modifier : Enchaînements</i>" % name,
+                (lambda n=name: jerem_toolbox.run_chain(n)))
     from jerem_toolbox import launcher, registry
     t = registry.get_tool(pid)
     if t is None:

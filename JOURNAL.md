@@ -123,6 +123,10 @@ Format : une entrée par session, la plus récente en haut.
   Optimize Scene Size sur toute la scène à chaque export (shaders non assignés supprimés) et rendait les chemins
   absolus sans Ctrl+Z unique ; Shader Preview sans Ctrl+Z unique. Question laissée à Jérémie : Shader Preview
   colorise dès l'ouverture, on garde ?
+- Demande « la recette accessible facilement pour batcher » : ajouté le menu Recettes ▾ dans la barre du haut
+  et l'épingle de recette (pins « chain:<nom> »), plutôt qu'un bouton d'étagère par recette (l'étagère existait
+  déjà, mais il faut quitter la toolbox des yeux). Ré-audit complet ensuite : rien de bloquant ; deux finitions
+  dans Asset propre (pas de rafraîchissement au milieu d'un lot, message clair sur homonyme référencé).
 - Question de Jérémie « ça supprime les namespaces ? » : oui pour les objets dès le départ ; ajouté pour les
   shaders / SG / file / place2d (renommés le temps de l'écriture, puis remis). Référencés : impossible (Maya).
 

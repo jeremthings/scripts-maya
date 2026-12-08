@@ -82,7 +82,25 @@ Gamma), vermin 3.7, recherche des modules qui modifient la scène sans Ctrl+Z, r
 | OUT | 🟢 | Shader / file RÉFÉRENCÉ : Maya refuse de le renommer, son namespace reste dans le fichier | Message au Script Editor ; importer la référence d'abord |
 | CODE | 🟢 | Thumb Cam / Roughness Gamma : fonctions redéfinies (anciens correctifs empilés) | Déjà au backlog (fusion des patchs v1.5) |
 
+#### Recettes à portée de clic + ré-audit (même itération)
+Demande : « je vois la recette dans la zone recette ? ça doit être accessible facilement pour batcher des
+scripts qui s'enchaînent ». La recette était déjà dans Enchaînements (★), mais il fallait ouvrir la fenêtre.
+
+| Domaine | Amélioration | Statut |
+|---|---|---|
+| UI | Menu « Recettes ▾ » dans la barre du haut : toutes les recettes, un clic = lancée sur la sélection sans fenêtre, « Ouvrir Enchaînements » en bas | ✅ 🧪 |
+| UI | Épingle de recette (id « chain:<nom> ») : bouton « ▶ Nom… » dans la barre, comme les autres gestes ; depuis Recettes ▾ > Épingler, ou « 📌 Épingler dans la barre » dans Enchaînements (barre mise à jour tout de suite) | ✅ 🧪 |
+| OUT | Asset propre : la fenêtre ne se rafraîchit plus au milieu d'un lot (la sélection passe par la copie) ; message clair si un homonyme référencé bloque le nom de la racine | ✅ |
+| UI | Question de Render Layers raccourcie (<= 60 car.) | ✅ |
+| CODE | Ré-audit : check OK, audit UI 44 fenêtres 0 erreur, singe 680 clics 0 bug, vermin 3.7, scène simulée OK, relecture complète du diff | ✅ |
+
+| Domaine | Risque | Problème possible | Prévention / parade |
+|---|---|---|---|
+| UI | 🟢 | Recette renommée : son épingle disparaît de la barre | Ré-épingler (Recettes ▾ > Épingler) ; backlog : suivre par fichier plutôt que par nom |
+| OUT | 🟢 | Recette lancée depuis la barre sur une mauvaise sélection | Un seul Ctrl+Z ; snapshot auto si une étape est risquée (comme la fenêtre) |
+
 ### Idées de micro-gains
+- Raccourci clavier par recette épinglée (Ctrl+1..9 dans la toolbox).
 - Asset propre : Thumb Cam en option, vignette .jpg à côté de chaque fichier (bibliothèque prête d'un clic).
 - Asset propre : clic droit dans l'Outliner > « Extraire propre vers le dernier dossier » (zéro fenêtre).
 - Asset propre : nom de fichier sans suffixe de type (Rock.ma plutôt que Rock_grp.ma), au choix.

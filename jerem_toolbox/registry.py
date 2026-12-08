@@ -1071,7 +1071,7 @@ QUESTIONS = {
     "grid_fill": u"Comment boucher ce trou avec des quads propres ?",
     "model_check": u"Est-ce que ce modèle est livrable ?",
     "examples": u"Comment on s'en sert, sur un exemple ?",
-    "render_passes": u"Qu'est-ce que devient chaque objet dans chacun de mes render layers ?",
+    "render_passes": u"Que devient chaque objet dans chacun de mes render layers ?",
     "brick_wall": u"Comment transformer ce volume en vrai mur de briques ?",
     "anti_tiling": u"Comment casser la répétition de cette texture ?",
     "tx_converter": u"Mes textures sont-elles prêtes pour Arnold (.tx) ?",

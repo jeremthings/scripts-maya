@@ -14,6 +14,9 @@ Versionnement : voir docs/CONVENTIONS.md.
   ne bouge pas, et la ligne de statut confirme que l'original n'a pas bougé.
 - Enchaînements : étape « Asset propre : exporter la sélection » et recette « Asset propre pour export ».
 - Enchaînements : « Scene Doctor : tout réparer (sûr) » peut se limiter à la sélection.
+- Barre du haut : menu « Recettes ▾ » (toutes les recettes, un clic = lancée sur la sélection, sans fenêtre) ;
+  une recette s'épingle comme bouton de la barre (menu Recettes ▾ > Épingler, ou bouton « 📌 Épingler dans la
+  barre » d'Enchaînements).
 
 ### Modifié
 - Scene Doctor : limité par défaut à la sélection et ses enfants (rien de sélectionné = toute la scène) ; les

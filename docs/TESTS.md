@@ -574,4 +574,6 @@ Prends une scène de décor avec un asset déplacé, tourné et mis à l'échell
 | 39.9 | Puis Checklist > un [Vérifier] du Scene Doctor | Il parle de toute la scène | |
 | 39.11 | Asset importé avec namespace (ns:Rock, shaders ns:Rock_MAT), EXTRAIRE | Dans le .ma : Rock_grp, Rock_SH, file1... sans « ns: » | Ta scène garde ses ns: ; un shader RÉFÉRENCÉ garde le sien (message au Script Editor) |
 | 39.12 | Export par Asset (l'ancien) : un shader non assigné dans la scène, EXPORTER | Le shader est toujours là après | ⋯ > Optimiser décoché ; un Ctrl+Z défait l'export |
+| 39.13 | Barre du haut > Recettes ▾ > « Asset propre pour export », un asset sélectionné | Lancée sans ouvrir de fenêtre, message en haut du viewport | Dossier : le dernier de la fenêtre Asset propre |
+| 39.14 | Enchaînements : choisis une recette, « 📌 Épingler dans la barre » | Bouton « ▶ Nom… » dans la barre de la toolbox, tout de suite | Clic droit dessus : retirer / déplacer ; 10 boutons au plus |
 | 39.10 | Asset avec skin ou blendshape | Le fichier contient la pose du moment, sans historique | Signale-moi si la pose est fausse |

@@ -546,6 +546,8 @@ class MainWindow(MayaQWidgetDockableMixin, QtWidgets.QWidget):
             hint.setObjectName("faint")
             h.addWidget(hint)
         h.addStretch(1)
+        h.addWidget(self._menu_button(u"Recettes", "menu_chains", u"Tes recettes d'Enchaînements : un clic = lancée sur "
+                                      u"la sélection, sans fenêtre", self._fill_chains_menu))
         h.addWidget(self._menu_button(u"Maya", "menu_maya", u"Fenêtres de Maya (Hypershade, Outliner...)",
                                       self._fill_maya_menu))
         h.addWidget(self._menu_button(u"Vue", "menu_view", u"Bascules du viewport (textures, wire, isoler...)",
@@ -593,8 +595,20 @@ class MainWindow(MayaQWidgetDockableMixin, QtWidgets.QWidget):
     def _long_name(pid):
         if pid.startswith("win:"):
             return None
+        if pid.startswith(_pins.CHAIN):
+            return u"▶ " + pid[len(_pins.CHAIN):]
         t = registry.get_tool(pid)
         return t.name if t else None
+
+    def _fill_chains_menu(self, menu):
+        names = _pins.chain_names()
+        if names:
+            self._add_entries(menu, [_pins.chain_pid(n) for n in names])
+        else:
+            menu.addAction(u"(aucune recette)").setEnabled(False)
+            menu.addSeparator()
+        menu.addAction(_icon("chains"), u"Ouvrir Enchaînements (créer, modifier)...",
+                       lambda: launcher.run_tool("chains"))
 
     def _fill_maya_menu(self, menu):
         self._add_entries(menu, [e[0] for e in _pins.window_entries()])
@@ -953,6 +967,18 @@ class MainWindow(MayaQWidgetDockableMixin, QtWidgets.QWidget):
 
 # =========================================================================== API
 _WINDOW = {"w": None}
+
+
+def refresh_pins():
+    """Relit les épingles (après « Épingler » depuis une autre fenêtre, ex. Enchaînements)."""
+    w = _WINDOW["w"]
+    if w is None:
+        return
+    try:
+        w.pins = _pins.load()
+        w._rebuild_bar()
+    except RuntimeError:          # fenêtre détruite par Maya
+        _WINDOW["w"] = None
 
 
 def _health():

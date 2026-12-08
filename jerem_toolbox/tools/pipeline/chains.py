@@ -897,6 +897,9 @@ def show():
                                       tip=u"Sur la sélection actuelle. Un seul Ctrl+Z si l'option est cochée.")
             rv.addWidget(self.run_btn)
             rv.addLayout(row(button(u"Enregistrer", self._save, kind="primary"),
+                             button(u"📌 Épingler dans la barre", self._pin, kind="flat",
+                                    tip=u"Un bouton dans la barre du haut de la toolbox : un clic = la recette "
+                                        u"lancée sur la sélection. Toutes les recettes : menu Recettes ▾."),
                              button(u"Ajouter à l'étagère", self._shelf, kind="flat",
                                     tip=u"Un bouton qui lance l'enchaînement sans ouvrir de fenêtre."),
                              None))
@@ -1210,6 +1213,20 @@ def show():
                 from jerem_toolbox.core import settings_io
                 settings_io.write_json(path, validate(dict(self.chain, format=FORMAT))[0])
                 self.status(u"Exporté : %s" % path, "ok")
+
+        def _pin(self):
+            from jerem_toolbox.ui import pins as _pins
+            self._dirty()
+            if not self.chain.get("path"):
+                self._save()
+            pins, msg = _pins.toggle(_pins.load(), _pins.chain_pid(self.chain["name"]))
+            _pins.save(pins)
+            try:
+                from jerem_toolbox.ui import main_window
+                main_window.refresh_pins()
+            except Exception as e:  # noqa - la barre se mettra à jour à la prochaine ouverture
+                print("[%s] barre : %s" % (TOOL, e))
+            self.status(u"« %s » : %s." % (self.chain["name"], msg), "warn" if u"pleine" in msg else "ok")
 
         def _shelf(self):
             self._dirty()
