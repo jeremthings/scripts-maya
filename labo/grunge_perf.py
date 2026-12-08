@@ -137,9 +137,12 @@ def lancer():
     cmds.connectAttr(bump + ".outNormal", sh + ".normalCamera", force=True)
     temps.append(("E  bump au-dessus du masque", rendre(cam)))
     ref = temps[0][1] or 1e-6
-    print(u"\n[Grunge perfs] %d caisses, %dx%d, AA 3" % (len(objs), RES[0], RES[1]))
+    lignes = [u"[Grunge perfs] %s, %d caisses, %dx%d, AA 3" % (time.strftime("%Y-%m-%d %H:%M"), len(objs),
+                                                                 RES[0], RES[1])]
     for nom, s in temps:
-        print(u"  %-52s %6.1f s   x%.2f" % (nom, s, s / ref))
+        lignes.append(u"  %-52s %6.1f s   x%.2f" % (nom, s, s / ref))
+    print(u"\n" + u"\n".join(lignes))
+    _ok(cmds.optionVar, stringValue=("jtbGrungePerf", u"\n".join(lignes)))   # repris par le Rapport Grunge
     print(u"Envoie ce tableau à Claude : il décide de la construction par défaut (docs/GRUNGE.md §4, O5).")
 
 

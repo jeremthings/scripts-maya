@@ -29,6 +29,28 @@ Il complète les autres fichiers sans les répéter :
 
 ---
 
+## Itération 0.35.0 - 2026-12-08 : rapport Grunge pour itérer à distance
+
+Demande : « un générateur de rapport dans Maya pour itérer sur le Damage Control de Maya ».
+
+| Domaine | Amélioration | Statut |
+|---|---|---|
+| OUT | Grunge > Rapport… : note de l'artiste + versions + nœuds / attributs Arnold réellement présents (et la vraie liste d'attributs quand l'un manque) + énumérations (coordSpace, output…) | ✅ 🧪 |
+| OUT | Par shader sélectionné : source d'origine sous la pile (texture = nom de fichier seul), couches, réglages relus, nœuds absents, liens cassés comparés au plan de spec.py | ✅ 🧪 |
+| OUT | Rendu de la vue (PNG + temps), masques de chaque couche en option (aperçu aiFlat puis retour, un Ctrl+Z), dernier tableau de grunge_perf | ✅ 🧪 |
+| UI | Dossier ouvert, texte copié, zip prêt à envoyer ; erreurs internes notées dans le rapport au lieu de l'arrêter | ✅ 🧪 |
+| CODE | Tests : attributs attendus, markdown, anonymisation, couche saine = 0 lien cassé, lien coupé détecté (graphe simulé) | ✅ |
+
+| Domaine | Risque | Problème possible | Prévention / parade |
+|---|---|---|---|
+| OUT | 🟠 | Chemin studio dans un rapport envoyé | Seuls les noms de fichiers ; dossier du rapport dans le dossier perso |
+| OUT | 🟢 | arnoldRender / writeImage différents selon MtoA | Erreur notée dans le rapport, le reste est écrit |
+| OUT | 🟢 | Rendu long sur une grosse scène | Case « Rendre la vue » décochable ; résolution 640x360 |
+
+### Idées de micro-gains
+- Rapport : bouton « Comparer avec le précédent » (ce qui a changé entre deux itérations).
+- Rapport : mêmes rapports pour Breakup Edges et Wetness (même squelette).
+
 ## Itération 0.34.0 - 2026-12-08 : Asset propre, Scene Doctor sur la sélection
 
 Fusion de la branche `claude/export-asset-propre` (Asset propre, Scene Doctor sur la sélection, Recettes ▾), plus

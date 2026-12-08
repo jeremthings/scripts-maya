@@ -18,6 +18,7 @@ import json
 from jerem_grunge import spec
 
 TAG = spec.TAG
+PARTAGES = ("curv", "creux", "normale", "position", "prep")     # nœuds partagés par les couches d'un shader
 TOOL = "Grunge"
 
 
@@ -145,7 +146,7 @@ def noeuds_couche(shader, mixc):
     for n in cmds.ls("*%s*" % uid) or []:
         if n in amont and _attr(n, "jtbUid") == uid:
             out[_attr(n, "jtbRole")] = n
-    for role in ("curv", "creux"):
+    for role in PARTAGES:
         for n in cmds.ls(spec.nom(shader, role) + "*") or []:
             if n in amont and _attr(n, "jtbRole") == role:
                 out[role] = n
@@ -362,7 +363,7 @@ def retirer(shader, uid):
 def _nettoyer_partages(shader):
     """Supprime les nœuds partagés que plus aucune couche n'utilise."""
     cmds = _cmds()
-    for role in ("curv", "creux", "normale", "position", "prep"):
+    for role in PARTAGES:
         for n in cmds.ls(spec.nom(shader, role) + "*") or []:
             if _attr(n, TAG) != shader or _attr(n, "jtbRole") != role:
                 continue

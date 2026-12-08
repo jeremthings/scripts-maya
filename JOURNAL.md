@@ -11,10 +11,10 @@ Format : une entrée par session, la plus récente en haut.
 ## EN ATTENTE (à relire en premier après une coupure)
 
 > Mémoire de travail qui survit aux coupures de session. Mise à jour à chaque itération.
-> Dernière mise à jour : v0.34.0 (Asset propre, Scene Doctor sur la sélection, Recettes ▾, fil animé du Labo ; v0.33.0 : Grunge v0.1 : « Damage Control » pour Arnold, paquet jerem_grunge, labos ; v0.32.0 : Fog 3D et Brume animés d'un coup, curseurs contrastés, Lumière de la scène, timeline fluide ; v0.31.1 : ré-audit Fog Card : tirage par chemin, sélection sans carte, plus rapide ; v0.31.0 : Fog Card : animer d'un coup les anciennes cartes, hasard + décalage, direction, conversion ; v0.30.0 : Fog 3D, démo Labo Brume 3D ; v0.29.0 : Fog Card ingéré et simplifié ; v0.28.0 : scène d'exemple Wetness ; v0.27.1 : ré-audit : Rapport plus robuste, curseurs Wetness / Thumb Cam ; v0.27.0 : Rapport de modifs, règles Render Layers, scripts dans Enchaînements, Breakup : masque + temps réel fiabilisé ; v0.26.1 : Breakup : réglage en direct par les branchements, erreurs affichées ; v0.26.0 : Breakup Edges : mix optionnel, preset surligné, un glissé = un Ctrl+Z ; v0.25.1 : exemple Breakup Edges ; v0.25.0 : Breakup Edges ; v0.24.0 : Render Layers simplifié, lu tel que Maya rend, APPLIQUER corrigé et vérifié ; v0.23.0 : passage Qt terminé : Organizer, Thumb Cam, Texture Builder, Material Unifier ; Crash Test dans Labo ; v0.22.0 : Render Passes lit et modifie TES render layers, clay, shadow catcher, sets ; v0.21.2 : licence MIT ; v0.21.1 : tailles Quick Sets / Model Check ; v0.21.0 : tes propres passes : nom + départ, générateurs ; outil Exemples ; v0.20.0 : Render Passes : atmosphère, AOV, StandIn, attrape-ombres, scène exemple ; v0.19.0 : coins harpés, Render Passes 🧪 ; v0.18.2 : ré-audit complet, test singe, Brick Wall sans crash ; v0.18.1 : Save +1 toutes conventions ; v0.18.0 : audit UI automatique, étagère 7 boutons, Brick Wall + Houdini), 2026-12-07.
+> Dernière mise à jour : v0.35.0 (rapport Grunge pour itérer à distance ; v0.34.0 : Asset propre, Scene Doctor sur la sélection, Recettes ▾, fil animé du Labo ; v0.33.0 : Grunge v0.1 : « Damage Control » pour Arnold, paquet jerem_grunge, labos ; v0.32.0 : Fog 3D et Brume animés d'un coup, curseurs contrastés, Lumière de la scène, timeline fluide ; v0.31.1 : ré-audit Fog Card : tirage par chemin, sélection sans carte, plus rapide ; v0.31.0 : Fog Card : animer d'un coup les anciennes cartes, hasard + décalage, direction, conversion ; v0.30.0 : Fog 3D, démo Labo Brume 3D ; v0.29.0 : Fog Card ingéré et simplifié ; v0.28.0 : scène d'exemple Wetness ; v0.27.1 : ré-audit : Rapport plus robuste, curseurs Wetness / Thumb Cam ; v0.27.0 : Rapport de modifs, règles Render Layers, scripts dans Enchaînements, Breakup : masque + temps réel fiabilisé ; v0.26.1 : Breakup : réglage en direct par les branchements, erreurs affichées ; v0.26.0 : Breakup Edges : mix optionnel, preset surligné, un glissé = un Ctrl+Z ; v0.25.1 : exemple Breakup Edges ; v0.25.0 : Breakup Edges ; v0.24.0 : Render Layers simplifié, lu tel que Maya rend, APPLIQUER corrigé et vérifié ; v0.23.0 : passage Qt terminé : Organizer, Thumb Cam, Texture Builder, Material Unifier ; Crash Test dans Labo ; v0.22.0 : Render Passes lit et modifie TES render layers, clay, shadow catcher, sets ; v0.21.2 : licence MIT ; v0.21.1 : tailles Quick Sets / Model Check ; v0.21.0 : tes propres passes : nom + départ, générateurs ; outil Exemples ; v0.20.0 : Render Passes : atmosphère, AOV, StandIn, attrape-ombres, scène exemple ; v0.19.0 : coins harpés, Render Passes 🧪 ; v0.18.2 : ré-audit complet, test singe, Brick Wall sans crash ; v0.18.1 : Save +1 toutes conventions ; v0.18.0 : audit UI automatique, étagère 7 boutons, Brick Wall + Houdini), 2026-12-07.
 
 ### État
-- Version **0.34.0** sur `main` (Jérémie crée les tags / releases ; la session ne peut pas pousser de tags).
+- Version **0.35.0** sur `main` (Jérémie crée les tags / releases ; la session ne peut pas pousser de tags).
 - **43 outils (v0.21 : Exemples ; v0.19 : Render Passes 🧪 ; v0.18 : Brick Wall) + 21 actions rapides + 9 bascules de vue**, barre SETS (Quick Sets), 9 catégories : Scène & Clean, Set Dress,
   Shading, Modeling & UV, Lighting, Pipeline, Labo 🧪 (+ Favoris, Récents).
   v0.15 : la barre latérale affiche Accueil + 6 catégories (Labo rangé en bas de Pipeline) ; une seule
@@ -46,7 +46,7 @@ Format : une entrée par session, la plus récente en haut.
   renommer l'installeur, gen_docs, check OK, push, zip (git archive) envoyé à Jérémie.
 
 ### En attente de Jérémie
-- **Grunge v0.1 (🧪, v0.33)** : TESTS §39. D'abord Labo > grunge_couches.py (IPR), puis grunge_perf.py : il
+- **Grunge v0.1 (🧪, v0.33)** : TESTS §39, puis Grunge > Rapport… (§41) : c'est CE zip qu'il renvoie à chaque itération. D'abord Labo > grunge_couches.py (IPR), puis grunge_perf.py : il
   doit ENVOYER LE TABLEAU des 5 temps (décide préparé vs rendu, et si l'OSL vaut le coup). Puis sur un vrai asset
   texturé. Attributs MtoA à confirmer (Diagnostic dans ⋯ si une couche reste invisible).
 - **Nom de prod dans l'historique git** (commit 61cc7e9, une skill) : neutralisé dans le fichier ; réécrire
@@ -122,6 +122,19 @@ Format : une entrée par session, la plus récente en haut.
 - P2 : tests automatiques dans mayapy sur la scène Crash Test.
 
 ---
+
+## 2026-12-08 : v0.35.0, rapport Grunge
+
+- But : itérer sans être devant Maya. Le rapport dit en un envoi ce que je devinerais sinon : quels attributs
+  MtoA existent vraiment (le risque n°1 de la v0.1), si le graphe posé correspond au plan (liens cassés), à quoi
+  ressemble le rendu et combien il coûte, et ce que l'artiste en pense.
+- Choix : rapport dans le dossier perso (jamais le réseau), noms de fichiers seulement, texte copié dans le
+  presse-papiers (coller directement dans la conversation), zip pour les images. Chaque étape dans un essai :
+  une erreur est écrite dans le rapport, pas d'arrêt.
+- Corrigé en passant : noeuds_couche ne retrouvait que curv / creux parmi les nœuds partagés (sans effet sur
+  les réglages, qui n'utilisent que ces deux-là, mais le rapport les aurait déclarés absents).
+- Testé : tests purs + graphe simulé (couche saine, lien coupé), capture de la fenêtre. NON testé dans Maya
+  (arnoldRender, renderWindowEditor -writeImage) : 🧪.
 
 ## 2026-12-08 : v0.34.0, Asset propre, Scene Doctor sur la sélection, Recettes ▾ (fusion de la branche claude/export-asset-propre)
 

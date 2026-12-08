@@ -3,6 +3,17 @@
 Format : [version] - date. Sections : Ajouté / Modifié / Corrigé / Retiré.
 Versionnement : voir docs/CONVENTIONS.md.
 
+## [0.35.0] - 2026-12-08
+
+### Ajouté
+- Grunge : « Rapport… » (et ⋯ > Rapport pour Claude) : un dossier + zip avec versions Maya / MtoA, nœuds et
+  attributs Arnold vérifiés, couches et réglages des shaders sélectionnés, liens cassés, rendu de la vue et son
+  temps, masques des couches en option, dernier labo de perfs, ta note. Texte copié dans le presse-papiers.
+
+### Modifié
+- Labo grunge_perf : le tableau est aussi gardé pour le rapport.
+- Grunge : les nœuds partagés (normale, position, préparation) sont retrouvés comme la courbure.
+
 ## [0.34.0] - 2026-12-08
 
 ### Ajouté

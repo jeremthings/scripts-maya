@@ -296,12 +296,16 @@ def show():
             r2.addWidget(button(u"Voir en IPR", self._ipr, kind="flat",
                                 tip=u"Ouvre l'Arnold RenderView : le grunge ne se voit pas dans le viewport."))
             r2.addStretch(1)
+            r2.addWidget(button(u"Rapport…", self._rapport, kind="flat",
+                                tip=u"Un dossier + zip à envoyer à Claude : versions, nœuds Arnold, tes couches, "
+                                    u"liens cassés, rendu de la vue, ta note. Pour corriger l'outil à distance."))
             layout.addLayout(r2)
             self.add_more(u"Tout retirer de la sélection", self._tout_retirer,
                           tip=u"Retire toutes les couches des shaders sélectionnés (un seul Ctrl+Z).")
             self.add_more(u"Sélectionner les nœuds de la couche", self._select_noeuds,
                           tip=u"Pour les ouvrir dans l'Hypershade.")
             self.add_more(u"Diagnostic (Script Editor)", self._diagnostic, separator=True)
+            self.add_more(u"Rapport pour Claude…", self._rapport)
 
             self._mode(self.mode)
             self._dose(self.dosage)
@@ -522,6 +526,44 @@ def show():
             ok = breakup_edges.open_ipr()
             self.status(u"RenderView ouverte : lance l'IPR (▶) si besoin." if ok else
                         u"RenderView introuvable (MtoA chargé ?).", "info" if ok else "warn")
+
+        @sur
+        def _rapport(self):
+            import os
+            from jerem_grunge import rapport
+            dlg = QtWidgets.QDialog(self)
+            dlg.setWindowTitle(u"Rapport Grunge")
+            lay = QtWidgets.QVBoxLayout(dlg)
+            lay.addWidget(label(u"Ce que tu vois, ce qui ne va pas (facultatif) :"))
+            note = QtWidgets.QPlainTextEdit()
+            note.setPlaceholderText(u"ex. la rouille est trop orange ; rien sur les arêtes du coffre ; "
+                                    u"l'IPR a ramé en bougeant Taille")
+            note.setMinimumHeight(90)
+            lay.addWidget(note)
+            c_rendu = QtWidgets.QCheckBox(u"Rendre la vue (image + temps de rendu)")
+            c_rendu.setChecked(True)
+            c_masq = QtWidgets.QCheckBox(u"Rendre aussi le masque de chaque couche (plus long)")
+            lay.addWidget(c_rendu)
+            lay.addWidget(c_masq)
+            lay.addWidget(label(u"Sélectionne d'abord l'objet ou le shader concerné. Aucun chemin complet "
+                                u"n'est écrit ; rien ne part tout seul.", "faint"))
+            go = big_button(u"GÉNÉRER LE RAPPORT", dlg.accept)
+            lay.addWidget(go)
+            if dlg.exec_() != QtWidgets.QDialog.Accepted:
+                return
+            dossier = rapport.dossier_defaut()
+            p_md, p_zip, d = rapport.collecter(dossier, note.toPlainText(), c_rendu.isChecked(),
+                                               c_rendu.isChecked() and c_masq.isChecked(), on_step=self.loading)
+            try:
+                with open(p_md, "rb") as f:
+                    QtWidgets.QApplication.clipboard().setText(f.read().decode("utf-8"))
+            except Exception:
+                pass
+            QtGui.QDesktopServices.openUrl(QtCore.QUrl.fromLocalFile(os.path.dirname(p_md)))
+            n_err = len(d.get("erreurs", []))
+            self.status(u"Rapport prêt (texte copié) : envoie %s%s" % (
+                os.path.basename(p_zip or os.path.dirname(p_md)),
+                u" (%d erreur(s) notée(s) dedans)" % n_err if n_err else u""), "warn" if n_err else "ok")
 
         @sur
         def _couleur(self):

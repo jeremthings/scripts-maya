@@ -91,6 +91,9 @@ class FauxMaya(object):
     def connectAttr(self, s, d, force=False):
         self.con[d] = s
 
+    def isConnected(self, s, d):
+        return self.con.get(d) == s
+
     def disconnectAttr(self, s, d):
         if self.con.get(d) == s:
             del self.con[d]
@@ -167,6 +170,21 @@ def lancer():
             err.append(u"grunge : " + msg)
 
     # ------------------------------------------------------------------ 1. pur
+    from jerem_grunge import rapport
+    att = rapport.attendus()
+    ok("aiCurvature" in att and "radius" in att["aiCurvature"], "rapport : attributs attendus (courbure)")
+    ok("bumpDepth" in att.get("bump2d", []) and "blender" in att.get("blendColors", []), "rapport : bump et mix")
+    ok(rapport.anonyme("C:/Users/qqn/proj/tex/rock_D.tif") == "rock_D.tif", "rapport : chemin anonymisé")
+    md = rapport.markdown({"date": "d", "note": u"trop orange", "env": {"maya": "2022"},
+                           "compat": {"types": ["aiNoise"], "types_absents": [],
+                                      "attributs_absents": {"aiNoise": ["coordSpace"]},
+                                      "attributs_reels": {"aiNoise": ["space"]}, "enums": {}},
+                           "shaders": [{"nom": "a_SH", "couches": [{"couche": "rouille", "uid": "u1",
+                                                                     "valeurs": {"quantite": 0.5},
+                                                                     "liens_casses": ["x -> y"]}]}],
+                           "rendus": [{"fichier": "rendu.png", "temps": 2.0}], "erreurs": []})
+    ok(u"trop orange" in md and u"coordSpace" in md and u"space" in md and u"x -> y" in md and u"À VOIR" in md,
+       "rapport : markdown complet")
     ok(spec.masque_attendu(1.0, 1.0, 0.0, 0.3) == 0.0, "quantité 0 = rien, même au cœur du masque")
     ok(spec.masque_attendu(0.0, 0.0, 1.0, 0.3) == 1.0, "quantité 1 = partout")
     ok(spec.masque_attendu(0.5, 1.0, 0.6, 0.2) > spec.masque_attendu(0.5, 1.0, 0.3, 0.2), "plus de quantité = plus de couche")
@@ -285,6 +303,24 @@ def _graphe(m, mg, spec, ok):
        "aperçu : le SG montre le masque")
     mg.apercu_off("rock_SH")
     ok(m.con.get("rock_SG.surfaceShader") == "rock_SH.outColor", "aperçu : retour au shader")
+    # rapport : une scène saine n'a aucun lien cassé, une connexion coupée est signalée
+    from jerem_grunge import rapport
+    _rc = rapport._cmds
+    rapport._cmds = lambda: m
+    try:
+        mg.retirer_tout("rock_SH")
+        uid, _msg = mg.ajouter("rock_SH", "rouille")
+        info = rapport._shader("rock_SH", rapport._Journal())
+        c0 = info["couches"][0]
+        ok(not c0["liens_casses"] and not c0["roles_absents"], "rapport : couche saine = rien à voir")
+        ok("tex.outColor" in info["entrees_origine"].get("baseColor", ""), "rapport : texture d'origine retrouvée")
+        bl = [d for d, s_ in m.con.items() if d.endswith("_mixR.blender")][0]
+        del m.con[bl]
+        c1 = rapport._shader("rock_SH", rapport._Journal())["couches"][0]
+        ok(any("mixR.blender" in l for l in c1["liens_casses"]), "rapport : lien coupé signalé")
+        mg.retirer_tout("rock_SH")
+    finally:
+        rapport._cmds = _rc
     # limite de couches
     for _i in range(10):
         mg.ajouter("rock_SH", "taches")

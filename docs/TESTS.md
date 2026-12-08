@@ -591,3 +591,13 @@ Prends une scène de décor avec un asset déplacé, tourné et mis à l'échell
 | 40.14 | Enchaînements : choisis une recette, « 📌 Épingler dans la barre » | Bouton « ▶ Nom… » dans la barre de la toolbox, tout de suite | Clic droit dessus : retirer / déplacer ; 10 boutons au plus |
 | 40.10 | Asset avec skin ou blendshape | Le fichier contient la pose du moment, sans historique | Signale-moi si la pose est fausse |
 | 40.15 | Labo : lance un script qui marche, puis un qui plante | Une impulsion verte puis rouge parcourt le fil SCRIPT → SCÈNE | Script Editor : « [Fil animé] … ms / image » : envoie-moi le chiffre ; IPR ouverte, ça ne doit rien ralentir |
+
+## 41. Rapport Grunge (5 min) - v0.35
+
+| # | Fais | Tu dois voir | Piège à vérifier |
+|---|---|---|---|
+| 41.1 | Sélectionne un objet avec du grunge, Grunge > Rapport…, écris une note, GÉNÉRER | Le dossier s'ouvre : rapport.md, rapport.json, rendu.png ; un .zip à côté | Le texte est dans le presse-papiers (colle-le ici) |
+| 41.2 | Même chose avec « masque de chaque couche » | Un masque_*.png noir et blanc par couche | Le shader revient normal après ; un Ctrl+Z |
+| 41.3 | Lance grunge_perf.py puis refais un rapport | Section « Dernier labo de perfs » | |
+| 41.4 | Ouvre rapport.md | Aucun chemin complet (seulement des noms de fichiers) | |
+
