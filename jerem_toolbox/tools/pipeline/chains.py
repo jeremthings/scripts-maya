@@ -139,7 +139,8 @@ STEPS = [
           _p("shaders", u"Shaders et SG à la nomenclature (fichier seulement)", "bool", True),
           _p("absolute", u"Chemins de textures en absolu", "bool", True),
           _p("copy_textures", u"Copier les textures à côté", "bool", False),
-          _p("per_child", u"Un groupe = un fichier par enfant", "bool", False)], level="safe",
+          _p("per_child", u"Un groupe = un fichier par enfant", "bool", False),
+          _p("overwrite", u"Écraser les fichiers existants (sinon Nom_2.ma)", "bool", False)], level="safe",
          help=u"Noms + nomenclature, historique, pivot, origine, freeze, puis export : sur une COPIE de chaque "
               u"asset sélectionné. Ta scène ne bouge pas (vérifié après chaque fichier)."),
     Step("path_map", u"Path Mapper : remapper avec ma table", u"Pipeline", "_s_path_map",

@@ -456,8 +456,12 @@ def run(verbose=True):
             S.sel = [ids["barrel"]]
             res2 = EA.extract_batch(EA.extract_roots(), out, {"file_type": "mayaAscii", "nomenclature": False,
                                                               "shaders": False, "pivot": "center"})
-            b2 = json.load(open(os.path.join(out, "Barrel_2.ma") if os.path.exists(os.path.join(out, "Barrel_2.ma"))
-                                else os.path.join(out, "Barrel.ma")))
+            # Barrel.ma existe déjà : le 2e export ne doit PAS l'écraser (bug remonté par Jérémie)
+            if not os.path.exists(os.path.join(out, "Barrel_2.ma")) or not res2[0].get("bumped"):
+                errs.append("2e export : Barrel.ma écrasé au lieu de Barrel_2.ma")
+            if json.load(open(os.path.join(out, "Barrel.ma")))["dag"][0] != "|Barrel_grp":
+                errs.append("2e export : le premier Barrel.ma a été modifié")
+            b2 = json.load(open(os.path.join(out, "Barrel_2.ma")))
             if res2[0]["error"] or b2["dag"][0] != "|Barrel" or b2["mat"] != ["Barrel_MAT"]:
                 errs.append("sans nomenclature : %s %s" % (res2[0]["error"], b2["dag"][:1] + b2["mat"]))
             bb = b2["bbox"]

@@ -1195,6 +1195,7 @@ CLEAN_DEFAULTS = {
     "absolute": True,           # chemins de textures absolus dans le fichier
     "copy_textures": False,     # textures copiées dans <dossier>/textures
     "per_child": False,         # un groupe sélectionné = un fichier par enfant
+    "overwrite": False,         # False = jamais écraser : Rock_grp.ma existe -> Rock_grp_2.ma
     "file_type": "",            # vide = Paramètres > Export & versions
 }
 TEX_SUBDIR = "textures"
@@ -1251,18 +1252,43 @@ def top_roots(paths):
     return out
 
 
-def extract_plan(roots, out_dir, ext, existing=None):
-    """[{node, name, file, path, exists}] : un fichier par racine (noms dédoublonnés). Pur.
+def file_base(text):
+    """Nom de fichier tapé par l'artiste -> base propre sans extension (« Rock v2.ma » -> « Rock_v2 »). Pur."""
+    t = (text or u"").strip()
+    low = t.lower()
+    for ext in (".ma", ".mb"):
+        if low.endswith(ext):
+            t = t[:-len(ext)]
+    t = re.sub(r"\s+", "_", t.strip())
+    return safe_filename(t) if t else u""
 
-    existing : noms de fichiers déjà présents dans le dossier (minuscules), pour prévenir l'écrasement."""
+
+def extract_plan(roots, out_dir, ext, existing=None, overwrite=False, names=None):
+    """[{node, name, file, path, exists, bumped, custom}] : un fichier par racine. Pur.
+
+    existing  : noms de fichiers déjà dans le dossier (minuscules).
+    overwrite : False (défaut) = un fichier existant n'est JAMAIS écrasé : nom suivant libre (_2, _3...),
+                bumped = le nom voulu était pris. True = on écrase (exists = sera écrasé).
+    names     : {racine: nom de fichier choisi par l'artiste} (sinon le nom propre de la racine)."""
     taken = set()
     existing = set(existing or ())
+    names = names or {}
     plan = []
     for node in roots:
         name = clean_root_name(node)
-        f = extract_file_name(name, ext, taken)
+        custom = file_base(names.get(node, u""))
+        base = custom or safe_filename(name)
+        blocked = taken if overwrite else (taken | existing)
+        f = base + ext
+        i = 2
+        while f.lower() in blocked:
+            f = "%s_%d%s" % (base, i, ext)
+            i += 1
+        taken.add(f.lower())
         plan.append({"node": node, "name": name, "file": f, "path": os.path.join(out_dir, f) if out_dir else f,
-                     "exists": f.lower() in existing})
+                     "exists": overwrite and f.lower() in existing,
+                     "bumped": (not overwrite) and (base + ext).lower() in existing,
+                     "custom": bool(custom)})
     return plan
 
 
@@ -1321,6 +1347,12 @@ def status_line(results):
     if moved:
         txt += u" · ATTENTION : l'original a bougé (%s), Ctrl+Z" % u", ".join(r["name"] for r in moved[:3])
         return txt, "error"
+    bumped = [r for r in ok if r.get("bumped")]
+    if bumped:
+        txt += u" · %d nom(s) changé(s) pour ne rien écraser" % len(bumped)
+    over = [r for r in ok if r.get("overwritten")]
+    if over:
+        txt += u" · %d fichier(s) écrasé(s)" % len(over)
     txt += u" · original intact (vérifié)" if ok else u""
     return txt, ("error" if bad and not ok else "warn" if bad else "ok")
 
@@ -1638,7 +1670,8 @@ def extract_one(item, out_dir, opts, used_textures=None):
     opts = clean_options(opts)
     ftype = opts["file_type"] or refresh_file_type()
     node = item["node"]
-    res = {"name": item["name"], "file": item["file"], "error": None, "moved": [], "size": 0.0, "textures": 0}
+    res = {"name": item["name"], "file": item["file"], "error": None, "moved": [], "size": 0.0, "textures": 0,
+           "bumped": bool(item.get("bumped")), "overwritten": bool(item.get("exists"))}
     if not cmds.objExists(node):
         res["error"] = u"introuvable"
         return res
@@ -1723,8 +1756,9 @@ def extract_one(item, out_dir, opts, used_textures=None):
     return res
 
 
-def extract_batch(roots, out_dir, opts=None, on_step=None):
-    """Exporte chaque racine dans son propre fichier (un seul Ctrl+Z). Retourne [résultats]."""
+def extract_batch(roots, out_dir, opts=None, on_step=None, names=None):
+    """Exporte chaque racine dans son propre fichier (un seul Ctrl+Z). names : {racine: nom de fichier choisi}.
+    Sans l'option overwrite, aucun fichier existant n'est écrasé. Retourne [résultats]."""
     from jerem_toolbox.core.maya_utils import undo_chunk
     opts = clean_options(opts)
     ftype = opts["file_type"] or refresh_file_type()
@@ -1732,7 +1766,7 @@ def extract_batch(roots, out_dir, opts=None, on_step=None):
     if not os.path.isdir(out_dir):
         os.makedirs(out_dir)
     existing = [f.lower() for f in os.listdir(out_dir)]
-    plan = extract_plan(roots, out_dir, ext, existing)
+    plan = extract_plan(roots, out_dir, ext, existing, bool(opts["overwrite"]), names)
     prev = cmds.ls(selection=True, long=True) or []
     results = []
     used = {}
@@ -1850,8 +1884,15 @@ def show_clean():
             self.tree.setColumnWidth(0, 190)
             self.tree.setColumnWidth(1, 200)
             self.tree.setMinimumHeight(110)
-            self.tree.itemDoubleClicked.connect(self._select_one)
+            self.tree.setEditTriggers(QtWidgets.QAbstractItemView.NoEditTriggers)   # seul _double ouvre l'édition
+            self.tree.itemDoubleClicked.connect(self._double)
+            self.tree.itemChanged.connect(self._renamed)
+            self.tree.setToolTip(u"Double-clic sur le nom de fichier : le changer. Double-clic sur l'asset : le "
+                                 u"sélectionner dans la scène.")
+            self.custom = {}              # {racine: nom de fichier tapé}, gardé tant que la fenêtre est ouverte
             lay.addWidget(self.tree, 1)
+            lay.addWidget(label(u"Double-clic sur un nom de fichier pour le changer. Un fichier qui existe déjà "
+                                u"n'est jamais écrasé (nom suivant : _2, _3...), sauf option dans ⋯.", "faint"))
             self.folder = QtWidgets.QLineEdit(prefs.get("export_clean_dir", u"") or u"")
             self.folder.setPlaceholderText(u"Dossier où écrire les fichiers (glisse un dossier ici)")
             self.folder.editingFinished.connect(self._plan)
@@ -1889,6 +1930,9 @@ def show_clean():
                                              o["per_child"], on_change=lambda *_: (self._save(), self._plan()))
             self.binary = self.add_option(u"Format binaire (.mb)", False, o["file_type"] == "mayaBinary",
                                           on_change=lambda *_: (self._save(), self._plan()))
+            self.overwrite = self.add_option(u"Écraser les fichiers qui existent déjà", False, o["overwrite"],
+                                             tip=u"Décoché (conseillé) : Rock_grp.ma existe -> Rock_grp_2.ma.",
+                                             on_change=lambda *_: (self._save(), self._plan()))
             self.add_more(u"Ancien Export par Asset (toute la scène)", lambda: show(), separator=True)
             self._job = None
             try:
@@ -1923,6 +1967,7 @@ def show_clean():
             o["pivot"] = self.pivot.currentData() or "bottom"
             o["per_child"] = bool(self.per_child and self.per_child.isChecked())
             o["file_type"] = "mayaBinary" if (self.binary and self.binary.isChecked()) else "mayaAscii"
+            o["overwrite"] = bool(getattr(self, "overwrite", None) and self.overwrite.isChecked())
             return clean_options(o)
 
         def _save(self):
@@ -1943,13 +1988,23 @@ def show_clean():
                 existing = [f.lower() for f in os.listdir(d)] if d and os.path.isdir(d) else []
             except OSError:
                 existing = []
-            self.items = extract_plan(roots, d, self._ext(), existing)
+            self.items = extract_plan(roots, d, self._ext(), existing, self._opts()["overwrite"], self.custom)
+            self.tree.blockSignals(True)
             self.tree.clear()
             for it in self.items:
-                w = QtWidgets.QTreeWidgetItem([it["name"], it["file"], u"sera écrasé" if it["exists"] else u"nouveau"])
+                if it["exists"]:
+                    etat, col = u"sera écrasé", style.C["danger"]
+                elif it["bumped"]:
+                    etat, col = u"existe : renommé", style.C["edit"]
+                else:
+                    etat, col = u"nouveau", style.C["safe"]
+                w = QtWidgets.QTreeWidgetItem([it["name"], it["file"], etat])
+                w.setFlags(w.flags() | QtCore.Qt.ItemIsEditable)
                 w.setToolTip(0, it["node"])
-                w.setForeground(2, QtGui.QBrush(QtGui.QColor(style.C["edit"] if it["exists"] else style.C["safe"])))
+                w.setToolTip(1, u"Double-clic pour changer le nom du fichier.")
+                w.setForeground(2, QtGui.QBrush(QtGui.QColor(col)))
                 self.tree.addTopLevelItem(w)
+            self.tree.blockSignals(False)
             n = len(self.items)
             if n:
                 self.target.setText(u"%d asset(s) sélectionné(s)" % n)
@@ -1957,6 +2012,26 @@ def show_clean():
                 self.target.setText(u"Sélectionne un asset ou un groupe dans la scène")
             self.go.setText(u"EXTRAIRE %d ASSETS PROPRES" % n if n > 1 else u"EXTRAIRE L'ASSET PROPRE")
             self.go.setEnabled(bool(n))
+
+        def _double(self, w, col=0):
+            if col == 1:
+                self.tree.editItem(w, 1)          # renommer le fichier
+            else:
+                self._select_one(w, col)
+
+        def _renamed(self, w, col):
+            if col != 1:
+                return
+            i = self.tree.indexOfTopLevelItem(w)
+            if not 0 <= i < len(self.items):
+                return
+            base = file_base(w.text(1))
+            node = self.items[i]["node"]
+            if base:
+                self.custom[node] = base
+            else:
+                self.custom.pop(node, None)       # champ vidé : retour au nom de l'asset
+            QtCore.QTimer.singleShot(0, self._plan)
 
         def _select_one(self, w, _col=0):
             i = self.tree.indexOfTopLevelItem(w)
@@ -1993,7 +2068,7 @@ def show_clean():
             self._busy = True
             try:
                 res = extract_batch(roots, d, self._opts(),
-                                    on_step=lambda i, n, name: self.loading(i, n, name))
+                                    on_step=lambda i, n, name: self.loading(i, n, name), names=self.custom)
             except Exception as e:  # dossier interdit, disque plein... : jamais d'erreur Python à l'artiste
                 import traceback
                 traceback.print_exc()

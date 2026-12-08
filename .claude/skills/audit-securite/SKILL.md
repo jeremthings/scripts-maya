@@ -46,6 +46,7 @@ grep -rn "openChunk\|force=True\|os.remove\|scriptJob(" jerem_toolbox jerem_grun
 | Bloquer au lieu de proposer | Un message « fais d'abord X » alors qu'on peut ouvrir le sélecteur / charger le plugin / poser la question ? | Recette Asset propre « aucun dossier d'export » ; Texture Builder ; Anti-tiling |
 | Annulation | Chaque `return` anticipé : l'appelant supporte-t-il `None` ? | Labo Grunge perfs |
 | Fichiers | Suppression / écriture hors `try` (fichier verrouillé, lecteur réseau en lecture seule) ? | Checklists, StandIn Tools |
+| Écrasement | Un export peut-il ÉCRASER un fichier existant sans le dire (deux assets de même nom, d'une fois sur l'autre) ? Le nom est-il choisissable ? | Asset propre écrasait Rock_grp.ma : maintenant Rock_grp_2.ma, nom modifiable, écraser = option |
 | scriptJob | Créé avec `parent=` ou tué dans `closeEvent` ? | (règle préventive) |
 | Références / namespaces | Node référencé : Maya refuse de le renommer / modifier -> message clair ? | Asset propre : homonyme référencé |
 | Batch / sans interface | Une boîte de dialogue en `mayapy` ou en rendu ferme ? `cmds.about(batch=True)` | Asset propre, recettes |

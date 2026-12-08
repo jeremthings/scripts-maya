@@ -597,6 +597,8 @@ Prends une scène de décor avec un asset déplacé, tourné et mis à l'échell
 | 40.23 | Crash Test sur une scène jamais sauvée : Sauver, puis Annuler dans Enregistrer sous | Rien ne se passe, ta scène est toujours là | |
 | 40.24 | Grunge : attrape un curseur, ferme la fenêtre en tenant, puis Ctrl+Z | Le Ctrl+Z défait le réglage normalement | |
 | 40.25 | Scène modifiée non sauvée, Labo > grunge_couches (ou grunge_perf) | Question Sauver / Ne pas sauver / Annuler | Annuler : ta scène reste, pas d'erreur rouge |
+| 40.26 | Asset propre : exporte un asset, puis réexporte le même (ou un autre de même nom) dans le même dossier | 2e fichier = Nom_2.ma, état « existe : renommé », statut « 1 nom changé » | Le 1er fichier n'a pas changé (date) |
+| 40.27 | Double-clic sur le nom de fichier, tape « Caisse bleue », EXTRAIRE | Fichier Caisse_bleue.ma | Champ vidé = nom de l'asset revient |
 
 ## 41. Rapport Grunge (5 min) - v0.35
 

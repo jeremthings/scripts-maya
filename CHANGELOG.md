@@ -3,6 +3,16 @@
 Format : [version] - date. Sections : Ajouté / Modifié / Corrigé / Retiré.
 Versionnement : voir docs/CONVENTIONS.md.
 
+## [0.36.2] - 2026-12-08
+
+### Ajouté
+- Asset propre : choisir le nom du fichier (double-clic sur le nom dans le tableau ; vidé = nom de l'asset).
+
+### Corrigé
+- Asset propre (fenêtre et recette) : un fichier qui existait déjà dans le dossier était ÉCRASÉ (deux assets
+  de même nom d'un export à l'autre). Il ne l'est plus jamais par défaut : nom suivant libre (Rock_grp_2.ma),
+  dit dans le tableau et la ligne de statut. Écraser = option dans ⋯ (et dans l'étape de recette).
+
 ## [0.36.1] - 2026-12-08
 
 ### Corrigé

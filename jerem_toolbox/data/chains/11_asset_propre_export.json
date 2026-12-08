@@ -26,7 +26,8 @@
         "shaders": true,
         "absolute": true,
         "copy_textures": false,
-        "per_child": false
+        "per_child": false,
+        "overwrite": false
       }
     }
   ]

@@ -1732,10 +1732,19 @@ try:
     check([_EA.extract_file_name(n, ".ma", _tk) for n in ("Rock", "rock", "Rock", 'a/b:c')]
           == ["Rock.ma", "rock_2.ma", "Rock_3.ma", "c.ma"], "asset propre : noms de fichiers uniques")
     check(_EA.top_roots(["|A|b", "|A", "|C", "|A|b|c", "|C"]) == ["|A", "|C"], "asset propre : racines les plus hautes")
-    _pl = _EA.extract_plan(["|SET|Crate_grp", "|Crate_grp"], "/x", ".mb", ["crate_grp.mb"])
-    check([(i["name"], i["file"], i["exists"]) for i in _pl] == [("Crate_grp", "Crate_grp.mb", True),
-                                                                   ("Crate_grp", "Crate_grp_2.mb", False)]
-          and _pl[0]["path"] == os.path.join("/x", "Crate_grp.mb"), "asset propre : plan d'export")
+    # jamais d'écrasement par défaut : un fichier existant -> nom suivant libre
+    _pl = _EA.extract_plan(["|SET|Crate_grp", "|Crate_grp"], "/x", ".mb", ["crate_grp.mb", "crate_grp_2.mb"])
+    check([(i["file"], i["exists"], i["bumped"]) for i in _pl] == [("Crate_grp_3.mb", False, True),
+                                                                     ("Crate_grp_4.mb", False, True)]
+          and _pl[0]["path"] == os.path.join("/x", "Crate_grp_3.mb"), "asset propre : jamais d'écrasement")
+    _pl = _EA.extract_plan(["|SET|Crate_grp", "|Crate_grp"], "/x", ".mb", ["crate_grp.mb"], overwrite=True)
+    check([(i["file"], i["exists"]) for i in _pl] == [("Crate_grp.mb", True), ("Crate_grp_2.mb", False)],
+          "asset propre : écraser (option)")
+    _pl = _EA.extract_plan(["|A|Rock", "|B|Rock"], "/x", ".ma", ["caisse.ma"],
+                           names={"|A|Rock": u"Caisse bleue.ma", "|B|Rock": u"caisse"})
+    check([(i["file"], i["custom"]) for i in _pl] == [("Caisse_bleue.ma", True), ("caisse_2.ma", True)]
+          and _EA.file_base(u"  Rock v2.MA ") == u"Rock_v2" and _EA.file_base(u"") == u"",
+          "asset propre : nom de fichier choisi")
     _m = [1.0] * 16
     check(_EA.same_matrix(_m, [1.00000001] * 16) and not _EA.same_matrix(_m, [1.0] * 15 + [1.1])
           and _EA.moved_nodes({"a": _m, "b": _m}, {"a": _m}) == ["b"], "asset propre : matrices comparées")

@@ -46,6 +46,9 @@ Format : une entrée par session, la plus récente en haut.
   renommer l'installeur, gen_docs, check OK, push, zip (git archive) envoyé à Jérémie.
 
 ### En attente de Jérémie
+- **0.36.2 Asset propre** : ne jamais écraser (Nom_2.ma), nom de fichier au choix (double-clic). Demandé par
+  Jérémie (« deux assets peuvent s'écraser »). Le nom tapé n'est pas mémorisé d'une ouverture à l'autre :
+  à proposer s'il le veut. TESTS §40.26-40.27.
 - **Recette Asset propre sans dossier (branche `claude/export-asset-propre`, non publié)** : premier essai de
   Jérémie en v0.36.0 -> « arrêté : aucun dossier d'export ». Corrigé : sélecteur de dossiers puis mémorisé.
   Livré en 0.36.1 (prêt sur la branche) ; à confirmer dans Maya (TESTS §40.20-40.25). Puis « reclean tout, pas de problème

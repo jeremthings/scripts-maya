@@ -29,6 +29,25 @@ Il complète les autres fichiers sans les répéter :
 
 ---
 
+## Itération 0.36.2 - 2026-12-08 : Asset propre n'écrase plus rien, nom de fichier au choix
+
+Retour de Jérémie : « je veux pouvoir choisir le nom du fichier, là c'est possible que deux assets s'écrasent ».
+
+| Domaine | Amélioration | Statut |
+|---|---|---|
+| OUT | Jamais d'écrasement par défaut : fichier existant -> nom suivant libre (_2, _3...), fenêtre ET recette ; écraser = option ⋯ / paramètre d'étape | ✅ 🧪 |
+| UI | Nom de fichier modifiable (double-clic, colonne Fichier) ; état « nouveau » / « existe : renommé » / « sera écrasé » (rouge) ; aide sous le tableau ; statut « N nom(s) changé(s) pour ne rien écraser » | ✅ 🧪 |
+| CODE | Tests purs (jamais d'écrasement, option écraser, nom choisi + doublons) ; scène simulée : 2e export = Barrel_2.ma et le 1er fichier intact | ✅ |
+| DOC | Skill audit-securite : famille « Écrasement » ajoutée à la grille | ✅ |
+
+| Domaine | Risque | Problème possible | Prévention / parade |
+|---|---|---|---|
+| UI | 🟢 | Noms tapés oubliés à la fermeture de la fenêtre | Voulu (un nom vaut pour cet export) ; à garder par asset si Jérémie le demande |
+| OUT | 🟢 | Beaucoup de Rock_grp_2, _3 si on réexporte souvent | Option « Écraser » pour mettre à jour exprès un fichier |
+
+### Idées de micro-gains
+- Nom de fichier proposé depuis un motif (« {asset}_v{nn} ») réglable dans Paramètres.
+
 ## Itération 0.36.1 - 2026-12-08 : recettes qui demandent au lieu de bloquer, passe « problèmes sérieux », audit du code
 
 Retour de Jérémie (v0.36.0) : Recettes ▾ > Asset propre pour export -> « arrêté : aucun dossier d'export ».
