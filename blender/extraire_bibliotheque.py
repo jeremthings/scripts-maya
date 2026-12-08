@@ -6,7 +6,7 @@ Pour quoi : transposer une bibliothèque de matériaux / masques Blender (par ex
 grunge que TU as acheté) vers Maya / Arnold. Ce script NE MODIFIE PAS le .blend : il lit, il écrit
 dans le dossier de sortie, c'est tout.
 
-Il faut DIRE où écrire (aucun dossier par défaut, exprès) :
+Il te DEMANDE où écrire (aucun dossier par défaut, exprès) :
 
   A. En ligne de commande (conseillé : rien à ouvrir, marche avec un gros fichier) :
        blender -b "C:/chemin/ma_bibliotheque.blend" --python extraire_bibliotheque.py -- --sortie "D:/export_blend"
@@ -18,7 +18,10 @@ Il faut DIRE où écrire (aucun dossier par défaut, exprès) :
        --tout             exporte aussi ce qui n'est pas marqué « asset » (par défaut : TOUT est
                           exporté quand le fichier n'a aucun asset)
 
-  B. Dans Blender : onglet Scripting > Open > ce fichier, remplis DOSSIER_SORTIE ci-dessous, Run Script.
+  B. Dans Blender (le plus simple) : onglet Scripting > Open > ce fichier > Run Script.
+     Un navigateur de dossiers s'ouvre : choisis un dossier vide, coche les options à droite
+     (textures, vignettes...), clique « Exporter ici ». Rien n'est écrit si tu annules.
+     Sans --sortie en ligne de commande, le script demande aussi le dossier (fenêtre ou console).
 
 Ce qui sort (pensé pour être lu par morceaux, par toi ou par Claude) :
   LISEZ_MOI.md         le résumé : combien de quoi, par catalogue, nœuds les plus utilisés, où regarder
@@ -43,7 +46,7 @@ import traceback
 
 import bpy
 
-DOSSIER_SORTIE = r""          # mode B : mets ton dossier ici, par exemple r"D:/export_blend"
+DOSSIER_SORTIE = r""          # facultatif : si rempli, pas de question (ex. r"D:/export_blend")
 COPIER_TEXTURES = True        # mode B
 VIGNETTES = True              # mode B
 
@@ -400,7 +403,7 @@ def extraire(sortie, textures=False, vignettes=False, tout=False, ecraser=False)
         if not garder(m):
             continue
         try:
-            if not m.use_nodes or m.node_tree is None:
+            if m.node_tree is None or not getattr(m, "use_nodes", True):
                 entree("materiau", m, "materiaux", {"noeuds_actifs": False,
                                                      "couleur": valeur(m.diffuse_color)}, 0, [], [])
                 continue
@@ -518,11 +521,7 @@ def _args():
     return a
 
 
-if __name__ == "__main__":
-    A = _args()
-    if not A["sortie"]:
-        raise SystemExit(u"[extraire] Dis-moi où écrire : --sortie \"D:/export_blend\" (ou DOSSIER_SORTIE "
-                         u"en haut du script). Rien n'a été écrit.")
+def _lancer(A):
     try:
         extraire(A["sortie"], A["textures"], A["vignettes"], A["tout"], A["ecraser"])
     except SystemExit:
@@ -530,3 +529,83 @@ if __name__ == "__main__":
     except Exception:
         traceback.print_exc()
         raise SystemExit(1)
+
+
+def _demander_en_console():
+    """Mode -b sans --sortie : fenêtre de choix si possible, sinon question dans la console."""
+    try:
+        import tkinter
+        from tkinter import filedialog
+        racine = tkinter.Tk()
+        racine.withdraw()
+        racine.attributes("-topmost", True)
+        d = filedialog.askdirectory(title=u"Où exporter la bibliothèque ? (dossier vide)")
+        racine.destroy()
+        if d:
+            return d
+    except Exception:
+        pass                                          # Blender n'embarque souvent pas tkinter
+    try:
+        return input(u"[extraire] Dossier où exporter (vide = annuler) : ").strip().strip('"')
+    except (EOFError, KeyboardInterrupt):
+        return ""
+
+
+class EXTRAIRE_OT_choisir_dossier(bpy.types.Operator):
+    """Choisir le dossier d'export, puis extraire la bibliothèque"""
+    bl_idname = "jtb.extraire_bibliotheque"
+    bl_label = u"Exporter ici"
+    bl_options = {"REGISTER"}
+
+    directory: bpy.props.StringProperty(subtype="DIR_PATH")
+    textures: bpy.props.BoolProperty(name=u"Copier les textures", default=COPIER_TEXTURES)
+    vignettes: bpy.props.BoolProperty(name=u"Vignettes des assets", default=VIGNETTES)
+    tout: bpy.props.BoolProperty(name=u"Aussi ce qui n'est pas un asset", default=False)
+    ecraser: bpy.props.BoolProperty(name=u"Autoriser un dossier déjà rempli", default=False)
+
+    def draw(self, context):
+        col = self.layout.column()
+        col.label(text=u"Choisis un dossier VIDE, hors du dépôt")
+        for k in ("textures", "vignettes", "tout", "ecraser"):
+            col.prop(self, k)
+
+    def invoke(self, context, event):
+        context.window_manager.fileselect_add(self)
+        return {"RUNNING_MODAL"}
+
+    def execute(self, context):
+        if not self.directory:
+            self.report({"WARNING"}, u"Aucun dossier choisi : rien n'a été écrit.")
+            return {"CANCELLED"}
+        try:
+            _lancer({"sortie": self.directory, "textures": self.textures, "vignettes": self.vignettes,
+                     "tout": self.tout, "ecraser": self.ecraser})
+        except SystemExit as e:
+            if e.code not in (None, 0):
+                self.report({"ERROR"}, u"%s" % e)
+                return {"CANCELLED"}
+        self.report({"INFO"}, u"Export fini : %s (ouvre LISEZ_MOI.md)" % self.directory)
+        return {"FINISHED"}
+
+
+def _ouvrir_le_choix():
+    try:
+        bpy.utils.unregister_class(EXTRAIRE_OT_choisir_dossier)   # relancer le script = pas de doublon
+    except Exception:
+        pass
+    bpy.utils.register_class(EXTRAIRE_OT_choisir_dossier)
+    bpy.ops.jtb.extraire_bibliotheque("INVOKE_DEFAULT")
+
+
+if __name__ == "__main__":
+    A = _args()
+    if not A["sortie"] and not bpy.app.background:
+        _ouvrir_le_choix()                            # dans Blender : le navigateur de dossiers s'ouvre
+    else:
+        if not A["sortie"]:
+            A["sortie"] = _demander_en_console()
+            A["textures"] = A["textures"] or COPIER_TEXTURES
+            A["vignettes"] = A["vignettes"] or VIGNETTES
+        if not A["sortie"]:
+            raise SystemExit(u"[extraire] Aucun dossier choisi : rien n'a été écrit.")
+        _lancer(A)
