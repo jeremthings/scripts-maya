@@ -20,14 +20,16 @@
       "params": {
         "folder": "",
         "pivot": "bottom",
-        "unrotate": true,
         "names": true,
         "nomenclature": true,
         "shaders": true,
         "absolute": true,
         "copy_textures": false,
         "per_child": false,
-        "overwrite": false
+        "overwrite": false,
+        "keep_rx": true,
+        "keep_ry": false,
+        "keep_rz": false
       }
     }
   ]

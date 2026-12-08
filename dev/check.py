@@ -1770,6 +1770,12 @@ try:
     check([s_["step"] for s_ in _ck["steps"] if s_["enabled"]] == ["export_clean"]
           and not CH.needs_snapshot(_ck) and set(CH.default_params("export_clean")) - {"folder"}
           <= set(_EA.CLEAN_DEFAULTS), "asset propre : recette des Enchaînements")
+    check(_EA.kept_rotation((-90, 37, 5), (True, False, False)) == [-90.0, 0.0, 0.0]
+          and _EA.kept_rotation((-90, 37, 5), (False, False, False)) == [0.0, 0.0, 0.0]
+          and _EA.rotation_text((-90, 37.5, 0)) == u"X -90 · Y 37.5" and _EA.rotation_text((0, 0.001, 0)) == u"0"
+          and _EA.clean_options({"unrotate": False})["keep_ry"] is True
+          and _EA.clean_options({})["keep_rx"] is True and _EA.clean_options({})["keep_ry"] is False,
+          "asset propre : rotations gardées (X par défaut)")
     _wc = {"steps": [{"step": "clean_names"}, {"step": "freeze"}, {"step": "sanitize_names", "enabled": False}]}
     check(len(CH.wide_without_selection(_wc, False)) == 1 and CH.wide_without_selection(_wc, True) == []
           and CH.wide_without_selection({"steps": [{"step": "sel_top_groups"}, {"step": "clean_names"}]}, False) == []
@@ -1782,6 +1788,11 @@ try:
           and _EA.clean_dir_start("", "", "") == "", "asset propre : dossier proposé (dernier, scène, projet)")
     os.rmdir(_d1)
     from jerem_toolbox.ui import pins as _PN
+    _b, _d = _PN.add_new_defaults(["save_incremental", "qa_bottom_pivot", "qa_isolate"], [])
+    _b2, _d2 = _PN.add_new_defaults(["qa_isolate"], ["pins_added_origin"])      # retiré par l'artiste : pas remis
+    check(_b == ["save_incremental", "qa_bottom_pivot", "qa_to_origin", "qa_isolate"] and "pins_added_origin" in _d
+          and _b2 == ["qa_isolate"] and _PN.add_new_defaults(["x"] * _PN.PIN_MAX, [])[0] == ["x"] * _PN.PIN_MAX,
+          "barre : Origine ajouté une fois aux barres existantes")
     _r = _PN.resolve(_PN.chain_pid(u"Asset propre pour export"))
     check(_r is not None and _r[0] == u"▶ Asset propr…" and _r[1] == "chains"
           and _PN.resolve(u"chain:recette inconnue") is None

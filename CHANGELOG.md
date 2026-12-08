@@ -3,6 +3,25 @@
 Format : [version] - date. Sections : Ajouté / Modifié / Corrigé / Retiré.
 Versionnement : voir docs/CONVENTIONS.md.
 
+## [0.36.3] - 2026-12-08
+
+### Ajouté
+- Asset propre : « Rotation à garder : X / Y / Z » (X coché par défaut, pour les assets Sketchfab couchés à -90 en
+  X) ; les autres axes sont remis à 0 dans le fichier. Colonne « Rotation » dans le tableau (rotation actuelle de
+  chaque asset, et ce qui partira dans le fichier en infobulle). Même réglage dans l'étape de recette.
+- Barre du haut : bouton « Origine » ajouté (une fois) à ta barre, après « Piv. bas ».
+
+### Corrigé
+- Origine : bougeait le pivot mais pas l'objet quand le translate était verrouillé (ou refusé par Maya). L'objet
+  est maintenant vraiment déplacé (verrou retiré le temps du clic puis remis, 2e méthode si besoin), le pivot
+  est vérifié en 0,0,0 (transforms freezés ou groupe tourné compris), et l'outil dit sinon pourquoi (contraint,
+  animé).
+- Origine : un objet sélectionné avec son groupe était déplacé deux fois.
+
+### Retiré
+- Asset propre : la case « Remettre droit » (remplacée par « Rotation à garder » ; l'ancien réglage décoché =
+  toutes les rotations gardées).
+
 ## [0.36.2] - 2026-12-08
 
 ### Ajouté

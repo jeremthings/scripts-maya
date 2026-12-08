@@ -29,6 +29,30 @@ Il complète les autres fichiers sans les répéter :
 
 ---
 
+## Itération 0.36.3 - 2026-12-08 : Origine bouge vraiment l'objet, rotations à garder dans Asset propre
+
+Retours de Jérémie : « Origine bouge LE pivot et pas le mesh » ; « le pivot doit aller en 0 0 0 même si les
+transforms sont freezés » ; « Origine dans la barre du haut » ; « dans l'export, choisir les rotations à garder
+(X coché par défaut, assets Sketchfab) ».
+
+| Domaine | Amélioration | Statut |
+|---|---|---|
+| OUT | Origine : translate verrouillés déverrouillés le temps du clic puis remis ; 2e méthode (translate écrit via la matrice du parent) si Maya ignore le déplacement ; pivot vérifié en 0,0,0 ; raison dite sinon (contraint, animé) | ✅ 🧪 |
+| OUT | Origine : enfant + groupe sélectionnés -> seul le groupe bouge (avant : l'enfant bougeait 2 fois) | ✅ 🧪 |
+| OUT | Asset propre : rotation à garder par axe (X par défaut), le reste à 0 avant le freeze ; ancien « ne pas remettre droit » repris (tout gardé) | ✅ 🧪 |
+| UI | Colonne Rotation (actuelle, et dans le fichier en infobulle) ; rangée « Rotation à garder : X Y Z » | ✅ |
+| UI | Bouton Origine dans la barre : ajouté UNE fois aux barres existantes (retiré = ne revient pas ; barre pleine = rien) | ✅ 🧪 |
+| CODE | dev/sim_origin.py (vraies matrices : groupe tourné + échelle, verrou, enfant + groupe, pire cas « Maya ignore ») : échoue avec l'ancien code, passe avec le nouveau ; scène simulée Asset propre : statue X -90 / Y 25 dans 3 réglages ; tests purs | ✅ |
+
+| Domaine | Risque | Problème possible | Prévention / parade |
+|---|---|---|---|
+| OUT | 🟠 | Rotation gardée par axe = valeurs d'Euler : sur un asset tourné sur 2 axes, garder X seul peut donner une orientation inattendue (ordre de rotation) | Colonne Rotation + infobulle « dans le fichier » ; TESTS §40.29 |
+| OUT | 🟠 | Cause exacte du bug Origine non vue dans Maya (verrou supposé) | Le nouvel Origine vérifie et dit la raison : Jérémie colle le message s'il échoue |
+| OUT | 🟢 | Translate animé : l'objet revient au changement d'image | Signalé (« supprime les clés ») |
+
+### Idées de micro-gains
+- Asset propre : détecter « asset Sketchfab » (X à ±90) et cocher X tout seul, sinon le décocher.
+
 ## Itération 0.36.2 - 2026-12-08 : Asset propre n'écrase plus rien, nom de fichier au choix
 
 Retour de Jérémie : « je veux pouvoir choisir le nom du fichier, là c'est possible que deux assets s'écrasent ».

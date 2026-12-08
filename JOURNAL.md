@@ -46,6 +46,10 @@ Format : une entrée par session, la plus récente en haut.
   renommer l'installeur, gen_docs, check OK, push, zip (git archive) envoyé à Jérémie.
 
 ### En attente de Jérémie
+- **0.36.3** : Origine (« bouge le pivot et pas le mesh ») : cause SUPPOSÉE = translate verrouillé / refusé ; le
+  nouveau code déverrouille, a une 2e méthode et vérifie, et dit la raison sinon -> s'il échoue encore, son message
+  donne la vraie cause. Asset propre : rotation à garder par axe (X par défaut). Bouton Origine ajouté à sa barre.
+  TESTS §40.28-40.30. Question ouverte : cocher X tout seul quand l'asset est à ±90 en X ?
 - **0.36.2 Asset propre** : ne jamais écraser (Nom_2.ma), nom de fichier au choix (double-clic). Demandé par
   Jérémie (« deux assets peuvent s'écraser »). Le nom tapé n'est pas mémorisé d'une ouverture à l'autre :
   à proposer s'il le veut. TESTS §40.26-40.27.

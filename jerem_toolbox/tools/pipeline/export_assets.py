@@ -1188,7 +1188,9 @@ def show():
 CLEAN_PREF = "export_clean"
 CLEAN_DEFAULTS = {
     "pivot": "bottom",          # bottom = bas-centre posé en 0,0,0 ; center = centre de la boîte en 0,0,0
-    "unrotate": True,           # annule la rotation de la racine (asset remis droit)
+    "keep_rx": True,            # rotation de la racine GARDÉE sur X (assets Sketchfab couchés : -90 en X)
+    "keep_ry": False,           # Y, Z non gardées : l'asset tourné dans le décor ressort droit
+    "keep_rz": False,
     "names": True,              # pasted__, FBXASC, caractères, shapes
     "nomenclature": True,       # suffixes de Paramètres > Nomenclature (objets)
     "shaders": True,            # shaders et SG renommés selon la nomenclature (dans le fichier seulement)
@@ -1210,6 +1212,8 @@ def clean_options(opts=None):
             out[k] = v
     if out["pivot"] not in ("bottom", "center"):
         out["pivot"] = "bottom"
+    if (opts or {}).get("unrotate") is False:     # ancien réglage « ne pas remettre droit » = tout garder
+        out["keep_rx"] = out["keep_ry"] = out["keep_rz"] = True
     if out["file_type"] not in ("", "mayaAscii", "mayaBinary"):
         out["file_type"] = ""
     return out
@@ -1290,6 +1294,18 @@ def extract_plan(roots, out_dir, ext, existing=None, overwrite=False, names=None
                      "bumped": (not overwrite) and (base + ext).lower() in existing,
                      "custom": bool(custom)})
     return plan
+
+
+def kept_rotation(rot, keep):
+    """Rotation de la racine après le choix : axes gardés tels quels, les autres à 0. Pur.
+    rot = (rx, ry, rz) ; keep = (garder X, garder Y, garder Z)."""
+    return [float(r) if k else 0.0 for r, k in zip(rot, keep)]
+
+
+def rotation_text(rot, tol=0.01):
+    """« X -90 · Y 37 » (seulement les axes non nuls), « 0 » si droit. Pur."""
+    parts = [u"%s %s" % (a, (u"%.1f" % r).rstrip("0").rstrip(".")) for a, r in zip("XYZ", rot) if abs(r) > tol]
+    return u" · ".join(parts) or u"0"
 
 
 def same_matrix(a, b, tol=_TOL):
@@ -1516,14 +1532,17 @@ def _delete_history(root):
             pass
 
 
-def _place_and_freeze(root, mode, unrotate):
-    """Remet la copie droite, pose son pivot (bas-centre ou centre) en 0,0,0, fige les transforms."""
-    if unrotate:
-        cmds.setAttr(root + ".rotate", 0, 0, 0)
-        try:
-            cmds.setAttr(root + ".rotateAxis", 0, 0, 0)
-        except RuntimeError:
-            pass
+def _place_and_freeze(root, mode, keep=(True, False, False)):
+    """Rotation de la racine : axes gardés (keep X, Y, Z) tels quels, les autres à 0 ; puis pivot (bas-centre ou
+    centre) posé en 0,0,0 et transforms figés. La copie est déjà sortie de son groupe : rotate = rotation monde."""
+    if not all(keep):
+        r = cmds.getAttr(root + ".rotate")[0]
+        cmds.setAttr(root + ".rotate", *kept_rotation(r, keep))
+        if not any(keep):
+            try:
+                cmds.setAttr(root + ".rotateAxis", 0, 0, 0)
+            except RuntimeError:
+                pass
     bb = cmds.exactWorldBoundingBox(root)
     p = pivot_point(bb, mode)
     cmds.move(-p[0], -p[1], -p[2], root, relative=True, worldSpace=True)
@@ -1693,7 +1712,7 @@ def extract_one(item, out_dir, opts, used_textures=None):
         copy = _by_uuid(cuid)
         copy = _strip_namespaces(copy)
         _delete_history(copy)
-        _place_and_freeze(copy, opts["pivot"], opts["unrotate"])
+        _place_and_freeze(copy, opts["pivot"], (opts["keep_rx"], opts["keep_ry"], opts["keep_rz"]))
         if opts["names"]:
             copy = _clean_names(copy)
         if opts["nomenclature"]:
@@ -1848,8 +1867,6 @@ def save_clean_options(opts):
 
 PIVOT_CHOICES = [("bottom", u"Pivot en bas au centre, posé en 0,0,0"), ("center", u"Pivot au centre, posé en 0,0,0")]
 CLEAN_BOXES = [  # (clé, libellé, infobulle)
-    ("unrotate", u"Remettre droit (annule la rotation de la racine)",
-     u"L'asset tourné dans le décor ressort droit. Sa taille dans la scène est gardée."),
     ("names", u"Noms propres (pasted__, FBXASC, caractères, shapes)", u""),
     ("nomenclature", u"Nomenclature sur les objets (_grp, _mesh...)", u"Paramètres > Nomenclature."),
     ("shaders", u"Shaders et SG à la nomenclature (dans le fichier seulement)",
@@ -1879,10 +1896,11 @@ def show_clean():
             self.target = label(u"", "h2")
             lay.addWidget(self.target)
             self.tree = QtWidgets.QTreeWidget()
-            self.tree.setHeaderLabels([u"Asset", u"Fichier", u"État"])
+            self.tree.setHeaderLabels([u"Asset", u"Fichier", u"Rotation", u"État"])
             self.tree.setRootIsDecorated(False)
-            self.tree.setColumnWidth(0, 190)
-            self.tree.setColumnWidth(1, 200)
+            self.tree.setColumnWidth(0, 140)
+            self.tree.setColumnWidth(1, 160)
+            self.tree.setColumnWidth(2, 100)
             self.tree.setMinimumHeight(110)
             self.tree.setEditTriggers(QtWidgets.QAbstractItemView.NoEditTriggers)   # seul _double ouvre l'édition
             self.tree.itemDoubleClicked.connect(self._double)
@@ -1906,6 +1924,18 @@ def show_clean():
                 self.pivot.addItem(txt, k)
             self.pivot.setCurrentIndex(0 if o["pivot"] == "bottom" else 1)
             g.addWidget(self.pivot)
+            self.keep = {}
+            rot_row = [label(u"Rotation à garder :", "dim", wrap=False)]
+            for ax in "xyz":
+                cb = QtWidgets.QCheckBox(ax.upper())
+                cb.setChecked(bool(o["keep_r" + ax]))
+                cb.setToolTip(u"Coché : la rotation %s de l'asset reste dans le fichier (ex. X -90 d'un asset "
+                              u"Sketchfab). Décoché : remise à 0, l'asset ressort droit sur cet axe." % ax.upper())
+                cb.toggled.connect(lambda *_: (self._save(), self._plan()))
+                self.keep[ax] = cb
+                rot_row.append(cb)
+            rot_row.append(None)
+            g.addLayout(row(*rot_row))
             self.boxes = {}
             for k, txt, tip in CLEAN_BOXES:
                 cb = QtWidgets.QCheckBox(txt)
@@ -1964,6 +1994,8 @@ def show_clean():
 
         def _opts(self):
             o = {k: cb.isChecked() for k, cb in self.boxes.items()}
+            for ax, cb in getattr(self, "keep", {}).items():
+                o["keep_r" + ax] = cb.isChecked()
             o["pivot"] = self.pivot.currentData() or "bottom"
             o["per_child"] = bool(self.per_child and self.per_child.isChecked())
             o["file_type"] = "mayaBinary" if (self.binary and self.binary.isChecked()) else "mayaAscii"
@@ -1998,11 +2030,19 @@ def show_clean():
                     etat, col = u"existe : renommé", style.C["edit"]
                 else:
                     etat, col = u"nouveau", style.C["safe"]
-                w = QtWidgets.QTreeWidgetItem([it["name"], it["file"], etat])
+                try:
+                    rot = cmds.xform(it["node"], query=True, worldSpace=True, rotation=True) or [0, 0, 0]
+                except Exception:
+                    rot = [0, 0, 0]
+                keep = [self.keep[a].isChecked() for a in "xyz"] if getattr(self, "keep", None) else [1, 0, 0]
+                rtxt = rotation_text(rot)
+                w = QtWidgets.QTreeWidgetItem([it["name"], it["file"], rtxt, etat])
                 w.setFlags(w.flags() | QtCore.Qt.ItemIsEditable)
                 w.setToolTip(0, it["node"])
                 w.setToolTip(1, u"Double-clic pour changer le nom du fichier.")
-                w.setForeground(2, QtGui.QBrush(QtGui.QColor(col)))
+                w.setToolTip(2, u"Rotation de l'asset dans la scène : %s\nDans le fichier : %s" % (
+                    rtxt, rotation_text(kept_rotation(rot, keep))))
+                w.setForeground(3, QtGui.QBrush(QtGui.QColor(col)))
                 self.tree.addTopLevelItem(w)
             self.tree.blockSignals(False)
             n = len(self.items)
@@ -2015,7 +2055,7 @@ def show_clean():
 
         def _double(self, w, col=0):
             if col == 1:
-                self.tree.editItem(w, 1)          # renommer le fichier
+                self.tree.editItem(w, 1)          # renommer le fichier (colonnes : asset, fichier, rotation, état)
             else:
                 self._select_one(w, col)
 

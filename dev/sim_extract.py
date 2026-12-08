@@ -27,6 +27,7 @@ class Scene(object):
         self.n = 0
         self.sel = []
         self.fail_freeze = set()   # noms de racines dont le freeze échoue (asset cassé)
+        self.frozen_rot = {}       # rotation de la racine au moment du freeze (= ce qui part dans le fichier)
         self.workspace_root = "/proj/"
 
     # ------------------------------------------------------------ construction
@@ -234,6 +235,8 @@ class Scene(object):
 
         def getAttr(attr):
             node, _, at = attr.partition(".")
+            if at == "rotate":
+                return [tuple(S.nodes[S.find(node)]["attrs"]["r"])]
             return S.nodes[S.find(node)]["attrs"].get(at)
 
         def move(x, y, z, node, **k):
@@ -245,6 +248,7 @@ class Scene(object):
             uid = S.find(node)
             if re.sub(r"\d+$", "", S.nodes[uid]["name"]) in S.fail_freeze:
                 raise RuntimeError("freeze impossible (simulé)")
+            S.frozen_rot[re.sub(r"\d+$", "", S.nodes[uid]["name"])] = list(S.nodes[uid]["attrs"]["r"])
             for m in [u for u in [uid] + S.descendants(uid) if S.nodes[u]["type"] == "mesh"]:
                 t = [a - b for a, b in zip(S.world_t(m), S.world_t(S.nodes[uid]["parent"]) if S.nodes[uid]["parent"]
                                            else [0, 0, 0])]
@@ -469,6 +473,21 @@ def run(verbose=True):
                 errs.append("pivot centre pas en 0 : %s" % bb)
             if snapshot(S) != before:
                 errs.append("2e passe : la scène a changé")
+            # asset Sketchfab couché : X -90 GARDÉ par défaut, Y 25 (posé dans le décor) remis à 0
+            statue = S.add("Statue", r=[-90.0, 25.0, 0.0], t=[3.0, 0.0, 3.0])
+            S.add("StatueShape", "mesh", statue, box=[-1.0, 0.0, -1.0, 1.0, 3.0, 1.0])
+            S.sel = [statue]
+            EA.extract_batch(EA.extract_roots(), out, {"file_type": "mayaAscii"})
+            if S.frozen_rot.get("Statue") != [-90.0, 0.0, 0.0]:
+                errs.append("rotation gardée (défaut X) : %s au lieu de [-90, 0, 0]" % S.frozen_rot.get("Statue"))
+            EA.extract_batch(EA.extract_roots(), out, {"file_type": "mayaAscii", "keep_rx": False})
+            if S.frozen_rot.get("Statue") != [0.0, 0.0, 0.0]:
+                errs.append("aucune rotation gardée : %s" % S.frozen_rot.get("Statue"))
+            EA.extract_batch(EA.extract_roots(), out, {"file_type": "mayaAscii", "keep_ry": True})
+            if S.frozen_rot.get("Statue") != [-90.0, 25.0, 0.0]:
+                errs.append("X et Y gardées : %s" % S.frozen_rot.get("Statue"))
+            if S.nodes[statue]["attrs"]["r"] != [-90.0, 25.0, 0.0]:
+                errs.append("l'original de la statue a été tourné")
         finally:
             EA.cmds, MU.cmds = old_ea, old_mu
             import shutil

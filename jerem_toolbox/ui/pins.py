@@ -53,10 +53,38 @@ def move(pins, pid, delta):
     return pins
 
 
+# Boutons ajoutés UNE fois aux barres déjà enregistrées (sinon un nouveau bouton par défaut n'apparaît que
+# pour les nouvelles installations). Retiré ensuite par l'artiste = il ne revient pas.
+# (clé de préférence, bouton, placé après)
+ADDED = [("pins_added_origin", "qa_to_origin", "qa_bottom_pivot")]
+
+
+def add_new_defaults(pins, done):
+    """(barre, clés faites) : ajoute chaque nouveau bouton pas encore proposé, après son voisin. Pur."""
+    pins = list(pins)
+    done = set(done)
+    for key, pid, after in ADDED:
+        if key in done:
+            continue
+        done.add(key)
+        if pid in pins or len(pins) >= PIN_MAX:
+            continue
+        pins.insert(pins.index(after) + 1 if after in pins else len(pins), pid)
+    return pins, done
+
+
 def load():
     from jerem_toolbox.core import prefs
     stored = prefs.get(PREF_KEY, None)
-    return clean(DEFAULT_PINS if stored is None else stored, known_ids())
+    if stored is None:
+        prefs.set("pins_added", [k for k, _p, _a in ADDED])      # installation neuve : déjà dans les défauts
+        return clean(DEFAULT_PINS, known_ids())
+    done = prefs.get("pins_added", []) or []
+    new, done2 = add_new_defaults(stored, done)
+    if done2 != set(done):
+        prefs.set("pins_added", sorted(done2))
+        prefs.set(PREF_KEY, new)
+    return clean(new, known_ids())
 
 
 def save(pins):

@@ -599,6 +599,9 @@ Prends une scène de décor avec un asset déplacé, tourné et mis à l'échell
 | 40.25 | Scène modifiée non sauvée, Labo > grunge_couches (ou grunge_perf) | Question Sauver / Ne pas sauver / Annuler | Annuler : ta scène reste, pas d'erreur rouge |
 | 40.26 | Asset propre : exporte un asset, puis réexporte le même (ou un autre de même nom) dans le même dossier | 2e fichier = Nom_2.ma, état « existe : renommé », statut « 1 nom changé » | Le 1er fichier n'a pas changé (date) |
 | 40.27 | Double-clic sur le nom de fichier, tape « Caisse bleue », EXTRAIRE | Fichier Caisse_bleue.ma | Champ vidé = nom de l'asset revient |
+| 40.28 | Objet dans un groupe tourné, translate VERROUILLÉS, transforms freezés ; bouton Origine | L'objet (pas seulement le pivot) descend : bas de l'objet au sol, pivot pile en 0,0,0 ; verrous remis | Si échec : copie le message jaune (il dit pourquoi) |
+| 40.29 | Asset propre sur un asset Sketchfab (X -90) tourné de 30 en Y dans le décor, réglage par défaut | Colonne Rotation « X -90 · Y 30 » ; le fichier rouvert : couché comme à l'import, de face (Y à 0) | Décoche X : le fichier est debout autrement |
+| 40.30 | Ouvre la toolbox (barre déjà personnalisée) | « Origine » apparaît après « Piv. bas » | Retire-le (clic droit) puis rouvre : il ne revient pas |
 
 ## 41. Rapport Grunge (5 min) - v0.35
 
