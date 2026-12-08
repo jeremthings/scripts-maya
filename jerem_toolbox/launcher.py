@@ -196,7 +196,7 @@ def reload_toolbox():
     except Exception:
         pass
     for name in sorted(sys.modules, reverse=True):
-        if name == "jerem_toolbox" or name.startswith("jerem_toolbox."):
+        if name.split(".")[0] in ("jerem_toolbox", "jerem_grunge"):          # + l'outil à côté
             del sys.modules[name]
     import jerem_toolbox
     print("[Toolbox] Recharge v%s" % jerem_toolbox.__version__)

@@ -34,7 +34,7 @@ if _m is not None:
         _disk = None
     _here = os.path.normcase(os.path.dirname(os.path.dirname(os.path.abspath(_m.__file__))))
     if _here != os.path.normcase(p) or _disk != getattr(_m, "__version__", None):
-        for _n in [n for n in list(sys.modules) if n == "jerem_toolbox" or n.startswith("jerem_toolbox.")]:
+        for _n in [n for n in list(sys.modules) if n.split(".")[0] in ("jerem_toolbox", "jerem_grunge")]:
             del sys.modules[_n]
 """
 

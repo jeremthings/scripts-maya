@@ -616,7 +616,7 @@ check(LB.unwrap(u"Copie ce fichier dans\nton dossier.\nQuand : ici") == u"Copie 
       "labo : lignes recollees %r" % LB.unwrap(u"Copie ce fichier dans\nton dossier.\nQuand : ici"))
 check(os.path.isfile(os.path.join(ROOT, "labo", "exemple_labo.py")), "labo : exemple livre")
 _lab_py = [f for f in os.listdir(os.path.join(ROOT, "labo")) if f.endswith((".py", ".mel"))]
-check(sorted(_lab_py) == ["brume_3d_osl.py", "exemple_labo.py"],
+check(sorted(_lab_py) == ["brume_3d_osl.py", "exemple_labo.py", "grunge_couches.py", "grunge_perf.py"],
       "labo/ du depot : seuls les exemples sont versionnes (depot public) %r" % _lab_py)
 
 # 4o. Assign+ (v0.10) : logique pure du moteur d'assignation
