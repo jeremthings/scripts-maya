@@ -570,3 +570,24 @@ Sur une COPIE d'une vraie scène, avec tes layers (n'importe quels noms).
 | 39.7 | Préparer l'asset, rerends | Arêtes plus justes et/ou plus rapide | colorSet jtbGrunge présent |
 | 39.8 | Labo > grunge_perf.py | Tableau de 5 temps dans le Script Editor | **Envoie-le à Claude** |
 
+## 40. Asset propre + Scene Doctor sur la sélection (15 min) - v0.34
+
+Prends une scène de décor avec un asset déplacé, tourné et mis à l'échelle DANS un groupe, texturé.
+
+| # | Fais | Tu dois voir | Piège à vérifier |
+|---|---|---|---|
+| 40.1 | Note la position de l'asset (Channel Box), sélectionne-le, Asset propre, dossier, EXTRAIRE | Statut vert « 1 asset(s) exporté(s) (...) · original intact (vérifié) » | L'asset n'a PAS bougé, ses noms et ceux des shaders sont les mêmes qu'avant |
+| 40.2 | Ouvre le .ma écrit dans une scène vide | Asset posé en 0,0,0, pivot en bas au centre, transforms à zéro, même taille que dans le décor | Rotation annulée (« Remettre droit ») ; pas de groupe vide ; shapes = <objet>Shape |
+| 40.3 | Même fichier : Hypershade, rendu | Shaders renommés (_SH, _SG), textures trouvées (chemins absolus) | Pas de shader en double, pas de lambert1 sur l'objet |
+| 40.4 | Recommence avec « Copier les textures à côté » sur un asset en UDIM | Dossier textures/ avec toutes les tuiles ; le .ma pointe dessus | Deux textures de même nom ne s'écrasent pas (_2) |
+| 40.5 | Sélectionne 3 assets dont un référencé, EXTRAIRE 3 ASSETS | 3 fichiers, le référencé compris | Un asset en échec n'arrête pas les autres (statut orange + Script Editor) |
+| 40.6 | Juste après, Ctrl+Z | Rien ne change dans la scène (la copie était déjà partie) | Pas d'objet « _JTBtmp » qui traîne dans l'Outliner |
+| 40.7 | Enchaînements > « Asset propre pour export », sélection, LANCER | Même résultat que la fenêtre | Dossier vide dans l'étape = le dernier utilisé dans la fenêtre |
+| 40.8 | Scene Doctor : sélectionne un asset, Analyser | Statut « Analyse terminée (sélection : ...) » ; seuls ses problèmes (textures de SES shaders comprises) | Rien de sélectionné = « toute la scène » |
+| 40.9 | Puis Checklist > un [Vérifier] du Scene Doctor | Il parle de toute la scène | |
+| 40.11 | Asset importé avec namespace (ns:Rock, shaders ns:Rock_MAT), EXTRAIRE | Dans le .ma : Rock_grp, Rock_SH, file1... sans « ns: » | Ta scène garde ses ns: ; un shader RÉFÉRENCÉ garde le sien (message au Script Editor) |
+| 40.12 | Export par Asset (l'ancien) : un shader non assigné dans la scène, EXPORTER | Le shader est toujours là après | ⋯ > Optimiser décoché ; un Ctrl+Z défait l'export |
+| 40.13 | Barre du haut > Recettes ▾ > « Asset propre pour export », un asset sélectionné | Lancée sans ouvrir de fenêtre, message en haut du viewport | Dossier : le dernier de la fenêtre Asset propre |
+| 40.14 | Enchaînements : choisis une recette, « 📌 Épingler dans la barre » | Bouton « ▶ Nom… » dans la barre de la toolbox, tout de suite | Clic droit dessus : retirer / déplacer ; 10 boutons au plus |
+| 40.10 | Asset avec skin ou blendshape | Le fichier contient la pose du moment, sans historique | Signale-moi si la pose est fausse |
+| 40.15 | Labo : lance un script qui marche, puis un qui plante | Une impulsion verte puis rouge parcourt le fil SCRIPT → SCÈNE | Script Editor : « [Fil animé] … ms / image » : envoie-moi le chiffre ; IPR ouverte, ça ne doit rien ralentir |

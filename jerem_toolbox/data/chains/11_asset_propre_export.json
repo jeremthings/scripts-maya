@@ -1,0 +1,33 @@
+{
+  "format": "jerem_toolbox_chain",
+  "name": "Asset propre pour export",
+  "description": "Sélectionne un ou plusieurs assets dans le décor : chacun sort en fichier propre (noms, nomenclature, historique, pivot en bas, posé en 0,0,0, freeze), sans bouger ta scène.",
+  "undo_single": true,
+  "snapshot": "auto",
+  "stop_on_error": true,
+  "steps": [
+    {
+      "step": "model_check",
+      "enabled": false,
+      "params": {
+        "profile": "Asset set dress",
+        "stop": false
+      }
+    },
+    {
+      "step": "export_clean",
+      "enabled": true,
+      "params": {
+        "folder": "",
+        "pivot": "bottom",
+        "unrotate": true,
+        "names": true,
+        "nomenclature": true,
+        "shaders": true,
+        "absolute": true,
+        "copy_textures": false,
+        "per_child": false
+      }
+    }
+  ]
+}

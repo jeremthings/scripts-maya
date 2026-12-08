@@ -1,4 +1,4 @@
-# Jerem Toolbox - les outils (v0.33.0)
+# Jerem Toolbox - les outils (v0.34.0)
 
 > Fichier généré par `dev/gen_docs.py` depuis `jerem_toolbox/registry.py`. Ne pas éditer à la main.
 
@@ -56,6 +56,7 @@ Chaque fiche répond à trois questions : **ce que ça fait**, **quand l'utilise
   - [Dossier de la scène](#open-scene-folder) - Ouvre le dossier de la scène courante dans l'explorateur.
   - [Checklists](#checklist) - Listes de choses à vérifier, cochables dans Maya, sauvées avec la scène.
   - [Export par Asset](#export-assets) - Exporte chaque asset de la scène dans son propre .ma, avec ses shaders.
+  - [Asset propre](#export-clean) - 🧪 L'asset (ou le groupe) sélectionné exporté propre : posé en 0,0,0, pivot en bas, freeze, noms à la nomenclature, shaders et textures. Ta scène ne bouge pas.
   - [Thumb Cam](#thumb-cam) - Génère des vignettes carrées d'assets (caméra + lights auto, batch).
   - [Maya Clipboard](#maya-clipboard) - Copier-coller propre entre scènes Maya (sans pasted__ ni namespaces).
   - [Path Mapper](#path-mapper) - Remappe tous les chemins de la scène (textures, StandIns, caches, IES, références) avec une table De -> Vers.
@@ -815,6 +816,25 @@ Exporte chaque asset de la scène dans son propre .ma, avec ses shaders.
 > **À savoir** : Les textures ne sont pas copiées : les .ma pointent vers les fichiers existants.
 
 <sub>Module `jerem_toolbox.tools.pipeline.export_assets.show` · origine : Export par asset v1.1 (hello2)</sub>
+
+<a id="export-clean"></a>
+
+### <img src="../jerem_toolbox/resources/icons/export_clean.png" width="22"> Asset propre
+
+🧪 L'asset (ou le groupe) sélectionné exporté propre : posé en 0,0,0, pivot en bas, freeze, noms à la nomenclature, shaders et textures. Ta scène ne bouge pas.
+
+- **Niveau** : 🟢 Sûr - ne détruit rien
+- **Quand l'utiliser** : Pour récupérer un asset placé dans un décor et en faire un fichier propre de bibliothèque, sans défaire ton set dress.
+- **Comment** :
+
+  1. Sélectionne l'asset, ou plusieurs (un fichier chacun).  
+  2. Choisis le dossier (« ... » ou ▾ pour les récents).  
+  3. Recette : pivot en bas ou au centre, remettre droit, noms, textures copiées ou non.  
+  4. [EXTRAIRE L'ASSET PROPRE]. La ligne du bas dit ce qui est écrit et confirme que l'original n'a pas bougé.  
+
+> **À savoir** : 🧪 Tout se fait sur une COPIE, supprimée après l'export : ta scène garde ses positions, ses noms et ses chemins (les noms de shaders et chemins de textures ne changent que dans le fichier). Le fichier garde les unités et la taille de la scène. Les fichiers écrits ne s'annulent pas. Textures lues : nodes « file » (pas aiImage).
+
+<sub>Module `jerem_toolbox.tools.pipeline.export_assets.show_clean` · origine : Nouvel outil (demande de Jérémie)</sub>
 
 <a id="thumb-cam"></a>
 

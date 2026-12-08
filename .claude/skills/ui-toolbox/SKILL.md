@@ -32,6 +32,12 @@ deux clics pour le cas courant, le reste replié.
 - Ne jamais lire/écrire la scène dans `__init__` sans garde : la fenêtre doit s'ouvrir sur une
   scène vide.
 
+## Animations
+
+- Une seule brique : `jerem_toolbox/ui/fil.py` (`fil.creer(parent, gauche, droite)`, puis `.play(ok)`).
+- Règle : animer seulement APRÈS une action, < 1 s, puis minuteur arrêté ; halo = pixmap pré-dessinée,
+  jamais QGraphicsBlurEffect ; respecter `settings.get("animations")` ; jamais d'exception dans paintEvent.
+
 ## Vérifier hors Maya
 
 - `python dev/check.py` construit toutes les fenêtres (PySide6 + `fake_maya`), lance l'audit

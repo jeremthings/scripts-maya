@@ -229,6 +229,11 @@ def show():
             right.addWidget(self.badge)
             right.addWidget(self.desc, 1)
             right.addWidget(self.meta)
+            from jerem_toolbox.ui import fil
+            self.fil = fil.creer(self, u"SCRIPT", u"SCÈNE")
+            self.fil.setToolTip(u"S'anime quand un script a tourné (vert = OK, rouge = erreur). "
+                                u"Paramètres > Interface > Animations pour le couper.")
+            right.addWidget(self.fil)
             self.run_btn = big_button(u"LANCER", self._run,
                                       tip=u"Un seul Ctrl+Z annule ce que le script fait dans la scène "
                                           u"(si ses commandes sont annulables). Double-clic = lancer.")
@@ -292,6 +297,7 @@ def show():
             if s is None:
                 return
             ok, msg, dt = run(s["path"])
+            self.fil.play(ok)
             self.status(u"%s : %s (%.1f s).%s" % (s["title"], msg, dt, u" Ctrl+Z pour annuler." if ok else
                                                    u" Détail dans le Script Editor."), "ok" if ok else "error")
 

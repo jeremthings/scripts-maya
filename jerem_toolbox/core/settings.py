@@ -114,6 +114,10 @@ SETTINGS = [
             u"ce pivot était posé exprès : bas de l'asset, charnière...).",
             [("center", u"Recentré sur le résultat"), ("first", u"Pivot du 1er sélectionné")],
             used_by=("qa_combine",)),
+    Setting("animations", u"Animations de l'interface", "interface", "bool", True,
+            u"Les petits fils lumineux qui montrent qu'une action a abouti (Labo pour l'instant). Ils ne bougent "
+            u"que pendant l'action (moins d'une seconde) ; décoche sur une machine lente ou en bureau à distance.",
+            used_by=("labo",)),
     Setting("usage_count", u"Compter mes lancements d'outils (local)", "interface", "bool", True,
             u"Un petit fichier (~4 Ko) dans ton dossier perso : une ligne par outil, jamais envoyé nulle "
             u"part. Sert à ranger les outils oubliés et à te proposer des épingles.", used_by=()),

@@ -86,7 +86,7 @@ SKIP_EXISTING = False
 STRIP_PREFIX = ""   # ex: "KB3D_RFS_"
 
 # Nettoyer la scene des noeuds inutilises avant le premier export
-OPTIMIZE_BEFORE = True
+OPTIMIZE_BEFORE = False   # Optimize Scene Size touchait TOUTE la scène sans prévenir
 
 # Afficher aussi les assets sans geometrie (ils restent non exportables)
 SHOW_EMPTY_ASSETS = True
@@ -455,8 +455,15 @@ def export_one(asset, out_dir, zero=True, skip_existing=False):
 
 
 def export_batch(assets, out_dir, zero=True, absolute=True,
-                 skip_existing=False, optimize=True):
-    """Boucle d'export commune a l'interface et au mode sans fenetre."""
+                 skip_existing=False, optimize=False):
+    """Boucle d'export commune a l'interface et au mode sans fenetre. Un seul Ctrl+Z (chemins rendus absolus,
+    optimisation eventuelle)."""
+    from jerem_toolbox.core.maya_utils import undo_chunk
+    with undo_chunk("jtbExportAssets"):
+        return _export_batch(assets, out_dir, zero, absolute, skip_existing, optimize)
+
+
+def _export_batch(assets, out_dir, zero, absolute, skip_existing, optimize):
     if not assets:
         cmds.warning("Aucun asset a exporter.")
         return 0, 0, 0
@@ -1035,6 +1042,10 @@ def show():
             self.zero = self.add_option(u"Recentrer chaque asset à l'origine (%s)" % ZERO_MODE, ZERO_TRANSFORM)
             self.absolute = self.add_option(u"Chemins de textures en absolu", ABSOLUTE_TEXTURE_PATHS)
             self.skip = self.add_option(u"Ignorer les fichiers existants", SKIP_EXISTING)
+            self.optimize = self.add_option(u"Optimiser la scène avant (supprime les nodes inutilisés de TOUTE la "
+                                            u"scène)", OPTIMIZE_BEFORE,
+                                            tip=u"Optimize Scene Size de Maya : retire aussi les shaders non "
+                                                u"assignés et casse les aperçus Shader Preview / Thumb Cam.")
             self.show_empty = self.add_option(u"Afficher les assets vides", SHOW_EMPTY_ASSETS)
             self.show_empty.toggled.connect(lambda *_: self._apply_filter())
             self.add_more(u"Sélectionner les cochés dans la scène", self._select_checked, separator=True)
@@ -1158,9 +1169,805 @@ def show():
                     return
             ok, skipped, failed = export_batch(self._checked(), STATE["dir"], zero=self.zero.isChecked(),
                                                absolute=self.absolute.isChecked(),
-                                               skip_existing=self.skip.isChecked(), optimize=OPTIMIZE_BEFORE)
+                                               skip_existing=self.skip.isChecked(),
+                                               optimize=self.optimize.isChecked())
             self._refresh()
             self.status(u"%d exporté(s), %d ignoré(s), %d échec(s). Détail : Script Editor." % (
                 ok, skipped, failed), "error" if failed else "ok")
 
     return ExportAssets.launch()
+
+
+# =========================================================================
+# EXTRAIRE L'ASSET PROPRE (v0.34, 🧪)
+# Sélection -> COPIE temporaire nettoyée -> un fichier par asset. L'original
+# ne bouge jamais : seule la copie est recentrée, figée, renommée, puis
+# supprimée. Les renommages de shaders et chemins de textures faits pour
+# l'export sont remis comme avant juste après l'écriture du fichier.
+# =========================================================================
+CLEAN_PREF = "export_clean"
+CLEAN_DEFAULTS = {
+    "pivot": "bottom",          # bottom = bas-centre posé en 0,0,0 ; center = centre de la boîte en 0,0,0
+    "unrotate": True,           # annule la rotation de la racine (asset remis droit)
+    "names": True,              # pasted__, FBXASC, caractères, shapes
+    "nomenclature": True,       # suffixes de Paramètres > Nomenclature (objets)
+    "shaders": True,            # shaders et SG renommés selon la nomenclature (dans le fichier seulement)
+    "absolute": True,           # chemins de textures absolus dans le fichier
+    "copy_textures": False,     # textures copiées dans <dossier>/textures
+    "per_child": False,         # un groupe sélectionné = un fichier par enfant
+    "file_type": "",            # vide = Paramètres > Export & versions
+}
+TEX_SUBDIR = "textures"
+_TOL = 1e-4
+
+
+def clean_options(opts=None):
+    """Options complètes (clés inconnues ignorées). Pur."""
+    out = dict(CLEAN_DEFAULTS)
+    for k, v in (opts or {}).items():
+        if k in out:
+            out[k] = v
+    if out["pivot"] not in ("bottom", "center"):
+        out["pivot"] = "bottom"
+    if out["file_type"] not in ("", "mayaAscii", "mayaBinary"):
+        out["file_type"] = ""
+    return out
+
+
+def pivot_point(bbox, mode="bottom"):
+    """Point posé en 0,0,0 : bas-centre (défaut) ou centre de la boîte [xmin,ymin,zmin,xmax,ymax,zmax]. Pur."""
+    cx = (bbox[0] + bbox[3]) * 0.5
+    cz = (bbox[2] + bbox[5]) * 0.5
+    cy = bbox[1] if mode == "bottom" else (bbox[1] + bbox[4]) * 0.5
+    return (cx, cy, cz)
+
+
+def clean_root_name(short):
+    """Nom propre de la racine (sans namespace ni chemin, pasted__, FBXASC, caractères). Pur."""
+    from jerem_toolbox.core import naming
+    name = short.split("|")[-1].split(":")[-1]
+    return naming.legalize(naming.decode_fbxasc(naming.strip_pasted(name))) or "asset"
+
+
+def extract_file_name(root_name, ext, taken):
+    """Nom de fichier d'après la racine, unique dans le lot (taken : noms déjà pris, en minuscules). Pur."""
+    base = safe_filename(root_name)
+    name = base + ext
+    i = 2
+    while name.lower() in taken:
+        name = "%s_%d%s" % (base, i, ext)
+        i += 1
+    taken.add(name.lower())
+    return name
+
+
+def top_roots(paths):
+    """Garde les racines les plus hautes, dans l'ordre (un enfant d'une racine déjà prise est ignoré). Pur."""
+    out = []
+    for p in paths:
+        if p in out or any(p != q and p.startswith(q + "|") for q in paths):
+            continue
+        out.append(p)
+    return out
+
+
+def extract_plan(roots, out_dir, ext, existing=None):
+    """[{node, name, file, path, exists}] : un fichier par racine (noms dédoublonnés). Pur.
+
+    existing : noms de fichiers déjà présents dans le dossier (minuscules), pour prévenir l'écrasement."""
+    taken = set()
+    existing = set(existing or ())
+    plan = []
+    for node in roots:
+        name = clean_root_name(node)
+        f = extract_file_name(name, ext, taken)
+        plan.append({"node": node, "name": name, "file": f, "path": os.path.join(out_dir, f) if out_dir else f,
+                     "exists": f.lower() in existing})
+    return plan
+
+
+def same_matrix(a, b, tol=_TOL):
+    """Deux matrices monde (16 nombres) égales à la tolérance près. Pur."""
+    if not a or not b or len(a) != len(b):
+        return False
+    return all(abs(x - y) <= tol * max(1.0, abs(x), abs(y)) for x, y in zip(a, b))
+
+
+def moved_nodes(before, after, tol=_TOL):
+    """Clés dont la matrice a changé (ou disparu) entre deux relevés {clé: matrice}. Pur."""
+    return sorted(k for k, m in before.items() if not same_matrix(m, after.get(k), tol))
+
+
+def texture_target(src, tex_dir, used):
+    """Chemin de la copie d'une texture dans tex_dir ; deux sources au même nom ne s'écrasent pas. Pur.
+
+    used : {nom de fichier en minuscules: source déjà copiée sous ce nom}."""
+    name = os.path.basename(src.replace("\\", "/"))
+    stem, ext = os.path.splitext(name)
+    i = 2
+    while name.lower() in used and used[name.lower()] != src:
+        name = "%s_%d%s" % (stem, i, ext)
+        i += 1
+    used[name.lower()] = src
+    return os.path.join(tex_dir, name).replace("\\", "/")
+
+
+_TILE_RE = re.compile(r"<udim>|<uvtile>|u<u>_v<v>|<f>", re.IGNORECASE)
+
+
+def tile_files(path, listing):
+    """Fichiers d'un dossier qui correspondent à un chemin à tuiles (<UDIM>...). listing : noms du dossier. Pur."""
+    base = os.path.basename(path.replace("\\", "/"))
+    if not _TILE_RE.search(base):
+        return [base] if base in listing else []
+    pat = re.compile(".*".join(re.escape(p) for p in _TILE_RE.split(base)) + "$", re.IGNORECASE)
+    return sorted(f for f in listing if pat.match(f))
+
+
+def status_line(results):
+    """(texte, niveau) de la ligne de statut après une extraction. Pur.
+
+    results : [{name, file, error, moved}] ; moved = noeuds de l'original qui ont bougé (doit rester vide)."""
+    ok = [r for r in results if not r.get("error")]
+    bad = [r for r in results if r.get("error")]
+    moved = [r for r in results if r.get("moved")]
+    if not results:
+        return u"Rien à exporter : sélectionne un asset ou un groupe.", "warn"
+    txt = u"%d asset(s) exporté(s)" % len(ok)
+    if ok:
+        txt += u" (%s)" % u", ".join(r["file"] for r in ok[:3]) + (u"..." if len(ok) > 3 else u"")
+    if bad:
+        txt += u" · %d échec(s) : %s" % (len(bad), u", ".join(r["name"] for r in bad[:3]))
+    if moved:
+        txt += u" · ATTENTION : l'original a bougé (%s), Ctrl+Z" % u", ".join(r["name"] for r in moved[:3])
+        return txt, "error"
+    txt += u" · original intact (vérifié)" if ok else u""
+    return txt, ("error" if bad and not ok else "warn" if bad else "ok")
+
+
+# ------------------------------------------------------------------ Maya
+def extract_roots(per_child=False):
+    """Racines à extraire : la sélection (transforms, shapes -> leur parent), les plus hautes seulement."""
+    sel = cmds.ls(selection=True, long=True, objectsOnly=True) or []
+    trs = []
+    for n in sel:
+        if cmds.nodeType(n) != "transform":
+            p = cmds.listRelatives(n, parent=True, fullPath=True) or []
+            if not p:
+                continue
+            n = p[0]
+        if n not in trs:
+            trs.append(n)
+    roots = top_roots(trs)
+    if per_child:
+        out = []
+        for r in roots:
+            kids = [k for k in cmds.listRelatives(r, children=True, fullPath=True, type="transform") or []
+                    if cmds.listRelatives(k, allDescendents=True, type="mesh")]   # caméras, lights : sautées
+            out.extend(kids or [r])
+        roots = out
+    return roots
+
+
+def _uuid(node):
+    return (cmds.ls(node, uuid=True) or [None])[0]
+
+
+def _by_uuid(uid):
+    return (cmds.ls(uid, long=True) or [None])[0] if uid else None
+
+
+def _world_matrices(root):
+    """{uuid: matrice monde} de la racine et de tous ses transforms."""
+    nodes = [root] + (cmds.listRelatives(root, allDescendents=True, fullPath=True, type="transform") or [])
+    out = {}
+    for n in nodes:
+        try:
+            out[_uuid(n)] = cmds.xform(n, query=True, worldSpace=True, matrix=True)
+        except RuntimeError:
+            pass
+    return out
+
+
+def _hierarchy(root):
+    """Transforms de la copie, racine comprise, du plus profond au plus haut."""
+    kids = cmds.listRelatives(root, allDescendents=True, fullPath=True, type="transform") or []
+    return sorted(kids, key=lambda x: -x.count("|")) + [root]
+
+
+def _unlock(nodes):
+    for n in nodes:
+        for a in ("t", "r", "s", "tx", "ty", "tz", "rx", "ry", "rz", "sx", "sy", "sz", "v"):
+            try:
+                cmds.setAttr(n + "." + a, lock=False)
+            except (RuntimeError, ValueError):
+                pass
+
+
+def _strip_namespaces(root):
+    """La copie sort des namespaces (ref:Rock -> Rock). Retourne la racine (chemin à jour)."""
+    uid = _uuid(root)
+    for n in _hierarchy(_by_uuid(uid)):
+        short = n.split("|")[-1]
+        if ":" in short:
+            try:
+                cmds.rename(n, ":" + short.split(":")[-1])
+            except RuntimeError:
+                pass
+        for s in cmds.listRelatives(_by_uuid(_uuid(n)) or n, shapes=True, fullPath=True) or []:
+            ss = s.split("|")[-1]
+            if ":" in ss:
+                try:
+                    cmds.rename(s, ":" + ss.split(":")[-1])
+                except RuntimeError:
+                    pass
+    return _by_uuid(uid)
+
+
+def _clean_names(root):
+    """pasted__, FBXASC, caractères (sous la racine ; la racine est nommée à part)."""
+    from jerem_toolbox.core import naming
+    uid = _uuid(root)
+    for n in _hierarchy(root)[:-1]:
+        if not cmds.objExists(n):
+            continue
+        old = n.split("|")[-1]
+        new = naming.legalize(naming.decode_fbxasc(naming.strip_pasted(old)))
+        if new and new != old:
+            try:
+                cmds.rename(n, new)
+            except RuntimeError:
+                pass
+    return _by_uuid(uid)
+
+
+def _apply_nomenclature(root):
+    """Suffixes de la nomenclature sur les objets SOUS la racine (la copie seulement)."""
+    from jerem_toolbox.core import nomenclature
+    uid = _uuid(root)
+    kids = cmds.listRelatives(root, allDescendents=True, fullPath=True, type="transform") or []
+    if kids:
+        rows = nomenclature.plan([k for k in kids if nomenclature.node_kind(k)])
+        for n, _k, old, new, _p in sorted(rows, key=lambda r: -r[0].count("|")):
+            if cmds.objExists(n) and new.split(":")[-1] != old:
+                try:
+                    cmds.rename(n, new.split(":")[-1])
+                except RuntimeError:
+                    pass
+    return _by_uuid(uid)
+
+
+def _fix_shapes(root):
+    """Chaque shape s'appelle <transform>Shape (ou ShapeN s'il y en a plusieurs)."""
+    for t in _hierarchy(root):
+        shapes = cmds.listRelatives(t, shapes=True, fullPath=True, noIntermediate=True) or []
+        base = t.split("|")[-1].split(":")[-1]
+        for i, s in enumerate(shapes):
+            want = base + "Shape" + (str(i + 1) if i else "")
+            if s.split("|")[-1] != want:
+                try:
+                    cmds.rename(s, want)
+                except RuntimeError:
+                    pass
+
+
+def _remove_empty_groups(root):
+    """Groupes vides de la copie retirés (plusieurs passes). Retourne le nombre."""
+    n = 0
+    for _ in range(10):
+        empty = [t for t in _hierarchy(root)[:-1] if cmds.objExists(t) and cmds.nodeType(t) == "transform"
+                 and not cmds.listRelatives(t, children=True)]
+        if not empty:
+            break
+        for t in empty:
+            try:
+                cmds.delete(t)
+                n += 1
+            except RuntimeError:
+                pass
+    return n
+
+
+def _delete_history(root):
+    nodes = _hierarchy(root)
+    shapes = cmds.listRelatives(nodes, shapes=True, fullPath=True) or []
+    try:
+        cmds.delete(nodes + shapes, constructionHistory=True)
+    except RuntimeError as e:
+        print("[Asset propre] historique : %s" % e)
+    inter = cmds.ls(cmds.listRelatives(nodes, shapes=True, fullPath=True) or [], intermediateObjects=True,
+                    long=True) or []
+    if inter:
+        try:
+            cmds.delete(inter)
+        except RuntimeError:
+            pass
+
+
+def _place_and_freeze(root, mode, unrotate):
+    """Remet la copie droite, pose son pivot (bas-centre ou centre) en 0,0,0, fige les transforms."""
+    if unrotate:
+        cmds.setAttr(root + ".rotate", 0, 0, 0)
+        try:
+            cmds.setAttr(root + ".rotateAxis", 0, 0, 0)
+        except RuntimeError:
+            pass
+    bb = cmds.exactWorldBoundingBox(root)
+    p = pivot_point(bb, mode)
+    cmds.move(-p[0], -p[1], -p[2], root, relative=True, worldSpace=True)
+    cmds.makeIdentity(root, apply=True, translate=True, rotate=True, scale=True, normal=False,
+                      preserveNormals=True)
+    # pivots propres : la racine en 0,0,0, chaque objet au même endroit relatif de sa boîte
+    for t in _hierarchy(root):
+        try:
+            if t == root:
+                cmds.xform(t, worldSpace=True, pivots=(0, 0, 0))
+            else:
+                cmds.xform(t, worldSpace=True, pivots=pivot_point(cmds.exactWorldBoundingBox(t), mode))
+        except RuntimeError:
+            pass
+    return p
+
+
+def _shading_of(root):
+    """(shading groups, shaders, file nodes) branchés à la copie."""
+    shapes = cmds.listRelatives(root, allDescendents=True, fullPath=True, type="mesh", noIntermediate=True) or []
+    sgs = shading_groups_of_shapes(shapes)
+    mats = []
+    for sg in sgs:
+        for m in cmds.listConnections(sg + ".surfaceShader", source=True, destination=False) or []:
+            if m not in mats:
+                mats.append(m)
+    srcs = list(mats)
+    for sg in sgs:      # displacement et volume font aussi partie du réseau exporté
+        srcs += cmds.listConnections([sg + ".displacementShader", sg + ".volumeShader"], source=True,
+                                     destination=False) or []
+    files = cmds.ls(cmds.listHistory(srcs) or [], type="file") if srcs else []
+    return sgs, mats, sorted(set(files or []))
+
+
+def _temp_rename_shading(sgs, mats, undo):
+    """Shaders et SG renommés selon la nomenclature, le temps de l'export (undo : liste à défaire)."""
+    from jerem_toolbox.core import nomenclature
+    nodes = [n for n in list(mats) + list(sgs) if not cmds.referenceQuery(n, isNodeReferenced=True)
+             and n not in nomenclature.PROTECTED]
+    for n, _k, old, new, _p in nomenclature.plan(nodes):
+        new = new.split(":")[-1]
+        if old == new or cmds.objExists(new):
+            continue
+        uid = _uuid(n)
+        try:
+            cmds.rename(n, new)
+            undo.append(("name", uid, old))
+        except RuntimeError:
+            pass
+
+
+def _temp_strip_namespaces(sgs, mats, undo):
+    """Shaders, SG et tout leur réseau (file, place2d...) sans namespace dans le fichier (ns:Rock_SH -> Rock_SH).
+    Les nodes référencés ne peuvent pas être renommés par Maya : ils gardent le leur. Retourne ce nombre."""
+    net = list(sgs) + list(mats)
+    srcs = list(mats)
+    for sg in sgs:
+        srcs += cmds.listConnections([sg + ".displacementShader", sg + ".volumeShader"], source=True,
+                                     destination=False) or []
+    for n in (cmds.listHistory(srcs) or []) if srcs else []:
+        if n not in net and cmds.nodeType(n) not in ("mesh", "transform"):
+            net.append(n)
+    kept = 0
+    for n in net:
+        short = n.split("|")[-1]
+        if ":" not in short or not cmds.objExists(n):
+            continue
+        if cmds.referenceQuery(n, isNodeReferenced=True):
+            kept += 1
+            continue
+        base = short.split(":")[-1]
+        if cmds.objExists(base):
+            continue                      # un homonyme hors namespace : on ne l'écrase pas
+        uid = _uuid(n)
+        try:
+            cmds.rename(n, ":" + base)
+            undo.append(("name", uid, short))
+        except RuntimeError:
+            pass
+    return kept
+
+
+def _temp_textures(files, out_dir, copy_files, absolute, undo, used):
+    """Chemins de textures pour l'export : absolus, ou copiés dans <dossier>/textures. Retourne le nombre copié."""
+    import shutil
+    root = cmds.workspace(query=True, rootDirectory=True) or ""
+    tex_dir = os.path.join(out_dir, TEX_SUBDIR)
+    copied = 0
+    for f in files:
+        try:
+            path = cmds.getAttr(f + ".fileTextureName") or ""
+        except (RuntimeError, ValueError):
+            continue
+        if not path:
+            continue
+        src = path if os.path.isabs(path) else os.path.normpath(os.path.join(root, path))
+        new = src if absolute else path
+        if copy_files:
+            folder = os.path.dirname(src)
+            try:
+                listing = os.listdir(folder)
+            except OSError:
+                listing = []
+            tiles = tile_files(src, listing)
+            if tiles:
+                if not os.path.isdir(tex_dir):
+                    os.makedirs(tex_dir)
+                if _TILE_RE.search(os.path.basename(src)):      # <UDIM> : toutes les tuiles, mêmes noms
+                    new = os.path.join(tex_dir, os.path.basename(src)).replace("\\", "/")
+                    pairs = [(t, t) for t in tiles]
+                else:
+                    new = texture_target(src, tex_dir, used)
+                    pairs = [(tiles[0], os.path.basename(new))]
+                for s_name, d_name in pairs:
+                    s_path, d_path = os.path.join(folder, s_name), os.path.join(tex_dir, d_name)
+                    if not os.path.exists(d_path) or os.path.getmtime(d_path) < os.path.getmtime(s_path):
+                        shutil.copy2(s_path, d_path)
+                        copied += 1
+            else:
+                print("[Asset propre] texture introuvable, chemin gardé : %s" % path)
+        if new != path:
+            cmds.setAttr(f + ".fileTextureName", new, type="string")
+            undo.append(("tex", f, path))
+    return copied
+
+
+def _restore(undo):
+    """Défait les changements temporaires (noms de shaders, chemins), du dernier au premier."""
+    for kind, key, old in reversed(undo):
+        try:
+            if kind == "name":
+                node = _by_uuid(key)
+                if node and node.split("|")[-1] != old:
+                    cmds.rename(node, old)
+            elif kind == "tex" and cmds.objExists(key):
+                cmds.setAttr(key + ".fileTextureName", old, type="string")
+        except RuntimeError as e:
+            print("[Asset propre] remise en place %s : %s" % (key, e))
+    del undo[:]
+
+
+def extract_one(item, out_dir, opts, used_textures=None):
+    """Exporte UNE racine via une copie. Retourne {name, file, error, moved, size, textures}."""
+    opts = clean_options(opts)
+    ftype = opts["file_type"] or refresh_file_type()
+    node = item["node"]
+    res = {"name": item["name"], "file": item["file"], "error": None, "moved": [], "size": 0.0, "textures": 0}
+    if not cmds.objExists(node):
+        res["error"] = u"introuvable"
+        return res
+    if not cmds.listRelatives(node, allDescendents=True, type="mesh"):
+        res["error"] = u"aucune géométrie"
+        return res
+    before = _world_matrices(node)
+    orig_uid = _uuid(node)
+    orig_name = node.split("|")[-1]
+    undo = []
+    cuid = None
+    try:
+        copy = cmds.duplicate(node, returnRootsOnly=True)[0]
+        copy = (cmds.ls(copy, long=True) or [copy])[0]
+        cuid = _uuid(copy)
+        _unlock(_hierarchy(copy))                  # un canal verrouillé bloquerait parent / freeze
+        if cmds.listRelatives(copy, parent=True):
+            cmds.parent(copy, world=True)          # garde la place et la taille monde
+        copy = _by_uuid(cuid)
+        copy = _strip_namespaces(copy)
+        _delete_history(copy)
+        _place_and_freeze(copy, opts["pivot"], opts["unrotate"])
+        if opts["names"]:
+            copy = _clean_names(copy)
+        if opts["nomenclature"]:
+            copy = _apply_nomenclature(copy)
+        _remove_empty_groups(copy)
+        # la racine prend le nom propre de l'original ; un homonyme à la racine de la scène
+        # (souvent l'original lui-même) est renommé le temps de l'export
+        want = item["name"]
+        if opts["nomenclature"]:
+            from jerem_toolbox.core import nomenclature
+            kind = nomenclature.node_kind(copy) or "group"
+            if nomenclature.issues(want, kind):
+                want = nomenclature.expected(want, kind).split(":")[-1]
+        for other in cmds.ls(want, long=True) or []:
+            if other != copy and other.count("|") == 1:
+                uid = _uuid(other)
+                old = other.split("|")[-1]
+                if cmds.referenceQuery(other, isNodeReferenced=True):
+                    raise RuntimeError(u"« %s » existe déjà à la racine de la scène (référencé) : décoche "
+                                       u"Nomenclature ou renomme l'asset" % old)
+                cmds.rename(other, old + "_JTBtmp#")
+                undo.append(("name", uid, old))
+        copy = _by_uuid(cuid)
+        if copy.split("|")[-1] != want:
+            cmds.rename(copy, want)
+        copy = _by_uuid(cuid)
+        _fix_shapes(copy)
+        sgs, mats, files = _shading_of(copy)
+        res["ns_kept"] = _temp_strip_namespaces(sgs, mats, undo)
+        sgs, mats, files = _shading_of(copy)
+        if opts["shaders"]:
+            _temp_rename_shading(sgs, mats, undo)
+        if opts["absolute"] or opts["copy_textures"]:
+            res["textures"] = _temp_textures(files, out_dir, bool(opts["copy_textures"]), bool(opts["absolute"]),
+                                             undo, used_textures if used_textures is not None else {})
+        cmds.select(copy, replace=True)
+        cmds.file(item["path"], force=True, type=ftype, exportSelected=True, preserveReferences=False,
+                  constructionHistory=False, channels=True, expressions=False, constraints=False,
+                  shader=True, options="v=0;")
+        res["size"] = os.path.getsize(item["path"]) / (1024.0 * 1024.0)
+    except Exception as e:  # un asset qui échoue n'arrête pas les autres
+        res["error"] = u"%s" % e
+        print("[Asset propre] %s : %s" % (item["name"], e))
+    finally:
+        c = _by_uuid(cuid)
+        if c:
+            try:
+                cmds.delete(c)
+            except RuntimeError as e:
+                print("[Asset propre] copie non supprimée (%s) : %s" % (c, e))
+        _restore(undo)
+        n = _by_uuid(orig_uid)
+        if n and n.split("|")[-1] != orig_name:
+            try:
+                cmds.rename(n, orig_name)
+            except RuntimeError:
+                pass
+        n = _by_uuid(orig_uid)
+        res["moved"] = moved_nodes(before, _world_matrices(n)) if n else [u"original disparu"]
+    return res
+
+
+def extract_batch(roots, out_dir, opts=None, on_step=None):
+    """Exporte chaque racine dans son propre fichier (un seul Ctrl+Z). Retourne [résultats]."""
+    from jerem_toolbox.core.maya_utils import undo_chunk
+    opts = clean_options(opts)
+    ftype = opts["file_type"] or refresh_file_type()
+    ext = ".ma" if ftype == "mayaAscii" else ".mb"
+    if not os.path.isdir(out_dir):
+        os.makedirs(out_dir)
+    existing = [f.lower() for f in os.listdir(out_dir)]
+    plan = extract_plan(roots, out_dir, ext, existing)
+    prev = cmds.ls(selection=True, long=True) or []
+    results = []
+    used = {}
+    with undo_chunk("jtbExtractClean"):
+        try:
+            for i, item in enumerate(plan):
+                if on_step:
+                    on_step(i, len(plan), item["name"])
+                results.append(extract_one(item, out_dir, dict(opts, file_type=ftype), used))
+        finally:
+            try:
+                cmds.select(prev, replace=True) if prev else cmds.select(clear=True)
+            except (RuntimeError, ValueError):
+                pass
+    for r in results:
+        print("[Asset propre] %-30s %s" % (r["name"], r["error"] or u"OK  %s  %.2f Mo%s" % (
+            r["file"], r["size"], u"  (ORIGINAL A BOUGÉ : %d noeud(s))" % len(r["moved"]) if r["moved"] else u"")))
+        if r.get("ns_kept"):
+            print("[Asset propre]    %d node(s) de shading référencé(s) : namespace gardé (Maya refuse de "
+                  "renommer un node référencé ; importe la référence pour l'enlever)" % r["ns_kept"])
+    return results
+
+
+def load_clean_options():
+    try:
+        from jerem_toolbox.core import prefs
+        return clean_options(prefs.get(CLEAN_PREF, None) or {})
+    except Exception:
+        return clean_options()
+
+
+def save_clean_options(opts):
+    try:
+        from jerem_toolbox.core import prefs
+        prefs.set(CLEAN_PREF, clean_options(opts))
+    except Exception:
+        pass
+
+
+PIVOT_CHOICES = [("bottom", u"Pivot en bas au centre, posé en 0,0,0"), ("center", u"Pivot au centre, posé en 0,0,0")]
+CLEAN_BOXES = [  # (clé, libellé, infobulle)
+    ("unrotate", u"Remettre droit (annule la rotation de la racine)",
+     u"L'asset tourné dans le décor ressort droit. Sa taille dans la scène est gardée."),
+    ("names", u"Noms propres (pasted__, FBXASC, caractères, shapes)", u""),
+    ("nomenclature", u"Nomenclature sur les objets (_grp, _mesh...)", u"Paramètres > Nomenclature."),
+    ("shaders", u"Shaders et SG à la nomenclature (dans le fichier seulement)",
+     u"Ta scène garde ses noms : le renommage est défait juste après l'écriture du fichier."),
+    ("absolute", u"Chemins de textures en absolu", u"Le fichier retrouve ses textures depuis n'importe quel projet."),
+    ("copy_textures", u"Copier les textures à côté (dossier textures)",
+     u"Les textures sont copiées dans <dossier>/textures et le fichier pointe vers ces copies. "
+     u"Les tuiles UDIM suivent."),
+]
+
+
+def show_clean():
+    """Fenêtre « Asset propre » : la sélection exportée propre, sans toucher la scène."""
+    from jerem_toolbox.core.qt import QtCore, QtGui, QtWidgets
+    from jerem_toolbox.ui import style
+    from jerem_toolbox.ui.widgets import (ToolDialog, big_button, button, label, recent_button, remember_recent,
+                                          row)
+
+    class AssetPropre(ToolDialog):
+        TOOL_ID = "export_clean"
+        DEFAULT_SIZE = (560, 640)
+
+        def build(self, lay):
+            from jerem_toolbox.core import prefs
+            o = load_clean_options()
+            self.setAcceptDrops(True)
+            # 1. la cible
+            self.target = label(u"", "h2")
+            lay.addWidget(self.target)
+            self.tree = QtWidgets.QTreeWidget()
+            self.tree.setHeaderLabels([u"Asset", u"Fichier", u"État"])
+            self.tree.setRootIsDecorated(False)
+            self.tree.setColumnWidth(0, 190)
+            self.tree.setColumnWidth(1, 200)
+            self.tree.setMinimumHeight(110)
+            self.tree.itemDoubleClicked.connect(self._select_one)
+            lay.addWidget(self.tree, 1)
+            self.folder = QtWidgets.QLineEdit(prefs.get("export_clean_dir", u"") or u"")
+            self.folder.setPlaceholderText(u"Dossier où écrire les fichiers (glisse un dossier ici)")
+            self.folder.editingFinished.connect(self._plan)
+            lay.addLayout(row(self.folder, recent_button(self.folder, "export_clean", self._plan),
+                              button(u"...", self._pick, kind="flat", tip=u"Choisir le dossier d'export.")))
+            # 2. la recette
+            box = QtWidgets.QGroupBox(u"Recette (appliquée à la copie, jamais à ta scène)")
+            g = QtWidgets.QVBoxLayout(box)
+            self.pivot = QtWidgets.QComboBox()
+            for k, txt in PIVOT_CHOICES:
+                self.pivot.addItem(txt, k)
+            self.pivot.setCurrentIndex(0 if o["pivot"] == "bottom" else 1)
+            g.addWidget(self.pivot)
+            self.boxes = {}
+            for k, txt, tip in CLEAN_BOXES:
+                cb = QtWidgets.QCheckBox(txt)
+                cb.setChecked(bool(o[k]))
+                if tip:
+                    cb.setToolTip(tip)
+                cb.toggled.connect(lambda *_: self._save())
+                g.addWidget(cb)
+                self.boxes[k] = cb
+            self.pivot.currentIndexChanged.connect(lambda *_: self._save())
+            g.addWidget(label(u"Toujours : copie, namespaces et historique retirés, freeze, pivots propres, "
+                              u"groupes vides retirés, unités de la scène, shaders et textures gardés.", "faint"))
+            lay.addWidget(box)
+            # 3. un gros bouton
+            self.go = big_button(u"EXTRAIRE L'ASSET PROPRE", self._run,
+                                 tip=u"Un fichier par asset sélectionné. Ta scène ne bouge pas : tout se fait sur "
+                                     u"une copie supprimée après l'export (vérifié). Les fichiers écrits restent.")
+            lay.addWidget(self.go)
+            lay.addLayout(row(button(u"Ouvrir le dossier", self._open, kind="flat"), None))
+            # ⋯
+            self.per_child = self.add_option(u"Un groupe sélectionné = un fichier par enfant", False,
+                                             o["per_child"], on_change=lambda *_: (self._save(), self._plan()))
+            self.binary = self.add_option(u"Format binaire (.mb)", False, o["file_type"] == "mayaBinary",
+                                          on_change=lambda *_: (self._save(), self._plan()))
+            self.add_more(u"Ancien Export par Asset (toute la scène)", lambda: show(), separator=True)
+            self._job = None
+            try:
+                self._job = cmds.scriptJob(event=["SelectionChanged",
+                                                  lambda: QtCore.QTimer.singleShot(0, self._plan)])
+            except Exception:
+                pass
+            self._plan()
+
+        def closeEvent(self, event):
+            try:
+                if self._job and cmds.scriptJob(exists=self._job):
+                    cmds.scriptJob(kill=self._job, force=True)
+            except Exception:
+                pass
+            super(AssetPropre, self).closeEvent(event)
+
+        def dragEnterEvent(self, e):
+            if e.mimeData().hasUrls():
+                e.acceptProposedAction()
+
+        def dropEvent(self, e):
+            for u in e.mimeData().urls():
+                p = u.toLocalFile()
+                if p:
+                    self.folder.setText(p if os.path.isdir(p) else os.path.dirname(p))
+                    self._plan()
+                    return
+
+        def _opts(self):
+            o = {k: cb.isChecked() for k, cb in self.boxes.items()}
+            o["pivot"] = self.pivot.currentData() or "bottom"
+            o["per_child"] = bool(self.per_child and self.per_child.isChecked())
+            o["file_type"] = "mayaBinary" if (self.binary and self.binary.isChecked()) else "mayaAscii"
+            return clean_options(o)
+
+        def _save(self):
+            save_clean_options(self._opts())
+
+        def _ext(self):
+            return ".mb" if self._opts()["file_type"] == "mayaBinary" else ".ma"
+
+        def _plan(self):
+            if getattr(self, "_busy", False):
+                return                    # pendant l'export la sélection bouge (la copie) : on attend la fin
+            try:
+                roots = extract_roots(self._opts()["per_child"])
+            except Exception:
+                roots = []
+            d = self.folder.text().strip()
+            try:
+                existing = [f.lower() for f in os.listdir(d)] if d and os.path.isdir(d) else []
+            except OSError:
+                existing = []
+            self.items = extract_plan(roots, d, self._ext(), existing)
+            self.tree.clear()
+            for it in self.items:
+                w = QtWidgets.QTreeWidgetItem([it["name"], it["file"], u"sera écrasé" if it["exists"] else u"nouveau"])
+                w.setToolTip(0, it["node"])
+                w.setForeground(2, QtGui.QBrush(QtGui.QColor(style.C["edit"] if it["exists"] else style.C["safe"])))
+                self.tree.addTopLevelItem(w)
+            n = len(self.items)
+            if n:
+                self.target.setText(u"%d asset(s) sélectionné(s)" % n)
+            else:
+                self.target.setText(u"Sélectionne un asset ou un groupe dans la scène")
+            self.go.setText(u"EXTRAIRE %d ASSETS PROPRES" % n if n > 1 else u"EXTRAIRE L'ASSET PROPRE")
+            self.go.setEnabled(bool(n))
+
+        def _select_one(self, w, _col=0):
+            i = self.tree.indexOfTopLevelItem(w)
+            if 0 <= i < len(self.items) and cmds.objExists(self.items[i]["node"]):
+                cmds.select(self.items[i]["node"], replace=True)
+
+        def _pick(self):
+            d = QtWidgets.QFileDialog.getExistingDirectory(self, u"Dossier d'export", self.folder.text())
+            if d:
+                self.folder.setText(d)
+                self._plan()
+
+        def _open(self):
+            d = self.folder.text().strip()
+            if not d or not os.path.isdir(d):
+                self.status(u"Choisis d'abord un dossier qui existe.", "warn")
+                return
+            from jerem_toolbox.tools.pipeline import workflow
+            workflow.open_path(d)
+
+        def _run(self):
+            from jerem_toolbox.core import prefs
+            d = self.folder.text().strip()
+            if not d:
+                self._pick()
+                d = self.folder.text().strip()
+                if not d:
+                    self.status(u"Aucun dossier choisi : rien n'est exporté.", "warn")
+                    return
+            roots = [it["node"] for it in self.items]
+            if not roots:
+                self.status(u"Rien à exporter : sélectionne un asset ou un groupe.", "warn")
+                return
+            prefs.set("export_clean_dir", d)
+            remember_recent("export_clean", d)
+            self._busy = True
+            try:
+                res = extract_batch(roots, d, self._opts(),
+                                    on_step=lambda i, n, name: self.loading(i, n, name))
+            except Exception as e:  # dossier interdit, disque plein... : jamais d'erreur Python à l'artiste
+                import traceback
+                traceback.print_exc()
+                self.loading(1, 1)
+                self.status(u"Arrêté : %s (détail : Script Editor)." % e, "error")
+                return
+            finally:
+                self._busy = False
+            self.loading(1, 1)
+            txt, lvl = status_line(res)
+            self.status(txt, lvl)
+            self._plan()
+
+    return AssetPropre.launch()

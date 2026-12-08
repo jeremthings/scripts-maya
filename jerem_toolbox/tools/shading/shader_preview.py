@@ -25,6 +25,8 @@ import colorsys
 
 import maya.cmds as cmds
 
+from jerem_toolbox.core.maya_utils import undoable  # un clic = un Ctrl+Z
+
 
 # =========================================================================
 # OPTIONS
@@ -224,6 +226,7 @@ def make_preview_node(name):
     return node
 
 
+@undoable
 def set_preview_color(node, rgb):
     """Pose la couleur sur l'attribut adapte au type de preview."""
     scene = to_scene(rgb)
@@ -306,6 +309,7 @@ def all_previews():
     return out
 
 
+@undoable
 def restore_all():
     done = 0
     for prev in all_previews():
@@ -341,6 +345,7 @@ def set_viewport_shaded():
 # ACTION PRINCIPALE
 # =========================================================================
 
+@undoable
 def colorize(sgs=None, offset=None):
     """Pose des couleurs aleatoires. Retourne la liste des records."""
     if sgs is None:

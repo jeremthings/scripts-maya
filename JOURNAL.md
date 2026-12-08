@@ -11,10 +11,10 @@ Format : une entrée par session, la plus récente en haut.
 ## EN ATTENTE (à relire en premier après une coupure)
 
 > Mémoire de travail qui survit aux coupures de session. Mise à jour à chaque itération.
-> Dernière mise à jour : v0.33.0 (Grunge v0.1 : « Damage Control » pour Arnold, paquet jerem_grunge, labos ; v0.32.0 : Fog 3D et Brume animés d'un coup, curseurs contrastés, Lumière de la scène, timeline fluide ; v0.31.1 : ré-audit Fog Card : tirage par chemin, sélection sans carte, plus rapide ; v0.31.0 : Fog Card : animer d'un coup les anciennes cartes, hasard + décalage, direction, conversion ; v0.30.0 : Fog 3D, démo Labo Brume 3D ; v0.29.0 : Fog Card ingéré et simplifié ; v0.28.0 : scène d'exemple Wetness ; v0.27.1 : ré-audit : Rapport plus robuste, curseurs Wetness / Thumb Cam ; v0.27.0 : Rapport de modifs, règles Render Layers, scripts dans Enchaînements, Breakup : masque + temps réel fiabilisé ; v0.26.1 : Breakup : réglage en direct par les branchements, erreurs affichées ; v0.26.0 : Breakup Edges : mix optionnel, preset surligné, un glissé = un Ctrl+Z ; v0.25.1 : exemple Breakup Edges ; v0.25.0 : Breakup Edges ; v0.24.0 : Render Layers simplifié, lu tel que Maya rend, APPLIQUER corrigé et vérifié ; v0.23.0 : passage Qt terminé : Organizer, Thumb Cam, Texture Builder, Material Unifier ; Crash Test dans Labo ; v0.22.0 : Render Passes lit et modifie TES render layers, clay, shadow catcher, sets ; v0.21.2 : licence MIT ; v0.21.1 : tailles Quick Sets / Model Check ; v0.21.0 : tes propres passes : nom + départ, générateurs ; outil Exemples ; v0.20.0 : Render Passes : atmosphère, AOV, StandIn, attrape-ombres, scène exemple ; v0.19.0 : coins harpés, Render Passes 🧪 ; v0.18.2 : ré-audit complet, test singe, Brick Wall sans crash ; v0.18.1 : Save +1 toutes conventions ; v0.18.0 : audit UI automatique, étagère 7 boutons, Brick Wall + Houdini), 2026-12-07.
+> Dernière mise à jour : v0.34.0 (Asset propre, Scene Doctor sur la sélection, Recettes ▾, fil animé du Labo ; v0.33.0 : Grunge v0.1 : « Damage Control » pour Arnold, paquet jerem_grunge, labos ; v0.32.0 : Fog 3D et Brume animés d'un coup, curseurs contrastés, Lumière de la scène, timeline fluide ; v0.31.1 : ré-audit Fog Card : tirage par chemin, sélection sans carte, plus rapide ; v0.31.0 : Fog Card : animer d'un coup les anciennes cartes, hasard + décalage, direction, conversion ; v0.30.0 : Fog 3D, démo Labo Brume 3D ; v0.29.0 : Fog Card ingéré et simplifié ; v0.28.0 : scène d'exemple Wetness ; v0.27.1 : ré-audit : Rapport plus robuste, curseurs Wetness / Thumb Cam ; v0.27.0 : Rapport de modifs, règles Render Layers, scripts dans Enchaînements, Breakup : masque + temps réel fiabilisé ; v0.26.1 : Breakup : réglage en direct par les branchements, erreurs affichées ; v0.26.0 : Breakup Edges : mix optionnel, preset surligné, un glissé = un Ctrl+Z ; v0.25.1 : exemple Breakup Edges ; v0.25.0 : Breakup Edges ; v0.24.0 : Render Layers simplifié, lu tel que Maya rend, APPLIQUER corrigé et vérifié ; v0.23.0 : passage Qt terminé : Organizer, Thumb Cam, Texture Builder, Material Unifier ; Crash Test dans Labo ; v0.22.0 : Render Passes lit et modifie TES render layers, clay, shadow catcher, sets ; v0.21.2 : licence MIT ; v0.21.1 : tailles Quick Sets / Model Check ; v0.21.0 : tes propres passes : nom + départ, générateurs ; outil Exemples ; v0.20.0 : Render Passes : atmosphère, AOV, StandIn, attrape-ombres, scène exemple ; v0.19.0 : coins harpés, Render Passes 🧪 ; v0.18.2 : ré-audit complet, test singe, Brick Wall sans crash ; v0.18.1 : Save +1 toutes conventions ; v0.18.0 : audit UI automatique, étagère 7 boutons, Brick Wall + Houdini), 2026-12-07.
 
 ### État
-- Version **0.33.0** sur `main` (Jérémie crée les tags / releases ; la session ne peut pas pousser de tags).
+- Version **0.34.0** sur `main` (Jérémie crée les tags / releases ; la session ne peut pas pousser de tags).
 - **43 outils (v0.21 : Exemples ; v0.19 : Render Passes 🧪 ; v0.18 : Brick Wall) + 21 actions rapides + 9 bascules de vue**, barre SETS (Quick Sets), 9 catégories : Scène & Clean, Set Dress,
   Shading, Modeling & UV, Lighting, Pipeline, Labo 🧪 (+ Favoris, Récents).
   v0.15 : la barre latérale affiche Accueil + 6 catégories (Labo rangé en bas de Pipeline) ; une seule
@@ -49,11 +49,14 @@ Format : une entrée par session, la plus récente en haut.
 - **Grunge v0.1 (🧪, v0.33)** : TESTS §39. D'abord Labo > grunge_couches.py (IPR), puis grunge_perf.py : il
   doit ENVOYER LE TABLEAU des 5 temps (décide préparé vs rendu, et si l'OSL vaut le coup). Puis sur un vrai asset
   texturé. Attributs MtoA à confirmer (Diagnostic dans ⋯ si une couche reste invisible).
-- **Export d'asset propre** : fait dans une AUTRE session, branche `claude/export-asset-propre` (ne touche ni
-  main ni VERSION). À relire puis fusionner dans une version suivante (installeur renommé à ce moment-là).
 - **Nom de prod dans l'historique git** (commit 61cc7e9, une skill) : neutralisé dans le fichier ; réécrire
   l'historique seulement si Jérémie le demande (force-push sur main).
 - Glass_ShopWindowSticker : 4 textures renommées, à rebrancher de son côté.
+
+- **Asset propre + Scene Doctor sur la sélection + Recettes ▾ (v0.34, 🧪)** :
+  Tests TESTS §40, en priorité : l'original ne bouge pas (§40.1), le .ma rouvert est posé en 0,0,0 à la bonne
+  taille (§40.2), pas de « _JTBtmp » qui traîne (§40.6). Questions ouvertes : rotation annulée par défaut, ça lui
+  va ? Nom de fichier avec ou sans suffixe (Rock_grp.ma / Rock.ma) ? Vignette Thumb Cam à côté ?
 - **Fog Card / Fog 3D / Brume v0.29-0.32 (🧪)** : TESTS §35-38, en priorité : rendu batch de cartes allégées
   identique (§38.4), Reprendre mes fluides sur SON fog_procedural.ma (§38.5), ses anciennes cartes dans leur
   groupe + ANIMER + scrub (§37). Proposé, REFUSÉ pour l'instant (« on est déjà bien ») : case « Même vitesse
@@ -119,6 +122,54 @@ Format : une entrée par session, la plus récente en haut.
 - P2 : tests automatiques dans mayapy sur la scène Crash Test.
 
 ---
+
+## 2026-12-08 : v0.34.0, Asset propre, Scene Doctor sur la sélection, Recettes ▾ (fusion de la branche claude/export-asset-propre)
+
+- Fusion faite par la session principale (conflits seulement dans les docs : sections des deux côtés gardées,
+  tests Asset propre renumérotés §40 car §39 = Grunge). Fichiers générés (apercu_interface, index) régénérés.
+- Fil animé (demande : connecteurs lumineux « le plus lightweight possible », dans le Labo d'abord) :
+  `ui/fil.py`. Décision : animer seulement APRÈS une action (le script Labo bloque Maya pendant qu'il tourne,
+  une animation pendant serait figée de toute façon). Mesuré hors Maya : ~0,2 ms / image. À mesurer dans Maya :
+  la ligne « [Fil animé] N images, x ms / image » du Script Editor (TESTS §40.15). 🧪
+
+- Audit global demandé ensuite (détail : AMELIORATIONS). Trouvé et corrigé : l'ancien Export par Asset lançait
+  Optimize Scene Size sur toute la scène à chaque export (shaders non assignés supprimés) et rendait les chemins
+  absolus sans Ctrl+Z unique ; Shader Preview sans Ctrl+Z unique. Question laissée à Jérémie : Shader Preview
+  colorise dès l'ouverture, on garde ?
+- Demande « la recette accessible facilement pour batcher » : ajouté le menu Recettes ▾ dans la barre du haut
+  et l'épingle de recette (pins « chain:<nom> »), plutôt qu'un bouton d'étagère par recette (l'étagère existait
+  déjà, mais il faut quitter la toolbox des yeux). Ré-audit complet ensuite : rien de bloquant ; deux finitions
+  dans Asset propre (pas de rafraîchissement au milieu d'un lot, message clair sur homonyme référencé).
+- Question de Jérémie « ça supprime les namespaces ? » : oui pour les objets dès le départ ; ajouté pour les
+  shaders / SG / file / place2d (renommés le temps de l'écriture, puis remis). Référencés : impossible (Maya).
+
+- Demande : nettoyer seulement l'asset / le groupe cliqué, et une recette qui sort l'asset du décor en fichier
+  propre (noms, nomenclature, pivot, origine, freeze), SANS bouger l'asset dans la scène.
+- Coordination : une autre session prépare la 0.33.0 (Grunge) sur main. Ici : branche `claude/export-asset-propre`,
+  ni VERSION ni installeur ni jerem_grunge/ touchés ; fusionnée ensuite en v0.34.0.
+- Décision clé : travailler sur une COPIE (`duplicate` sans upstreamNodes : la copie garde les MÊMES shaders, donc
+  pas de « Rock_SH1 » en double dans le fichier), sortie du groupe par `parent -w` (place et taille monde
+  gardées : « export à la taille de la scène »), puis supprimée. Écarté : export puis réimport en namespace
+  (le namespace finirait dans le fichier) ; bouger l'original puis le remettre (ce que fait l'ancien Export par
+  Asset : c'est justement ce que Jérémie ne veut pas).
+- Ce qui ne peut pas se faire sur la copie (noms de shaders, chemins de textures, nom de la racine quand
+  l'original est à la racine de la scène sous le même nom) est fait sur la scène JUSTE avant l'écriture du
+  fichier et défait juste après (finally, retrouvé par UUID). Puis vérification : matrices monde de l'original
+  comparées, et le statut le dit.
+- Rotation : « Remettre droit » coché par défaut (un asset tourné à 37° dans le décor ressort droit) ; l'échelle,
+  elle, est gardée (sa demande : taille de la scène). À confirmer avec lui.
+- Textures « relatives à côté du .ma » : pas possible proprement dans Maya (les relatifs partent du projet). Fait :
+  copie dans <dossier>/textures + chemin absolu vers la copie.
+- Enchaînements : la recette n'enchaîne PAS les étapes existantes freeze / pivot / origine : elles modifient
+  l'original. Elle passe par une étape unique « Asset propre » dont les paramètres sont ces mêmes étapes
+  (noms, nomenclature, pivot, origine, freeze, historique), appliquées à la copie.
+- Scene Doctor : la case « sélection » existait mais décochée et pas pour les textures. Maintenant cochée par
+  défaut (retenue), textures et nomenclature comprises, portée remise à zéro après chaque clic (elle pouvait
+  rester active pour la Checklist). Model Check, Renamer, Noms propres : déjà « sélection sinon scène ».
+- Testé : tests purs (check.py), mini-scène simulée `dev/sim_extract.py` (caisse dans un groupe déplacé et
+  tournée, tonneau homonyme à la racine, asset dont le freeze échoue ; 2e passe sans nomenclature, pivot
+  centre ; scène comparée avant / après : identique), fenêtre construite et photographiée hors Maya, vermin 3.7.
+  NON testé : rien dans Maya (duplicate, parent -w, makeIdentity, exportSelected réels) : 🧪, TESTS §40.
 
 ## 2026-12-08 : v0.33.0, Grunge v0.1 (Damage Control version Arnold)
 

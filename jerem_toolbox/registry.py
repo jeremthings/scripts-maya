@@ -715,6 +715,24 @@ TOOLS = [
          notes=u"Les textures ne sont pas copiées : les .ma pointent vers les fichiers existants.",
          origin=u"Export par asset v1.1 (hello2)",
          keywords="export ma asset bibliotheque library"),
+    Tool("export_clean", "Asset propre", "pipeline",
+         T + "pipeline.export_assets", "show_clean", "export_clean",
+         short=u"🧪 L'asset (ou le groupe) sélectionné exporté propre : posé en 0,0,0, pivot en bas, freeze, "
+               u"noms à la nomenclature, shaders et textures. Ta scène ne bouge pas.",
+         when=u"Pour récupérer un asset placé dans un décor et en faire un fichier propre de bibliothèque, "
+              u"sans défaire ton set dress.",
+         how=u"1. Sélectionne l'asset, ou plusieurs (un fichier chacun).\n"
+             u"2. Choisis le dossier (« ... » ou ▾ pour les récents).\n"
+             u"3. Recette : pivot en bas ou au centre, remettre droit, noms, textures copiées ou non.\n"
+             u"4. [EXTRAIRE L'ASSET PROPRE]. La ligne du bas dit ce qui est écrit et confirme que "
+             u"l'original n'a pas bougé.",
+         level="safe",
+         notes=u"🧪 Tout se fait sur une COPIE, supprimée après l'export : ta scène garde ses positions, ses noms "
+               u"et ses chemins (les noms de shaders et chemins de textures ne changent que dans le fichier). "
+               u"Le fichier garde les unités et la taille de la scène. Les fichiers écrits ne s'annulent pas. "
+               u"Textures lues : nodes « file » (pas aiImage).",
+         origin=u"Nouvel outil (demande de Jérémie)",
+         keywords="extraire recuperer asset propre export pivot origine freeze nomenclature bibliotheque"),
     Tool("thumb_cam", "Thumb Cam", "pipeline",
          T + "pipeline.thumb_cam", "launch", "thumb_cam",
          short=u"Génère des vignettes carrées d'assets (caméra + lights auto, batch).",
@@ -1050,7 +1068,7 @@ def get_category(cat_id):
 # L'artiste lit sa situation, pas une description technique.
 QUESTIONS = {
     "health": u"Est-ce que ma scène est propre ?",
-    "scene_doctor": u"Qu'est-ce qui ne va pas dans toute ma scène ?",
+    "scene_doctor": u"Qu'est-ce qui ne va pas dans ma scène ou ma sélection ?",
     "renamer": u"Comment renommer tout ça d'un coup, proprement ?",
     "quick_sets": u"Comment retrouver cette sélection en un clic ?",
     "scene_setup": u"Ma scène a-t-elle la bonne hiérarchie de groupes ?",
@@ -1077,7 +1095,7 @@ QUESTIONS = {
     "grid_fill": u"Comment boucher ce trou avec des quads propres ?",
     "model_check": u"Est-ce que ce modèle est livrable ?",
     "examples": u"Comment on s'en sert, sur un exemple ?",
-    "render_passes": u"Qu'est-ce que devient chaque objet dans chacun de mes render layers ?",
+    "render_passes": u"Que devient chaque objet dans chacun de mes render layers ?",
     "brick_wall": u"Comment transformer ce volume en vrai mur de briques ?",
     "anti_tiling": u"Comment casser la répétition de cette texture ?",
     "tx_converter": u"Mes textures sont-elles prêtes pour Arnold (.tx) ?",
@@ -1088,6 +1106,7 @@ QUESTIONS = {
     "open_scene_folder": u"Où est le fichier de ma scène ?",
     "checklist": u"Est-ce que je n'ai rien oublié avant de livrer ?",
     "export_assets": u"Comment exporter chaque asset dans son propre fichier ?",
+    "export_clean": u"Comment sortir cet asset du décor en fichier propre ?",
     "thumb_cam": u"Comment faire des vignettes propres de mes assets ?",
     "maya_clipboard": u"Comment copier ces objets dans une autre scène, proprement ?",
     "path_mapper": u"Comment remapper tous mes chemins d'un coup ?",
@@ -1150,6 +1169,7 @@ JARGON = {
     "qa_snapshot": "securite backup avant de tout casser",
     "ingest": "telecharge sketchfab kitbash importer propre",
     "export_assets": "bibliotheque un fichier par asset publier",
+    "export_clean": "recuperer sortir asset scene decor propre pivot bas",
     "standin_tools": "alleger proxy ass lourd",
     "tx_converter": "rendu lent memoire tx",
     "shader_library": "mes shaders favoris verre metal",

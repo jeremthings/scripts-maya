@@ -3,6 +3,36 @@
 Format : [version] - date. Sections : Ajouté / Modifié / Corrigé / Retiré.
 Versionnement : voir docs/CONVENTIONS.md.
 
+## [0.34.0] - 2026-12-08
+
+### Ajouté
+- Labo : fil animé SCRIPT → SCÈNE qui s'allume quand un script a tourné (vert / rouge), et réglage
+  Paramètres > Interface > Animations.
+- Asset propre (Pipeline, 🧪) : l'asset ou le groupe sélectionné sort en fichier .ma / .mb propre (posé en 0,0,0,
+  pivot en bas ou au centre, remis droit, freeze, historique supprimé, noms et nomenclature, groupes vides
+  retirés, shaders et textures gardés, option : textures copiées à côté). Tout se fait sur une copie : la scène
+  ne bouge pas, et la ligne de statut confirme que l'original n'a pas bougé.
+- Enchaînements : étape « Asset propre : exporter la sélection » et recette « Asset propre pour export ».
+- Enchaînements : « Scene Doctor : tout réparer (sûr) » peut se limiter à la sélection.
+- Barre du haut : menu « Recettes ▾ » (toutes les recettes, un clic = lancée sur la sélection, sans fenêtre) ;
+  une recette s'épingle comme bouton de la barre (menu Recettes ▾ > Épingler, ou bouton « 📌 Épingler dans la
+  barre » d'Enchaînements).
+
+### Modifié
+- Scene Doctor : limité par défaut à la sélection et ses enfants (rien de sélectionné = toute la scène) ; les
+  textures (introuvables, colorspaces, .tx) et la nomenclature suivent aussi la sélection. La case est retenue.
+
+- Asset propre : namespaces retirés du fichier aussi pour les shaders, SG et leur réseau (file, place2d...) ;
+  la scène garde les siens.
+
+### Corrigé
+- Scene Doctor : la portée « sélection » d'une analyse ne s'applique plus ensuite, par erreur, à la Checklist
+  ou aux Enchaînements.
+- Export par Asset : ne lance plus « Optimize Scene Size » sur toute la scène sans prévenir (supprimait les
+  shaders non assignés, cassait les aperçus Shader Preview / Thumb Cam) : option dans ⋯, décochée.
+- Export par Asset : un export = un seul Ctrl+Z (les chemins de textures passés en absolu se défont).
+- Shader Preview : coloriser / remettre les shaders = un seul Ctrl+Z.
+
 ## [0.33.0] - 2026-12-08
 
 ### Ajouté
