@@ -29,6 +29,38 @@ Il complète les autres fichiers sans les répéter :
 
 ---
 
+## Itération 0.33.0 - 2026-12-08 : Grunge, un « Damage Control » pour Maya / Arnold (v0.1)
+
+Demandes : « l'outil doit être à côté de la toolbox, un truc un peu comme Damage Control » ; « le script doit me
+demander où je veux exporter » ; « l'architecture de comment l'OSL peut nous aider, des règles précises tirées
+des builders » ; puis l'export Damage Control : « une super visualisation… build des labos… interface super UI et UX ».
+
+| Domaine | Amélioration | Statut |
+|---|---|---|
+| OUT | Nouveau paquet `jerem_grunge` à côté de la toolbox, outil **Grunge** (Shading) : 7 matériaux intelligents `SMT_` (métal rouillé, métal peint usé, béton sale, brique ancienne, bois abîmé, plâtre vieilli, entrepôt poussiéreux) + 8 couches seules, posés en un double-clic sur le shader de la sélection | ✅ 🧪 |
+| OUT | Couches par-dessus le shader de l'artiste (blendColors sur couleur / rugosité / métal, un seul BSDF), relief chaîné sur sa normal map ; Retirer recoud, Tout retirer rend le shader exact | ✅ 🧪 |
+| OUT | « Préparer l'asset » : distances aux bords / au haut / au bas de chaque îlot rangées dans un colorSet lu par Arnold (pré-passe à la Damage Control) ; sinon repli aiCurvature au rendu | ✅ 🧪 |
+| UI | Fenêtre deux clics : bibliothèque à vignettes générées par le code (une ligne défilante), dosage léger / moyen / abîmé, couches du shader avec ▲ ▼, Voir le masque, Couleur, curseurs cm en échelle log, un glissé = un Ctrl+Z | ✅ 🧪 |
+| OUT | Blender : `extraire_bibliotheque.py` demande le dossier d'export (fenêtre Blender, sinon console) | ✅ |
+| OUT | Labos `grunge_perf.py` (5 constructions chronométrées) et `grunge_couches.py` (vitrine, un objet par SMT) | ✅ 🧪 |
+| CODE | `dev/test_grunge.py` : graphe Maya simulé (insertion, ordre, retrait exact, nœuds partagés, aperçu, max 7), appelé par check.py | ✅ |
+| CODE | check.py : mots interdits locaux (fichier non versionné), imports / design / reload couvrent `jerem_grunge` | ✅ |
+| INST | Réinstaller recharge aussi `jerem_grunge` (installeur, launcher, raccourcis) | ✅ 🧪 |
+| DOC | `docs/GRUNGE.md` : règles P / C / I / S / E / A / O avec leur origine, verdict OSL, architecture réelle, roadmap ; OSL reçus triés par licence ; skills `grunge-arnold`, `blender-vers-arnold` à jour, nouvelles `labo-maya`, `ui-toolbox` | ✅ |
+
+| Domaine | Risque | Problème possible | Prévention / parade |
+|---|---|---|---|
+| OUT | 🟠 | Noms d'attributs MtoA non vérifiés (aiCurvature, aiUserDataColor, aiStateVector, aiNoise.coordSpace) | `_set` saute un attribut absent sans casser ; Diagnostic dans ⋯ ; TESTS §39 |
+| OUT | 🟠 | Shader partagé par plusieurs assets : la couche touche tous | La carte cible affiche le nombre d'utilisateurs |
+| OUT | 🟠 | colorSet non exporté au rendu (aiExportColors) | Posé par Préparer ; repli sur courbure si absent |
+| OUT | 🟢 | Glass_ShopWindowSticker renommé (nom de prod retiré) : ses 4 textures sont à rebrancher | Dit à Jérémie ; Shader Library signale les textures manquantes |
+| CODE | 🟠 | Contenu commercial Damage Control recopié par erreur | Notes hors dépôt ; nos propres valeurs ; règle dans la skill blender-vers-arnold |
+
+### Idées de micro-gains
+- Grunge : bouton « même chose sur tous les shaders de l'asset » (un clic au lieu d'un par shader).
+- Grunge : mémoriser le dernier SMT + dosage et le proposer surligné à l'ouverture.
+- Grunge : « Préparer l'asset » automatique au premier ajout si le mesh est petit (< 50 k faces).
+
 ## Itération 0.32.0 - 2026-12-07 : animer d'un coup aussi le Fog 3D et la Brume, timeline fluide, curseurs lisibles, lumière de la scène
 
 Demandes : « fais pareil pour le fog 3D et la brume » ; « attention aux sliders : on ne voit pas les

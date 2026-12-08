@@ -3,6 +3,20 @@
 Format : [version] - date. Sections : Ajouté / Modifié / Corrigé / Retiré.
 Versionnement : voir docs/CONVENTIONS.md.
 
+## [0.33.0] - 2026-12-08
+
+### Ajouté
+- Grunge (Shading, paquet `jerem_grunge` à côté de la toolbox) : matériaux intelligents et couches
+  (usure, rouille, saleté, poussière, mousse, coulures, terre, taches) posés par-dessus le shader existant,
+  dosage, ordre, aperçu du masque, Préparer l'asset (colorSet).
+- Labos `grunge_perf.py` et `grunge_couches.py`.
+- docs/GRUNGE.md ; skills `labo-maya` et `ui-toolbox`.
+
+### Modifié
+- Blender : le script d'extraction demande le dossier d'export.
+- Réinstaller recharge aussi `jerem_grunge`.
+- Glass_ShopWindowSticker : noms neutres (textures à rebrancher).
+
 ## [0.32.0] - 2026-12-07
 
 ### Ajouté

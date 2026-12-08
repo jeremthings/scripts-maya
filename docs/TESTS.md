@@ -556,3 +556,17 @@ Sur une COPIE d'une vraie scène, avec tes layers (n'importe quels noms).
 | 38.5 | Importe ton fog_procedural.ma, sélectionne-le, Reprendre mes fluides | Même mouvement qu'avant, réglable dans la fenêtre | Ctrl+Z rend tes clés |
 | 38.6 | Groupe de 2 Fog 3D + Labo Brume 3D, rien de sélectionné, ANIMER LES FOGS | Tout animé, pas en phase | Un Ctrl+Z |
 | 38.7 | Fog 3D Direction 90°, timeline | La brume glisse dans un autre sens | |
+
+## 39. Grunge (20 min) - v0.33
+
+| # | Fais | Tu dois voir | Piège à vérifier |
+|---|---|---|---|
+| 39.1 | Labo > grunge_couches.py, IPR Arnold | 7 objets vieillis, un par matériau intelligent | Une couche invisible ? ⋯ > Diagnostic, copie-le moi |
+| 39.2 | Sélectionne un objet, Shading > Grunge | Ses couches listées, curseurs à leurs valeurs | |
+| 39.3 | Bouge Quantité / Taille pendant l'IPR | L'IPR suit, pas de fatal error | Un glissé = un Ctrl+Z |
+| 39.4 | Voir le masque, puis le recliquer | Noir et blanc, puis le shader revient | |
+| 39.5 | ▲ ▼ sur une couche, puis Retirer | L'ordre change ; le retrait garde les autres | |
+| 39.6 | Ton asset texturé : double-clic Métal rouillé, puis ⋯ > Tout retirer | Rouille sur ta texture ; puis ton shader exact | Normal map toujours là |
+| 39.7 | Préparer l'asset, rerends | Arêtes plus justes et/ou plus rapide | colorSet jtbGrunge présent |
+| 39.8 | Labo > grunge_perf.py | Tableau de 5 temps dans le Script Editor | **Envoie-le à Claude** |
+

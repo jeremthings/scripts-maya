@@ -11,10 +11,10 @@ Format : une entrée par session, la plus récente en haut.
 ## EN ATTENTE (à relire en premier après une coupure)
 
 > Mémoire de travail qui survit aux coupures de session. Mise à jour à chaque itération.
-> Dernière mise à jour : v0.32.0 (Fog 3D et Brume animés d'un coup, curseurs contrastés, Lumière de la scène, timeline fluide ; v0.31.1 : ré-audit Fog Card : tirage par chemin, sélection sans carte, plus rapide ; v0.31.0 : Fog Card : animer d'un coup les anciennes cartes, hasard + décalage, direction, conversion ; v0.30.0 : Fog 3D, démo Labo Brume 3D ; v0.29.0 : Fog Card ingéré et simplifié ; v0.28.0 : scène d'exemple Wetness ; v0.27.1 : ré-audit : Rapport plus robuste, curseurs Wetness / Thumb Cam ; v0.27.0 : Rapport de modifs, règles Render Layers, scripts dans Enchaînements, Breakup : masque + temps réel fiabilisé ; v0.26.1 : Breakup : réglage en direct par les branchements, erreurs affichées ; v0.26.0 : Breakup Edges : mix optionnel, preset surligné, un glissé = un Ctrl+Z ; v0.25.1 : exemple Breakup Edges ; v0.25.0 : Breakup Edges ; v0.24.0 : Render Layers simplifié, lu tel que Maya rend, APPLIQUER corrigé et vérifié ; v0.23.0 : passage Qt terminé : Organizer, Thumb Cam, Texture Builder, Material Unifier ; Crash Test dans Labo ; v0.22.0 : Render Passes lit et modifie TES render layers, clay, shadow catcher, sets ; v0.21.2 : licence MIT ; v0.21.1 : tailles Quick Sets / Model Check ; v0.21.0 : tes propres passes : nom + départ, générateurs ; outil Exemples ; v0.20.0 : Render Passes : atmosphère, AOV, StandIn, attrape-ombres, scène exemple ; v0.19.0 : coins harpés, Render Passes 🧪 ; v0.18.2 : ré-audit complet, test singe, Brick Wall sans crash ; v0.18.1 : Save +1 toutes conventions ; v0.18.0 : audit UI automatique, étagère 7 boutons, Brick Wall + Houdini), 2026-12-07.
+> Dernière mise à jour : v0.33.0 (Grunge v0.1 : « Damage Control » pour Arnold, paquet jerem_grunge, labos ; v0.32.0 : Fog 3D et Brume animés d'un coup, curseurs contrastés, Lumière de la scène, timeline fluide ; v0.31.1 : ré-audit Fog Card : tirage par chemin, sélection sans carte, plus rapide ; v0.31.0 : Fog Card : animer d'un coup les anciennes cartes, hasard + décalage, direction, conversion ; v0.30.0 : Fog 3D, démo Labo Brume 3D ; v0.29.0 : Fog Card ingéré et simplifié ; v0.28.0 : scène d'exemple Wetness ; v0.27.1 : ré-audit : Rapport plus robuste, curseurs Wetness / Thumb Cam ; v0.27.0 : Rapport de modifs, règles Render Layers, scripts dans Enchaînements, Breakup : masque + temps réel fiabilisé ; v0.26.1 : Breakup : réglage en direct par les branchements, erreurs affichées ; v0.26.0 : Breakup Edges : mix optionnel, preset surligné, un glissé = un Ctrl+Z ; v0.25.1 : exemple Breakup Edges ; v0.25.0 : Breakup Edges ; v0.24.0 : Render Layers simplifié, lu tel que Maya rend, APPLIQUER corrigé et vérifié ; v0.23.0 : passage Qt terminé : Organizer, Thumb Cam, Texture Builder, Material Unifier ; Crash Test dans Labo ; v0.22.0 : Render Passes lit et modifie TES render layers, clay, shadow catcher, sets ; v0.21.2 : licence MIT ; v0.21.1 : tailles Quick Sets / Model Check ; v0.21.0 : tes propres passes : nom + départ, générateurs ; outil Exemples ; v0.20.0 : Render Passes : atmosphère, AOV, StandIn, attrape-ombres, scène exemple ; v0.19.0 : coins harpés, Render Passes 🧪 ; v0.18.2 : ré-audit complet, test singe, Brick Wall sans crash ; v0.18.1 : Save +1 toutes conventions ; v0.18.0 : audit UI automatique, étagère 7 boutons, Brick Wall + Houdini), 2026-12-07.
 
 ### État
-- Version **0.32.0** sur `main` (Jérémie crée les tags / releases ; la session ne peut pas pousser de tags).
+- Version **0.33.0** sur `main` (Jérémie crée les tags / releases ; la session ne peut pas pousser de tags).
 - **43 outils (v0.21 : Exemples ; v0.19 : Render Passes 🧪 ; v0.18 : Brick Wall) + 21 actions rapides + 9 bascules de vue**, barre SETS (Quick Sets), 9 catégories : Scène & Clean, Set Dress,
   Shading, Modeling & UV, Lighting, Pipeline, Labo 🧪 (+ Favoris, Récents).
   v0.15 : la barre latérale affiche Accueil + 6 catégories (Labo rangé en bas de Pipeline) ; une seule
@@ -46,6 +46,14 @@ Format : une entrée par session, la plus récente en haut.
   renommer l'installeur, gen_docs, check OK, push, zip (git archive) envoyé à Jérémie.
 
 ### En attente de Jérémie
+- **Grunge v0.1 (🧪, v0.33)** : TESTS §39. D'abord Labo > grunge_couches.py (IPR), puis grunge_perf.py : il
+  doit ENVOYER LE TABLEAU des 5 temps (décide préparé vs rendu, et si l'OSL vaut le coup). Puis sur un vrai asset
+  texturé. Attributs MtoA à confirmer (Diagnostic dans ⋯ si une couche reste invisible).
+- **Export d'asset propre** : fait dans une AUTRE session, branche `claude/export-asset-propre` (ne touche ni
+  main ni VERSION). À relire puis fusionner dans une version suivante (installeur renommé à ce moment-là).
+- **Nom de prod dans l'historique git** (commit 61cc7e9, une skill) : neutralisé dans le fichier ; réécrire
+  l'historique seulement si Jérémie le demande (force-push sur main).
+- Glass_ShopWindowSticker : 4 textures renommées, à rebrancher de son côté.
 - **Fog Card / Fog 3D / Brume v0.29-0.32 (🧪)** : TESTS §35-38, en priorité : rendu batch de cartes allégées
   identique (§38.4), Reprendre mes fluides sur SON fog_procedural.ma (§38.5), ses anciennes cartes dans leur
   groupe + ANIMER + scrub (§37). Proposé, REFUSÉ pour l'instant (« on est déjà bien ») : case « Même vitesse
@@ -111,6 +119,22 @@ Format : une entrée par session, la plus récente en haut.
 - P2 : tests automatiques dans mayapy sur la scène Crash Test.
 
 ---
+
+## 2026-12-08 : v0.33.0, Grunge v0.1 (Damage Control version Arnold)
+
+- Export Damage Control reçu (extraction Blender, 120 éléments) : analysé hors dépôt (notes dans le
+  scratchpad, rien de commercial versionné). Leçon principale : une pré-passe géométrique (îlots, distances)
+  rend le shader simple ; traduit par « Préparer l'asset » -> colorSet lu par aiUserDataColor.
+- Décisions vs la proposition de docs/GRUNGE.md : blendColors au lieu d'aiLayerRgba (natif, recousable),
+  pas de nœud contrôleur (état dans le graphe : tags + chaîne depuis baseColor), 4 fichiers plats.
+  Outil en paquet séparé (`jerem_grunge`) à côté de la toolbox, comme demandé, mais réutilisant core / ui.
+- Fenêtre : chevauchement trouvé à la capture (labels à hauteur variable + fit_height) ; réglé par une
+  bibliothèque en une ligne défilante et des hauteurs fixes. Leçon écrite dans la skill ui-toolbox.
+- Testé : dev/test_grunge.py (fonctions pures, îlots d'un cube = 6, distance au bord d'un plan, graphe
+  simulé : ajout, chaîne, partage, réglage sans nouveau nœud, relecture, déplacement, retrait au milieu,
+  tout retirer = shader exact, aperçu, max 7), check.py, vermin, capture Qt. NON testé dans Maya (🧪).
+- Visualisation interactive du plan publiée en artifact (échantillon vivant, réseau, règles, roadmap).
+- Demande annexe « export d'asset propre » confiée à une autre session (branche dédiée).
 
 ## 2026-12-07 : v0.32.0, Fog 3D / Brume animés d'un coup, timeline fluide
 

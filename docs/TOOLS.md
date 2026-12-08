@@ -1,4 +1,4 @@
-# Jerem Toolbox - les outils (v0.32.0)
+# Jerem Toolbox - les outils (v0.33.0)
 
 > Fichier généré par `dev/gen_docs.py` depuis `jerem_toolbox/registry.py`. Ne pas éditer à la main.
 

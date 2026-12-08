@@ -57,3 +57,10 @@ modifie pas le .blend. Testé avec bpy 5.3 (scratchpad) ; API des groupes 2.9 ->
 - Contenu d'un add-on **commercial** (textures, .blend, JSON extraits) : jamais dans le dépôt.
   On étudie la technique, on réécrit un réseau à nous, avec nos valeurs et nos noms.
 - Chaque recette transposée suit la skill **grunge-arnold** (perfs, nomenclature, contrôleur).
+
+## Déjà fait : Damage Control (export du 08/12/2026)
+
+Analysé ; ce qu'on en a retenu est écrit **en nos mots** dans `docs/GRUNGE.md` §6 (pré-passe
+géométrique -> colorSet, familles de masques, SMT = dosages). Les notes détaillées restent
+hors dépôt (scratchpad). Rappel : add-on commercial -> **aucune** texture, valeur, JSON ou
+nom de nœud copié dans le dépôt ; on réécrit la technique, on dose nous-mêmes.

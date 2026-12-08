@@ -12,8 +12,8 @@ sont dans `docs/GRUNGE.md` §4-5 : les relire avant de coder.** Ce qui suit en e
 ## 1. Performances (Arnold CPU, MtoA 5.x)
 
 1. **Mélanger les ENTRÉES, pas les shaders.** Une couche (rouille, saleté) qui reste un
-   matériau opaque « standard » se fait dans UN aiStandardSurface : aiLayerRgba sur baseColor,
-   aiLayerFloat sur roughness / metalness, même masque. Coût : 1 BSDF.
+   matériau opaque « standard » se fait dans UN aiStandardSurface : une chaîne de blendColors
+   (mixC / mixR / mixM) sur baseColor, roughness, metalness, même masque. Coût : 1 BSDF.
    aiLayerShader / aiMixShader (deux aiStandardSurface) = 2 BSDF évalués partout où le masque
    n'est ni 0 ni 1 : réservé aux couches de **nature différente** (verre + autocollant,
    transmission, SSS, coat qui n'existe que dans la couche).
@@ -35,7 +35,8 @@ sont dans `docs/GRUNGE.md` §4-5 : les relire avant de coder.** Ce qui suit en e
 - On ne remplace pas le shader de l'artiste : on s'insère **après** ce qui est branché
   (baseColor, roughness, metalness, normalCamera), comme Wetness / Breakup Edges.
   Une entrée vide = sa valeur constante est reprise.
-- [Retirer] remet exactement les branchements d'origine (mémorisés sur le contrôleur).
+- [Retirer] recoud dessus / dessous ; la dernière couche retirée remet exactement la source
+  d'origine (lue au bout de la chaîne : color2 du mixC le plus bas) ou la valeur constante.
 - Shader partagé par plusieurs assets : prévenir (la couche touche tous ceux qui l'utilisent).
 - Tout dans `undo_chunk` : un clic = un Ctrl+Z. Un objet qui échoue est sauté, les autres passent.
 - Retrouver le réseau par les branchements + tag, pas par les noms. Curseurs = setAttr seulement
@@ -47,8 +48,9 @@ sont dans `docs/GRUNGE.md` §4-5 : les relire avant de coder.** Ce qui suit en e
   Couches : `rouille`, `salete`, `poussiere`, `mousse`, `coulures`, `usure`. Rôles : `masque`,
   `couleur`, `rough`, `bruit`, `relief`, `mix`.
 - Nœuds partagés de l'asset : `<shader>_GRG_curv`, `<shader>_GRG_ao`.
-- Contrôleur : `<shader>_GRG_CTRL` (nœud `network`), attributs `rouille_quantite`, `rouille_echelle`,
-  `rouille_couleur`... visibles en Channel Box. Tag `jtbGrunge` (le shader servi) sur chaque nœud.
+- **Pas de contrôleur** : l'état vit dans le graphe. Tags `jtbGrunge` (shader), `jtbRole`, `jtbUid` sur
+  chaque nœud ; `jtbCouche` / `jtbPrepare` sur le mixC. Ordre = chaîne lue depuis baseColor.
+  Nom réel : `<shader>_GRG_<couche>_<uid>_<role>` (uid neuf à chaque ajout ou déplacement).
 - Bibliothèque : `MSK_` masques, `LAY_` couches, `SMT_` matériaux intelligents (préréglages de
   plusieurs couches), noms en français sans accent : `SMT_Metal_Rouille`, `MSK_Creux`.
 
@@ -60,7 +62,15 @@ sont dans `docs/GRUNGE.md` §4-5 : les relire avant de coder.** Ce qui suit en e
   procédural : l'artiste garde la main là où le procédural se trompe.
 - Préréglages (léger / moyen / abîmé) comme Breakup Edges.
 
-## 5. Avant de livrer
+## 5. Où est le code
+
+`jerem_grunge/spec.py` (pur), `preparer.py` (îlots, colorSet), `maya_grunge.py` (seul à
+modifier la scène), `fenetre.py`. Tests : `dev/test_grunge.py` (graphe simulé `FauxMaya`,
+appelé par check.py). Ajouter une couche = une entrée `COUCHES` dans spec.py + son test.
+Attributs encore à confirmer dans Maya : sorties aiCurvature, aiUserDataColor, aiStateVector,
+bump2d.bumpDepth, aiNoise.coordSpace.
+
+## 6. Avant de livrer
 
 - Fonctions pures testées dans `dev/check.py` (specs de réseau, noms, valeurs) ; la fenêtre
   passe l'audit UI et le test du singe.

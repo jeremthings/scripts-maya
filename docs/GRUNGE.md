@@ -156,54 +156,68 @@ Chaque règle vient d'un outil qui marche déjà ou d'un bug déjà payé (réf�
   dans les défauts [Wetness v0.12.3].
 - **A4. Masque peint optionnel** (texture ou colorSet) qui multiplie le procédural.
 
-## 6. Architecture du paquet (proposition)
+## 6. Architecture réelle (v0.1, 🧪)
+
+Ce qui a été construit diffère de la proposition initiale sur trois points, tous pour la
+robustesse : **blendColors** au lieu d'aiLayerRgba (natif Maya, toujours disponible, un
+nœud = une couche, facile à recoudre), **pas de nœud contrôleur** (l'état vit dans le graphe :
+rien à désynchroniser), **fichiers plats** (un paquet de 5 modules suffit).
 
 ```
-jerem_grunge/
+jerem_grunge/            à côté de jerem_toolbox (réutilise core/ et ui/)
   VERSION
-  spec/          pur, testé sans Maya
-    briques.py     interface de chaque brique (entrées, sortie, réglages, bornes)
-    masques.py     MSK_ : creux, aretes, dessus, ao, bruit, peint -> spec de réseau
-    couches.py     LAY_ : rouille, salete, poussiere, mousse, coulures, usure
-    smart.py       SMT_ : préréglages de plusieurs couches (JSON)
-    noms.py        <shader>_GRG_<couche>_<role>, uid de couche
-  maya/          réalisation (seul endroit qui importe maya.cmds)
-    construire.py  spec -> nœuds (C1-C6, S2-S3)
-    inserer.py     mémoire / alimentation / retrait (I1-I6)
-    controleur.py  <shader>_GRG_CTRL : curseurs visibles en Channel Box
-    osl.py         aiOslShader + vérification + repli (O1-O3)
-    apercu.py      aperçu du masque (S5)
-  osl/           seulement des .osl sous licence libre, avec en-tête et attribution
-  ui/
-    bibliotheque.py  grille de vignettes, recherche, « Ajouter sur la sélection »
-    reglages.py      couches du shader sélectionné : curseurs, ordre, retirer
-  vignettes/     rendus faits par nous (jamais ceux de Damage Control)
+  spec.py        pur : couches, SMT_, réglages bornés, seuils, noms, réseau d'une couche
+  preparer.py    pur + OpenMaya : îlots, distance aux bords, colorSet jtbGrunge
+  maya_grunge.py seul module qui modifie la scène : ajouter / regler / retirer / deplacer / aperçu
+  fenetre.py     fenêtre deux clics (vignettes générées par le code, jamais celles de DC)
+dev/test_grunge.py       graphe Maya simulé : insertion, ordre, retrait exact, aperçu
+labo/grunge_perf.py      5 variantes, temps de rendu
+labo/grunge_couches.py   vitrine : un objet par SMT_, moitié préparés
 ```
 
-Un réseau, une couche :
+Une couche :
 
 ```
-                   ┌──────────── GRG_curv (partagée) ─┐
-bruit (objet) ─────┤                                  ├─► masque couche ─┬─► aiLayerRgba  ─► baseColor
-masque peint ──────┘ (multiplie)                      │                  ├─► aiLayerFloat ─► specularRoughness
-                                                      │                  ├─► aiLayerFloat ─► metalness
-source d'origine (mémorisée) ────────────────────────────────────────────┘   (couche 1 = l'original)
-bruit seul ─► bump2d (normalCamera d'origine dessous) ─► dosé par le masque ─► normalCamera
+famille (courbure partagée | colorSet | normale Y) ─┐
+bruit objet (aiNoise) ──────────────────────────────┴─► aiMultiply ─► aiRange (quantité, douceur) = masque
+masque ─► blendColors mixC / mixR / mixM : color1 = couche, color2 = ce qu'il y avait dessous
+masque × relief ─► bumpDepth ; bruit seul ─► bump2d (normal map d'origine dessous)
 ```
+
+- **État dans le graphe** : chaque nœud porte `jtbGrunge` (shader), `jtbRole`, `jtbUid` ;
+  le mixC porte aussi `jtbCouche`, `jtbPrepare`. L'ordre des couches = la chaîne lue depuis
+  baseColor. Nœuds d'une couche = uid ∩ listHistory(shader). 7 couches au maximum.
+- **Retirer** recoud la couche du dessus sur celle du dessous ; la dernière retirée remet la
+  source d'origine ou la valeur constante. **Déplacer** = retirer + rajouter avec de nouveaux uid
+  (jamais un nœud recréé sous un nom supprimé, S3).
+- **Préparer l'asset** : colorSet RGBA (R = cm au bord de l'îlot, G = cm sous le haut de l'îlot,
+  B = cm au-dessus du bas, A = hasard de l'îlot) ; `aiExportColors = 1` sur la shape.
+  Sans préparation : aiCurvature / aiStateVector au rendu (repli automatique).
+
+### Ce que l'export Damage Control a appris (en nos mots)
+
+- Le gros du travail est une **pré-passe géométrique** qui découpe en îlots et range des
+  distances ; le shader ne fait que lire. C'est ce qui rend leur grunge juste sur les arêtes et
+  rapide : d'où notre « Préparer l'asset ».
+- Chaque famille de masque mélange **deux bruits** et un mode (multiplier / ajouter / mélanger) :
+  chez nous, famille × bruit puis aiRange suffit pour l'instant (moins de réglages).
+- Les matériaux « intelligents » ne sont que des **combinaisons dosées** de couches : nos `SMT_`
+  sont nos propres dosages, sans aucune valeur reprise.
+- Scatter, fils, fenêtres, biomes = Geometry Nodes : hors périmètre d'un outil de shading.
 
 ## 7. Roadmap
 
 | Phase | Contenu | État |
 |---|---|---|
-| 0 | Extraction Blender, analyse des .ma et des OSL, skills de méthode, ce document | ✅ en cours (extraction à lancer par Jérémie) |
-| 1 | Moteur : spec pure + réalisation + insertion / retrait ; masques creux, arêtes, dessus, AO, bruit ; tests check.py | à faire |
-| 2 | Couches rouille, saleté, poussière, mousse, coulures, usure ; aperçu du masque | à faire |
-| 3 | Bibliothèque à vignettes « deux clics », préréglages `SMT_`, fenêtre de réglages | à faire |
+| 0 | Extraction Blender, analyse de l'export, OSL triés, skills, ce document | ✅ |
+| 1 | Moteur : spec pure, insertion / retrait / ordre, préparation colorSet, tests check.py | 🧪 v0.1 (testé hors Maya) |
+| 2 | 8 couches : usure, rouille, saleté, poussière, mousse, coulures, terre, taches ; aperçu du masque | 🧪 v0.1 |
+| 3 | Fenêtre deux clics, 7 `SMT_`, dosage léger / moyen / abîmé | 🧪 v0.1 |
 | 4 | Réalisations OSL : stochastique, RNM, coulures si le labo les valide | à faire |
-| 5 | Figer (bake) pour les plans larges ; variation par objet | à faire |
+| 5 | Figer (bake) pour les plans larges ; variation par objet ; masque peint (A4) | à faire |
 
-Labos prévus : `labo/grunge_perf.py` (mêmes couches en natif / aiLayerShader / OSL, temps
-affichés) et `labo/grunge_couches.py` (démonstration sur un asset texturé).
+Labos : `labo/grunge_perf.py` (shader seul / grunge au rendu / préparé / aiLayerShader /
+bump au-dessus du masque, temps affichés) et `labo/grunge_couches.py` (vitrine).
 
 ## 8. Sources
 
