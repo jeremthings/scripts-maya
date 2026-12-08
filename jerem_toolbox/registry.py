@@ -1045,7 +1045,7 @@ def get_category(cat_id):
 # L'artiste lit sa situation, pas une description technique.
 QUESTIONS = {
     "health": u"Est-ce que ma scène est propre ?",
-    "scene_doctor": u"Qu'est-ce qui ne va pas dans toute ma scène ?",
+    "scene_doctor": u"Qu'est-ce qui ne va pas dans ma scène ou ma sélection ?",
     "renamer": u"Comment renommer tout ça d'un coup, proprement ?",
     "quick_sets": u"Comment retrouver cette sélection en un clic ?",
     "scene_setup": u"Ma scène a-t-elle la bonne hiérarchie de groupes ?",
@@ -1082,7 +1082,7 @@ QUESTIONS = {
     "open_scene_folder": u"Où est le fichier de ma scène ?",
     "checklist": u"Est-ce que je n'ai rien oublié avant de livrer ?",
     "export_assets": u"Comment exporter chaque asset dans son propre fichier ?",
-    "export_clean": u"Comment sortir cet asset du décor en fichier propre, sans le bouger ?",
+    "export_clean": u"Comment sortir cet asset du décor en fichier propre ?",
     "thumb_cam": u"Comment faire des vignettes propres de mes assets ?",
     "maya_clipboard": u"Comment copier ces objets dans une autre scène, proprement ?",
     "path_mapper": u"Comment remapper tous mes chemins d'un coup ?",

@@ -19,9 +19,16 @@ Versionnement : voir docs/CONVENTIONS.md.
 - Scene Doctor : limité par défaut à la sélection et ses enfants (rien de sélectionné = toute la scène) ; les
   textures (introuvables, colorspaces, .tx) et la nomenclature suivent aussi la sélection. La case est retenue.
 
+- Asset propre : namespaces retirés du fichier aussi pour les shaders, SG et leur réseau (file, place2d...) ;
+  la scène garde les siens.
+
 ### Corrigé
 - Scene Doctor : la portée « sélection » d'une analyse ne s'applique plus ensuite, par erreur, à la Checklist
   ou aux Enchaînements.
+- Export par Asset : ne lance plus « Optimize Scene Size » sur toute la scène sans prévenir (supprimait les
+  shaders non assignés, cassait les aperçus Shader Preview / Thumb Cam) : option dans ⋯, décochée.
+- Export par Asset : un export = un seul Ctrl+Z (les chemins de textures passés en absolu se défont).
+- Shader Preview : coloriser / remettre les shaders = un seul Ctrl+Z.
 
 ## [0.32.0] - 2026-12-07
 

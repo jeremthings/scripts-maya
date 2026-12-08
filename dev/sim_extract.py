@@ -322,6 +322,7 @@ class Scene(object):
                         "bbox": S.bbox(root), "sg": sorted(S.nodes[u]["name"] for u in sgs),
                         "mat": sorted(S.nodes[u]["name"] for u in mats),
                         "tex": sorted(S.nodes[f]["attrs"]["fileTextureName"] for f in files),
+                        "files": sorted(S.nodes[f]["name"] for f in files),
                         "matrix_root": S.matrix(root)}
                 with open(path, "w") as f:
                     json.dump(data, f)
@@ -366,8 +367,8 @@ def build_scene():
     bg = S.add("Broken_mesh", parent=broken)
     sh4 = S.add("Broken_meshShape", "mesh", bg, box=[0.0, 0.0, 0.0, 1.0, 1.0, 1.0])
     S.fail_freeze.add("Broken")
-    f1 = S.add("file1", "file", fileTextureName="sourceimages/crate_diff.png")
-    m1 = S.add("crateMat", "aiStandardSurface", files=[f1])
+    f1 = S.add("ns:file1", "file", fileTextureName="sourceimages/crate_diff.png")
+    m1 = S.add("ns:crateMat", "aiStandardSurface", files=[f1])
     S.add("crateMatSG", "shadingEngine", mat=m1, members=[sh1, sh2])
     m2 = S.add("Barrel_MAT", "lambert")
     S.add("Barrel_MATSG", "shadingEngine", mat=m2, members=[sh3, sh4])
@@ -441,6 +442,8 @@ def run(verbose=True):
                 errs.append("racine pas figée / pas droite : %s" % crate["matrix_root"])
             if crate["mat"] != ["crateMat_SH"] or crate["sg"] != ["crateMat_SG"]:
                 errs.append("shaders exportés : %s %s" % (crate["mat"], crate["sg"]))
+            if crate["files"] != ["file1"]:
+                errs.append("namespace du réseau de shading gardé dans le fichier : %s" % crate["files"])
             if crate["tex"] != ["/proj/sourceimages/crate_diff.png"]:
                 errs.append("chemin de texture exporté : %s" % crate["tex"])
             barrel = json.load(open(os.path.join(out, "Barrel.ma")))

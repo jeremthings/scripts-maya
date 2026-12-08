@@ -119,6 +119,13 @@ Format : une entrée par session, la plus récente en haut.
 
 ## 2026-12-08 : Asset propre, Scene Doctor sur la sélection (branche, non publié)
 
+- Audit global demandé ensuite (détail : AMELIORATIONS). Trouvé et corrigé : l'ancien Export par Asset lançait
+  Optimize Scene Size sur toute la scène à chaque export (shaders non assignés supprimés) et rendait les chemins
+  absolus sans Ctrl+Z unique ; Shader Preview sans Ctrl+Z unique. Question laissée à Jérémie : Shader Preview
+  colorise dès l'ouverture, on garde ?
+- Question de Jérémie « ça supprime les namespaces ? » : oui pour les objets dès le départ ; ajouté pour les
+  shaders / SG / file / place2d (renommés le temps de l'écriture, puis remis). Référencés : impossible (Maya).
+
 - Demande : nettoyer seulement l'asset / le groupe cliqué, et une recette qui sort l'asset du décor en fichier
   propre (noms, nomenclature, pivot, origine, freeze), SANS bouger l'asset dans la scène.
 - Coordination : une autre session prépare la 0.33.0 (Grunge) sur main. Ici : branche `claude/export-asset-propre`,

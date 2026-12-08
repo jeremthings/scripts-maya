@@ -63,6 +63,25 @@ volontairement PAS « toute la scène » à vide (un freeze de toute la scène p
 | OUT | 🟢 | Chemins relatifs « à côté du .ma » : Maya résout les relatifs depuis le PROJET, pas depuis le fichier | Choix : copie dans textures/ + chemin absolu vers la copie (fiable partout où le dossier a le même chemin) ; Path Mapper pour changer de serveur |
 | CODE | 🟢 | Scene Doctor : la portée était un état global qui pouvait fuir vers la Checklist | Remise à « toute la scène » après chaque analyse / réparation |
 
+#### Audit global (même itération, demandé par Jérémie)
+Outils : audit UI complet (44 fenêtres : 0 erreur, 6 avertissements dont 1 corrigé : question trop longue),
+test singe (678 clics, 0 bug), pyflakes (seulement d'anciens correctifs volontaires de Thumb Cam / Roughness
+Gamma), vermin 3.7, recherche des modules qui modifient la scène sans Ctrl+Z, relecture des captures.
+
+| Domaine | Amélioration | Statut |
+|---|---|---|
+| OUT | Export par Asset : « Optimize Scene Size » lancé sur TOUTE la scène à chaque export, sans prévenir (shaders non assignés supprimés, aperçus Shader Preview / Thumb Cam cassés) -> option ⋯ décochée par défaut, étape d'Enchaînements comprise | ✅ |
+| OUT | Export par Asset : chemins de textures passés en absolu pour de bon, en dizaines de Ctrl+Z -> un seul Ctrl+Z | ✅ |
+| OUT | Shader Preview : coloriser / remettre = des centaines de pas d'annulation -> un seul Ctrl+Z | ✅ |
+| OUT | Asset propre : namespaces retirés aussi du réseau de shading (fichier seulement) ; un dossier interdit n'affiche plus d'erreur Python ; « un fichier par enfant » saute caméras et lights | ✅ 🧪 |
+| UI | Question du Scene Doctor accordée à la sélection ; question d'Asset propre raccourcie (<= 60 car.) | ✅ |
+
+| Domaine | Risque | Problème possible | Prévention / parade |
+|---|---|---|---|
+| OUT | 🟠 | Shader Preview colorise la scène dès l'ouverture de la fenêtre (contraire à la charte « rien à l'ouverture ») | Comportement d'origine voulu ? Question à Jérémie, pas changé |
+| OUT | 🟢 | Shader / file RÉFÉRENCÉ : Maya refuse de le renommer, son namespace reste dans le fichier | Message au Script Editor ; importer la référence d'abord |
+| CODE | 🟢 | Thumb Cam / Roughness Gamma : fonctions redéfinies (anciens correctifs empilés) | Déjà au backlog (fusion des patchs v1.5) |
+
 ### Idées de micro-gains
 - Asset propre : Thumb Cam en option, vignette .jpg à côté de chaque fichier (bibliothèque prête d'un clic).
 - Asset propre : clic droit dans l'Outliner > « Extraire propre vers le dernier dossier » (zéro fenêtre).

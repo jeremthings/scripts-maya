@@ -86,7 +86,7 @@ SKIP_EXISTING = False
 STRIP_PREFIX = ""   # ex: "KB3D_RFS_"
 
 # Nettoyer la scene des noeuds inutilises avant le premier export
-OPTIMIZE_BEFORE = True
+OPTIMIZE_BEFORE = False   # Optimize Scene Size touchait TOUTE la scène sans prévenir
 
 # Afficher aussi les assets sans geometrie (ils restent non exportables)
 SHOW_EMPTY_ASSETS = True
@@ -455,8 +455,15 @@ def export_one(asset, out_dir, zero=True, skip_existing=False):
 
 
 def export_batch(assets, out_dir, zero=True, absolute=True,
-                 skip_existing=False, optimize=True):
-    """Boucle d'export commune a l'interface et au mode sans fenetre."""
+                 skip_existing=False, optimize=False):
+    """Boucle d'export commune a l'interface et au mode sans fenetre. Un seul Ctrl+Z (chemins rendus absolus,
+    optimisation eventuelle)."""
+    from jerem_toolbox.core.maya_utils import undo_chunk
+    with undo_chunk("jtbExportAssets"):
+        return _export_batch(assets, out_dir, zero, absolute, skip_existing, optimize)
+
+
+def _export_batch(assets, out_dir, zero, absolute, skip_existing, optimize):
     if not assets:
         cmds.warning("Aucun asset a exporter.")
         return 0, 0, 0
@@ -1035,6 +1042,10 @@ def show():
             self.zero = self.add_option(u"Recentrer chaque asset à l'origine (%s)" % ZERO_MODE, ZERO_TRANSFORM)
             self.absolute = self.add_option(u"Chemins de textures en absolu", ABSOLUTE_TEXTURE_PATHS)
             self.skip = self.add_option(u"Ignorer les fichiers existants", SKIP_EXISTING)
+            self.optimize = self.add_option(u"Optimiser la scène avant (supprime les nodes inutilisés de TOUTE la "
+                                            u"scène)", OPTIMIZE_BEFORE,
+                                            tip=u"Optimize Scene Size de Maya : retire aussi les shaders non "
+                                                u"assignés et casse les aperçus Shader Preview / Thumb Cam.")
             self.show_empty = self.add_option(u"Afficher les assets vides", SHOW_EMPTY_ASSETS)
             self.show_empty.toggled.connect(lambda *_: self._apply_filter())
             self.add_more(u"Sélectionner les cochés dans la scène", self._select_checked, separator=True)
@@ -1158,7 +1169,8 @@ def show():
                     return
             ok, skipped, failed = export_batch(self._checked(), STATE["dir"], zero=self.zero.isChecked(),
                                                absolute=self.absolute.isChecked(),
-                                               skip_existing=self.skip.isChecked(), optimize=OPTIMIZE_BEFORE)
+                                               skip_existing=self.skip.isChecked(),
+                                               optimize=self.optimize.isChecked())
             self._refresh()
             self.status(u"%d exporté(s), %d ignoré(s), %d échec(s). Détail : Script Editor." % (
                 ok, skipped, failed), "error" if failed else "ok")
@@ -1330,7 +1342,8 @@ def extract_roots(per_child=False):
     if per_child:
         out = []
         for r in roots:
-            kids = cmds.listRelatives(r, children=True, fullPath=True, type="transform") or []
+            kids = [k for k in cmds.listRelatives(r, children=True, fullPath=True, type="transform") or []
+                    if cmds.listRelatives(k, allDescendents=True, type="mesh")]   # caméras, lights : sautées
             out.extend(kids or [r])
         roots = out
     return roots
@@ -1530,6 +1543,37 @@ def _temp_rename_shading(sgs, mats, undo):
             pass
 
 
+def _temp_strip_namespaces(sgs, mats, undo):
+    """Shaders, SG et tout leur réseau (file, place2d...) sans namespace dans le fichier (ns:Rock_SH -> Rock_SH).
+    Les nodes référencés ne peuvent pas être renommés par Maya : ils gardent le leur. Retourne ce nombre."""
+    net = list(sgs) + list(mats)
+    srcs = list(mats)
+    for sg in sgs:
+        srcs += cmds.listConnections([sg + ".displacementShader", sg + ".volumeShader"], source=True,
+                                     destination=False) or []
+    for n in (cmds.listHistory(srcs) or []) if srcs else []:
+        if n not in net and cmds.nodeType(n) not in ("mesh", "transform"):
+            net.append(n)
+    kept = 0
+    for n in net:
+        short = n.split("|")[-1]
+        if ":" not in short or not cmds.objExists(n):
+            continue
+        if cmds.referenceQuery(n, isNodeReferenced=True):
+            kept += 1
+            continue
+        base = short.split(":")[-1]
+        if cmds.objExists(base):
+            continue                      # un homonyme hors namespace : on ne l'écrase pas
+        uid = _uuid(n)
+        try:
+            cmds.rename(n, ":" + base)
+            undo.append(("name", uid, short))
+        except RuntimeError:
+            pass
+    return kept
+
+
 def _temp_textures(files, out_dir, copy_files, absolute, undo, used):
     """Chemins de textures pour l'export : absolus, ou copiés dans <dossier>/textures. Retourne le nombre copié."""
     import shutil
@@ -1642,6 +1686,8 @@ def extract_one(item, out_dir, opts, used_textures=None):
         copy = _by_uuid(cuid)
         _fix_shapes(copy)
         sgs, mats, files = _shading_of(copy)
+        res["ns_kept"] = _temp_strip_namespaces(sgs, mats, undo)
+        sgs, mats, files = _shading_of(copy)
         if opts["shaders"]:
             _temp_rename_shading(sgs, mats, undo)
         if opts["absolute"] or opts["copy_textures"]:
@@ -1701,6 +1747,9 @@ def extract_batch(roots, out_dir, opts=None, on_step=None):
     for r in results:
         print("[Asset propre] %-30s %s" % (r["name"], r["error"] or u"OK  %s  %.2f Mo%s" % (
             r["file"], r["size"], u"  (ORIGINAL A BOUGÉ : %d noeud(s))" % len(r["moved"]) if r["moved"] else u"")))
+        if r.get("ns_kept"):
+            print("[Asset propre]    %d node(s) de shading référencé(s) : namespace gardé (Maya refuse de "
+                  "renommer un node référencé ; importe la référence pour l'enlever)" % r["ns_kept"])
     return results
 
 
@@ -1784,8 +1833,8 @@ def show_clean():
                 g.addWidget(cb)
                 self.boxes[k] = cb
             self.pivot.currentIndexChanged.connect(lambda *_: self._save())
-            g.addWidget(label(u"Toujours : copie, historique supprimé, freeze, pivots propres, groupes vides "
-                              u"retirés, unités de la scène, shaders et textures gardés.", "faint"))
+            g.addWidget(label(u"Toujours : copie, namespaces et historique retirés, freeze, pivots propres, "
+                              u"groupes vides retirés, unités de la scène, shaders et textures gardés.", "faint"))
             lay.addWidget(box)
             # 3. un gros bouton
             self.go = big_button(u"EXTRAIRE L'ASSET PROPRE", self._run,
@@ -1902,10 +1951,12 @@ def show_clean():
             try:
                 res = extract_batch(roots, d, self._opts(),
                                     on_step=lambda i, n, name: self.loading(i, n, name))
-            except Exception as e:
+            except Exception as e:  # dossier interdit, disque plein... : jamais d'erreur Python à l'artiste
+                import traceback
+                traceback.print_exc()
                 self.loading(1, 1)
                 self.status(u"Arrêté : %s (détail : Script Editor)." % e, "error")
-                raise
+                return
             self.loading(1, 1)
             txt, lvl = status_line(res)
             self.status(txt, lvl)
