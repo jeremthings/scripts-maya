@@ -1706,6 +1706,53 @@ try:
 except Exception as e:  # noqa
     errors.append("Brick Wall / étagère : %s: %s" % (type(e).__name__, e))
 
+# Asset propre (non publié) : calculs purs + mini-scène simulée (dev/sim_extract.py)
+try:
+    from jerem_toolbox.tools.pipeline import export_assets as _EA
+    check(_EA.pivot_point([-1, 2, -3, 3, 6, 5], "bottom") == (1.0, 2, 1.0)
+          and _EA.pivot_point([-1, 2, -3, 3, 6, 5], "center") == (1.0, 4.0, 1.0), "asset propre : pivot bas / centre")
+    check(_EA.clean_root_name("|SET|ns:pasted__Crate") == "Crate", "asset propre : namespace / pasted retirés")
+    _tk = set()
+    check([_EA.extract_file_name(n, ".ma", _tk) for n in ("Rock", "rock", "Rock", 'a/b:c')]
+          == ["Rock.ma", "rock_2.ma", "Rock_3.ma", "c.ma"], "asset propre : noms de fichiers uniques")
+    check(_EA.top_roots(["|A|b", "|A", "|C", "|A|b|c", "|C"]) == ["|A", "|C"], "asset propre : racines les plus hautes")
+    _pl = _EA.extract_plan(["|SET|Crate_grp", "|Crate_grp"], "/x", ".mb", ["crate_grp.mb"])
+    check([(i["name"], i["file"], i["exists"]) for i in _pl] == [("Crate_grp", "Crate_grp.mb", True),
+                                                                   ("Crate_grp", "Crate_grp_2.mb", False)]
+          and _pl[0]["path"] == os.path.join("/x", "Crate_grp.mb"), "asset propre : plan d'export")
+    _m = [1.0] * 16
+    check(_EA.same_matrix(_m, [1.00000001] * 16) and not _EA.same_matrix(_m, [1.0] * 15 + [1.1])
+          and _EA.moved_nodes({"a": _m, "b": _m}, {"a": _m}) == ["b"], "asset propre : matrices comparées")
+    _used = {}
+    check(_EA.texture_target("/a/diff.png", "/o/textures", _used) == "/o/textures/diff.png"
+          and _EA.texture_target("/b/diff.png", "/o/textures", _used) == "/o/textures/diff_2.png"
+          and _EA.texture_target("/a/diff.png", "/o/textures", _used) == "/o/textures/diff.png",
+          "asset propre : textures homonymes séparées")
+    check(_EA.tile_files("/t/rock_<UDIM>.exr", ["rock_1001.exr", "rock_1002.exr", "rock.exr", "x_1001.exr"])
+          == ["rock_1001.exr", "rock_1002.exr"] and _EA.tile_files("/t/a.png", ["a.png"]) == ["a.png"]
+          and _EA.tile_files("/t/a.png", []) == [], "asset propre : tuiles UDIM")
+    check(_EA.clean_options({"pivot": "nope", "zzz": 1, "file_type": "obj"}) == _EA.CLEAN_DEFAULTS,
+          "asset propre : options bornées")
+    check(_EA.status_line([])[1] == "warn"
+          and _EA.status_line([{"name": "A", "file": "A.ma", "error": None, "moved": []}])
+          == (u"1 asset(s) exporté(s) (A.ma) · original intact (vérifié)", "ok")
+          and _EA.status_line([{"name": "A", "file": "A.ma", "error": None, "moved": ["u1"]}])[1] == "error"
+          and _EA.status_line([{"name": "A", "file": "A.ma", "error": None, "moved": []},
+                               {"name": "B", "file": "B.ma", "error": "x", "moved": []}])[1] == "warn",
+          "asset propre : ligne de statut")
+    _ck = CH.validate(json.load(io.open(os.path.join(CH.BUILTIN_DIR, "11_asset_propre_export.json"),
+                                        encoding="utf-8")))[0]
+    check([s_["step"] for s_ in _ck["steps"] if s_["enabled"]] == ["export_clean"]
+          and not CH.needs_snapshot(_ck) and set(CH.default_params("export_clean")) - {"folder"}
+          <= set(_EA.CLEAN_DEFAULTS), "asset propre : recette des Enchaînements")
+    import sim_extract as _SX
+    for _e in _SX.run(verbose=False):
+        errors.append(u"asset propre (scène simulée) : %s" % _e)
+except Exception as e:  # noqa
+    import traceback
+    traceback.print_exc()
+    errors.append("Asset propre : %s: %s" % (type(e).__name__, e))
+
 # 7. fumee UI : chaque fenetre Qt se construit (PySide2 ou PySide6 hors Maya)
 try:
     os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")

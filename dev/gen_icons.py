@@ -57,6 +57,7 @@ GLYPHS = {
     "checklist": '<rect x="4" y="3.5" width="16" height="18" rx="2"/><path d="M9 3.5V2h6v1.5"/>'
                  '<path d="M7.5 10l1.5 1.5 3-3M7.5 16l1.5 1.5 3-3M14 10.5h3M14 16.5h3"/>',
     "export_assets": '<path d="M12 3l7.5 4v9L12 20l-7.5-4V7z" opacity=".5"/><path d="M12 15V4M8 8l4-4 4 4"/>',
+    "export_clean": '<path d="M12 3l7.5 4v9L12 20l-7.5-4V7z" opacity=".5"/><path d="M8 12.5l2.7 2.7L16.5 9"/>',
     "thumb_cam": '<rect x="2.5" y="7" width="15" height="11" rx="2"/><path d="M17.5 11l4-2.5v8l-4-2.5"/><circle cx="10" cy="12.5" r="2.5"/>',
     "maya_clipboard": '<rect x="8" y="8" width="12" height="13" rx="2"/><path d="M16 8V5a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h2"/>',
     "assign_by_name": '<circle cx="6.5" cy="7" r="4"/><path d="M4 6.2c1.5 1 3.5 1 5 0"/>'

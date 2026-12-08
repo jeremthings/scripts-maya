@@ -91,7 +91,8 @@ STEPS = [
          [_p("shading", u"Shaders et SG compris", "bool", True)],
          help=u"Renomme selon Paramètres > Nomenclature : suffixes, variantes, numéros, SG = shader."),
     Step("bottom_pivot", u"Pivot en bas", u"Nettoyage", "_s_bottom_pivot"),
-    Step("sd_safe", u"Scene Doctor : tout réparer (sûr)", u"Nettoyage", "_s_sd_safe", level="danger",
+    Step("sd_safe", u"Scene Doctor : tout réparer (sûr)", u"Nettoyage", "_s_sd_safe",
+         [_p("only_selection", u"Seulement la sélection (rien = toute la scène)", "bool", False)], level="danger",
          help=u"Les réparations « sûres » du Scene Doctor (poids mort, noms, virus...)."),
     Step("sd_fix", u"Scene Doctor : réparer un contrôle", u"Nettoyage", "_s_sd_fix",
          [_p("check", u"Contrôle", "choice", "unused_shading", SD_FIXES)], level="danger"),
@@ -128,6 +129,19 @@ STEPS = [
          [_p("folder", u"Dossier (vide = dernier utilisé)", "path", u""),
           _p("zero", u"Recentrer à l'origine", "bool", True),
           _p("skip_existing", u"Ne pas réécrire les fichiers à jour", "bool", False)], level="safe"),
+    Step("export_clean", u"Asset propre : exporter la sélection (copie nettoyée)", u"Pipeline", "_s_export_clean",
+         [_p("folder", u"Dossier (vide = dernier utilisé)", "path", u""),
+          _p("pivot", u"Pivot posé en 0,0,0", "choice", "bottom", [("bottom", u"en bas au centre"),
+                                                                    ("center", u"au centre")]),
+          _p("unrotate", u"Remettre droit (annule la rotation)", "bool", True),
+          _p("names", u"Noms propres", "bool", True),
+          _p("nomenclature", u"Nomenclature (objets)", "bool", True),
+          _p("shaders", u"Shaders et SG à la nomenclature (fichier seulement)", "bool", True),
+          _p("absolute", u"Chemins de textures en absolu", "bool", True),
+          _p("copy_textures", u"Copier les textures à côté", "bool", False),
+          _p("per_child", u"Un groupe = un fichier par enfant", "bool", False)], level="safe",
+         help=u"Noms + nomenclature, historique, pivot, origine, freeze, puis export : sur une COPIE de chaque "
+              u"asset sélectionné. Ta scène ne bouge pas (vérifié après chaque fichier)."),
     Step("path_map", u"Path Mapper : remapper avec ma table", u"Pipeline", "_s_path_map",
          [_p("only_existing", u"Seulement si le nouveau fichier existe", "bool", True)],
          help=u"Applique la table de règles du Path Mapper (textures, StandIns, caches, IES)."),
@@ -160,6 +174,7 @@ STEP_FOR_TOOL = {
     "qa_snapshot": "snapshot", "save_incremental": "save_plus", "scene_doctor": "sd_safe",
     "model_check": "model_check", "ngon_fixer": "ngon_convert", "assign_by_name": "smart_assign",
     "path_mapper": "path_map", "standin_tools": "standin_latest", "export_assets": "export_assets",
+    "export_clean": "export_clean",
     "view_frame_all": "frame_all", "uv_tools": "uv_arrange", "texture_manager": "fix_colorspaces",
     "renamer": "sanitize_names", "settings": "sanitize_names",
 }
@@ -457,10 +472,11 @@ def _s_sanitize_names(p):
     return "ok", u"%d nom(s) remis à la nomenclature%s" % (n, u"" if roots else u" (toute la scène)")
 
 
-def _s_sd_safe(_p):
+def _s_sd_safe(p):
     from jerem_toolbox.tools.scene import scene_doctor as sd
-    done = sd.fix_all_safe(report=False)
-    return "ok", u"%d réparation(s)" % sum(v or 0 for v in done.values())
+    roots = sd.scope_from_selection() if p.get("only_selection") else None
+    done = sd.fix_all_safe(report=False, roots=roots)
+    return "ok", u"%d réparation(s)%s" % (sum(v or 0 for v in done.values()), u" (sélection)" if roots else u"")
 
 
 def _s_sd_fix(p):
@@ -569,6 +585,21 @@ def _s_export_assets(p):
     res = ea.export_batch(assets, folder, zero=bool(p.get("zero", True)),
                           skip_existing=bool(p.get("skip_existing")))
     return "ok", u"%d asset(s) -> %s (%s)" % (len(assets), folder, res)
+
+
+def _s_export_clean(p):
+    from jerem_toolbox.core import prefs
+    from jerem_toolbox.tools.pipeline import export_assets as ea
+    opts = ea.clean_options(p)
+    roots = ea.extract_roots(opts["per_child"])
+    if not roots:
+        return "warn", u"rien de sélectionné, étape sautée"
+    folder = p.get("folder") or prefs.get("export_clean_dir", u"") or u""
+    if not folder:
+        return "stop", u"aucun dossier d'export (renseigne-le dans l'étape)"
+    res = ea.extract_batch(roots, folder, opts)
+    txt, lvl = ea.status_line(res)
+    return {"ok": "ok", "warn": "warn"}.get(lvl, "error"), txt
 
 
 def _s_path_map(p):

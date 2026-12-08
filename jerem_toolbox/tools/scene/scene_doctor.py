@@ -37,6 +37,48 @@ def _in_scope(node):
     return any(long == r or long.startswith(r + "|") for r in roots)
 
 
+def set_scope(roots):
+    """Limite les contrôles d'objets à ces racines (et leurs enfants) ; None ou [] = toute la scène."""
+    _SCOPE["roots"] = [r for r in (roots or []) if r] or None
+    return _SCOPE["roots"]
+
+
+def scope_from_selection():
+    """La sélection devient la portée (transforms ; une shape compte pour son parent). Rien = toute la scène."""
+    roots = []
+    for n in cmds.ls(selection=True, long=True, objectsOnly=True) or []:
+        if cmds.nodeType(n) != "transform":
+            n = (cmds.listRelatives(n, parent=True, fullPath=True) or [None])[0]
+        if n and n not in roots:
+            roots.append(n)
+    return set_scope(roots)
+
+
+def scope_text():
+    roots = _SCOPE["roots"]
+    if not roots:
+        return u"toute la scène"
+    return u"sélection : %s" % (short_name(roots[0]) if len(roots) == 1 else u"%d racines" % len(roots))
+
+
+def _files():
+    """File nodes visés : tous, ou ceux des shaders branchés à la portée."""
+    files = cmds.ls(type="file") or []
+    roots = _SCOPE["roots"]
+    if not roots or not files:
+        return files
+    shapes = cmds.listRelatives(roots, allDescendents=True, fullPath=True, shapes=True) or []
+    sgs = list(set(cmds.listConnections(shapes, type="shadingEngine") or [])) if shapes else []
+    if not sgs:
+        return []
+    srcs = []
+    for sg in sgs:
+        srcs += cmds.listConnections([sg + ".surfaceShader", sg + ".displacementShader", sg + ".volumeShader"],
+                                     source=True, destination=False) or []
+    keep = set(cmds.ls(cmds.listHistory(srcs) or [], type="file") or []) if srcs else set()
+    return [f for f in files if f in keep]
+
+
 def _dag(type_name, **kw):
     nodes = cmds.ls(type=type_name, long=True, **kw) or []
     return [n for n in nodes if _in_scope(n)]
@@ -515,7 +557,7 @@ def _file_path_exists(path):
 
 def find_missing_textures():
     out = []
-    for f in cmds.ls(type="file") or []:
+    for f in _files():
         path = cmds.getAttr(f + ".fileTextureName") or ""
         try:
             resolved = cmds.workspace(expandName=path) if path and not os.path.isabs(path) else path
@@ -529,7 +571,7 @@ def find_missing_textures():
 def find_bad_colorspace():
     """Maps 'donnees' (roughness, normal...) en sRGB, ou maps couleur en Raw."""
     out = []
-    for f in cmds.ls(type="file") or []:
+    for f in _files():
         path = cmds.getAttr(f + ".fileTextureName") or ""
         role = colorspace.guess_role(path)
         try:
@@ -591,7 +633,7 @@ def find_ngons():
 def find_nomenclature():
     """Noeuds (transforms, shaders, SG) qui ne suivent pas Paramètres > Nomenclature."""
     from jerem_toolbox.core import nomenclature
-    return [r[0] for r in nomenclature.plan(nomenclature.scene_nodes())]
+    return [r[0] for r in nomenclature.plan(nomenclature.scene_nodes(_SCOPE["roots"]))]
 
 
 def preview_nomenclature(nodes):
@@ -625,7 +667,7 @@ def preview_hierarchy(nodes):
 def find_tangled_shading():
     """Objets branchés à la fois en entier ET par face sur des shading groups (assignation emmêlée)."""
     from jerem_toolbox.core import shading
-    return _not_ref(shading.tangled_shapes())
+    return _not_ref([n for n in shading.tangled_shapes() if _in_scope(n)])
 
 
 def fix_tangled_shading(nodes):
@@ -690,7 +732,7 @@ def fix_empty_uv_sets(meshes):
 def find_non_tx():
     """Textures sans .tx a cote : Arnold les convertit a chaque rendu (plus lent, plus de RAM)."""
     out = []
-    for f in cmds.ls(type="file") or []:
+    for f in _files():
         path = cmds.getAttr(f + ".fileTextureName") or ""
         if not path or path.lower().endswith(".tx"):
             continue
@@ -877,16 +919,20 @@ def run_check(check_id):
     return len(nodes), nodes
 
 
-def fix_all_safe(report=True):
-    """Repare tous les controles 'auto'. Retourne {id: nb repare}."""
+def fix_all_safe(report=True, roots=None):
+    """Repare tous les controles 'auto' (roots : limiter a ces racines, None = scene). Retourne {id: nb repare}."""
     done = {}
-    with undo_chunk("sceneDoctorFixAll"):
-        for c in CHECKS:
-            if not (c.auto and c.fix):
-                continue
-            nodes = c.find() or []
-            if nodes:
-                done[c.id] = c.fix(nodes)
+    set_scope(roots)
+    try:
+        with undo_chunk("sceneDoctorFixAll"):
+            for c in CHECKS:
+                if not (c.auto and c.fix):
+                    continue
+                nodes = c.find() or []
+                if nodes:
+                    done[c.id] = c.fix(nodes)
+    finally:
+        set_scope(None)
     if report:
         print("[Scene Doctor] Tout reparer (sur) :")
         for k, v in done.items():
@@ -910,8 +956,14 @@ def show():
 
         def build(self, layout):
             self.results = {}
+            from jerem_toolbox.core import prefs
             self.scope_sel = QtWidgets.QCheckBox(
-                u"Limiter à la sélection (et ses enfants) pour les contrôles d'objets")
+                u"Seulement la sélection et ses enfants (rien de sélectionné = toute la scène)")
+            self.scope_sel.setToolTip(u"Clique un asset ou un groupe : le diagnostic et les réparations ne "
+                                      u"touchent que lui (textures : celles de ses shaders). Les contrôles de "
+                                      u"scène (namespaces, plugins, layers, shaders inutilisés) restent globaux.")
+            self.scope_sel.setChecked(bool(prefs.get("scene_doctor_scope_sel", True)))
+            self.scope_sel.toggled.connect(lambda on: (prefs.set("scene_doctor_scope_sel", bool(on)), self.scan()))
             layout.addWidget(self.scope_sel)
 
             self.tree = QtWidgets.QTreeWidget()
@@ -981,12 +1033,13 @@ def show():
 
         def _apply_scope(self):
             if self.scope_sel.isChecked():
-                _SCOPE["roots"] = cmds.ls(selection=True, long=True, type="transform") or None
+                scope_from_selection()
             else:
-                _SCOPE["roots"] = None
+                set_scope(None)
 
         def scan(self):
             self._apply_scope()
+            where = scope_text()
             total = 0
             QtWidgets.QApplication.setOverrideCursor(QtCore.Qt.WaitCursor)
             try:
@@ -1012,9 +1065,10 @@ def show():
                         if c.fix and c.auto:
                             it.setCheckState(0, QtCore.Qt.Checked)
             finally:
+                set_scope(None)      # la portée ne vit que le temps d'un clic (Checklist, Enchaînements)
                 self.loading(0, 0)
                 QtWidgets.QApplication.restoreOverrideCursor()
-            self.status(u"Analyse terminée : %d problème(s) à regarder (hors infos)." % total,
+            self.status(u"Analyse terminée (%s) : %d problème(s) à regarder (hors infos)." % (where, total),
                         "ok" if total == 0 else "warn")
             self._on_select()
 
@@ -1071,17 +1125,21 @@ def show():
 
         def _fix(self, checks, label_txt):
             self._apply_scope()
+            where = scope_text()
             fixed = 0
-            with undo_chunk("sceneDoctorFix"):
-                for c in checks:
-                    nodes = c.find() or []
-                    if nodes and c.fix:
-                        try:
-                            fixed += c.fix(nodes) or 0
-                        except Exception as e:
-                            print("[Scene Doctor] fix %s : %s" % (c.id, e))
+            try:
+                with undo_chunk("sceneDoctorFix"):
+                    for c in checks:
+                        nodes = c.find() or []
+                        if nodes and c.fix:
+                            try:
+                                fixed += c.fix(nodes) or 0
+                            except Exception as e:
+                                print("[Scene Doctor] fix %s : %s" % (c.id, e))
+            finally:
+                set_scope(None)
             self.scan()
-            self.status(u"%s : %d correction(s). Ctrl+Z pour annuler." % (label_txt, fixed), "ok")
+            self.status(u"%s (%s) : %d correction(s). Ctrl+Z pour annuler." % (label_txt, where, fixed), "ok")
 
         def fix_checked(self):
             todo = [get_check(cid) for cid, it in self.items.items()
