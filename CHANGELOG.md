@@ -3,6 +3,21 @@
 Format : [version] - date. Sections : Ajouté / Modifié / Corrigé / Retiré.
 Versionnement : voir docs/CONVENTIONS.md.
 
+## [0.36.5] - 2026-12-08
+
+### Ajouté
+- Grunge : couche « Crasse (occlusion) » : occlusion ambiante + creux, cassée par le bruit, noir sali et mat ;
+  portée = jusqu'où l'occlusion cherche. Matériau intelligent « Sali (occlusion) » pour la poser en un clic.
+
+### Corrigé
+- Grunge, Retirer : supprimait aussi les nœuds PARTAGÉS (normale, position, préparation) encore utilisés par
+  les autres couches, qui se retrouvaient débranchées. Seuls les nœuds de la couche retirée partent ; les
+  partagés ne partent que quand plus aucune couche ne les lit.
+- Grunge, Retirer : la couche est débranchée avant que ses nœuds soient supprimés (l'IPR ne lit plus un graphe à
+  moitié détruit) ; piste du crash sur Ctrl+Z, à confirmer dans Maya.
+- Grunge : après Ctrl+Z / Ctrl+Y, la liste des couches se relit (elle restait périmée tant que la sélection ne
+  changeait pas).
+
 ## [0.36.4] - 2026-12-08
 
 ### Ajouté

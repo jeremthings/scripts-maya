@@ -46,6 +46,10 @@ Format : une entrée par session, la plus récente en haut.
   renommer l'installeur, gen_docs, check OK, push, zip (git archive) envoyé à Jérémie.
 
 ### En attente de Jérémie
+- **0.36.5 Grunge** : Retirer supprimait les nœuds partagés (corrigé, test). Crash Ctrl+Z : cause NON confirmée
+  (piste IPR + nœuds recréés par l'annulation) : lui demander si l'IPR était ouverte, et le log de crash.
+  Couche Crasse (occlusion) + préréglage « Sali (occlusion) ». TESTS §40.32-40.34. jerem_grunge/ modifié
+  (maya_grunge, spec, fenetre) : prévenir la session Grunge si elle reprend.
 - **0.36.4** : Asset propre « Tout dans un seul fichier » (disposition gardée, ensemble en 0,0,0). TESTS §40.31.
 - **0.36.3** : Origine (« bouge le pivot et pas le mesh ») : cause SUPPOSÉE = translate verrouillé / refusé ; le
   nouveau code déverrouille, a une 2e méthode et vérifie, et dit la raison sinon -> s'il échoue encore, son message

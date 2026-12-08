@@ -352,12 +352,33 @@ def retirer(shader, uid):
                         _set(dst, val[0] if isinstance(val, tuple) else val)
         if "relief" in nds:
             _retirer_bump(shader, nds["relief"])
-        propres = [n for r, n in nds.items() if r not in ("curv", "creux")]
+        # seulement les nœuds DE CETTE COUCHE : les partagés (normale, position, prep, curv, creux) servent peut-être
+        # encore à une autre couche ; _nettoyer_partages ne supprime que ceux que plus personne n'utilise
+        propres = [n for r, n in nds.items() if r not in PARTAGES]
         apercu_off(shader)
+        _debrancher(propres)            # l'IPR voit d'abord un graphe propre, puis les nœuds partent (leçon Pluie)
         cmds.delete(propres)
         _nettoyer_partages(shader)
         return True
     return False
+
+
+def _debrancher(nodes):
+    """Coupe toutes les connexions des nœuds avant leur suppression (moins de surprises pour l'IPR)."""
+    cmds = _cmds()
+    for n in nodes:
+        for src, dst in zip(*[iter(cmds.listConnections(n, source=True, destination=False, plugs=True,
+                                                        connections=True) or [])] * 2):
+            try:
+                cmds.disconnectAttr(dst, src)            # connections=True : (plug du nœud, source)
+            except Exception:
+                pass
+        for src, dst in zip(*[iter(cmds.listConnections(n, source=False, destination=True, plugs=True,
+                                                        connections=True) or [])] * 2):
+            try:
+                cmds.disconnectAttr(src, dst)
+            except Exception:
+                pass
 
 
 def _nettoyer_partages(shader):

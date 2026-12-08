@@ -29,6 +29,7 @@ FAMILLES = {
     "coulures": u"Coulures : traînées qui descendent depuis le haut des pièces",
     "sol": u"Pied : remonte depuis le bas (terre, humidité)",
     "partout": u"Partout : taches réparties par le bruit seul",
+    "occlusion": u"Occlusion : le noir s'accumule là où la lumière passe mal (recoins, dessous, jointures)",
 }
 
 # --------------------------------------------------------------------------- réglages artiste
@@ -66,15 +67,22 @@ COUCHES = {
     "terre": dict(nom=u"Terre au pied", famille="sol", couleur=(0.11, 0.085, 0.06), rough=0.88, metal=0.0,
                   relief=False, defauts=dict(quantite=0.4, echelle=18.0, douceur=0.5, portee=40.0, relief=0.0),
                   texte=u"Boue et humidité qui remontent depuis le bas."),
+    "crasse": dict(nom=u"Crasse (occlusion)", famille="occlusion", couleur=(0.018, 0.016, 0.014), rough=0.85,
+                   metal=0.0, relief=False, defauts=dict(quantite=0.5, echelle=12.0, douceur=0.55, portee=15.0,
+                                                          relief=0.0),
+                   texte=u"Noir sali : occlusion ambiante + creux, cassé par le bruit. Portée = jusqu'où "
+                         u"l'occlusion cherche (cm)."),
     "taches": dict(nom=u"Taches", famille="partout", couleur=(0.13, 0.11, 0.09), rough=0.75, metal=0.0,
                    relief=False, defauts=dict(quantite=0.3, echelle=30.0, douceur=0.4, portee=10.0, relief=0.0),
                    texte=u"Taches réparties partout par le bruit : casse l'aspect neuf."),
 }
-ORDRE_COUCHES = ("usure", "rouille", "salete", "poussiere", "mousse", "coulures", "terre", "taches")
+ORDRE_COUCHES = ("usure", "rouille", "salete", "crasse", "poussiere", "mousse", "coulures", "terre", "taches")
 
 # --------------------------------------------------------------------------- matériaux intelligents
 # Préréglages À NOUS (aucune valeur reprise d'un add-on) : (id, nom, texte, [(couche, {réglages})])
 SMART = [
+    ("SMT_Sali_Occlusion", u"Sali (occlusion)", u"Juste du noir sali dans les recoins et sous les pièces.",
+     [("crasse", {})]),
     ("SMT_Metal_Rouille", u"Métal rouillé", u"Arêtes nues, rouille dans les creux, un peu de crasse.",
      [("usure", {"quantite": 0.3}), ("rouille", {"quantite": 0.5}), ("salete", {"quantite": 0.25})]),
     ("SMT_Metal_Peint_Use", u"Métal peint usé", u"Peinture écaillée sur les angles, coulures sombres.",
@@ -232,6 +240,17 @@ def reseau_couche(shader, couche, uid, v, prepare=False):
                                             "outputMax": 0.0, "smoothstep": True})
         liens.append((pos + ".outValueY", N("famille") + ".inputR"))
         fam_plug = N("famille") + ".outColorR"
+    elif fam == "occlusion":
+        # occlusion ambiante inversée (1 = coincé, à l'ombre) + sa propre courbure des creux (pas celle partagée :
+        # sa portée réglerait aussi la Saleté / la Rouille)
+        noeuds[N("ao")] = ("aiAmbientOcclusion", {"samples": 3, "spread": 1.0, "falloff": 0.0, "nearClip": 0.0,
+                                                  "farClip": float(v["portee"]), "white": (0.0, 0.0, 0.0),
+                                                  "black": (1.0, 1.0, 1.0)})
+        noeuds[N("courbe")] = ("aiCurvature", {"output": 1, "samples": 3, "radius": 2.0})
+        noeuds[N("somme")] = ("aiAdd", {})
+        liens.append((N("ao") + ".outColor", N("somme") + ".input1"))
+        liens.append((N("courbe") + ".outColor", N("somme") + ".input2"))
+        fam_plug = N("somme") + ".outColorR"
     # "partout" : pas de famille, le bruit seul
 
     # --- 2. le bruit qui casse (espace objet : ne glisse pas quand l'asset bouge, E1)
@@ -283,6 +302,8 @@ def role_portee(famille, prepare):
         return ("curv", "radius", True)
     if famille == "creux":
         return ("creux", "radius", True)
+    if famille == "occlusion":
+        return ("ao", "farClip", False)
     return None
 
 

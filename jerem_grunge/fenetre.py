@@ -313,7 +313,20 @@ def show():
             self._timer = QtCore.QTimer(self)
             self._timer.timeout.connect(self._tick)
             self._timer.start(800)
+            # après Ctrl+Z / Ctrl+Y la sélection ne change pas : sans ça, la liste des couches resterait périmée
+            # et le clic suivant agirait sur un état qui n'existe plus
+            self._jobs = []
+            try:
+                import maya.cmds as cmds
+                for ev in ("Undo", "Redo"):
+                    self._jobs.append(cmds.scriptJob(event=[ev, self._relire]))
+            except Exception:
+                pass
             self._tick()
+
+        def _relire(self):
+            self._sig = None
+            QtCore.QTimer.singleShot(0, self._tick)
 
         # ------------------------------------------------------------------ bibliothèque
         def _ligne(self, i, k):
@@ -607,6 +620,13 @@ def show():
         # ------------------------------------------------------------------ réglages en direct
         def closeEvent(self, event):
             self._drag_fin()                  # fenêtre fermée en plein glissé : jamais de bloc d'annulation ouvert
+            try:
+                import maya.cmds as cmds
+                for j in getattr(self, "_jobs", []):
+                    if cmds.scriptJob(exists=j):
+                        cmds.scriptJob(kill=j, force=True)
+            except Exception:
+                pass
             super(Grunge, self).closeEvent(event)
 
         def _drag_debut(self):

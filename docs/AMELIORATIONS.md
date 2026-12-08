@@ -29,6 +29,27 @@ Il complète les autres fichiers sans les répéter :
 
 ---
 
+## Itération 0.36.5 - 2026-12-08 : Grunge, Retirer réparé, Ctrl+Z, couche Crasse (occlusion)
+
+Retours de Jérémie : « le bouton Retirer de Grunge ne marche pas et Ctrl+Z fait crasher Maya » ; « juste un truc
+avec l'occlusion ambiante et la curvature, un peu stylé, qui rajoute du noir sali ».
+
+| Domaine | Amélioration | Statut |
+|---|---|---|
+| OUT | Retirer : ne supprime plus les nœuds partagés (3 des 5 n'étaient pas protégés) ; test qui reproduisait le bug (poussière + coulures partagent la normale) | ✅ 🧪 |
+| OUT | Retirer : débranchement avant suppression ; contrôle « aucune connexion fantôme » dans le test | ✅ 🧪 |
+| OUT | Fenêtre Grunge relue après Undo / Redo (scriptJobs tués à la fermeture) | ✅ 🧪 |
+| OUT | Couche Crasse (occlusion) : aiAmbientOcclusion inversé + aiCurvature propre + aiAdd, bruit, rampe ; portée -> farClip ; préréglage « Sali (occlusion) » | ✅ 🧪 |
+
+| Domaine | Risque | Problème possible | Prévention / parade |
+|---|---|---|---|
+| OUT | 🔴 | Crash sur Ctrl+Z : cause NON vue dans Maya. Piste : nœuds recréés par l'annulation pendant l'IPR (déjà vu avec la Pluie v0.13) | Moins de nœuds supprimés (partagés gardés), débranchement d'abord ; demander à Jérémie : IPR ouverte ? log de crash Maya |
+| OUT | 🟠 | Occlusion + courbure = rayons en plus : IPR plus lente | samples 3 ; idée : mode « aperçu rapide » (samples à 1 pendant l'IPR) |
+| OUT | 🟢 | aiAdd / aiAmbientOcclusion absents d'un vieux MtoA | type_dispo() : message clair, couche non posée ; le Rapport Grunge liste les attributs |
+
+### Idées de micro-gains
+- Grunge : bouton « aperçu rapide » qui baisse les samples des courbures / occlusions pendant l'IPR, remis au rendu.
+
 ## Itération 0.36.4 - 2026-12-08 : Asset propre, tout dans un seul fichier
 
 Demande : « si je sélectionne plein de trucs, je ne peux pas tout exporter en un ? ».

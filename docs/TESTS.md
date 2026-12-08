@@ -603,6 +603,9 @@ Prends une scène de décor avec un asset déplacé, tourné et mis à l'échell
 | 40.29 | Asset propre sur un asset Sketchfab (X -90) tourné de 30 en Y dans le décor, réglage par défaut | Colonne Rotation « X -90 · Y 30 » ; le fichier rouvert : couché comme à l'import, de face (Y à 0) | Décoche X : le fichier est debout autrement |
 | 40.30 | Ouvre la toolbox (barre déjà personnalisée) | « Origine » apparaît après « Piv. bas » | Retire-le (clic droit) puis rouvre : il ne revient pas |
 | 40.31 | Sélectionne 3 assets d'une rue, coche « Tout dans un seul fichier », EXTRAIRE | Un fichier (nom du groupe parent) ; rouvert : les 3 à leur place les uns par rapport aux autres, ensemble posé en 0,0,0 | Rue intacte dans ta scène ; « original intact (vérifié) » |
+| 40.32 | Grunge : pose Poussière puis Coulures, Retirer la Poussière | Les coulures restent intactes (rendu inchangé) | Statut vert |
+| 40.33 | Puis Ctrl+Z (IPR FERMÉE), puis Ctrl+Y | La poussière revient puis repart, la liste des couches suit | Si crash : IPR ouverte ou pas ? envoie le log de crash |
+| 40.34 | Grunge > Sali (occlusion) sur un asset | Noir sali dans les recoins, sous les pièces, aux jointures | Portée : plus grande = l'ombre de contact s'étale |
 
 ## 41. Rapport Grunge (5 min) - v0.35
 

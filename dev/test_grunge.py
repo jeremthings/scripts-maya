@@ -44,7 +44,8 @@ class FauxMaya(object):
 
     def allNodeTypes(self):
         return ["aiStandardSurface", "aiCurvature", "aiNoise", "aiRange", "aiMultiply", "aiStateVector",
-                "aiUserDataColor", "blendColors", "bump2d", "aiFlat", "shadingEngine", "file"]
+                "aiUserDataColor", "blendColors", "bump2d", "aiFlat", "shadingEngine", "file",
+                "aiAmbientOcclusion", "aiAdd"]
 
     def delete(self, ns):
         for n in ns if isinstance(ns, (list, tuple, set)) else [ns]:
@@ -105,6 +106,16 @@ class FauxMaya(object):
                 out.append(self.con[x])
             if destination:
                 out += [d for d, s in self.con.items() if s == x]
+        elif k.get("connections"):                    # comme Maya : [plug du nœud, plug de l'autre, ...]
+            if source:
+                for d, s in sorted(self.con.items()):
+                    if d.split(".")[0] == x:
+                        out += [d, s]
+            if destination:
+                for d, s in sorted(self.con.items()):
+                    if s.split(".")[0] == x:
+                        out += [s, d]
+            return out or None
         else:
             if source:
                 out += [s for d, s in self.con.items() if d.split(".")[0] == x]
@@ -298,6 +309,43 @@ def _graphe(m, mg, spec, ok):
     ch = mg.chaine("rock_SH")
     ok([mg._attr(x, "jtbCouche") for x in ch] == ["usure", "coulures"], "milieu retiré : chaîne recollée")
     ok(m.con.get(ch[1] + ".color2") == ch[0] + ".output", "milieu retiré : coulures lit usure")
+    # retirer une couche ne doit PAS supprimer un nœud partagé encore utilisé par une autre couche
+    # (bug remonté par Jérémie 0.36.4 : « retirer ne marche pas » ; poussière et coulures partagent « normale »)
+    mg.retirer_tout("rock_SH")
+    p1, _ = mg.ajouter("rock_SH", "poussiere")
+    p2, _ = mg.ajouter("rock_SH", "coulures")
+    normale = [n for n in m.types if n.endswith("_GRG_normale")]
+    ok(len(normale) == 1, "un seul nœud normale partagé : %r" % normale)
+    mg.retirer("rock_SH", p1)
+    ok(normale and m.objExists(normale[0]), "retirer poussière : le nœud normale (utilisé par coulures) survit")
+    ok(normale and any(s_.startswith(normale[0] + ".") for s_ in m.con.values()),
+       "retirer poussière : coulures lit toujours la normale")
+    ok(not [d for d, s_ in m.con.items() if not m.objExists(d.split(".")[0]) or not m.objExists(s_.split(".")[0])],
+       "retirer : aucune connexion fantôme vers un nœud supprimé")
+    mg.retirer("rock_SH", p2)
+    ok(not [n for n in m.types if "_GRG_" in n], "dernière couche retirée : plus aucun nœud _GRG_ : %r" % [
+        n for n in m.types if "_GRG_" in n])
+    a, _ = mg.ajouter("rock_SH", "usure")
+    b, _ = mg.ajouter("rock_SH", "poussiere")
+    c, _ = mg.ajouter("rock_SH", "coulures")
+    # crasse (occlusion + creux) : demandée par Jérémie (« AO + curvature qui rajoute du noir sali »)
+    mg.retirer_tout("rock_SH")
+    k, msg = mg.ajouter("rock_SH", "crasse")
+    ok(k is not None, "ajout crasse : %s" % msg)
+    ndk = mg.noeuds_couche("rock_SH", mg.chaine("rock_SH")[0])
+    ok(all(r in ndk for r in ("ao", "courbe", "somme", "bruit", "masque")), "crasse : réseau complet %r" % sorted(ndk))
+    ok(m.con.get(ndk.get("somme", "?") + ".input1") == ndk.get("ao", "?") + ".outColor", "crasse : occlusion branchée")
+    ok(m.getAttr(ndk["ao"] + ".white") == [(0.0, 0.0, 0.0)] if "ao" in ndk else False,
+       "crasse : occlusion inversée (1 = coincé)")
+    mg.regler("rock_SH", k, spec.valeurs("crasse", {"portee": 42.0}))
+    ok(abs(m.getAttr(ndk["ao"] + ".farClip") - 42.0) < 1e-6 if "ao" in ndk else False, "crasse : portée = farClip")
+    ok(abs(mg.lire("rock_SH")[0]["valeurs"]["portee"] - 42.0) < 1e-3, "crasse : portée relue")
+    ok(not m.ls("rock_SH_GRG_creux*"), "crasse : ne touche pas la courbure partagée de la Saleté")
+    mg.retirer("rock_SH", k)
+    ok(not [n for n in m.types if "_GRG_" in n], "crasse retirée : plus aucun nœud _GRG_")
+    a, _ = mg.ajouter("rock_SH", "usure")
+    b, _ = mg.ajouter("rock_SH", "poussiere")
+    c, _ = mg.ajouter("rock_SH", "coulures")
     # aperçu du masque
     ok(mg.apercu_on("rock_SH", c) == 1 and m.con.get("rock_SG.surfaceShader", "").startswith("rock_SH_GRG_apercu"),
        "aperçu : le SG montre le masque")
