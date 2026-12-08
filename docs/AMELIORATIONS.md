@@ -29,6 +29,47 @@ Il complète les autres fichiers sans les répéter :
 
 ---
 
+## Itération non publiée (branche claude/export-asset-propre) - 2026-12-08 : Asset propre, Scene Doctor sur la sélection
+
+Demande : « quand je clique sur un asset ou un groupe d'asset je peux le clean que lui au lieu de la scène ;
+une recette clean niveau nom / nomenclature, export pivot au centre et réexport Maya où je veux ; même si l'asset
+est positionné dans le monde ; ça ne doit PAS changer la position de l'asset dans la scène, uniquement dans
+l'export ; garde les textures, export à la taille de la scène, clean les transforms, pivots ».
+
+| Domaine | Amélioration | Statut |
+|---|---|---|
+| OUT | Asset propre : chaque racine sélectionnée exportée via une COPIE (dupliquée, sortie du groupe à sa taille monde, déverrouillée, sans namespace, sans historique, remise droite, pivot bas-centre ou centre en 0,0,0, freeze, pivots propres, noms + nomenclature, shapes renommées, groupes vides retirés), puis copie supprimée | ✅ 🧪 |
+| OUT | Shaders / SG renommés à la nomenclature et chemins de textures absolus (ou copiés dans textures/, tuiles UDIM comprises) UNIQUEMENT dans le fichier : renommage défait juste après l'écriture | ✅ 🧪 |
+| OUT | Vérification après chaque asset : matrices monde de l'original (racine + enfants, par UUID) comparées avant / après ; le statut dit « original intact (vérifié) » ou passe au rouge | ✅ 🧪 |
+| OUT | Un asset en échec (freeze impossible, verrou...) est signalé, les autres continuent ; copie toujours supprimée, noms toujours remis (finally) | ✅ 🧪 |
+| OUT | Scene Doctor : « seulement la sélection » coché par défaut et retenu ; textures et nomenclature suivent la sélection ; statut qui dit la portée | ✅ 🧪 |
+| OUT | Enchaînements : étape « Asset propre » + recette « Asset propre pour export » ; « tout réparer (sûr) » limitable à la sélection | ✅ 🧪 |
+| UI | Fenêtre Asset propre : sélection vivante (tableau asset / fichier / « nouveau » ou « sera écrasé »), dossier « ... » + ▾ récents + glisser-déposer, recette en cases, un seul gros bouton qui compte les assets | ✅ |
+| CODE | Mini-scène simulée `dev/sim_extract.py` (lancée par check.py) : 3 assets dont un cassé, homonyme à la racine, 2e passe sans nomenclature ; scène comparée avant / après | ✅ |
+| CODE | Tests purs : pivot bas / centre, noms de fichiers uniques, racines les plus hautes, plan d'export, matrices, textures homonymes, tuiles UDIM, ligne de statut, recette | ✅ |
+| DOC | Fiche registre écrite pour l'artiste, TESTS §39 | ✅ |
+
+Déjà sur la sélection avant cette itération (vérifié, rien à changer) : Model Check (sélection + enfants, sinon
+scène), Renamer (idem), Noms propres (idem). History / Freeze / Pivots / Origine : sélection seulement, et
+volontairement PAS « toute la scène » à vide (un freeze de toute la scène par erreur casserait un décor).
+
+| Domaine | Risque | Problème possible | Prévention / parade |
+|---|---|---|---|
+| OUT | 🔴 | Un plantage de Maya PENDANT l'export laisserait un nom de shader ou la racine homonyme renommés (« _JTBtmp ») | Renommages faits au dernier moment et défaits dans un finally ; noms d'origine dans le Script Editor ; TESTS §39.6 |
+| OUT | 🟠 | Freeze d'une hiérarchie avec instances ou parent cisaillé : freeze refusé par Maya | L'asset passe en échec (statut orange), les autres continuent ; la scène n'a rien |
+| OUT | 🟠 | Asset skinné / blendshape : la copie garde la pose du moment, plus de déformeur | Voulu pour un asset de bibliothèque ; signalé TESTS §39.10 |
+| OUT | 🟠 | exportSelected de Maya peut embarquer un node inattendu (contraintes, expressions désactivées ; à confirmer) | Copie sans connexions entrantes ; à regarder dans le .ma (TESTS §39.2) |
+| OUT | 🟢 | Textures aiImage non traitées (seulement les nodes « file ») | Dit dans la fiche ; à ajouter si Jérémie en a |
+| OUT | 🟢 | Chemins relatifs « à côté du .ma » : Maya résout les relatifs depuis le PROJET, pas depuis le fichier | Choix : copie dans textures/ + chemin absolu vers la copie (fiable partout où le dossier a le même chemin) ; Path Mapper pour changer de serveur |
+| CODE | 🟢 | Scene Doctor : la portée était un état global qui pouvait fuir vers la Checklist | Remise à « toute la scène » après chaque analyse / réparation |
+
+### Idées de micro-gains
+- Asset propre : Thumb Cam en option, vignette .jpg à côté de chaque fichier (bibliothèque prête d'un clic).
+- Asset propre : clic droit dans l'Outliner > « Extraire propre vers le dernier dossier » (zéro fenêtre).
+- Asset propre : nom de fichier sans suffixe de type (Rock.ma plutôt que Rock_grp.ma), au choix.
+- Asset propre : ouvrir le fichier écrit dans une nouvelle instance de Maya pour vérifier (sans quitter le décor).
+- Scene Doctor : la portée affichée dans l'en-tête de la liste (« Sélection : Crate_grp »).
+
 ## Itération 0.32.0 - 2026-12-07 : animer d'un coup aussi le Fog 3D et la Brume, timeline fluide, curseurs lisibles, lumière de la scène
 
 Demandes : « fais pareil pour le fog 3D et la brume » ; « attention aux sliders : on ne voit pas les
@@ -1609,6 +1650,8 @@ Repris et réordonné à chaque itération. Un point fait passe dans l'itératio
 | P1 | Entonnoir : Decal Painter, puis greffes P2 (renommer les file nodes, namespaces) ; Combiner fait en 0.14 |
 | P2 | Ingest par lot : option « un Ctrl+Z par asset » pour les très gros lots |
 | P3 | Export par Asset : format .abc |
+| P1 | Asset propre : premier essai dans Maya (TESTS §39) ; puis vignette Thumb Cam à côté du fichier |
+| P2 | Asset propre : textures aiImage ; option « nom de fichier sans suffixe de type » |
 | P2 | Calques lighting / set dress dans une barre au-dessus du time slider (propositions faites, en attente de choix) |
 | P2 | Grid Fill : remplir plusieurs trous d'un coup (une arête par trou) |
 | P1 | Brick Wall : retours du premier mur dans Maya (blocs, faces, sculptées, export Houdini) |

@@ -46,6 +46,11 @@ Format : une entrée par session, la plus récente en haut.
   renommer l'installeur, gen_docs, check OK, push, zip (git archive) envoyé à Jérémie.
 
 ### En attente de Jérémie
+- **Asset propre + Scene Doctor sur la sélection (branche `claude/export-asset-propre`, NON fusionnée, 🧪)** :
+  à fusionner dans main APRÈS la 0.33.0 (Grunge), puis numéro de version + installeur renommé à ce moment-là.
+  Tests TESTS §39, en priorité : l'original ne bouge pas (§39.1), le .ma rouvert est posé en 0,0,0 à la bonne
+  taille (§39.2), pas de « _JTBtmp » qui traîne (§39.6). Questions ouvertes : rotation annulée par défaut, ça lui
+  va ? Nom de fichier avec ou sans suffixe (Rock_grp.ma / Rock.ma) ? Vignette Thumb Cam à côté ?
 - **Fog Card / Fog 3D / Brume v0.29-0.32 (🧪)** : TESTS §35-38, en priorité : rendu batch de cartes allégées
   identique (§38.4), Reprendre mes fluides sur SON fog_procedural.ma (§38.5), ses anciennes cartes dans leur
   groupe + ANIMER + scrub (§37). Proposé, REFUSÉ pour l'instant (« on est déjà bien ») : case « Même vitesse
@@ -111,6 +116,36 @@ Format : une entrée par session, la plus récente en haut.
 - P2 : tests automatiques dans mayapy sur la scène Crash Test.
 
 ---
+
+## 2026-12-08 : Asset propre, Scene Doctor sur la sélection (branche, non publié)
+
+- Demande : nettoyer seulement l'asset / le groupe cliqué, et une recette qui sort l'asset du décor en fichier
+  propre (noms, nomenclature, pivot, origine, freeze), SANS bouger l'asset dans la scène.
+- Coordination : une autre session prépare la 0.33.0 (Grunge) sur main. Ici : branche `claude/export-asset-propre`,
+  ni VERSION ni installeur ni jerem_grunge/ touchés ; CHANGELOG en « Non publié ».
+- Décision clé : travailler sur une COPIE (`duplicate` sans upstreamNodes : la copie garde les MÊMES shaders, donc
+  pas de « Rock_SH1 » en double dans le fichier), sortie du groupe par `parent -w` (place et taille monde
+  gardées : « export à la taille de la scène »), puis supprimée. Écarté : export puis réimport en namespace
+  (le namespace finirait dans le fichier) ; bouger l'original puis le remettre (ce que fait l'ancien Export par
+  Asset : c'est justement ce que Jérémie ne veut pas).
+- Ce qui ne peut pas se faire sur la copie (noms de shaders, chemins de textures, nom de la racine quand
+  l'original est à la racine de la scène sous le même nom) est fait sur la scène JUSTE avant l'écriture du
+  fichier et défait juste après (finally, retrouvé par UUID). Puis vérification : matrices monde de l'original
+  comparées, et le statut le dit.
+- Rotation : « Remettre droit » coché par défaut (un asset tourné à 37° dans le décor ressort droit) ; l'échelle,
+  elle, est gardée (sa demande : taille de la scène). À confirmer avec lui.
+- Textures « relatives à côté du .ma » : pas possible proprement dans Maya (les relatifs partent du projet). Fait :
+  copie dans <dossier>/textures + chemin absolu vers la copie.
+- Enchaînements : la recette n'enchaîne PAS les étapes existantes freeze / pivot / origine : elles modifient
+  l'original. Elle passe par une étape unique « Asset propre » dont les paramètres sont ces mêmes étapes
+  (noms, nomenclature, pivot, origine, freeze, historique), appliquées à la copie.
+- Scene Doctor : la case « sélection » existait mais décochée et pas pour les textures. Maintenant cochée par
+  défaut (retenue), textures et nomenclature comprises, portée remise à zéro après chaque clic (elle pouvait
+  rester active pour la Checklist). Model Check, Renamer, Noms propres : déjà « sélection sinon scène ».
+- Testé : tests purs (check.py), mini-scène simulée `dev/sim_extract.py` (caisse dans un groupe déplacé et
+  tournée, tonneau homonyme à la racine, asset dont le freeze échoue ; 2e passe sans nomenclature, pivot
+  centre ; scène comparée avant / après : identique), fenêtre construite et photographiée hors Maya, vermin 3.7.
+  NON testé : rien dans Maya (duplicate, parent -w, makeIdentity, exportSelected réels) : 🧪, TESTS §39.
 
 ## 2026-12-07 : v0.32.0, Fog 3D / Brume animés d'un coup, timeline fluide
 

@@ -3,6 +3,26 @@
 Format : [version] - date. Sections : Ajouté / Modifié / Corrigé / Retiré.
 Versionnement : voir docs/CONVENTIONS.md.
 
+## [Non publié] - branche claude/export-asset-propre
+
+À fusionner après la 0.33.0 (paquet Grunge) ; le numéro de version sera choisi à la fusion.
+
+### Ajouté
+- Asset propre (Pipeline, 🧪) : l'asset ou le groupe sélectionné sort en fichier .ma / .mb propre (posé en 0,0,0,
+  pivot en bas ou au centre, remis droit, freeze, historique supprimé, noms et nomenclature, groupes vides
+  retirés, shaders et textures gardés, option : textures copiées à côté). Tout se fait sur une copie : la scène
+  ne bouge pas, et la ligne de statut confirme que l'original n'a pas bougé.
+- Enchaînements : étape « Asset propre : exporter la sélection » et recette « Asset propre pour export ».
+- Enchaînements : « Scene Doctor : tout réparer (sûr) » peut se limiter à la sélection.
+
+### Modifié
+- Scene Doctor : limité par défaut à la sélection et ses enfants (rien de sélectionné = toute la scène) ; les
+  textures (introuvables, colorspaces, .tx) et la nomenclature suivent aussi la sélection. La case est retenue.
+
+### Corrigé
+- Scene Doctor : la portée « sélection » d'une analyse ne s'applique plus ensuite, par erreur, à la Checklist
+  ou aux Enchaînements.
+
 ## [0.32.0] - 2026-12-07
 
 ### Ajouté

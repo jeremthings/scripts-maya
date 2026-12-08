@@ -556,3 +556,20 @@ Sur une COPIE d'une vraie scène, avec tes layers (n'importe quels noms).
 | 38.5 | Importe ton fog_procedural.ma, sélectionne-le, Reprendre mes fluides | Même mouvement qu'avant, réglable dans la fenêtre | Ctrl+Z rend tes clés |
 | 38.6 | Groupe de 2 Fog 3D + Labo Brume 3D, rien de sélectionné, ANIMER LES FOGS | Tout animé, pas en phase | Un Ctrl+Z |
 | 38.7 | Fog 3D Direction 90°, timeline | La brume glisse dans un autre sens | |
+
+## 39. Asset propre + Scene Doctor sur la sélection (15 min) - non publié
+
+Prends une scène de décor avec un asset déplacé, tourné et mis à l'échelle DANS un groupe, texturé.
+
+| # | Fais | Tu dois voir | Piège à vérifier |
+|---|---|---|---|
+| 39.1 | Note la position de l'asset (Channel Box), sélectionne-le, Asset propre, dossier, EXTRAIRE | Statut vert « 1 asset(s) exporté(s) (...) · original intact (vérifié) » | L'asset n'a PAS bougé, ses noms et ceux des shaders sont les mêmes qu'avant |
+| 39.2 | Ouvre le .ma écrit dans une scène vide | Asset posé en 0,0,0, pivot en bas au centre, transforms à zéro, même taille que dans le décor | Rotation annulée (« Remettre droit ») ; pas de groupe vide ; shapes = <objet>Shape |
+| 39.3 | Même fichier : Hypershade, rendu | Shaders renommés (_SH, _SG), textures trouvées (chemins absolus) | Pas de shader en double, pas de lambert1 sur l'objet |
+| 39.4 | Recommence avec « Copier les textures à côté » sur un asset en UDIM | Dossier textures/ avec toutes les tuiles ; le .ma pointe dessus | Deux textures de même nom ne s'écrasent pas (_2) |
+| 39.5 | Sélectionne 3 assets dont un référencé, EXTRAIRE 3 ASSETS | 3 fichiers, le référencé compris | Un asset en échec n'arrête pas les autres (statut orange + Script Editor) |
+| 39.6 | Juste après, Ctrl+Z | Rien ne change dans la scène (la copie était déjà partie) | Pas d'objet « _JTBtmp » qui traîne dans l'Outliner |
+| 39.7 | Enchaînements > « Asset propre pour export », sélection, LANCER | Même résultat que la fenêtre | Dossier vide dans l'étape = le dernier utilisé dans la fenêtre |
+| 39.8 | Scene Doctor : sélectionne un asset, Analyser | Statut « Analyse terminée (sélection : ...) » ; seuls ses problèmes (textures de SES shaders comprises) | Rien de sélectionné = « toute la scène » |
+| 39.9 | Puis Checklist > un [Vérifier] du Scene Doctor | Il parle de toute la scène | |
+| 39.10 | Asset avec skin ou blendshape | Le fichier contient la pose du moment, sans historique | Signale-moi si la pose est fausse |
