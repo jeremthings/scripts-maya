@@ -29,7 +29,7 @@ Il complète les autres fichiers sans les répéter :
 
 ---
 
-## Itération non publiée (branche claude/export-asset-propre) - 2026-12-08 : recettes qui demandent au lieu de bloquer, passe « problèmes sérieux », audit du code
+## Itération 0.36.1 - 2026-12-08 : recettes qui demandent au lieu de bloquer, passe « problèmes sérieux », audit du code
 
 Retour de Jérémie (v0.36.0) : Recettes ▾ > Asset propre pour export -> « arrêté : aucun dossier d'export ».
 Puis : « j'espère qu'il n'y a pas d'autres trucs du genre », « reclean tout, je ne dois pas avoir de problème

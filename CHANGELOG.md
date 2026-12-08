@@ -3,7 +3,7 @@
 Format : [version] - date. Sections : Ajouté / Modifié / Corrigé / Retiré.
 Versionnement : voir docs/CONVENTIONS.md.
 
-## [Non publié] - branche claude/export-asset-propre
+## [0.36.1] - 2026-12-08
 
 ### Corrigé
 - Recette « Asset propre pour export » : sans dossier, elle s'arrêtait (« aucun dossier d'export »). Elle ouvre

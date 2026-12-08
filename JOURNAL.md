@@ -48,7 +48,7 @@ Format : une entrée par session, la plus récente en haut.
 ### En attente de Jérémie
 - **Recette Asset propre sans dossier (branche `claude/export-asset-propre`, non publié)** : premier essai de
   Jérémie en v0.36.0 -> « arrêté : aucun dossier d'export ». Corrigé : sélecteur de dossiers puis mémorisé.
-  À fusionner en 0.36.1 ; à confirmer dans Maya (TESTS §40.20-40.24). Puis « reclean tout, pas de problème
+  Livré en 0.36.1 (prêt sur la branche) ; à confirmer dans Maya (TESTS §40.20-40.25). Puis « reclean tout, pas de problème
   sérieux » : passe ciblée perte de scène / Ctrl+Z / sélection vide / scriptJobs / fichiers ; 4 vrais défauts
   corrigés (Crash Test pouvait jeter la scène, Grunge bloc d'annulation, Smart Assign à vide, recettes à vide),
   jerem_grunge/fenetre.py touché (6 lignes, closeEvent) avec l'accord implicite de « reclean tout ».
