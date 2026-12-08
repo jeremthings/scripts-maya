@@ -50,7 +50,7 @@ Cet index est la mémoire : à la reprise, le relire au lieu de rouvrir les sour
 - Ne jamais annoncer testé ce qui n'a pas tourné (Maya : 🧪). Dire comment ça a été vérifié
   (simulation, bpy, check.py, capture).
 - Pas de chemin studio, d'e-mail, de nom de production, de texture ou de fichier tiers dans
-  le dépôt. Les noms d'assets de prod se neutralisent (`shop_pizza..._SH` -> `Glass_ShopWindowSticker`).
+  le dépôt. Les noms d'assets de prod se neutralisent (un nom de shot ou de prod devient un nom générique, ex. `Glass_ShopWindowSticker`).
 - Quand la demande mélange plusieurs sujets : les lister dans la réponse et dire lequel est
   traité maintenant, lequel ensuite (rien d'oublié en silence).
 - Fin de session : mettre à jour « EN ATTENTE » de `JOURNAL.md` (ce qui reste, ce qu'on attend de Jérémie).
