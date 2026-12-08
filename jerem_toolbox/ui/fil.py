@@ -4,7 +4,9 @@ Fil animé : deux bornes reliées par une courbe ; une impulsion lumineuse la pa
 action aboutit (script lancé, couche ajoutée, étape d'une recette).
 
 Léger par construction (il partage le fil d'exécution de Maya, donc du viewport et de l'IPR) :
-- il ne bouge QUE pendant play() (~0,8 s), puis le minuteur s'arrête : au repos, il ne coûte rien ;
+- il ne bouge QUE pendant play() / fin() (~0,8 s), puis le minuteur s'arrête : au repos, il ne coûte rien ;
+- Enchaînements : une borne par étape, allumée par etape() pendant le lancement (un simple dessin, pas de
+  minuteur : Maya est occupé), puis fin() fait courir l'impulsion jusqu'à la dernière étape faite ;
 - le halo est une petite image floue dessinée UNE fois, puis collée (jamais d'effet de flou Qt) ;
 - minuteur arrêté dès que la fenêtre est cachée ; Paramètres > Interface > Animations pour couper ;
 - une erreur de dessin coupe l'animation, le fil reste dessiné fixe : jamais d'exception.
@@ -66,6 +68,22 @@ def etincelles(progres, graine=7, n=10):
     return out
 
 
+def segments(n, w, h, marge=34):
+    """Courbes entre n bornes : [(p0, p1, p2, p3)]. 2 bornes = un S ; plus = une vague. Pur, testé."""
+    if n <= 2:
+        return [controles(w, h, marge)]
+    pas = (w - 2.0 * marge) / (n - 1)
+    pts = [(marge + k * pas, h * 0.5 + h * 0.22 * (1 if k % 2 else -1)) for k in range(n)]
+    return [(a, (a[0] + pas * 0.5, a[1]), (b[0] - pas * 0.5, b[1]), b) for a, b in zip(pts, pts[1:])]
+
+
+def point(segs, t):
+    """Point à t (0-1) sur toute la suite de courbes."""
+    t = max(0.0, min(1.0, t))
+    k = min(len(segs) - 1, int(t * len(segs)))
+    return bezier(*(segs[k] + (t * len(segs) - k,)))
+
+
 def actif():
     try:
         from jerem_toolbox.core import settings
@@ -74,7 +92,12 @@ def actif():
         return True
 
 
-def creer(parent=None, gauche=u"SCRIPT", droite=u"SCÈNE", hauteur=56):
+COULEURS = {"ok": "accent", "warn": "edit", "error": "danger", "stop": "danger", "skip": "line"}
+
+
+def creer(parent=None, gauche=u"SCRIPT", droite=u"SCÈNE", hauteur=56, noms=None):
+    """Fil animé. noms = liste de bornes (Enchaînements : une par étape) ; sinon gauche -> droite.
+    2 bornes : play(ok). N bornes : depart(noms), etape(i, statut) pendant le lancement, fin(ok)."""
     from jerem_toolbox.core.qt import QtCore, QtGui, QtWidgets
     from jerem_toolbox.ui import style
 
@@ -85,9 +108,11 @@ def creer(parent=None, gauche=u"SCRIPT", droite=u"SCÈNE", hauteur=56):
             super(Fil, self).__init__(parent)
             self.setFixedHeight(hauteur)
             self.setSizePolicy(QtWidgets.QSizePolicy.Expanding, QtWidgets.QSizePolicy.Fixed)
-            self.noms = (gauche, droite)
+            self.noms = list(noms) if noms else [gauche, droite]
+            self.etats = [None] * len(self.noms)     # statut de chaque borne (None = pas encore)
             self.couleur = QtGui.QColor(style.C["accent"])
             self.progres = None           # None = au repos
+            self.jusqu = 1.0              # l'impulsion s'arrête là (étapes faites)
             self.debut = 0.0
             self.mesures = []
             self.timer = QtCore.QTimer(self)
@@ -95,8 +120,34 @@ def creer(parent=None, gauche=u"SCRIPT", droite=u"SCÈNE", hauteur=56):
             self.timer.timeout.connect(self._image)
 
         # ---------------------------------------------------------------- public
-        def play(self, ok=True):
+        def depart(self, noms_):
+            """Nouveau lancement : une borne par étape, toutes éteintes."""
+            self.timer.stop()
+            self.progres = None
+            self.noms = list(noms_) or [u""]
+            if len(self.noms) < 2:
+                self.noms = [u""] + self.noms
+            self.etats = [None] * len(self.noms)
+            self.setToolTip(u"\n".join(u"%d. %s" % (k + 1, n) for k, n in enumerate(self.noms)))
+            self.update()
+
+        def etape(self, i, statut):
+            """Allume la borne i (pendant le lancement : pas de minuteur, juste un dessin)."""
+            if 0 <= i < len(self.etats):
+                self.etats[i] = statut
+                self.repaint() if self.isVisible() else None
+
+        def fin(self, ok=True):
+            faites = [k for k, e in enumerate(self.etats) if e is not None]
+            n = len(self.noms)
+            self.jusqu = (max(faites) / float(n - 1)) if faites and n > 1 else 0.0
+            self.play(ok, marquer=False)
+
+        def play(self, ok=True, marquer=True):
             self.couleur = QtGui.QColor(style.C["accent" if ok else "danger"])
+            if marquer:
+                self.etats = ["ok"] + [None] * (len(self.noms) - 2) + ["ok" if ok else "error"]
+                self.jusqu = 1.0
             if not actif() or not self.isVisible():
                 self.update()
                 return
@@ -161,54 +212,63 @@ def creer(parent=None, gauche=u"SCRIPT", droite=u"SCÈNE", hauteur=56):
             if self.progres is not None:
                 self.mesures.append((time.time() - t0) * 1000.0)
 
+        def _col(self, statut):
+            return QtGui.QColor(style.C[COULEURS.get(statut, "line")])
+
         def _dessin(self, pa):
             pa.setRenderHint(QtGui.QPainter.Antialiasing)
+            n = len(self.noms)
             w, h = self.width(), self.height() - 14     # 14 px en bas pour les noms
-            p0, p1, p2, p3 = controles(w, h)
-            chemin = QtGui.QPainterPath(QtCore.QPointF(*p0))
-            chemin.cubicTo(QtCore.QPointF(*p1), QtCore.QPointF(*p2), QtCore.QPointF(*p3))
+            segs = segments(n, w, h)
             repos = QtGui.QColor(style.C["line"])
             vivant = self.progres is not None
-            pen = QtGui.QPen(self.couleur if vivant else repos, 1.6)
-            pa.setPen(pen)
-            pa.setBrush(QtCore.Qt.NoBrush)
-            pa.drawPath(chemin)
-            # bornes
-            arrivee = vivant and self.progres >= 0.95
-            for i, (pt, nom) in enumerate(((p0, self.noms[0]), (p3, self.noms[1]))):
-                eclat = (i == 1 and arrivee)
-                if eclat:
+            # courbes : allumées jusqu'à la dernière borne faite
+            for k, sg in enumerate(segs):
+                chemin = QtGui.QPainterPath(QtCore.QPointF(*sg[0]))
+                chemin.cubicTo(QtCore.QPointF(*sg[1]), QtCore.QPointF(*sg[2]), QtCore.QPointF(*sg[3]))
+                fait = self.etats[k + 1] is not None if k + 1 < len(self.etats) else False
+                pa.setPen(QtGui.QPen(self._col(self.etats[k + 1]) if fait else repos, 1.6))
+                pa.setBrush(QtCore.Qt.NoBrush)
+                pa.drawPath(chemin)
+            bornes = [sg[0] for sg in segs] + [segs[-1][3]]
+            r = 7 if n <= 2 or (w - 68) / float(n - 1) >= 22 else 4
+            f = pa.font()
+            f.setPointSizeF(7.5)
+            pa.setFont(f)
+            fm = QtGui.QFontMetrics(f)
+            fin_t = self.jusqu
+            for i, pt in enumerate(bornes):
+                etat = self.etats[i] if i < len(self.etats) else None
+                arrivee = vivant and n > 0 and abs(i / float(n - 1) - fin_t) < 1e-6 and self.progres >= 0.95
+                if arrivee:
                     k = max(0.0, 1.0 - (self.progres - 0.95) / 0.3)
                     pa.setOpacity(k)
-                    s = self._sprite(self.couleur, 22)
-                    pa.drawPixmap(QtCore.QPointF(pt[0] - 22, pt[1] - 22), s)
+                    pa.drawPixmap(QtCore.QPointF(pt[0] - 22, pt[1] - 22), self._sprite(self.couleur, 22))
                     pa.setOpacity(1.0)
-                pa.setPen(QtGui.QPen(self.couleur if (vivant and (i == 0 or eclat)) else repos, 2))
+                pa.setPen(QtGui.QPen(self._col(etat) if etat else repos, 2))
                 pa.setBrush(QtGui.QColor(style.C["bg"]))
-                pa.drawEllipse(QtCore.QPointF(*pt), 7, 7)
-                pa.setPen(QtGui.QColor(style.C["text_faint"]))
-                f = pa.font()
-                f.setPointSizeF(7.5)
-                pa.setFont(f)
-                fm = QtGui.QFontMetrics(f)
-                tw = fm.horizontalAdvance(nom) if hasattr(fm, "horizontalAdvance") else fm.width(nom)
-                x = max(0, min(w - tw, pt[0] - tw / 2.0))
-                pa.drawText(QtCore.QPointF(x, h + 12), nom)
+                pa.drawEllipse(QtCore.QPointF(*pt), r, r)
+                nom = self.noms[i] if n <= 2 else (u"%d" % (i + 1) if n <= 14 else u"")
+                if nom:
+                    pa.setPen(QtGui.QColor(style.C["text_faint"]))
+                    tw = fm.horizontalAdvance(nom) if hasattr(fm, "horizontalAdvance") else fm.width(nom)
+                    x = max(0, min(w - tw, pt[0] - tw / 2.0))
+                    pa.drawText(QtCore.QPointF(x, h + 12), nom)
             if not vivant:
                 return
-            # étincelles puis traîne (halo collé, jamais de flou calculé)
+            # étincelles puis traîne (halo collé, jamais de flou calculé), jusqu'à la dernière borne faite
             pa.setPen(QtCore.Qt.NoPen)
             for t, dy, k in etincelles(self.progres):
-                x, y = bezier(p0, p1, p2, p3, t)
+                x, y = point(segs, t * fin_t)
                 c = QtGui.QColor(self.couleur)
                 c.setAlphaF(0.8 * k)
                 pa.setBrush(c)
                 pa.drawEllipse(QtCore.QPointF(x, y + dy), 1.8, 1.8)
             for t, k in traine(self.progres):
-                x, y = bezier(p0, p1, p2, p3, t)
-                r = int(6 + 6 * k)
+                x, y = point(segs, min(t, 1.0) * fin_t)
+                rr = int(6 + 6 * k)
                 pa.setOpacity(k)
-                pa.drawPixmap(QtCore.QPointF(x - r, y - r), self._sprite(self.couleur, r))
+                pa.drawPixmap(QtCore.QPointF(x - rr, y - rr), self._sprite(self.couleur, rr))
             pa.setOpacity(1.0)
 
     return Fil()

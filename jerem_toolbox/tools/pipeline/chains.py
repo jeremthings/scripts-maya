@@ -893,6 +893,11 @@ def show():
             self.o_snap.activated.connect(lambda *_: self._dirty())
             opts.addWidget(self.o_snap)
             rv.addLayout(opts)
+            from jerem_toolbox.ui import fil
+            self.fil = fil.creer(self, hauteur=50, noms=[u"", u""])
+            self.fil.setToolTip(u"Une borne par étape : elle s'allume pendant le lancement (vert OK, orange "
+                                u"avertissement, rouge erreur). Paramètres > Interface > Animations.")
+            rv.addWidget(self.fil)
             self.run_btn = big_button(u"▶  LANCER L'ENCHAÎNEMENT", self._run,
                                       tip=u"Sur la sélection actuelle. Un seul Ctrl+Z si l'option est cochée.")
             rv.addWidget(self.run_btn)
@@ -1245,10 +1250,15 @@ def show():
             self.run_btn.setEnabled(False)
             self.last = {}
             enabled = [k for k, s in enumerate(self.chain["steps"]) if s["enabled"]]
+            self.fil.depart([step_summary(self.chain["steps"][k]) for k in enabled])
 
             def on_step(i, s, status, msg, dt):
                 if s is not None and 0 <= i < len(enabled):
                     self.last[enabled[i]] = status
+                    try:
+                        self.fil.etape(i, status)
+                    except Exception:  # noqa : le fil ne doit jamais gêner le lancement
+                        pass
                 txt = (u"%s  %s" % (ICON[status], msg)) if s is None else \
                     u"%s  %d. %s  -  %s  (%.1f s)" % (ICON[status], i + 1, BY_ID[s["step"]].label, msg, dt)
                 it = QtWidgets.QListWidgetItem(txt)
@@ -1263,6 +1273,10 @@ def show():
                 self.run_btn.setEnabled(True)
                 self._fill_steps()
             bad = [l for l in log if l[1] in ("stop", "error")]
+            try:
+                self.fil.fin(not bad)
+            except Exception:  # noqa
+                pass
             if bad:
                 self.status(u"Arrêté : %s" % bad[-1][2], "error")
             else:

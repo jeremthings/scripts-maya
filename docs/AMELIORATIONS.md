@@ -29,6 +29,20 @@ Il complète les autres fichiers sans les répéter :
 
 ---
 
+## Itération 0.36.0 - 2026-12-08 : fil animé dans Enchaînements, passe d'audit
+
+Demandes : « mets le fil animé dans Enchaînements en attendant » ; « refais une passe d'audit ».
+
+| Domaine | Amélioration | Statut |
+|---|---|---|
+| UI | Enchaînements : une borne par étape (numérotée, liste en infobulle), allumée pendant le lancement par un simple dessin (pas de minuteur pendant que Maya travaille), impulsion finale jusqu'à la dernière étape faite | ✅ 🧪 |
+| CODE | `ui/fil.py` : N bornes (segments en vague), pur testé (segments, point) ; erreurs du fil jamais remontées au lancement | ✅ |
+| CODE | Audit du code du jour (fusion Asset propre, rapport, fil) : check + audit UI + test du singe + pyflakes + vermin propres ; 2 finitions (historique d'annulation du rapport, impulsion d'un lancement vide) | ✅ |
+
+| Domaine | Risque | Problème possible | Prévention / parade |
+|---|---|---|---|
+| UI | 🟢 | Recette de 30 étapes : bornes serrées | Rayon réduit, numéros masqués au-delà de 14, liste en infobulle |
+
 ## Itération 0.35.0 - 2026-12-08 : rapport Grunge pour itérer à distance
 
 Demande : « un générateur de rapport dans Maya pour itérer sur le Damage Control de Maya ».

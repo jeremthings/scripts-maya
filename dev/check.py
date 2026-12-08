@@ -86,6 +86,9 @@ check(_fil.traine(0.0)[0][0] == 0.0 and _fil.traine(1.0) != [], "fil : traine au
 check(all(0 <= t <= 1 and 0 < k <= 1 for p in (0.1, 0.5, 0.9) for t, k in _fil.traine(p)), "fil : traine bornée")
 check(all(0 <= t <= 1 for p in (0.3, 0.8) for t, _d, _k in _fil.etincelles(p)), "fil : étincelles bornées")
 _c = _fil.controles(300, 50)
+_sg = _fil.segments(5, 400, 40)
+check(len(_sg) == 4 and _sg[0][0][0] == 34 and abs(_sg[-1][3][0] - 366) < 1e-6, "fil : 5 bornes = 4 courbes")
+check(_fil.point(_sg, 0.0) == _sg[0][0] and _fil.point(_sg, 1.0) == _sg[-1][3], "fil : point début / fin")
 check(_fil.bezier(*(_c + (0.0,))) == _c[0] and _fil.bezier(*(_c + (1.0,))) == _c[3], "fil : bornes de la courbe")
 from jerem_toolbox.core import naming, colorspace  # noqa: E402
 check(naming.decode_fbxasc("Wall_07FBXASC04508") == "Wall_07-08", "decode_fbxasc")

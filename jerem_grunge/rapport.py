@@ -313,7 +313,12 @@ def collecter(dossier, note=u"", rendu=True, masques=False, taille=(640, 360), o
     pas(0, u"versions")
     d["env"] = j.essai("environnement", _env) or {}
     pas(1, u"nœuds Arnold")
-    d["compat"] = j.essai("compatibilité", _compat) or {}
+    undo = cmds.undoInfo(q=True, state=True)
+    cmds.undoInfo(stateWithoutFlush=False)          # nœuds de test créés / supprimés : hors de l'historique
+    try:
+        d["compat"] = j.essai("compatibilité", _compat) or {}
+    finally:
+        cmds.undoInfo(stateWithoutFlush=undo)
     pas(2, u"shaders")
     shaders, _bare = j.essai("sélection", mg.shaders_selection) or ([], [])
     d["shaders"] = [x for x in (j.essai("shader " + s, _shader, s, j) for s in shaders) if x]

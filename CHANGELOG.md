@@ -3,6 +3,16 @@
 Format : [version] - date. Sections : Ajouté / Modifié / Corrigé / Retiré.
 Versionnement : voir docs/CONVENTIONS.md.
 
+## [0.36.0] - 2026-12-08
+
+### Ajouté
+- Enchaînements : fil animé, une borne par étape, allumée pendant le lancement (vert / orange / rouge),
+  puis une impulsion court jusqu'à la dernière étape faite.
+
+### Corrigé
+- Rapport Grunge : la vérification des nœuds Arnold ne laisse plus de traces dans l'historique d'annulation.
+- Fil : un lancement arrêté avant la 1re étape ne fait plus courir l'impulsion jusqu'au bout.
+
 ## [0.35.0] - 2026-12-08
 
 ### Ajouté

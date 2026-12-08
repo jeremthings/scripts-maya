@@ -600,4 +600,4 @@ Prends une scène de décor avec un asset déplacé, tourné et mis à l'échell
 | 41.2 | Même chose avec « masque de chaque couche » | Un masque_*.png noir et blanc par couche | Le shader revient normal après ; un Ctrl+Z |
 | 41.3 | Lance grunge_perf.py puis refais un rapport | Section « Dernier labo de perfs » | |
 | 41.4 | Ouvre rapport.md | Aucun chemin complet (seulement des noms de fichiers) | |
-
+| 41.5 | Enchaînements : lance une recette de 4 étapes ou plus | Les bornes s'allument une à une, puis une impulsion parcourt le fil | Une étape en erreur = borne rouge, l'impulsion s'arrête là |
