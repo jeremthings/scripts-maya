@@ -130,7 +130,7 @@ STEPS = [
           _p("zero", u"Recentrer à l'origine", "bool", True),
           _p("skip_existing", u"Ne pas réécrire les fichiers à jour", "bool", False)], level="safe"),
     Step("export_clean", u"Asset propre : exporter la sélection (copie nettoyée)", u"Pipeline", "_s_export_clean",
-         [_p("folder", u"Dossier (vide = dernier utilisé)", "path", u""),
+         [_p("folder", u"Dossier (vide = le dernier, demandé la 1re fois)", "path", u""),
           _p("pivot", u"Pivot posé en 0,0,0", "choice", "bottom", [("bottom", u"en bas au centre"),
                                                                     ("center", u"au centre")]),
           _p("unrotate", u"Remettre droit (annule la rotation)", "bool", True),
@@ -564,16 +564,16 @@ def _s_snapshot(_p):
 def _s_save_plus(_p):
     from jerem_toolbox.tools.pipeline import workflow
     path = workflow.save_incremental()
-    return ("ok", os.path.basename(path)) if path else ("stop", u"scène jamais sauvée (Save As d'abord)")
+    return ("ok", os.path.basename(path)) if path else ("stop", u"scène pas enregistrée (Enregistrer sous annulé)")
 
 
 def _s_export_assets(p):
     import maya.cmds as cmds
     from jerem_toolbox.tools.pipeline import export_assets as ea
     ea.refresh_file_type()
-    folder = p.get("folder") or ea.remembered_dir()
+    folder = p.get("folder") or ea.remembered_dir() or ea.ask_destination()
     if not folder:
-        return "stop", u"aucun dossier d'export (renseigne-le dans l'étape)"
+        return "stop", u"aucun dossier choisi : rien n'est exporté"
     if not os.path.isdir(folder):
         os.makedirs(folder)
     stamp, dirty = ea.scene_reference_time()
@@ -596,7 +596,9 @@ def _s_export_clean(p):
         return "warn", u"rien de sélectionné, étape sautée"
     folder = p.get("folder") or prefs.get("export_clean_dir", u"") or u""
     if not folder:
-        return "stop", u"aucun dossier d'export (renseigne-le dans l'étape)"
+        folder = ea.ask_clean_dir()       # 1re fois : on demande, puis c'est retenu
+    if not folder:
+        return "stop", u"aucun dossier choisi : rien n'est exporté"
     res = ea.extract_batch(roots, folder, opts)
     txt, lvl = ea.status_line(res)
     return {"ok": "ok", "warn": "warn"}.get(lvl, "error"), txt

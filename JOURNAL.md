@@ -46,6 +46,9 @@ Format : une entrée par session, la plus récente en haut.
   renommer l'installeur, gen_docs, check OK, push, zip (git archive) envoyé à Jérémie.
 
 ### En attente de Jérémie
+- **Recette Asset propre sans dossier (branche `claude/export-asset-propre`, non publié)** : premier essai de
+  Jérémie en v0.36.0 -> « arrêté : aucun dossier d'export ». Corrigé : sélecteur de dossiers puis mémorisé.
+  À fusionner en 0.36.1 ; à confirmer dans Maya (TESTS §40.15-40.16).
 - **Grunge v0.1 (🧪, v0.33)** : TESTS §39, puis Grunge > Rapport… (§41) : c'est CE zip qu'il renvoie à chaque itération. D'abord Labo > grunge_couches.py (IPR), puis grunge_perf.py : il
   doit ENVOYER LE TABLEAU des 5 temps (décide préparé vs rendu, et si l'OSL vaut le coup). Puis sur un vrai asset
   texturé. Attributs MtoA à confirmer (Diagnostic dans ⋯ si une couche reste invisible).

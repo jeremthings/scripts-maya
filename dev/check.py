@@ -1761,6 +1761,12 @@ try:
     check([s_["step"] for s_ in _ck["steps"] if s_["enabled"]] == ["export_clean"]
           and not CH.needs_snapshot(_ck) and set(CH.default_params("export_clean")) - {"folder"}
           <= set(_EA.CLEAN_DEFAULTS), "asset propre : recette des Enchaînements")
+    import tempfile as _tf
+    _d1 = _tf.mkdtemp()
+    check(_EA.clean_dir_start(_d1, "/nulle/part/scene.ma", "/x") == _d1
+          and _EA.clean_dir_start("/nulle/part", os.path.join(_d1, "s.ma"), "") == _d1
+          and _EA.clean_dir_start("", "", "") == "", "asset propre : dossier proposé (dernier, scène, projet)")
+    os.rmdir(_d1)
     from jerem_toolbox.ui import pins as _PN
     _r = _PN.resolve(_PN.chain_pid(u"Asset propre pour export"))
     check(_r is not None and _r[0] == u"▶ Asset propr…" and _r[1] == "chains"

@@ -51,9 +51,12 @@ def next_version_path(path):
 def save_incremental():
     current = cmds.file(query=True, sceneName=True)
     if not current:
-        warn(u"Scène jamais sauvée : fais d'abord un Save As.", TOOL)
+        warn(u"Scène jamais sauvée : choisis où l'enregistrer.", TOOL)
         cmds.SaveSceneAs()
-        return None
+        saved = cmds.file(query=True, sceneName=True)
+        if saved:                          # enregistrée : c'est la 1re version, la recette peut continuer
+            info(u"Sauvé : %s" % os.path.basename(saved), TOOL)
+        return saved or None
     new = next_version_path(current)
     cmds.file(rename=new)
     ftype = "mayaBinary" if new.lower().endswith(".mb") else "mayaAscii"

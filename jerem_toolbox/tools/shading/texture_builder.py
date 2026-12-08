@@ -2278,9 +2278,16 @@ def launch():
             c = sum(1 for it in self._items() if it.checkState(0) == QtCore.Qt.Checked)
             self.count.setText(u"Matériaux détectés : %d%s" % (n, u" · %d coché(s)" % c if c else u" · tous"))
 
-        def _preview(self):
+        def _need_folder(self):
+            """Pas encore de dossier : on le demande tout de suite au lieu de bloquer."""
             if not self.sets:
-                self.status(u"Choisis d'abord un dossier de textures.", "warn")
+                self._browse()
+            if not self.sets:
+                self.status(u"Aucun dossier de textures choisi (ou aucune texture reconnue dedans).", "warn")
+            return bool(self.sets)
+
+        def _preview(self):
+            if not self._need_folder():
                 return
             try:
                 run_logged(self.log, preview_matching, self._targets(), self.sets)
@@ -2289,8 +2296,7 @@ def launch():
                 self.status(u"Erreur : %s" % e, "error")
 
         def _build(self):
-            if not self.sets:
-                self.status(u"Choisis d'abord un dossier de textures.", "warn")
+            if not self._need_folder():
                 return
             lab = self.cs.currentText()
             cs_color = self.detected.get(lab)

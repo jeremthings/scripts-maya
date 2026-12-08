@@ -591,6 +591,8 @@ Prends une scène de décor avec un asset déplacé, tourné et mis à l'échell
 | 40.14 | Enchaînements : choisis une recette, « 📌 Épingler dans la barre » | Bouton « ▶ Nom… » dans la barre de la toolbox, tout de suite | Clic droit dessus : retirer / déplacer ; 10 boutons au plus |
 | 40.10 | Asset avec skin ou blendshape | Le fichier contient la pose du moment, sans historique | Signale-moi si la pose est fausse |
 | 40.15 | Labo : lance un script qui marche, puis un qui plante | Une impulsion verte puis rouge parcourt le fil SCRIPT → SCÈNE | Script Editor : « [Fil animé] … ms / image » : envoie-moi le chiffre ; IPR ouverte, ça ne doit rien ralentir |
+| 40.15 | Sans jamais avoir ouvert Asset propre : sélection, Recettes ▾ > Asset propre pour export | Le sélecteur de dossiers s'ouvre (dossier de la scène) ; après le choix, export fait | Relance : plus de question, même dossier ; Annuler = rien d'exporté, message clair |
+| 40.16 | Scène jamais sauvée, une recette avec Save +1 (ex. Fin de journée) | « Enregistrer sous » s'ouvre ; après l'enregistrement la recette CONTINUE | Annuler = recette arrêtée, message clair |
 
 ## 41. Rapport Grunge (5 min) - v0.35
 

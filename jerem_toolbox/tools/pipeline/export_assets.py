@@ -1756,6 +1756,46 @@ def extract_batch(roots, out_dir, opts=None, on_step=None):
     return results
 
 
+def clean_dir_start(last, scene_path, workspace):
+    """Dossier où ouvrir le sélecteur : le dernier utilisé s'il existe, sinon celui de la scène, sinon le projet.
+    Pur (l'existence est testée par os.path.isdir)."""
+    for d in (last, os.path.dirname(scene_path or u""), workspace):
+        if d and os.path.isdir(d):
+            return d
+    return u""
+
+
+def remember_clean_dir(path, n=8):
+    """Retient le dossier d'Asset propre (fenêtre, recettes) et l'ajoute aux récents ▾."""
+    from jerem_toolbox.core import prefs
+    prefs.set("export_clean_dir", path)
+    items = [p for p in (prefs.get("recent_export_clean", []) or []) if p != path]
+    prefs.set("recent_export_clean", ([path] + items)[:n])
+
+
+def ask_clean_dir():
+    """Demande le dossier d'export (sélecteur de Maya) et le retient. u"" si annulé ou Maya sans interface."""
+    from jerem_toolbox.core import prefs
+    try:
+        if cmds.about(batch=True):
+            return u""
+    except Exception:
+        pass
+    start = clean_dir_start(prefs.get("export_clean_dir", u"") or u"",
+                            cmds.file(query=True, sceneName=True) or u"",
+                            cmds.workspace(query=True, rootDirectory=True) or u"")
+    try:
+        picked = cmds.fileDialog2(fileMode=3, caption=u"Asset propre : dossier d'export",
+                                  startingDirectory=start) or []
+    except Exception as e:
+        print("[Asset propre] sélecteur de dossier : %s" % e)
+        return u""
+    if not picked:
+        return u""
+    remember_clean_dir(picked[0])
+    return picked[0]
+
+
 def load_clean_options():
     try:
         from jerem_toolbox.core import prefs
@@ -1791,8 +1831,7 @@ def show_clean():
     """Fenêtre « Asset propre » : la sélection exportée propre, sans toucher la scène."""
     from jerem_toolbox.core.qt import QtCore, QtGui, QtWidgets
     from jerem_toolbox.ui import style
-    from jerem_toolbox.ui.widgets import (ToolDialog, big_button, button, label, recent_button, remember_recent,
-                                          row)
+    from jerem_toolbox.ui.widgets import ToolDialog, big_button, button, label, recent_button, row
 
     class AssetPropre(ToolDialog):
         TOOL_ID = "export_clean"
@@ -1939,7 +1978,6 @@ def show_clean():
             workflow.open_path(d)
 
         def _run(self):
-            from jerem_toolbox.core import prefs
             d = self.folder.text().strip()
             if not d:
                 self._pick()
@@ -1951,8 +1989,7 @@ def show_clean():
             if not roots:
                 self.status(u"Rien à exporter : sélectionne un asset ou un groupe.", "warn")
                 return
-            prefs.set("export_clean_dir", d)
-            remember_recent("export_clean", d)
+            remember_clean_dir(d)
             self._busy = True
             try:
                 res = extract_batch(roots, d, self._opts(),

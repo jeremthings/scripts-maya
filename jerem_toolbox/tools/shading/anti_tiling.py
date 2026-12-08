@@ -243,8 +243,8 @@ def osl_summary(path):
 
 
 def create_osl_node(path):
-    if not cmds.pluginInfo("mtoa", query=True, loaded=True):
-        warn(u"Charge Arnold (mtoa) d'abord.", "OSL")
+    from jerem_toolbox.core.maya_utils import ensure_arnold
+    if not ensure_arnold():               # chargé tout seul ; message seulement s'il est absent
         return None
     with io.open(path, "r", encoding="utf-8", errors="replace") as f:
         code = f.read()

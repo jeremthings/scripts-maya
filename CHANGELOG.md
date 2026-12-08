@@ -3,6 +3,16 @@
 Format : [version] - date. Sections : Ajouté / Modifié / Corrigé / Retiré.
 Versionnement : voir docs/CONVENTIONS.md.
 
+## [Non publié] - branche claude/export-asset-propre
+
+### Corrigé
+- Recette « Asset propre pour export » : sans dossier, elle s'arrêtait (« aucun dossier d'export »). Elle ouvre
+  maintenant le sélecteur de dossiers (au dossier de la scène), puis retient le choix : les fois suivantes, plus
+  aucune question. Même dossier et mêmes récents ▾ que la fenêtre Asset propre.
+- Save +1 (bouton et étape de recette) sur une scène jamais sauvée : après « Enregistrer sous », la recette
+  continue au lieu de s'arrêter.
+- Recettes : l'étape Export par Asset demande le dossier au lieu de s'arrêter.
+
 ## [0.36.0] - 2026-12-08
 
 ### Ajouté
