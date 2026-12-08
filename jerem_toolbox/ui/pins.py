@@ -14,7 +14,7 @@ PREF_KEY = "action_bar_pins"
 PIN_MAX = 10
 # Les gestes de tous les jours d'un set dress / shading : sauver, sécuriser, nettoyer, poser, ranger.
 DEFAULT_PINS = ["save_incremental", "qa_snapshot", "qa_delete_history", "qa_freeze", "qa_bottom_pivot",
-                "qa_group_smart", "qa_isolate"]
+                "qa_to_origin", "qa_group_smart", "qa_isolate"]
 SHORT = {"scene_doctor": u"Doctor", "save_incremental": u"Save +1", "qa_center_pivot": u"Piv. centre",
          "qa_bottom_pivot": u"Piv. bas", "qa_to_origin": u"Origine", "qa_clean_names": u"Noms",
          "qa_delete_history": u"History", "qa_group_smart": u"Grouper", "qa_isolate": u"Isoler",

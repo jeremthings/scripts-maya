@@ -65,18 +65,91 @@ def bottom_pivot():
     info(u"Pivot en bas : %d objet(s)." % len(sel), TOOL)
 
 
+def _world_delta_to_local(node, d):
+    """Déplacement monde -> déplacement dans l'espace du parent (groupe tourné / à l'échelle compris)."""
+    try:
+        m = cmds.getAttr(node + ".parentInverseMatrix[0]")
+    except (RuntimeError, ValueError):
+        return d
+    if not m or len(m) != 16:
+        return d
+    return [d[0] * m[0 + c] + d[1] * m[4 + c] + d[2] * m[8 + c] for c in range(3)]
+
+
+def origin_ok(rp, tol=1e-3):
+    """Pivot monde à 0,0,0 (tolérance en unités de scène). Pur."""
+    return rp is not None and max(abs(v) for v in rp) <= tol
+
+
+def move_pivot_to_origin(node):
+    """Pose le pivot (déjà placé) de l'OBJET en 0,0,0 en déplaçant l'objet, quoi qu'il arrive :
+    translate verrouillés déverrouillés le temps du clic puis remis, 2e méthode si la 1re ne bouge rien.
+    Retourne None si c'est fait, sinon la raison."""
+    t_attrs = ("translate", "translateX", "translateY", "translateZ")
+    locked = []
+    for a in t_attrs:
+        try:
+            if cmds.getAttr(node + "." + a, lock=True):
+                locked.append(a)
+                cmds.setAttr(node + "." + a, lock=False)
+        except (RuntimeError, ValueError):
+            pass
+    try:
+        rp = cmds.xform(node, query=True, worldSpace=True, rotatePivot=True)
+        cmds.xform(node, worldSpace=True, relative=True, translation=(-rp[0], -rp[1], -rp[2]))
+        rp = cmds.xform(node, query=True, worldSpace=True, rotatePivot=True)
+        if not origin_ok(rp):                         # 2e méthode : on écrit translate nous-mêmes
+            loc = _world_delta_to_local(node, [-rp[0], -rp[1], -rp[2]])
+            t = cmds.getAttr(node + ".translate")[0]
+            cmds.setAttr(node + ".translate", t[0] + loc[0], t[1] + loc[1], t[2] + loc[2])
+            rp = cmds.xform(node, query=True, worldSpace=True, rotatePivot=True)
+        if not origin_ok(rp):
+            src = cmds.listConnections(node + ".translate", node + ".tx", node + ".ty", node + ".tz",
+                                       source=True, destination=False) or []
+            return u"translate piloté par %s" % src[0] if src else u"pivot resté en %.2f, %.2f, %.2f" % tuple(rp)
+        keyed = cmds.listConnections([node + ".tx", node + ".ty", node + ".tz", node + ".translate"],
+                                     source=True, destination=False, type="animCurve") or []
+        if keyed:
+            return u"translate animé : il reviendra à sa place au changement d'image (supprime les clés)"
+        return None
+    finally:
+        for a in locked:
+            try:
+                cmds.setAttr(node + "." + a, lock=True)
+            except (RuntimeError, ValueError):
+                pass
+
+
 @undoable
 def bottom_pivot_to_origin():
-    """Asset remis au CENTRE DU MONDE : pivot en bas au centre, puis ce pivot posé en 0,0,0."""
-    sel = selected_transforms()
+    """Asset remis au CENTRE DU MONDE : pivot en bas au centre, puis l'OBJET déplacé pour que ce pivot soit en
+    0,0,0, quoi qu'il arrive (groupe parent tourné, translate verrouillés) ; vérifié, et dit sinon."""
+    sel = top_level(selected_transforms())     # un enfant ET son groupe : le groupe seul (sinon déplacé 2 fois)
     if not sel:
         return
+    done, refus = 0, []
     for node in sel:
-        bb = cmds.exactWorldBoundingBox(node)
-        piv = ((bb[0] + bb[3]) * 0.5, bb[1], (bb[2] + bb[5]) * 0.5)
-        cmds.xform(node, worldSpace=True, pivots=piv)
-        cmds.move(-piv[0], -piv[1], -piv[2], node, relative=True, worldSpace=True)
-    info(u"Pivot en bas + au centre du monde : %d objet(s)." % len(sel), TOOL)
+        try:
+            bb = cmds.exactWorldBoundingBox(node)
+            cmds.xform(node, worldSpace=True, pivots=((bb[0] + bb[3]) * 0.5, bb[1], (bb[2] + bb[5]) * 0.5))
+            why = move_pivot_to_origin(node)
+        except (RuntimeError, ValueError) as e:
+            why = u"%s" % e
+        if why:
+            print(u"[%s] Origine %s : %s" % (TOOL, short_name(node), why))
+            refus.append(u"%s (%s)" % (short_name(node), why))
+        else:
+            done += 1
+    if refus:
+        warn(u"Origine : %d objet(s) posé(s) en 0,0,0 ; PAS fait : %s" % (
+            done, u", ".join(refus[:3]) + (u"..." if len(refus) > 3 else u"")), TOOL)
+    else:
+        info(u"Origine : %d objet(s) déplacé(s), pivot en bas posé en 0,0,0 (vérifié)." % done, TOOL)
+
+
+def top_level(nodes):
+    """Garde les plus hauts (un enfant d'un autre objet de la liste est retiré). Pur, chemins longs."""
+    return [n for n in nodes if not any(n != q and n.startswith(q + "|") for q in nodes)]
 
 
 @undoable

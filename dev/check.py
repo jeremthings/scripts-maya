@@ -1787,6 +1787,9 @@ try:
           and _PN.resolve(u"chain:recette inconnue") is None
           and _PN.chain_pid(u"Asset propre pour export") in _PN.known_ids()
           and _PN.chain_label(u"Court") == u"▶ Court", "recettes : épingle dans la barre")
+    import sim_origin as _SO              # « Origine » : bug « bouge le pivot et pas le mesh » (0.36.2)
+    for _e in _SO.run():
+        errors.append(u"Origine (scène simulée) : %s" % _e)
     import sim_extract as _SX
     for _e in _SX.run(verbose=False):
         errors.append(u"asset propre (scène simulée) : %s" % _e)
