@@ -138,52 +138,58 @@ def build_brick_wall_demo():
     return [house, a, b, t, "MURETS_grp"]
 
 
-def open_example(eid):
-    """Ouvre l'exemple (fichier .ma, sinon constructeur). La scène en cours doit avoir été gérée AVANT
-    (l'interface demande). Retour : (ok, message)."""
+def open_example(eid, asked=False):
+    """Ouvre l'exemple (fichier .ma, sinon constructeur). asked=True : l'interface a déjà demandé quoi faire de
+    la scène en cours ; sinon on refuse de jeter une scène modifiée. Retour : (ok, message)."""
     cmds = _cmds()
     ex = get(eid)
     if ex is None:
         return False, u"Exemple inconnu : %s" % eid
+    try:
+        dirty = cmds.file(query=True, modified=True)
+    except Exception:
+        dirty = False
+    if dirty and not asked:
+        return False, u"Ta scène a des changements non enregistrés : enregistre-la avant d'ouvrir un exemple."
     path = example_file(ex)
     if path:
-        cmds.file(path, open=True, force=True)
+        cmds.file(path, open=True, force=True)  # audit-ok: open_example vérifie modified
         return True, u"Scène ouverte : %s" % path
     if ex["builder"] == "render_passes":
         from jerem_toolbox.tools.lighting import render_passes as rp
-        cmds.file(new=True, force=True)
+        cmds.file(new=True, force=True)  # audit-ok: open_example vérifie modified
         folder = os.path.join(cmds.internalVar(userAppDir=True), "jerem_toolbox", "exemple_render_passes")
         rp.build_example_scene(folder)
         return True, u"Scène construite dans Maya (dossier exemple/ introuvable). StandIn : %s" % folder
     if ex["builder"] == "brick_wall":
-        cmds.file(new=True, force=True)
+        cmds.file(new=True, force=True)  # audit-ok: open_example vérifie modified
         build_brick_wall_demo()
         return True, u"Scène construite : MAISON_geo, MUR_A / MUR_B, MUR_tourne, MURETS_grp."
     if ex["builder"] == "breakup_edges":
         from jerem_toolbox.tools.shading import breakup_edges
-        cmds.file(new=True, force=True)
+        cmds.file(new=True, force=True)  # audit-ok: open_example vérifie modified
         breakup_edges.build_example()
         return True, u"Scène construite : batiment_grp (batiment_SH), cube_geo (cube_SH), regarde par exemple_cam."
     if ex["builder"] == "wetness":
         from jerem_toolbox.tools.shading import wetness
-        cmds.file(new=True, force=True)
+        cmds.file(new=True, force=True)  # audit-ok: open_example vérifie modified
         shaders, cam = wetness.build_example()
         if not shaders:
             return False, u"Arnold (mtoa) n'a pas pu être chargé : la scène Wetness en a besoin."
         return True, u"Scène construite : sol_geo et cube_geo mouillés (Averse), ciel + soleil, regarde par exemple_cam."
     if ex["builder"] == "fog_card":
         from jerem_toolbox.tools.lighting import fog_card
-        cmds.file(new=True, force=True)
+        cmds.file(new=True, force=True)  # audit-ok: open_example vérifie modified
         faites = fog_card.build_example()
         return True, u"Scène construite : %d nappes (FOG_CARDS), DECOR, ciel + soleil, regarde par camDemo." % len(faites)
     if ex["builder"] == "fog_volume":
         from jerem_toolbox.tools.lighting import fog_volume
-        cmds.file(new=True, force=True)
+        cmds.file(new=True, force=True)  # audit-ok: open_example vérifie modified
         fog = fog_volume.build_example()
         return True, u"Scène construite : forêt (DECOR), %s, ciel + soleil, regarde par fog_cam." % fog
     if ex["builder"] == "crash_test":
         from jerem_toolbox.tools.pipeline import crash_test
-        cmds.file(new=True, force=True)
+        cmds.file(new=True, force=True)  # audit-ok: open_example vérifie modified
         crash_test.build(new_scene=False)
         return True, u"Scène Crash Test construite."
     return False, u"Cet exemple n'a pas de scène : suis la démarche sur ta propre scène."
@@ -277,7 +283,7 @@ def show(select=None):
                         self.status(u"Enregistrement impossible (%s) : enregistre-la toi-même d'abord." % e, "warn")
                         return
             try:
-                ok, msg = open_example(ex["id"])
+                ok, msg = open_example(ex["id"], asked=True)
             except Exception as e:  # noqa
                 import traceback
                 traceback.print_exc()

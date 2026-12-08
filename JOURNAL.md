@@ -48,7 +48,14 @@ Format : une entrée par session, la plus récente en haut.
 ### En attente de Jérémie
 - **Recette Asset propre sans dossier (branche `claude/export-asset-propre`, non publié)** : premier essai de
   Jérémie en v0.36.0 -> « arrêté : aucun dossier d'export ». Corrigé : sélecteur de dossiers puis mémorisé.
-  À fusionner en 0.36.1 ; à confirmer dans Maya (TESTS §40.15-40.16).
+  À fusionner en 0.36.1 ; à confirmer dans Maya (TESTS §40.20-40.24). Puis « reclean tout, pas de problème
+  sérieux » : passe ciblée perte de scène / Ctrl+Z / sélection vide / scriptJobs / fichiers ; 4 vrais défauts
+  corrigés (Crash Test pouvait jeter la scène, Grunge bloc d'annulation, Smart Assign à vide, recettes à vide),
+  jerem_grunge/fenetre.py touché (6 lignes, closeEvent) avec l'accord implicite de « reclean tout ».
+  Puis « monte les checks récursifs avec un skill, constructif, qui souligne de vrais bugs » : dev/audit_code.py
+  (règles tirées des bugs du jour, remède affiché, auto-test bon / mauvais) + skill audit-securite. Sa 1re passe
+  a trouvé 2 labos Grunge qui jetaient la scène sans question ; mon correctif a créé un crash à l'annulation
+  (grunge_perf), trouvé à la passe suivante -> règle PY2. TESTS §40.25.
 - **Grunge v0.1 (🧪, v0.33)** : TESTS §39, puis Grunge > Rapport… (§41) : c'est CE zip qu'il renvoie à chaque itération. D'abord Labo > grunge_couches.py (IPR), puis grunge_perf.py : il
   doit ENVOYER LE TABLEAU des 5 temps (décide préparé vs rendu, et si l'OSL vaut le coup). Puis sur un vrai asset
   texturé. Attributs MtoA à confirmer (Diagnostic dans ⋯ si une couche reste invisible).

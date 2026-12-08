@@ -148,11 +148,17 @@ def _export(nodes, path, compressed=False, bbox=True, mask=MASK_ASSET, frames=No
     if compressed and not os.path.exists(path) and os.path.exists(ass_path):
         with open(ass_path, "rb") as f_in, gzip.open(path, "wb") as f_out:
             shutil.copyfileobj(f_in, f_out)
-        os.remove(ass_path)
+        try:
+            os.remove(ass_path)
+        except OSError as e:          # le .ass.gz est écrit : le .ass en trop n'est pas grave
+            print("[StandIn Tools] .ass temporaire gardé : %s" % e)
     if not compressed and not os.path.exists(path) and os.path.exists(path + ".gz"):
         with gzip.open(path + ".gz", "rb") as f_in, open(path, "wb") as f_out:
             shutil.copyfileobj(f_in, f_out)
-        os.remove(path + ".gz")
+        try:
+            os.remove(path + ".gz")
+        except OSError as e:
+            print("[StandIn Tools] .gz temporaire gardé : %s" % e)
     if not os.path.exists(path):
         raise RuntimeError(u"Export lancé mais fichier absent : %s" % path)
     return path

@@ -62,6 +62,10 @@ def build(new_scene=True):
                     cmds.file(save=True)
                 else:
                     cmds.SaveSceneAs()
+                if cmds.file(query=True, modified=True):
+                    # « Enregistrer sous » annulé ou raté : surtout ne pas jeter la scène
+                    cmds.warning(u"[Crash Test] Scène pas enregistrée : rien n'est fait.")
+                    return None
         cmds.file(new=True, force=True)
     for p in ("mtoa", "Unfold3D"):
         try:

@@ -160,6 +160,32 @@ def confirm(title, message, ok="OK", cancel="Annuler"):
     return r == ok
 
 
+def new_scene_safely(title=u"Jerem Toolbox", what=u"ouvrir une scène neuve"):
+    """Scène neuve SANS jamais perdre de travail : si la scène a des changements, Sauver / Ne pas sauver /
+    Annuler ; un « Enregistrer sous » annulé = on ne fait rien. Retourne True si la scène neuve est ouverte."""
+    try:
+        dirty = cmds.file(query=True, modified=True)
+    except RuntimeError:
+        dirty = False
+    if dirty and not cmds.about(batch=True):
+        r = cmds.confirmDialog(title=title, message=u"Pour %s, ta scène actuelle va être fermée.\n"
+                               u"Elle a des changements non enregistrés." % what,
+                               button=[u"Sauver", u"Ne pas sauver", u"Annuler"], defaultButton=u"Sauver",
+                               cancelButton=u"Annuler", dismissString=u"Annuler")
+        if r == u"Annuler":
+            return False
+        if r == u"Sauver":
+            if cmds.file(query=True, sceneName=True):
+                cmds.file(save=True)
+            else:
+                cmds.SaveSceneAs()
+            if cmds.file(query=True, modified=True):
+                cmds.warning(u"[%s] Scène pas enregistrée : rien n'est fait." % title)
+                return False
+    cmds.file(new=True, force=True)  # audit-ok: question posée juste au-dessus
+    return True
+
+
 # ---------------------------------------------------------------- plugins
 def ensure_plugin(name):
     """Charge un plugin (mtoa, fbxmaya...). Retourne True si dispo."""

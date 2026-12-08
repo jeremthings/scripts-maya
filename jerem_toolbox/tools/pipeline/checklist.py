@@ -324,7 +324,10 @@ def show():
             if self.mode() == "scene":
                 save_scene_lists(self.lists)
             elif removed.get("_path") and os.path.isfile(removed["_path"]):
-                os.remove(removed["_path"])
+                try:
+                    os.remove(removed["_path"])
+                except OSError as e:          # fichier verrouillé / lecteur réseau en lecture seule
+                    self.status(u"Fichier non supprimé (%s) : %s" % (removed["_path"], e), "warn")
             self.reload()
 
         def add_item(self):

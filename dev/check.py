@@ -1761,6 +1761,11 @@ try:
     check([s_["step"] for s_ in _ck["steps"] if s_["enabled"]] == ["export_clean"]
           and not CH.needs_snapshot(_ck) and set(CH.default_params("export_clean")) - {"folder"}
           <= set(_EA.CLEAN_DEFAULTS), "asset propre : recette des Enchaînements")
+    _wc = {"steps": [{"step": "clean_names"}, {"step": "freeze"}, {"step": "sanitize_names", "enabled": False}]}
+    check(len(CH.wide_without_selection(_wc, False)) == 1 and CH.wide_without_selection(_wc, True) == []
+          and CH.wide_without_selection({"steps": [{"step": "sel_top_groups"}, {"step": "clean_names"}]}, False) == []
+          and CH.wide_without_selection({"steps": [{"step": "freeze"}]}, False) == [],
+          "recettes : alerte « toute la scène » sans sélection")
     import tempfile as _tf
     _d1 = _tf.mkdtemp()
     check(_EA.clean_dir_start(_d1, "/nulle/part/scene.ma", "/x") == _d1
@@ -1780,6 +1785,17 @@ except Exception as e:  # noqa
     import traceback
     traceback.print_exc()
     errors.append("Asset propre : %s: %s" % (type(e).__name__, e))
+
+# Audit de sécurité du code (dev/audit_code.py) : perte de scène, Ctrl+Z, sélection vide, scriptJobs,
+# fichiers, recettes qui bloquent... + auto-test (chaque règle doit voir son bug). Méthode : skill audit-securite.
+try:
+    import audit_code as _AC
+    for _e in _AC.selftest():
+        errors.append(u"audit code (auto-test) : %s" % _e)
+    for _rel, _ln, _rule, _msg in _AC.run(verbose=False):
+        errors.append(u"audit code %s %s:%d : %s -> %s" % (_rule, _rel, _ln, _msg, _AC.REMEDE.get(_rule, u"")))
+except Exception as e:  # noqa
+    errors.append("audit code : %s: %s" % (type(e).__name__, e))
 
 # 7. fumee UI : chaque fenetre Qt se construit (PySide2 ou PySide6 hors Maya)
 try:

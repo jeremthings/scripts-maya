@@ -15,7 +15,10 @@ Cible : **Maya 2022, Python 3.7, PySide2** (compatible PySide6). Dépôt **publi
    l'installeur** en `INSTALL_JeremToolbox_X_Y_Z.py` (`git mv`) : Maya garde en mémoire un
    installeur glissé sous le même nom (bug 0.8.1). `dev/check.py` le vérifie.
 5. `python dev/gen_docs.py`, puis **`python dev/check.py` doit afficher OK** avant le commit
-   (il construit aussi toutes les fenêtres Qt : installer PySide6 hors Maya).
+   (il construit aussi toutes les fenêtres Qt : installer PySide6 hors Maya ; il lance aussi
+   `dev/audit_code.py`, l'audit de sécurité du code et son auto-test).
+6. Audit demandé, version, ou bug remonté par Jérémie : skill **audit-securite** (passes récursives jusqu'à
+   zéro ; chaque bug trouvé devient une règle de `dev/audit_code.py`).
 
 ## Mémoire entre sessions
 - **Au début de chaque session**, relire la section « EN ATTENTE » en haut de `JOURNAL.md`

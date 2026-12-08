@@ -29,6 +29,34 @@ Il complète les autres fichiers sans les répéter :
 
 ---
 
+## Itération non publiée (branche claude/export-asset-propre) - 2026-12-08 : recettes qui demandent au lieu de bloquer, passe « problèmes sérieux », audit du code
+
+Retour de Jérémie (v0.36.0) : Recettes ▾ > Asset propre pour export -> « arrêté : aucun dossier d'export ».
+Puis : « j'espère qu'il n'y a pas d'autres trucs du genre », « reclean tout, je ne dois pas avoir de problème
+sérieux », « monte les checks récursifs avec un skill spécialisé, constructif, qui souligne de vrais bugs ».
+
+| Domaine | Amélioration | Statut |
+|---|---|---|
+| OUT | Recette Asset propre sans dossier : sélecteur de dossiers (dernier, sinon dossier de la scène, sinon projet), choix retenu (fenêtre + recettes + récents ▾) | ✅ 🧪 |
+| OUT | Même famille, en passant en revue toutes les étapes : Save +1 continue après « Enregistrer sous » ; l'étape Export par Asset demande le dossier ; Texture Builder ouvre le sélecteur ; Anti-tiling charge Arnold | ✅ 🧪 |
+| OUT | Perte de scène : Crash Test jetait la scène si « Enregistrer sous » était annulé ; 2 labos Grunge ouvraient une scène neuve sans question -> maya_utils.new_scene_safely() ; open_example protégé lui-même | ✅ 🧪 |
+| OUT | Ctrl+Z : 20 blocs d'annulation vérifiés ; Grunge ne refermait pas le sien si la fenêtre était fermée en plein glissé | ✅ 🧪 |
+| OUT | Sélection vide : l'étape Smart Assign « seulement la sélection » assignait toute la scène ; une recette qui partirait sur toute la scène faute de sélection demande confirmation | ✅ 🧪 |
+| OUT | Fichiers : suppression protégée (Checklists, StandIn Tools) ; Annuler ne plante plus le labo Grunge perfs (bug créé par le 1er correctif, trouvé à la passe suivante) | ✅ 🧪 |
+| CODE | dev/audit_code.py branché dans check.py : 12 règles tirées des bugs du jour, remède affiché pour chaque défaut, auto-test 11 cas (mauvais code détecté, code réparé silencieux), 0 faux positif sur 100 fichiers | ✅ |
+| CODE | Vérifiés sans défaut : scriptJobs (parent= ou kill), ouvertures forcées (question avant, ou Maya de fond), suppressions de fichiers | ✅ |
+| DOC | Skill audit-securite : passes récursives jusqu'à zéro, grille des familles de bugs déjà payés, chaque bug -> règle ; CLAUDE.md étape 6 | ✅ |
+
+| Domaine | Risque | Problème possible | Prévention / parade |
+|---|---|---|---|
+| OUT | 🟢 | Maya sans interface (batch) : pas de sélecteur ni de question | Étape arrêtée avec un message ; renseigner le dossier dans l'étape |
+| CODE | 🟢 | Une règle d'audit trop large finirait ignorée | Auto-test « code réparé = silence » ; « # audit-ok: raison » seulement pour un faux positif justifié |
+| DOC | 🟢 | Les scripts de mise à jour des docs faisaient des remplacements sans vérifier (section AMELIORATIONS perdue ce matin) | Toujours vérifier chaque remplacement (assert), relire le diff des docs avant commit |
+
+### Idées de micro-gains
+- Toute étape qui a besoin d'un dossier / fichier le demande (règle FLUX1 de l'audit) : généraliser aux outils.
+- Raccourci clavier par recette épinglée (Ctrl+1..9).
+
 ## Itération 0.36.0 - 2026-12-08 : fil animé dans Enchaînements, passe d'audit
 
 Demandes : « mets le fil animé dans Enchaînements en attendant » ; « refais une passe d'audit ».

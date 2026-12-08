@@ -185,6 +185,44 @@ SCRIPT_EXT = (".py", ".mel")
 
 
 # =========================================================================== pur (teste)
+# étapes qui, sans sélection, passent sur TOUTE la scène (voulu, mais jamais par accident)
+WIDE_WHEN_EMPTY = ("clean_names", "sanitize_names", "standin_latest")
+
+
+def wide_without_selection(chain, has_selection):
+    """Libellés des étapes qui partiraient sur toute la scène faute de sélection (avant toute étape qui
+    sélectionne). [] = rien à demander. Pur."""
+    if has_selection:
+        return []
+    out = []
+    for s in chain.get("steps") or []:
+        if not s.get("enabled", True) or s.get("step") not in BY_ID:
+            continue
+        if BY_ID[s["step"]].selects:
+            break                      # une étape choisit la sélection : la suite travaille dessus
+        if s["step"] in WIDE_WHEN_EMPTY:
+            out.append(BY_ID[s["step"]].label)
+    return out
+
+
+def confirm_wide(chain):
+    """Rien de sélectionné et une étape partirait sur toute la scène : on demande. True = lancer."""
+    import maya.cmds as cmds
+    wide = wide_without_selection(chain, bool(_sel()))
+    if not wide:
+        return True
+    try:
+        if cmds.about(batch=True):
+            return True
+    except Exception:
+        pass
+    from jerem_toolbox.core.maya_utils import confirm
+    return confirm(u"« %s »" % chain.get("name", u""),
+                   u"Rien n'est sélectionné : ces étapes vont travailler sur TOUTE la scène :\n\n  - %s\n\n"
+                   u"Continuer quand même ? (un Ctrl+Z annule tout)" % u"\n  - ".join(wide),
+                   ok=u"Toute la scène", cancel=u"Annuler")
+
+
 def default_params(step_id):
     return {k: d for k, _l, _t, d, _c in BY_ID[step_id].params}
 
@@ -534,6 +572,8 @@ def _s_smart_assign(p):
     import maya.cmds as cmds
     from jerem_toolbox.tools.shading import assign_by_name
     roots = cmds.ls(selection=True, long=True, type="transform") if p.get("only_selection", True) else None
+    if p.get("only_selection", True) and not roots:
+        return "warn", u"rien de sélectionné, étape sautée (case « seulement dans la sélection »)"
     plan = assign_by_name.build_plan(roots or None)
     n = assign_by_name.apply(plan)
     return "ok", u"%d mesh(es) assigné(s)" % n
@@ -776,6 +816,9 @@ def run_by_name(name):
     chain = find(name)
     if chain is None:
         warn(u"Enchaînement introuvable : %s" % name, TOOL)
+        return None
+    if not confirm_wide(chain):
+        info(u"« %s » annulé : sélectionne d'abord ce sur quoi travailler." % name, TOOL)
         return None
     log = run(chain)
     bad = [l for l in log if l[1] in ("stop", "error")]
@@ -1247,6 +1290,9 @@ def show():
             self._dirty()
             if not [s for s in self.chain["steps"] if s["enabled"]]:
                 self.status(u"Ajoute au moins une étape.", "warn")
+                return
+            if not confirm_wide(self.chain):
+                self.status(u"Annulé : sélectionne d'abord ce sur quoi travailler.", "warn")
                 return
             self.log.clear()
             self.run_btn.setEnabled(False)

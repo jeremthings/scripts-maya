@@ -24,6 +24,19 @@ RES = (640, 360)
 N = 6                                   # 6 x 6 caisses
 
 
+def _scene_neuve():
+    """Scène neuve sans jamais perdre la tienne (question si elle a des changements)."""
+    try:
+        from jerem_toolbox.core.maya_utils import new_scene_safely
+        return new_scene_safely(u"Labo Grunge", u"construire la scène de test")
+    except ImportError:
+        if cmds.file(query=True, modified=True):
+            cmds.warning(u"[Labo Grunge] Enregistre ta scène d'abord (elle a des changements).")
+            return False
+        cmds.file(new=True, force=True)  # audit-ok: scène non modifiée
+        return True
+
+
 def _ok(fn, *a, **k):
     try:
         return fn(*a, **k)
@@ -33,7 +46,8 @@ def _ok(fn, *a, **k):
 
 
 def scene():
-    cmds.file(new=True, force=True)
+    if not _scene_neuve():
+        return
     _ok(cmds.loadPlugin, "mtoa", quiet=True)
     sh = cmds.shadingNode("aiStandardSurface", asShader=True, name="caisse_SH")
     cmds.setAttr(sh + ".baseColor", 0.08, 0.16, 0.22, type="double3")
@@ -112,7 +126,10 @@ def lancer():
     except ImportError:
         cmds.warning(u"[Grunge perfs] jerem_grunge introuvable : installe la toolbox (le paquet est à côté).")
         return
-    sh, objs, cam = scene()
+    construit = scene()
+    if not construit:                     # scène actuelle gardée (Annuler) : on ne mesure rien
+        return
+    sh, objs, cam = construit
     temps = []
     temps.append(("A  shader seul", rendre(cam)))
     couches = spec.smart("SMT_Metal_Rouille")

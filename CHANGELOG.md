@@ -12,6 +12,24 @@ Versionnement : voir docs/CONVENTIONS.md.
 - Save +1 (bouton et étape de recette) sur une scène jamais sauvée : après « Enregistrer sous », la recette
   continue au lieu de s'arrêter.
 - Recettes : l'étape Export par Asset demande le dossier au lieu de s'arrêter.
+- Recettes : l'étape Smart Assign « seulement dans la sélection » assignait toute la scène quand rien n'était
+  sélectionné : elle est maintenant sautée, avec un message.
+- Recettes : lancée sans sélection, une recette dont une étape passerait sur TOUTE la scène (Noms propres,
+  Nomenclature, StandIns) demande d'abord confirmation.
+- Crash Test : « Sauver » puis « Enregistrer sous » annulé ouvrait quand même une scène neuve (scène perdue) :
+  plus rien n'est fait.
+- Grunge : fermer la fenêtre en plein glissé de curseur laissait un bloc d'annulation ouvert (Ctrl+Z perturbé).
+- Texture Builder : TESTER / CONSTRUIRE sans dossier ouvrent le sélecteur au lieu de bloquer.
+- Anti-tiling : Arnold est chargé tout seul au lieu de « charge Arnold d'abord ».
+- Labos Grunge (vitrine, perfs) : ils ouvraient une scène neuve SANS demander (scène non sauvée perdue) ; ils
+  demandent maintenant Sauver / Ne pas sauver / Annuler, et Annuler ne fait plus planter le labo.
+- Exemples : ouvrir un exemple par script refuse de jeter une scène modifiée (la fenêtre demandait déjà).
+- Checklists, StandIn Tools : un fichier verrouillé à supprimer ne fait plus planter l'outil.
+
+### Ajouté (outils de développement)
+- `dev/audit_code.py` : audit de sécurité du code lancé par check.py (12 règles : perte de scène, Ctrl+Z,
+  sélection vide, scriptJobs, fichiers, recettes qui bloquent, statuts, pièges Python), chaque défaut avec son
+  remède, et un auto-test qui vérifie que chaque règle voit encore son bug. Skill `audit-securite` (méthode).
 
 ## [0.36.0] - 2026-12-08
 

@@ -27,6 +27,19 @@ VITRINE = [
 ]
 
 
+def _scene_neuve():
+    """Scène neuve sans jamais perdre la tienne (question si elle a des changements)."""
+    try:
+        from jerem_toolbox.core.maya_utils import new_scene_safely
+        return new_scene_safely(u"Labo Grunge", u"construire la scène de test")
+    except ImportError:
+        if cmds.file(query=True, modified=True):
+            cmds.warning(u"[Labo Grunge] Enregistre ta scène d'abord (elle a des changements).")
+            return False
+        cmds.file(new=True, force=True)  # audit-ok: scène non modifiée
+        return True
+
+
 def _ok(fn, *a, **k):
     try:
         return fn(*a, **k)
@@ -77,7 +90,8 @@ def lancer():
     except ImportError:
         cmds.warning(u"[Grunge vitrine] jerem_grunge introuvable : installe la toolbox (le paquet est à côté).")
         return
-    cmds.file(new=True, force=True)
+    if not _scene_neuve():
+        return
     _ok(cmds.loadPlugin, "mtoa", quiet=True)
     bilan = []
     for i, (smt, genre, couleur, metal, prep) in enumerate(VITRINE):

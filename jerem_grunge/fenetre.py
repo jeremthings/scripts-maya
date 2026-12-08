@@ -605,6 +605,10 @@ def show():
             self.status(u"Diagnostic écrit dans le Script Editor.", "info")
 
         # ------------------------------------------------------------------ réglages en direct
+        def closeEvent(self, event):
+            self._drag_fin()                  # fenêtre fermée en plein glissé : jamais de bloc d'annulation ouvert
+            super(Grunge, self).closeEvent(event)
+
         def _drag_debut(self):
             if not self._drag:
                 try:
