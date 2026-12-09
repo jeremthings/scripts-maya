@@ -80,6 +80,15 @@ EXAMPLES = [
      "steps": [u"IPR sur banc_vue_ensemble, puis la caméra de la station qui t'intéresse.",
                u"Sélectionne le cube, Grunge : toutes les couches du matériau, règle-les une à une.",
                u"Monte / descends une couche (▲ ▼) : la couche du dessus couvre les autres."]},
+    {"id": "grunge_banc_mur", "title": u"Grunge : murs de briques enduits (mélange par hauteur)", "level": u"Simple",
+     "tools": ["grunge"], "file": None, "builder": "grunge_banc", "mode": "mur",
+     "why": u"3 murs de briques (textures générées par la toolbox) avec un enduit léger / moyen / fort posé "
+            u"PAR-DESSUS : il remplit d'abord les joints et les briques en retrait (carte de hauteur), bord net, "
+            u"un peu de crasse.",
+     "steps": [u"IPR sur banc_vue_ensemble, puis cam_02_mur_enduit_moyen.",
+               u"Sélectionne un mur, Grunge : Enduit, bouge Quantité / Douceur / Variations en direct.",
+               u"Cartes ▾ : la texture de l'enduit et la carte de hauteur des briques sont déjà branchées.",
+               u"Monte / descends l'enduit (▲ ▼), Retirer puis Ctrl+Z."]},
     {"id": "grunge_banc_shaders", "title": u"Grunge : enduit sur tous les types de shader", "level": u"Moyen",
      "tools": ["grunge"], "file": None, "builder": "grunge_banc", "mode": "shaders",
      "why": u"Le même mur de briques (UV) en 5 versions : albédo seul, + bump, + normal map, + displacement, normal "

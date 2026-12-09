@@ -46,6 +46,7 @@ Format : une entrée par session, la plus récente en haut.
   renommer l'installeur, gen_docs, check OK, push, zip (git archive) envoyé à Jérémie.
 
 ### En attente de Jérémie
+- **0.38.1** : murs enduits ajoutés dans Exemples (demandé). TESTS §40.56.
 - **0.38.0 Grunge : displacement / bump / normale qui coïncident + weathering** : pile displacement, normale lisse
   sous l'Enduit / la Mousse, chaîne de normales dans l'ordre des couches, hauteur sur les UV de l'artiste, Pente,
   SMT Intempéries, 2 exemples (tous les types de shader, intempéries). À confirmer EN PRIORITÉ : §40.51 (la normale

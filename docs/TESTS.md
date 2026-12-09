@@ -627,6 +627,7 @@ Prends une scène de décor avec un asset déplacé, tourné et mis à l'échell
 | 40.53 | Sur un mur : ▲ ▼ l'enduit sous la crasse, puis Retirer tout | Normale et displacement suivent ; après retrait, le mur est exactement comme avant | Hypershade : plus aucun nœud _GRG_, displacementShader rebranché sur sa texture |
 | 40.54 | Exemples > Grunge : asset poussiéreux et patiné, IPR | 3 dosages Intempéries ; 3 pentes de poussière : dessus seul -> descend sur les côtés | La poussière tombe sur ce qui regarde le ciel (dessus de la boule, du socle, de la caisse penchée) |
 | 40.55 | Sur un asset mouillé (Wetness, relief des flaques coché), ajoute une couche Grunge avec relief, puis retire-la | Les flaques gardent leur relief | Sécher ensuite : normale d'origine rebranchée |
+| 40.56 | Exemples > Grunge : murs de briques enduits | 3 murs, enduit léger / moyen / fort dans les joints | Question Sauver avant si ta scène est modifiée |
 
 ## 41. Rapport Grunge (5 min) - v0.35
 

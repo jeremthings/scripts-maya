@@ -3,6 +3,11 @@
 Format : [version] - date. Sections : Ajouté / Modifié / Corrigé / Retiré.
 Versionnement : voir docs/CONVENTIONS.md.
 
+## [0.38.1] - 2026-12-09
+
+### Ajouté
+- Exemples : « Grunge : murs de briques enduits » (jusqu'ici seulement dans Grunge > ⋯ > Banc d'essai).
+
 ## [0.38.0] - 2026-12-09
 
 ### Ajouté

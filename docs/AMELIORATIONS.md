@@ -29,6 +29,21 @@ Il complète les autres fichiers sans les répéter :
 
 ---
 
+## Itération 0.38.1 - 2026-12-09 : murs enduits dans Exemples
+
+Demande : « ajoute les murs enduits dans Exemples ».
+
+| Domaine | Amélioration | Statut |
+|---|---|---|
+| UI | Entrée Exemples « Grunge : murs de briques enduits » (mode « mur » du banc, comme les autres bancs) | ✅ 🧪 |
+
+| Domaine | Risque | Problème possible | Prévention / parade |
+|---|---|---|---|
+| OUT | 🟢 | Aucun nouveau : même constructeur que les autres bancs (question Sauver avant, textures générées dans le dossier utilisateur) | check.py ouvre chaque exemple à constructeur sur la fausse scène |
+
+### Idées de micro-gains
+- Exemples : un filtre « Grunge » (6 entrées maintenant).
+
 ## Itération 0.38.0 - 2026-12-09 : displacement, bump et normale qui coïncident ; weathering
 
 Demandes : « le plus important c'est le mix de displacement et de bump avec la normale, que tout ça coïncide super
