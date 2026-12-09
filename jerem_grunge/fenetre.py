@@ -318,6 +318,10 @@ def show():
                           tip=u"Retire toutes les couches des shaders sélectionnés (un seul Ctrl+Z).")
             self.add_more(u"Sélectionner les nœuds de la couche", self._select_noeuds,
                           tip=u"Pour les ouvrir dans l'Hypershade.")
+            from jerem_grunge import banc
+            for i, (mode, txt) in enumerate(banc.MODES):
+                self.add_more(u"Banc d'essai sol + cube : %s…" % txt.lower(), lambda m=mode: self._banc(m),
+                              separator=(i == 0))
             self.add_more(u"Diagnostic (Script Editor)", self._diagnostic, separator=True)
             self.add_more(u"Rapport pour Claude…", self._rapport)
 
@@ -627,6 +631,21 @@ def show():
                 self.status(u"%d nœud(s) sélectionné(s)." % len(nds), "ok")
             else:
                 self.status(u"Choisis une couche dans la liste.", "warn")
+
+        @sur
+        def _banc(self, mode):
+            from jerem_grunge import banc
+            from jerem_toolbox.core.maya_utils import new_scene_safely
+            if not new_scene_safely(u"Grunge", u"construire le banc d'essai"):
+                self.status(u"Banc d'essai annulé : ta scène est gardée.", "info")
+                return
+            stations, bilan, vue = banc.build(mode)
+            rates = [b for b in bilan if u"ÉCHEC" in b]
+            self.status(u"Banc : %d station(s), une caméra chacune (cam_…), vue %s.%s" % (
+                len(stations), vue, u" %d échec(s) : Script Editor." % len(rates) if rates else u""),
+                "warn" if rates else "ok")
+            self._sig = None
+            self._tick()
 
         @sur
         def _diagnostic(self):

@@ -3,6 +3,14 @@
 Format : [version] - date. Sections : Ajouté / Modifié / Corrigé / Retiré.
 Versionnement : voir docs/CONVENTIONS.md.
 
+## [0.36.8] - 2026-12-09
+
+### Ajouté
+- Grunge : banc d'essai « sol + cube » en trois scènes (Exemples, et ⋯ de la fenêtre Grunge) : une station par
+  couche (9), une par matériau intelligent (8), ou 6 stations vierges. Chaque station : une dalle et un cube
+  texturés, le cube posé et tourné (arêtes, creux, dessus, pied, contact au sol), la couche sur les deux, une
+  caméra (cam_…) ; vue d'ensemble, ciel et soleil. Ta scène : question Sauver / Ne pas sauver / Annuler avant.
+
 ## [0.36.7] - 2026-12-09
 
 ### Ajouté

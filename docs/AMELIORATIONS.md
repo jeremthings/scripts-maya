@@ -29,6 +29,24 @@ Il complète les autres fichiers sans les répéter :
 
 ---
 
+## Itération 0.36.8 - 2026-12-09 : banc d'essai Grunge (sol + cube)
+
+Demande : « plein de scènes avec le sol et un cube pour tester et paramétrer plein de damage control ».
+
+| Domaine | Amélioration | Statut |
+|---|---|---|
+| OUT | jerem_grunge/banc.py : plan pur (stations en grille, caméra qui regarde la station), construction (dalle + cube texturés, couche sur les deux, caméra par station, vue d'ensemble, ciel + soleil, rendu 1280x720 AA 4) ; une station ratée n'arrête pas les autres | ✅ 🧪 |
+| UI | 3 exemples (couches / matériaux intelligents / vierge) et 3 entrées ⋯ dans Grunge, toujours derrière new_scene_safely | ✅ |
+| CODE | test_grunge : banc construit sur le faux Maya dans les 3 modes, chaque station porte ses couches sur le cube ET le sol | ✅ |
+
+| Domaine | Risque | Problème possible | Prévention / parade |
+|---|---|---|---|
+| OUT | 🟠 | 9 stations avec occlusion / courbure : IPR lente sur la vue d'ensemble | Regarder par la caméra d'une station (cam_…), ou une région de l'IPR |
+| OUT | 🟢 | Couches non préparées (calcul au rendu) | « Préparer l'asset » sur un cube pour comparer |
+
+### Idées de micro-gains
+- Banc : bouton « station suivante » qui passe à la caméra suivante et sélectionne son cube.
+
 ## Itération 0.36.7 - 2026-12-09 : Wetness, relief des flaques au choix, aperçu du masque visible et en couleurs, météos
 
 Demandes : « le bump à cocher dans la wetness, sur le sol uniquement en Y, pas par défaut » ; « voir le masque en

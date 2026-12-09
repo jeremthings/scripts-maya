@@ -65,6 +65,26 @@ EXAMPLES = [
                u"« Voir le masque au rendu » : en blanc, là où va l'eau. Puis « Retour aux shaders ».",
                u"Sélectionne le cube, « Sécher la sélection » : il redevient exactement comme avant. Re-mouille-le.",
                u"Sur ton asset : sélection, preset, MOUILLER LA SÉLECTION ; garde un ciel (sinon l'eau n'a rien à refléter)."]},
+    {"id": "grunge_banc_couches", "title": u"Grunge : banc d'essai, une station par couche", "level": u"Simple",
+     "tools": ["grunge"], "file": None, "builder": "grunge_banc", "mode": "couches",
+     "why": u"9 stations sol + cube (usure, rouille, saleté, crasse, poussière, mousse, coulures, terre, taches), "
+            u"chacune avec sa caméra : régler chaque couche sur un cas simple, contact au sol compris.",
+     "steps": [u"Lance l'IPR Arnold sur banc_vue_ensemble, puis regarde par cam_03_salete, cam_04_crasse...",
+               u"Sélectionne un cube (ou sa dalle), ouvre Grunge : sa couche s'affiche, règle-la en direct.",
+               u"Couleur…, Variations (grand · moyen · petit), Voir le masque.",
+               u"Retirer puis Ctrl+Z : la couche part puis revient."]},
+    {"id": "grunge_banc_smart", "title": u"Grunge : banc d'essai, matériaux intelligents", "level": u"Simple",
+     "tools": ["grunge"], "file": None, "builder": "grunge_banc", "mode": "smart",
+     "why": u"Une station sol + cube par matériau intelligent (Sali, Métal rouillé, Béton sale...) : comparer, "
+            u"puis doser.",
+     "steps": [u"IPR sur banc_vue_ensemble, puis la caméra de la station qui t'intéresse.",
+               u"Sélectionne le cube, Grunge : toutes les couches du matériau, règle-les une à une.",
+               u"Monte / descends une couche (▲ ▼) : la couche du dessus couvre les autres."]},
+    {"id": "grunge_banc_vierge", "title": u"Grunge : banc d'essai vierge (sol + cube)", "level": u"Simple",
+     "tools": ["grunge"], "file": None, "builder": "grunge_banc", "mode": "vierge",
+     "why": u"6 stations sol + cube texturées SANS grunge : pose tes propres couches et compare.",
+     "steps": [u"Sélectionne un cube (et sa dalle), Grunge : une vignette, Léger / Moyen / Abîmé, AJOUTER.",
+               u"Une recette différente par station, puis compare-les dans l'IPR."]},
     {"id": "fog_card_demo", "title": u"Fog Card : nappes de brume dans un sous-bois", "level": u"Simple",
      "tools": ["fog_card"], "file": None, "builder": "fog_card",
      "why": u"Des nappes au sol, contre des rochers et au pied des troncs, éclairées par le ciel et un soleil bas, "
@@ -177,6 +197,12 @@ def open_example(eid, asked=False):
         if not shaders:
             return False, u"Arnold (mtoa) n'a pas pu être chargé : la scène Wetness en a besoin."
         return True, u"Scène construite : sol_geo et cube_geo mouillés (Averse), ciel + soleil, regarde par exemple_cam."
+    if ex["builder"] == "grunge_banc":
+        from jerem_grunge import banc
+        cmds.file(new=True, force=True)  # audit-ok: open_example vérifie modified
+        stations, _bilan, vue = banc.build(ex.get("mode", "couches"))
+        return True, u"Banc construit : %d stations sol + cube, une caméra chacune (cam_…), vue : %s." % (
+            len(stations), vue)
     if ex["builder"] == "fog_card":
         from jerem_toolbox.tools.lighting import fog_card
         cmds.file(new=True, force=True)  # audit-ok: open_example vérifie modified

@@ -260,6 +260,12 @@ def lancer():
         _graphe(m, mg, spec, ok)
     finally:
         mg._cmds, mg.shader_prepare = sauve
+    try:
+        banc(ok)
+    except Exception as e:  # noqa
+        import traceback
+        traceback.print_exc()
+        ok(False, "banc d'essai : %s: %s" % (type(e).__name__, e))
     return err
 
 
@@ -390,6 +396,90 @@ def _graphe(m, mg, spec, ok):
     for _i in range(10):
         mg.ajouter("rock_SH", "taches")
     ok(len(mg.chaine("rock_SH")) == spec.MAX_COUCHES, "pas plus de %d couches" % spec.MAX_COUCHES)
+
+
+class FauxScene(FauxMaya):
+    """FauxMaya + ce que le banc d'essai appelle pour la géométrie, les caméras et les lumières."""
+
+    def _obj(self, name, t="transform"):
+        i = 1
+        base = name
+        while name in self.types:
+            name = "%s%d" % (base, i)
+            i += 1
+        self.types[name] = t
+        return name
+
+    def polyPlane(self, name=None, **k):
+        return [self._obj(name)]
+
+    def polyCube(self, name=None, **k):
+        return [self._obj(name)]
+
+    def polyBevel3(self, *a, **k):
+        return []
+
+    def xform(self, *a, **k):
+        return None
+
+    def sets(self, *a, **k):
+        if k.get("empty"):
+            return self._obj(k.get("name", "SG"), "shadingEngine")
+        return None
+
+    def group(self, *a, **k):
+        return self._obj(k.get("name", "group"))
+
+    def camera(self, name=None, **k):
+        c = self._obj(name)
+        return [c, self._obj(c + "Shape", "camera")]
+
+    def directionalLight(self, name=None, **k):
+        return self._obj(name, "directionalLight")
+
+    def listRelatives(self, *a, **k):
+        return None
+
+    def loadPlugin(self, *a, **k):
+        return None
+
+    def lookThru(self, *a, **k):
+        return None
+
+    def shadingNode(self, t, name=None, **k):
+        return self._obj(name, t)
+
+
+def banc(ok):
+    """Banc d'essai : chaque station reçoit sa couche sur le cube ET la dalle, aucune ne rate (0.36.8)."""
+    from jerem_grunge import banc as B, maya_grunge as mg
+    for mode, attendu in (("couches", len(spec_mod().ORDRE_COUCHES)), ("smart", len(spec_mod().SMART)),
+                          ("vierge", B.VIERGES)):
+        m = FauxScene()
+        m.types["defaultRenderGlobals"] = "renderGlobals"
+        sauve = (mg._cmds, B._cmds, mg.shader_prepare)
+        mg._cmds = B._cmds = lambda: m
+        mg.shader_prepare = lambda s_: False
+        try:
+            stations, bilan, vue = B.build(mode)
+            comptes = dict(("ST_%s_%s_SH" % (st["id"], p_), len(mg.chaine("ST_%s_%s_SH" % (st["id"], p_))))
+                           for st in stations for p_ in ("cube", "sol"))
+        finally:
+            mg._cmds, B._cmds, mg.shader_prepare = sauve
+        ok(len(stations) == attendu, "banc %s : %d stations (attendu %d)" % (mode, len(stations), attendu))
+        ok(not [b for b in bilan if u"ÉCHEC" in b or u"absent" in b], "banc %s : rien ne rate %r" % (mode, bilan[:3]))
+        for st in stations:
+            for piece in ("cube", "sol"):
+                sh = "ST_%s_%s_SH" % (st["id"], piece)
+                ok(comptes[sh] == len(st["couches"]), "banc %s : %s porte %d couche(s) au lieu de %d" % (
+                    mode, sh, comptes[sh], len(st["couches"])))
+        ok(len([n for n, t in m.types.items() if n.startswith("cam_")]) >= attendu, "banc %s : une caméra par station"
+           % mode)
+
+
+def spec_mod():
+    from jerem_grunge import spec
+    return spec
 
 
 if __name__ == "__main__":

@@ -612,6 +612,9 @@ Prends une scène de décor avec un asset déplacé, tourné et mis à l'échell
 | 40.38 | Wetness > Voir le masque > Final, puis Couleurs, IPR ouverte | Le masque s'affiche (gris), puis rouge / vert / bleu | Retour aux shaders : rendu exactement comme avant |
 | 40.39 | Un asset avec normal map : coche Relief (sélection), puis Sécher | Relief ajouté puis retiré | Après séchage : SA normal map est rebranchée |
 | 40.40 | Météo : Rosée, puis Orage | Les curseurs bougent, le bouton reste allumé | Ctrl+Z revient au réglage d'avant |
+| 40.41 | Exemples > Grunge : banc d'essai, une station par couche | 9 stations sol + cube, une caméra chacune ; IPR sur cam_04_crasse | Chaque couche visible sur le cube ET la dalle |
+| 40.42 | Sélectionne un cube du banc, Grunge : règle sa couche, Retirer, Ctrl+Z | Réglage en direct, retrait, retour | Pas de crash |
+| 40.43 | Grunge > ⋯ > Banc d'essai : stations vierges, sur une scène modifiée | Question Sauver / Ne pas sauver / Annuler | Annuler garde ta scène |
 
 ## 41. Rapport Grunge (5 min) - v0.35
 
