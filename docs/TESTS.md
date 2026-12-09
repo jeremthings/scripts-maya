@@ -628,6 +628,8 @@ Prends une scène de décor avec un asset déplacé, tourné et mis à l'échell
 | 40.54 | Exemples > Grunge : asset poussiéreux et patiné, IPR | 3 dosages Intempéries ; 3 pentes de poussière : dessus seul -> descend sur les côtés | La poussière tombe sur ce qui regarde le ciel (dessus de la boule, du socle, de la caisse penchée) |
 | 40.55 | Sur un asset mouillé (Wetness, relief des flaques coché), ajoute une couche Grunge avec relief, puis retire-la | Les flaques gardent leur relief | Sécher ensuite : normale d'origine rebranchée |
 | 40.56 | Exemples > Grunge : murs de briques enduits | 3 murs, enduit léger / moyen / fort dans les joints | Question Sauver avant si ta scène est modifiée |
+| 40.57 | Asset à plusieurs shaders sur un mesh (dont une vitre « GlassDirty_MAT ») : Intempéries, AJOUTER | Tous les shaders salis SAUF la vitre ; message « Vitres sautées » | Le cadre de fenêtre (WindowFrame) est bien sali |
+| 40.58 | Refais AJOUTER sur le même asset | Question Remplacer / Ajouter par-dessus / Annuler ; Remplacer = mêmes couches, pas empilées | Un seul Ctrl+Z revient à avant |
 
 ## 41. Rapport Grunge (5 min) - v0.35
 

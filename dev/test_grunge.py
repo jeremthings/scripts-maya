@@ -253,6 +253,11 @@ def lancer():
                                                  "bruitG", "bruitP") for n_ in amont),
                    "%s : le relief ne lit que les bruits %r" % (couche, sorted(amont)))
     ok(spec.nouvel_uid({"u00001"}, 1) != "u00001", "uid neuf")
+    for n_, attendu_ in (("GlassDirty_MAT", True), ("DoorsAtlas_MAT", False), ("ns:Window_MAT", True),
+                         ("WindowFrame_MAT", False), ("vitre_SH", True), ("Verre_teinte", True),
+                         ("ConcreteBase_MAT", False), ("Pare_Brise_MAT", True)):
+        ok(spec.est_vitre(n_) == attendu_, "vitre %s : %r" % (n_, not attendu_))
+    ok(spec.est_vitre("Plastique_MAT", 0.9), "shader transparent (transmission) = vitre")
     lo0, _h = spec.seuils_pente(0.0)
     lo1, _h = spec.seuils_pente(1.0)
     ok(lo1 < lo0, "pente 1 = la poussière descend plus bas sur les côtés que pente 0")
@@ -581,6 +586,15 @@ def _coherence(m, mg, spec, ok):
     m.connectAttr("nrm.outNormal", "rock_SH.normalCamera")
     m.disconnectAttr("nrm.outNormal", "flaque.normalCamera")
     m.disconnectAttr("nrm.outNormal", "rock_SH.normalCamera")
+    # appliquer : jamais une recette à moitié posée ; Remplacer repart de zéro
+    recette = [("taches", {})] * 5
+    faits, rates = mg.appliquer(["rock_SH"], recette)
+    faits2, rates2 = mg.appliquer(["rock_SH"], recette)
+    ok(faits and not faits2 and rates2 and len(mg.chaine("rock_SH")) == 5,
+       "appliquer sans la place : shader sauté entier, rien de posé à moitié %r" % rates2)
+    faits3, _r = mg.appliquer(["rock_SH"], recette[:2], remplacer=True)
+    ok(faits3 and len(mg.chaine("rock_SH")) == 2, "Remplacer : les anciennes couches partent d'abord")
+    mg.retirer_tout("rock_SH")
     # projection triplanaire demandée
     u_t, _m = mg.ajouter("rock_SH", "taches", {"carte": "c.png", "projection": "triplanaire"})
     ok([n for n, t in m.types.items() if t == "aiTriplanar"], "projection triplanaire : un aiTriplanar")

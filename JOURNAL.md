@@ -46,6 +46,9 @@ Format : une entrée par session, la plus récente en haut.
   renommer l'installeur, gen_docs, check OK, push, zip (git archive) envoyé à Jérémie.
 
 ### En attente de Jérémie
+- **0.38.2** : retour capture (« déjà 7 couches » sur un asset multi-shaders) : vitres sautées, question
+  Remplacer / Ajouter, plus de recette à moitié posée. Viewport noir = nœuds Arnold non affichés (expliqué).
+  TESTS §40.57-40.58.
 - **0.38.1** : murs enduits ajoutés dans Exemples (demandé). TESTS §40.56.
 - **0.38.0 Grunge : displacement / bump / normale qui coïncident + weathering** : pile displacement, normale lisse
   sous l'Enduit / la Mousse, chaîne de normales dans l'ordre des couches, hauteur sur les UV de l'artiste, Pente,

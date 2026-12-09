@@ -29,6 +29,28 @@ Il complète les autres fichiers sans les répéter :
 
 ---
 
+## Itération 0.38.2 - 2026-12-09 : asset multi-shaders, vitres sautées, Remplacer
+
+Retour de Jérémie (capture) : « 0 couche ajoutée sur 0 shader, Sauté : ConcreteBase_MAT : déjà 7 couches » sur un
+asset à plusieurs shaders sur un seul mesh ; « ça doit juste éviter ce qui s'appelle glass, window ». Et « tout est
+noir dans ma scène » (viewport : les nœuds Arnold, aiNoise / aiLayerRgba, ne s'y affichent pas ; l'IPR fait foi).
+
+| Domaine | Amélioration | Statut |
+|---|---|---|
+| OUT | Vitres sautées par défaut (nom ou transmission >= 0.5), cadre de fenêtre gardé ; option ⋯ pour les inclure | ✅ 🧪 |
+| OUT | Shader déjà grungé : Remplacer / Ajouter par-dessus / Annuler (avant : empilement jusqu'à 7 puis refus) | ✅ 🧪 |
+| OUT | Recette qui ne tient pas : shader sauté entier avec la raison (avant : posée à moitié) | ✅ 🧪 |
+| CODE | Tests : noms de vitres (8 cas dont WindowFrame, namespace), transmission, recette sans la place, Remplacer | ✅ |
+
+| Domaine | Risque | Problème possible | Prévention / parade |
+|---|---|---|---|
+| OUT | 🟢 | Un shader nommé « window » qui n'est pas une vitre (volet) sauté à tort | Message « Vitres sautées : ... » visible ; option ⋯ |
+| UI | 🟠 | Viewport noir sur les assets grungés : l'artiste croit que c'est cassé | Bouton « Voir en IPR » ; à étudier : couleur viewport de secours (backlog) |
+
+### Idées de micro-gains
+- Couleur viewport de secours : copier l'original dans la couleur hardware du shader pour que le viewport ne
+  soit pas noir.
+
 ## Itération 0.38.1 - 2026-12-09 : murs enduits dans Exemples
 
 Demande : « ajoute les murs enduits dans Exemples ».

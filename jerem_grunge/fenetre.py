@@ -143,6 +143,21 @@ def _qpixmap(couches, taille=96, graine=1, base="neutre"):
     return QtGui.QPixmap.fromImage(im)
 
 
+def _question_existant(deja):
+    """Des shaders ont déjà du grunge : True = remplacer leurs couches, False = ajouter par-dessus, None = rien."""
+    try:
+        import maya.cmds as cmds
+        r = cmds.confirmDialog(
+            title=u"Grunge", message=u"%d shader(s) ont déjà du grunge (%s).\n\nRemplacer leurs couches par "
+            u"celles-ci, ou les ajouter par-dessus (7 couches au maximum) ?" % (
+                len(deja), u", ".join(spec.base(s) for s in deja[:3])),
+            button=[u"Remplacer", u"Ajouter par-dessus", u"Annuler"], defaultButton=u"Remplacer",
+            cancelButton=u"Annuler", dismissString=u"Annuler")
+    except Exception:
+        return False
+    return {u"Remplacer": True, u"Ajouter par-dessus": False}.get(r)
+
+
 def elements(mode):
     """Vignettes à montrer : [(clé, titre, texte, couches)]. mode = 'smart' ou 'couches'."""
     if mode == "smart":
@@ -332,6 +347,9 @@ def show():
                                 tip=u"Un dossier + zip à envoyer à Claude : versions, nœuds Arnold, tes couches, "
                                     u"liens cassés, rendu de la vue, ta note. Pour corriger l'outil à distance."))
             layout.addLayout(r2)
+            self.opt_vitres = self.add_option(u"Grunge aussi sur les vitres", False,
+                                              tip=u"Par défaut, les shaders glass / window / verre / vitre (ou "
+                                                  u"transparents) d'un asset sont sautés.")
             self.add_more(u"Tout retirer de la sélection", self._tout_retirer,
                           tip=u"Retire toutes les couches des shaders sélectionnés (un seul Ctrl+Z).")
             self.add_more(u"Sélectionner les nœuds de la couche", self._select_noeuds,
@@ -478,12 +496,29 @@ def show():
                 self.status(u"Choisis d'abord une vignette (1er clic), puis ajoute (2e clic).", "warn")
                 return
             shaders, bare = mg.shaders_selection()
+            sautees = [] if self.opt_vitres.isChecked() else mg.vitres(shaders)
+            shaders = [s for s in shaders if s not in sautees]
             if not shaders:
-                self.status(u"Sélectionne un asset texturé (objets, faces ou shaders aiStandardSurface).", "warn")
+                self.status(u"Sélectionne un asset texturé (objets, faces ou shaders aiStandardSurface)." if not
+                            sautees else u"Seulement des vitres dans la sélection (%s) : ⋯ > « Grunge aussi sur "
+                            u"les vitres » pour les salir quand même." % u", ".join(spec.base(s) for s in sautees[:3]),
+                            "warn")
                 return
+            remplacer = False
+            deja = [s for s in shaders if mg.chaine(s)]
+            if deja:
+                r = _question_existant(deja)
+                if r is None:
+                    self.status(u"Rien fait.", "warn")
+                    return
+                remplacer = r
             partages = [s for s in shaders if len(mg.utilisateurs(s)) > 1]
-            faits, rates = mg.appliquer(shaders, couches)
-            msg = u"%d couche(s) ajoutée(s) sur %d shader(s)." % (len(couches) * len(faits), len(faits))
+            faits, rates = mg.appliquer(shaders, couches, remplacer)
+            msg = u"%d couche(s) %s sur %d shader(s)." % (len(couches) * len(faits),
+                                                          u"posée(s) (anciennes remplacées)" if remplacer
+                                                          else u"ajoutée(s)", len(faits))
+            if sautees:
+                msg += u" Vitres sautées : %s." % u", ".join(spec.base(s) for s in sautees[:4])
             if partages:
                 msg += u" Attention : %s sert à plusieurs objets, ils changent tous." % u", ".join(
                     spec.base(s) for s in partages[:3])

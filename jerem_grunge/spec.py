@@ -256,6 +256,23 @@ PROJECTIONS = (("auto", u"Auto : comme ta texture (ses UV), sinon triplanaire"),
                ("triplanaire", u"Triplanaire (sans UV)"))
 
 
+MOTS_VITRE = ("glass", "glas", "verre", "vitre", "vitrage", "window", "windshield", "windscreen", "fenetre",
+              "parebrise", "pare_brise", "lens", "lentille")
+MOTS_PAS_VITRE = ("frame", "cadre", "chassis", "sill", "handle", "poignee")   # « WindowFrame » : le cadre se salit
+
+
+def est_vitre(nom_shader, transmission=0.0):
+    """Shader de vitre (glass, window, verre...) ou transparent : le grunge le saute par défaut. Pur."""
+    import unicodedata
+    n = unicodedata.normalize("NFKD", u"%s" % base(nom_shader)).encode("ascii", "ignore").decode("ascii").lower()
+    try:
+        if float(transmission) >= 0.5:
+            return True
+    except (TypeError, ValueError):
+        pass
+    return any(m in n for m in MOTS_VITRE) and not any(m in n for m in MOTS_PAS_VITRE)
+
+
 def accepte(n_couches):
     """Encore de la place ? (au-delà de MAX_COUCHES : le shader devient lourd et illisible)."""
     return n_couches < MAX_COUCHES

@@ -1122,13 +1122,35 @@ def retirer_v1(shader, uid):
 
 
 # =========================================================================== actions (un clic = un Ctrl+Z)
-def appliquer(shaders, couches):
-    """Pose une liste [(couche, valeurs)] sur chaque shader. Un shader qui échoue est sauté (S1)."""
+def vitres(shaders):
+    """Shaders de vitre parmi ceux-ci (nom glass / window / verre..., ou transmission >= 0.5)."""
+    out = []
+    for s in shaders:
+        try:
+            tr = _cmds().getAttr(s + ".transmission")
+        except Exception:
+            tr = 0.0
+        if spec.est_vitre(s, tr if isinstance(tr, (int, float)) else 0.0):
+            out.append(s)
+    return out
+
+
+def appliquer(shaders, couches, remplacer=False):
+    """Pose une liste [(couche, valeurs)] sur chaque shader. Un shader qui échoue est sauté (S1).
+    remplacer : ses couches Grunge partent d'abord. Sinon, s'il n'y a pas la place pour TOUTES les couches,
+    le shader est sauté entier (jamais une recette à moitié posée)."""
     from jerem_toolbox.core.maya_utils import keep_selection, undo_chunk
     faits, rates = [], []
     with undo_chunk("grungeAjouter"), keep_selection():
         for sh in shaders:
             try:
+                if remplacer:
+                    retirer_tout(sh)
+                deja = len(chaine(sh))
+                if deja + len(couches) > spec.MAX_COUCHES:
+                    rates.append(u"%s : %d couche(s) déjà là + %d > %d (choisis Remplacer)" % (
+                        spec.base(sh), deja, len(couches), spec.MAX_COUCHES))
+                    continue
                 for couche, v in couches:
                     uid, msg = ajouter(sh, couche, v)
                     if uid is None:

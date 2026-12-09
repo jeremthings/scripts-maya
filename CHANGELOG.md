@@ -3,6 +3,17 @@
 Format : [version] - date. Sections : Ajouté / Modifié / Corrigé / Retiré.
 Versionnement : voir docs/CONVENTIONS.md.
 
+## [0.38.2] - 2026-12-09
+
+### Ajouté
+- Grunge : les vitres d'un asset (shaders glass / window / verre / vitre / pare-brise, ou transparents) sont
+  sautées ; le cadre (WindowFrame) reste sali. ⋯ > « Grunge aussi sur les vitres » pour les inclure.
+- Grunge : si un shader a déjà du grunge, question Remplacer / Ajouter par-dessus / Annuler.
+
+### Corrigé
+- Grunge : un matériau intelligent qui ne tient pas dans les 7 couches n'est plus posé à moitié (shader sauté
+  entier, avec la raison) ; cause du « déjà 7 couches » après plusieurs AJOUTER.
+
 ## [0.38.1] - 2026-12-09
 
 ### Ajouté
