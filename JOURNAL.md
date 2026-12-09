@@ -46,6 +46,9 @@ Format : une entrée par session, la plus récente en haut.
   renommer l'installeur, gen_docs, check OK, push, zip (git archive) envoyé à Jérémie.
 
 ### En attente de Jérémie
+- **0.36.7 Wetness** : relief des flaques à cocher (sélection), aperçu du masque par le shader (le vieux souci « je
+  ne vois pas le masque » depuis 0.12 : à confirmer enfin), aperçu Couleurs, 4 météos de plus (boutons), exemple
+  avec relief au sol + occlusion « Contact au sol ». TESTS §40.37-40.40. Force du relief à calibrer.
 - **0.36.6 Grunge** : salissure = texture x teinte (plus de noir plein), 3 variations de bruit (grand / moyen /
   petit). Couches posées avant : à retirer puis reposer. TESTS §40.35-40.36.
 - **0.36.5 Grunge** : Retirer supprimait les nœuds partagés (corrigé, test). Crash Ctrl+Z : cause NON confirmée

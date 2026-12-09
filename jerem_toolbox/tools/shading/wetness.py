@@ -96,6 +96,9 @@ DEFAULTS = {
     "darken": 0.55,       # multiplicateur de couleur la ou c'est mouille
     "wet_rough": 0.06,    # roughness de l'eau
     "coat": 1.0,          # poids max du coat
+    # relief des flaques (v0.36.7) : par shader, à cocher, jamais par défaut (assets sans bump au rendu)
+    "puddle_bump": 0.3,   # force du relief là où il est coché
+    "puddle_bump_on": False,
 }
 
 # Presets fournis (l'artiste peut en sauver d'autres : Documents/maya/jerem_toolbox/presets/wetness.json)
@@ -112,7 +115,22 @@ PRESETS = {
     u"Après la pluie": dict(DEFAULTS, amount=0.8, base=0.25, coverage=0.45, softness=0.7,
                             ground_min=0.3, leak_amount=0.7, leak_length=0.5, darken=0.6,
                             wet_rough=0.12, coat=0.7),
+    # v0.36.7 : météos réalistes en plus. Repères : un matériau poreux mouillé fonce de 30 à 50 % (darken 0.5-0.7),
+    # un film d'eau est très lisse (roughness 0.02-0.08), les flaques ne viennent qu'avec une vraie pluie.
+    u"Rosée du matin": dict(DEFAULTS, amount=0.35, base=0.15, coverage=0.65, softness=0.9, size=0.6,
+                            puddle_coverage=0.0, leak_amount=0.0, darken=0.85, wet_rough=0.2, coat=0.25),
+    u"Pluie fine": dict(DEFAULTS, amount=0.75, base=0.4, coverage=0.6, softness=0.6, puddle_coverage=0.3,
+                        puddle_softness=0.6, leak_amount=0.6, leak_length=0.45, leak_density=0.55,
+                        darken=0.62, wet_rough=0.07, coat=0.8),
+    u"Orage": dict(DEFAULTS, amount=1.0, base=0.75, coverage=0.9, softness=0.4, turbulence=1.2,
+                   puddle_coverage=0.7, puddle_softness=0.35, leak_amount=1.0, leak_length=1.1,
+                   leak_density=0.85, leak_width=0.8, leak_band=0.1, darken=0.4, wet_rough=0.02, coat=1.0),
+    u"Sol détrempé": dict(DEFAULTS, amount=0.9, base=0.1, coverage=0.25, softness=0.7, puddle_coverage=0.75,
+                          puddle_softness=0.45, puddle_stretch_x=1.6, leak_amount=0.2, leak_length=0.2,
+                          darken=0.5, wet_rough=0.03, coat=1.0),
 }
+# la rangée « Météo » de la fenêtre, de la plus légère à la plus forte (un clic = tous les réglages)
+METEOS = (u"Rosée du matin", u"Bruine", u"Pluie fine", u"Averse", u"Orage", u"Après la pluie", u"Sol détrempé")
 
 
 # =========================================================================== utils
@@ -254,7 +272,12 @@ def base_plug():
 def component_plugs():
     """Plugs des etapes du masque, pour l'apercu."""
     return {"final": mask_plug(), "base": base_plug(), "blotches": PREFIX + "blotchRange.outColorR",
-            "puddles": PREFIX + "puddles.outputX", "leaks": PREFIX + "leakAmount.outputX"}
+            "puddles": PREFIX + "puddles.outputX", "leaks": PREFIX + "leakAmount.outputX",
+            "walls": PREFIX + "wallWet.outputX"}
+
+
+# aperçu « Couleurs » : un canal par étape du masque
+PREVIEW_COLORS = (("R", "walls"), ("G", "leaks"), ("B", "puddles"))
 
 
 def ensure_mask(s=None, leak_texture=""):
@@ -1148,12 +1171,59 @@ def wet_shader(shader, mask, s):
         cmds.connectAttr(cw + ".outputX", shader + ".coat", force=True)
         _set(shader + ".coatRoughness", 0.02)
         _set(shader + ".coatIOR", 1.33)
+    if s.get("puddle_bump_on"):
+        set_puddle_bump(shader, True, s.get("puddle_bump", 0.3))
     return True
+
+
+BUMP_SUFFIX = "_wetBump"
+
+
+def bump_depth(force):
+    """Force du curseur (0-1) -> bumpDepth du bump2d (le masque des flaques passe de 0 à 1 sur quelques
+    dizaines de cm : il faut de la profondeur pour que le bord se lise). Pur."""
+    return max(0.0, float(force)) * 3.0
+
+
+def has_puddle_bump(shader):
+    return cmds.objExists(short_name(shader) + BUMP_SUFFIX)
+
+
+def set_puddle_bump(shader, on, force=0.3):
+    """Relief des flaques sur CE shader (sol : le masque des flaques n'existe que sur les faces tournées vers
+    le haut). on=False : retiré, la normale d'avant est rebranchée. Retour True si l'état a changé."""
+    bump = short_name(shader) + BUMP_SUFFIX
+    if on and not cmds.objExists(bump):
+        if not cmds.objExists(PREFIX + "puddles"):
+            return False
+        bump = _node("bump2d", bump, "shader")
+        _set(bump + ".bumpInterp", 0)
+        cmds.connectAttr(PREFIX + "puddles.outputX", bump + ".bumpValue", force=True)
+        src = _source(shader + ".normalCamera")
+        if src:
+            cmds.connectAttr(src, bump + ".normalCamera", force=True)
+        cmds.connectAttr(bump + ".outNormal", shader + ".normalCamera", force=True)
+        _set(bump + ".bumpDepth", bump_depth(force))
+        return True
+    if not on and cmds.objExists(bump):
+        src = _source(bump + ".normalCamera")
+        if src:
+            cmds.connectAttr(src, shader + ".normalCamera", force=True)
+        elif _source(shader + ".normalCamera") == bump + ".outNormal":
+            cmds.disconnectAttr(bump + ".outNormal", shader + ".normalCamera")
+        cmds.delete(bump)
+        return True
+    if on:
+        _set(bump + ".bumpDepth", bump_depth(force))
+    return False
 
 
 def dry_shader(shader):
     if not cmds.attributeQuery(ORIG, node=shader, exists=True):
         return False
+    # le relief part AVANT la remise en place : sinon il rebrancherait la normale de la pluie (supprimée
+    # juste après) par-dessus la normal map d'origine
+    set_puddle_bump(shader, False)
     orig = json.loads(cmds.getAttr(shader + "." + ORIG) or "{}")
     for attr, data in orig.items():
         plug = "%s.%s" % (shader, attr)
@@ -1167,7 +1237,7 @@ def dry_shader(shader):
         else:
             _set(plug, data["value"])
     base = short_name(shader)
-    for suffix in ("_wetDarken", "_wetColor", "_wetRough", "_wetCoat", "_wetNormal"):
+    for suffix in ("_wetDarken", "_wetColor", "_wetRough", "_wetCoat", "_wetNormal", BUMP_SUFFIX):
         if cmds.objExists(base + suffix):
             cmds.delete(base + suffix)
     cmds.deleteAttr(shader + "." + ORIG)
@@ -1230,17 +1300,85 @@ def _preview_restore(sg):
     cmds.deleteAttr(sg + "." + PREVIEW_ORIG)
 
 
-def preview_mask(component="final"):
-    """Affiche une etape du masque au rendu (IPR) a la place des shaders mouilles.
+PREVIEW_SH = "jtbWetPreviewSh"       # sur le shader pendant l'aperçu : JSON de ce qui a été éteint
+# l'aperçu passe PAR LE SHADER (émission = masque, le reste éteint) : l'IPR recharge à coup sûr un changement
+# d'attribut du shader, pas toujours un changement de shading group (« je ne vois toujours pas le masque »)
+PREVIEW_SH_ATTRS = ("base", "specular", "coat", "transmission", "subsurface", "sheen", "emission", "emissionColor")
 
-    component : 'final', 'blotches', 'puddles', 'leaks' ; None = retour aux shaders.
-    Retourne le nombre de shading groups basculés (0 = rien à montrer, message expliqué).
+
+def preview_shaders():
+    out = list(wet_shaders())
+    for sh in shaders_from_selection():
+        if sh not in out:
+            out.append(sh)
+    for sh in cmds.ls(materials=True) or []:
+        if cmds.attributeQuery(PREVIEW_SH, node=sh, exists=True) and sh not in out:
+            out.append(sh)
+    return out
+
+
+def _preview_shader_on(sh, color_plug):
+    attrs = [a for a in PREVIEW_SH_ATTRS if cmds.attributeQuery(a, node=sh, exists=True)]
+    if "emission" not in attrs or "emissionColor" not in attrs:
+        return False
+    if not cmds.attributeQuery(PREVIEW_SH, node=sh, exists=True):
+        data = {}
+        for a in attrs:
+            val = cmds.getAttr("%s.%s" % (sh, a))
+            if isinstance(val, list) and val and isinstance(val[0], tuple):
+                val = list(val[0])
+            data[a] = {"plug": _source("%s.%s" % (sh, a)), "value": val}
+        cmds.addAttr(sh, longName=PREVIEW_SH, dataType="string")
+        cmds.setAttr(sh + "." + PREVIEW_SH, json.dumps(data), type="string")
+    for a in attrs:
+        plug = "%s.%s" % (sh, a)
+        src = _source(plug)
+        if a == "emissionColor":
+            cmds.connectAttr(color_plug, plug, force=True)
+            continue
+        if src:
+            cmds.disconnectAttr(src, plug)
+        _set(plug, 1.0 if a == "emission" else 0.0)
+    return True
+
+
+def _preview_shader_off(sh):
+    try:
+        data = json.loads(cmds.getAttr(sh + "." + PREVIEW_SH) or "{}")
+    except ValueError:
+        data = {}
+    for a, info_ in data.items():
+        plug = "%s.%s" % (sh, a)
+        if not cmds.attributeQuery(a, node=sh, exists=True):
+            continue
+        src = _source(plug)
+        if src and src != info_.get("plug"):
+            cmds.disconnectAttr(src, plug)
+        if info_.get("plug") and cmds.objExists(info_["plug"].split(".")[0]):
+            cmds.connectAttr(info_["plug"], plug, force=True)
+        elif isinstance(info_.get("value"), list):
+            _set(plug, *info_["value"], type="double3")
+        else:
+            _set(plug, info_.get("value", 0.0))
+    cmds.deleteAttr(sh + "." + PREVIEW_SH)
+
+
+def preview_mask(component="final"):
+    """Affiche une etape du masque au rendu (IPR), en émission sur les shaders mouillés (et ceux de la
+    sélection) ; le reste du shader est éteint le temps de l'aperçu, puis remis exactement.
+
+    component : 'final', 'base', 'blotches', 'puddles', 'leaks', 'colors' (R taches, V coulures, B flaques) ;
+    None = retour aux shaders. Retourne le nombre de shaders en aperçu (0 = rien à montrer, message expliqué).
     """
     flat = PREFIX + "preview"
     with undo_chunk("wetPreview"), keep_selection():
         if component is None:
             n = 0
-            for sg in cmds.ls(type="shadingEngine") or []:
+            for sh in cmds.ls(materials=True) or []:
+                if cmds.attributeQuery(PREVIEW_SH, node=sh, exists=True):
+                    _preview_shader_off(sh)
+                    n += 1
+            for sg in cmds.ls(type="shadingEngine") or []:      # aperçus d'avant la 0.36.7 (shading group)
                 if cmds.attributeQuery(PREVIEW_ORIG, node=sg, exists=True):
                     _preview_restore(sg)
                     n += 1
@@ -1248,27 +1386,37 @@ def preview_mask(component="final"):
                 cmds.delete(flat)
             return n
         refresh_leak_sources()
-        plug = component_plugs().get(component)
-        if not plug or not cmds.objExists(plug.split(".")[0]):
+        plugs = component_plugs()
+        if component == "colors":
+            chans = [(ch, plugs[k]) for ch, k in PREVIEW_COLORS]
+        else:
+            chans = [(ch, plugs.get(component)) for ch in "RGB"]
+        if not any(p and cmds.objExists(p.split(".")[0]) for _c, p in chans):
             warn(u"Cette étape du masque n'existe pas encore (mouille d'abord un asset).", TOOL)
             return 0
-        sgs = preview_sgs()
-        if not sgs:
-            warn(u"Aucun shading group trouvé : mouille un asset, ou sélectionne-le avant l'aperçu.", TOOL)
+        shaders = preview_shaders()
+        if not shaders:
+            warn(u"Aucun shader à montrer : mouille un asset, ou sélectionne-le avant l'aperçu.", TOOL)
             return 0
         if not cmds.objExists(flat):
             flat = cmds.shadingNode("aiFlat", asShader=True, name=flat)
             _tag(flat, "preview")
-        for ch in "RGB":
-            cmds.connectAttr(plug, "%s.color%s" % (flat, ch), force=True)
-        for sg in sgs:
-            _preview_store(sg)
-            cmds.connectAttr(flat + ".outColor", sg + ".surfaceShader", force=True)
-            if cmds.attributeQuery("aiSurfaceShader", node=sg, exists=True) and _source(sg + ".aiSurfaceShader"):
-                cmds.connectAttr(flat + ".outColor", sg + ".aiSurfaceShader", force=True)
-        info(u"Aperçu '%s' (%s) sur %d shading group(s) : %s" % (component, plug, len(sgs),
-                                                                 ", ".join(sgs[:6])), TOOL)
-    return len(sgs)
+        for ch, p in chans:
+            dst = "%s.color%s" % (flat, ch)
+            if p and cmds.objExists(p.split(".")[0]):
+                cmds.connectAttr(p, dst, force=True)
+            else:
+                for cur in cmds.listConnections(dst, source=True, destination=False, plugs=True) or []:
+                    cmds.disconnectAttr(cur, dst)
+                _set(dst, 0.0)
+        n = 0
+        for sh in shaders:
+            try:
+                n += 1 if _preview_shader_on(sh, flat + ".outColor") else 0
+            except RuntimeError as e:          # un shader verrouillé / référencé : les autres passent
+                print("[%s] aperçu %s : %s" % (TOOL, sh, e))
+        info(u"Aperçu '%s' sur %d shader(s) : %s" % (component, n, ", ".join(shaders[:6])), TOOL)
+    return n
 
 
 # =========================================================================== API
@@ -1284,6 +1432,7 @@ def wet_selection(settings=None, leak_texture="", leaks_per="group"):
     s = dict(DEFAULTS, **(settings or {}))
     n = 0
     with undo_chunk("wetness"), keep_selection():
+        preview_mask(None)          # un shader en aperçu (tout éteint) ne doit pas être mémorisé comme l'origine
         mask = ensure_mask(s, leak_texture)
         if "layers" in s:
             set_layers(s["layers"])
@@ -1329,6 +1478,8 @@ def apply_settings(s):
         _set(base + "_wetRough.color1", s["wet_rough"], s["wet_rough"], s["wet_rough"],
              type="double3")
         _set(base + "_wetCoat.input2X", s["coat"])
+        if has_puddle_bump(sh):
+            _set(base + BUMP_SUFFIX + ".bumpDepth", bump_depth(s["puddle_bump"]))
 
 
 def set_leak_texture(path):
@@ -1363,6 +1514,7 @@ SECTIONS = [
         ("puddle_stretch_x", u"Étirement", 0.1, 10.0, u"Allonge les flaques (X) : trottoirs, ornières.", 1.0, False),
         ("puddle_stretch_y", u"Étirement Y (profondeur)", 0.1, 10.0, u"L'autre direction du sol.", 1.0, True),
         ("ground_min", u"Seuil 'sol'", 0.0, 1.0, u"Pente à partir de laquelle c'est un sol.", 0.35, True),
+        ("puddle_bump", u"Force du relief", 0.0, 1.0, u"Relief des flaques, là où la case est cochée.", 0.3, False),
     ]),
     (u"Coulures", [
         ("leak_amount", u"Force", 0.0, 1.0, u"0 = pas de coulures.", 0.8, False),
@@ -1438,9 +1590,15 @@ def build_example(preset=EXAMPLE_PRESET):
     _try_set("defaultResolution.width", 1280)
     _try_set("defaultResolution.height", 720)
     _try_set("defaultResolution.deviceAspectRatio", 1280.0 / 720.0)
-    # pluie : on mouille les deux, coulures par objet (chaque objet coule depuis SON sommet)
-    cmds.select([sol, cube], replace=True)
-    wet_selection(dict(PRESETS.get(preset, DEFAULTS)), leaks_per="object")
+    # pluie : coulures par objet (chaque objet coule depuis SON sommet) ; contact au sol = calque d'occlusion
+    # (l'eau stagne là où le cube touche le sol) ; relief des flaques sur le SOL seulement, pas sur le cube
+    s = dict(PRESETS.get(preset, DEFAULTS))
+    s["layers"] = [normalize_layer({"name": u"Contact au sol (l'eau stagne)", "type": "ao", "mode": "add",
+                                    "invert": True, "opacity": 0.9, "distance": 40.0})]
+    cmds.select(sol, replace=True)
+    wet_selection(dict(s, puddle_bump_on=True, puddle_bump=0.35), leaks_per="object")
+    cmds.select(cube, replace=True)
+    wet_selection(dict(s, puddle_bump_on=False), leaks_per="object")
     cmds.select(clear=True)
     try:
         cmds.lookThru(cam)
@@ -1484,8 +1642,30 @@ def show():
                                   u"\nAprès avoir déplacé ou tourné un objet : [Coulures : recalculer].")
             self.space.currentIndexChanged.connect(lambda *_: self._live())
             layout.addLayout(row(label(u"Repère de la pluie", "dim", False), self.space))
+            # météos réalistes : un clic = tous les réglages (le relief des flaques reste ton choix par objet)
+            meteo = QtWidgets.QWidget()
+            from jerem_toolbox.ui.widgets import FlowLayout
+            fl = FlowLayout(meteo, spacing=4)
+            self.meteo_group = QtWidgets.QButtonGroup(self)
+            self.meteo_group.setExclusive(True)
+            self.meteo_btns = {}
+            for name in METEOS:
+                b = QtWidgets.QPushButton(name)
+                b.setCheckable(True)
+                b.setCursor(QtCore.Qt.PointingHandCursor)
+                b.setToolTip(u"Météo « %s » : charge tous les réglages (curseurs, calques). Ctrl+Z pour revenir."
+                             % name)
+                b.clicked.connect(lambda *_a, n=name: self._meteo(n))
+                self.meteo_group.addButton(b)
+                fl.addWidget(b)
+                self.meteo_btns[name] = b
+            from jerem_toolbox.ui import style as _style
+            meteo.setStyleSheet("QPushButton:checked{background:%s;color:#1B1B1B;border:1px solid %s;"
+                                "font-weight:bold;}" % (_style.C["accent"], _style.C["accent"]))
+            layout.addWidget(label(u"Météo", "dim", False))
+            layout.addWidget(meteo)
             self.preset = QtWidgets.QComboBox()
-            self.preset.setToolTip(u"Ambiances prêtes. Les tiennes sont dans un JSON, à partager.")
+            self.preset.setToolTip(u"Toutes les ambiances, les tiennes comprises (JSON, à partager).")
             self._fill_presets()
             self.preset.activated.connect(lambda *_: self._load_preset())
             layout.addLayout(row(label(u"Preset", "dim", False), self.preset,
@@ -1533,6 +1713,14 @@ def show():
                     widgets = self._slider(g, r, key, text, lo, hi, tip, s, rec)
                     if is_adv:
                         self.advanced_rows.extend(widgets)
+                if title == u"Flaques":
+                    self.bump_cb = QtWidgets.QCheckBox(u"Relief dans les flaques (sur la sélection)")
+                    self.bump_cb.setToolTip(
+                        u"Décoché par défaut : tes assets restent sans bump au rendu. Coche-le pour le SOL : "
+                        u"les flaques prennent un relief, seulement sur les faces tournées vers le haut. "
+                        u"S'applique aux objets mouillés sélectionnés, et à ceux que tu mouilles ensuite.")
+                    self.bump_cb.toggled.connect(self._bump_toggled)
+                    g.addWidget(self.bump_cb, len(sliders), 0, 1, 3)
                 v.addWidget(box)
             src_box = QtWidgets.QGroupBox(u"Coulures : source")
             QtWidgets.QVBoxLayout(src_box).addWidget(self._leak_src)
@@ -1549,9 +1737,11 @@ def show():
 
             prev = QtWidgets.QGroupBox(u"Voir le masque au rendu (IPR Arnold)")
             ph = QtWidgets.QHBoxLayout(prev)
-            for txt, comp in ((u"Final", "final"), (u"Taches", "blotches"),
+            for txt, comp in ((u"Final", "final"), (u"Couleurs", "colors"), (u"Taches", "blotches"),
                               (u"Flaques", "puddles"), (u"Coulures", "leaks")):
-                ph.addWidget(button(txt, lambda c=comp: self._preview(c), kind="flat"))
+                ph.addWidget(button(txt, lambda c=comp: self._preview(c), kind="flat",
+                                    tip=u"Rouge = taches, vert = coulures, bleu = flaques." if comp == "colors"
+                                    else None))
             ph.addWidget(button(u"Retour aux shaders", lambda: self._preview(None), kind="primary"))
             layout.addWidget(prev)
             layout.addLayout(row(button(u"Coulures : recalculer", self._resource,
@@ -1829,8 +2019,20 @@ def show():
                 widgets.append(rb)
             return widgets
 
+        def _bump_toggled(self, on):
+            shaders = [x for x in shaders_from_selection() if x in wet_shaders()]
+            if not shaders:
+                self.status(u"Relief des flaques %s pour les prochains objets mouillés (aucun objet mouillé "
+                            u"sélectionné)." % (u"activé" if on else u"désactivé"), "info")
+                return
+            with undo_chunk("wetPuddleBump"):
+                n = sum(1 for x in shaders if set_puddle_bump(x, on, self.settings()["puddle_bump"]))
+            self.status(u"Relief des flaques %s sur %d shader(s). Ctrl+Z pour annuler." % (
+                u"ajouté" if on else u"retiré", n), "ok")
+
         def settings(self):
             s = {k: sp.value() for k, sp in self.controls.items()}
+            s["puddle_bump_on"] = bool(getattr(self, "bump_cb", None) and self.bump_cb.isChecked())
             s["world_scale"] = self.scale.currentData()
             s["space"] = self.space.currentData()
             return s
@@ -1887,9 +2089,9 @@ def show():
                 self.status(u"Rien à montrer : mouille un asset, ou sélectionne-le, puis réessaie "
                             u"(détail dans le Script Editor).", "error")
             elif comp:
-                self.status(u"Aperçu '%s' sur %d shading group(s). Lance l'IPR Arnold "
-                            u"(s'il ne bouge pas : Refresh dans l'IPR). [Retour aux shaders] pour revenir."
-                            % (comp, n), "warn")
+                self.status(u"Aperçu '%s' sur %d shader(s), visible dans l'IPR Arnold%s. [Retour aux shaders] "
+                            u"pour revenir." % (comp, n, u" (rouge taches, vert coulures, bleu flaques)"
+                                                if comp == "colors" else u""), "warn")
             else:
                 self.status(u"Shaders d'origine rebranchés (%d)." % n, "ok")
 
@@ -1915,11 +2117,19 @@ def show():
                 self.preset.setCurrentIndex(max(0, self.preset.findData(current)))
             self.preset.blockSignals(False)
 
-        def _load_preset(self):
+        def _meteo(self, name):
+            i = self.preset.findData(name)
+            if i >= 0:
+                self.preset.setCurrentIndex(i)
+            self._load_preset(name)
+
+        def _load_preset(self, name=None):
             from jerem_toolbox.core import settings_io
-            name = self.preset.currentData()
+            name = name or self.preset.currentData()
             if not name:
                 return
+            for n, b in getattr(self, "meteo_btns", {}).items():     # la météo choisie reste allumée
+                b.setChecked(n == name)
             values = settings_io.load_presets("wetness", PRESETS).get(name, {})
             if "layers" in values:
                 self.layers = [normalize_layer(l) for l in values["layers"]]

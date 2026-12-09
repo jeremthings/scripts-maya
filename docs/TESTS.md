@@ -608,6 +608,10 @@ Prends une scène de décor avec un asset déplacé, tourné et mis à l'échell
 | 40.34 | Grunge > Sali (occlusion) sur un asset | Noir sali dans les recoins, sous les pièces, aux jointures | Portée : plus grande = l'ombre de contact s'étale |
 | 40.35 | Grunge > Sali (occlusion) sur un asset TEXTURÉ, IPR | La texture reste visible dans les recoins, assombrie (pas de noir plein) | Couleur… : une teinte brune salit en brun |
 | 40.36 | Variations : grand à fond, moyen et petit à 0, puis l'inverse | Grandes plaques, puis grain fin | Aucun noir plein dans les deux cas |
+| 40.37 | Exemples > Wetness, IPR | Flaques en relief sur le sol, cube lisse ; eau qui stagne au pied du cube | Force du relief : 0.3 lisible ? trop fort ? |
+| 40.38 | Wetness > Voir le masque > Final, puis Couleurs, IPR ouverte | Le masque s'affiche (gris), puis rouge / vert / bleu | Retour aux shaders : rendu exactement comme avant |
+| 40.39 | Un asset avec normal map : coche Relief (sélection), puis Sécher | Relief ajouté puis retiré | Après séchage : SA normal map est rebranchée |
+| 40.40 | Météo : Rosée, puis Orage | Les curseurs bougent, le bouton reste allumé | Ctrl+Z revient au réglage d'avant |
 
 ## 41. Rapport Grunge (5 min) - v0.35
 

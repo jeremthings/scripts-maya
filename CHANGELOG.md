@@ -3,6 +3,24 @@
 Format : [version] - date. Sections : Ajouté / Modifié / Corrigé / Retiré.
 Versionnement : voir docs/CONVENTIONS.md.
 
+## [0.36.7] - 2026-12-09
+
+### Ajouté
+- Wetness : case « Relief dans les flaques (sur la sélection) », décochée par défaut : le relief ne vient que des
+  flaques, donc seulement sur les faces tournées vers le haut ; tes assets restent sans bump. Curseur « Force du
+  relief ». S'applique aux objets mouillés sélectionnés et à ceux que tu mouilles ensuite.
+- Wetness : rangée « Météo » de boutons : Rosée du matin, Bruine, Pluie fine, Averse, Orage, Après la pluie, Sol
+  détrempé ; un clic règle tout (curseurs, calques), la météo choisie reste allumée. 4 nouvelles météos
+  réalistes (Rosée du matin, Pluie fine, Orage, Sol détrempé) ; les anciennes inchangées.
+- Wetness : aperçu « Couleurs » du masque : rouge = taches, vert = coulures, bleu = flaques.
+- Exemple Wetness : relief des flaques sur le sol (pas sur le cube) et calque d'occlusion « Contact au sol »
+  (l'eau stagne au pied du cube).
+
+### Corrigé
+- Wetness : l'aperçu du masque ne se voyait pas dans l'IPR (il changeait le shading group, que l'IPR ne recharge
+  pas toujours). Il passe maintenant par le shader lui-même (émission = masque, le reste éteint le temps de
+  l'aperçu), puis tout est remis exactement.
+
 ## [0.36.6] - 2026-12-08
 
 ### Ajouté

@@ -804,99 +804,21 @@ for _pn, _pv in WT.PRESETS.items():
     for _l in _pv.get("layers", []):
         check(WT.normalize_layer(_l)["type"] == _l["type"], "preset %s : calque invalide" % _pn)
 
-# 4q-bis. Aperçu du masque (v0.12.2) : petit graphe Maya simulé
-class _Graph(object):
-    """Graphe minimal : connexions dst -> src, attributs dynamiques."""
-    def __init__(self):
-        self.con = {"W.outColor>SG1.surfaceShader": 1, "W.outColor>SG2.aiSurfaceShader": 1,
-                    "L.outColor>SG2.surfaceShader": 1}
-        self.dyn = {}
-        self.nodes = {"W", "SG1", "SG2", "L", "JTB_Wet_mask"}
-
-    def _src(self, plug):
-        return [k.split(">")[0] for k in self.con if k.split(">")[1] == plug]
-
-    def ls(self, *a, **k):
-        if k.get("type") == "shadingEngine":
-            return ["SG1", "SG2"]
-        return []
-
-    def listHistory(self, n, **k):
-        return sorted(set(k_.split(">")[1].split(".")[0] for k_ in self.con if k_.startswith(n + ".")))
-
-    def listConnections(self, plug, **k):
-        src = self._src(plug)
-        if not k.get("plugs"):
-            src = [x.split(".")[0] for x in src]
-        return src or None
-
-    def attributeQuery(self, a, node=None, exists=True):
-        return a in ("surfaceShader", "aiSurfaceShader") or (node, a) in self.dyn
-
-    def objExists(self, n):
-        return n.split(".")[0] in self.nodes
-
-    def connectAttr(self, src, dst, force=False):
-        for k in [k for k in self.con if k.split(">")[1] == dst]:
-            del self.con[k]
-        self.con[src + ">" + dst] = 1
-
-    def disconnectAttr(self, src, dst):
-        self.con.pop(src + ">" + dst, None)
-
-    def shadingNode(self, t, asShader=True, name=None):
-        self.nodes.add(name)
-        return name
-
-    def addAttr(self, n, longName=None, **k):
-        self.dyn[(n, longName)] = ""
-
-    def setAttr(self, plug, *v, **k):
-        n, a = plug.split(".", 1)
-        if (n, a) in self.dyn:
-            self.dyn[(n, a)] = v[0]
-
-    def getAttr(self, plug):
-        return self.dyn.get(tuple(plug.split(".", 1)), "")
-
-    def deleteAttr(self, plug):
-        self.dyn.pop(tuple(plug.split(".", 1)), None)
-
-    def delete(self, n):
-        self.nodes.discard(n)
-        for k in [k for k in self.con if k.startswith(n + ".") or (">" + n + ".") in k]:
-            del self.con[k]
-
-    def select(self, *a, **k):
-        pass
-
-    def undoInfo(self, *a, **k):
-        pass
-
-
+# 4q-bis. Wetness sur un graphe simulé (dev/sim_wetness.py) : aperçu du masque PAR LE SHADER (0.36.7 : l'IPR
+# ne rechargeait pas le changement de shading group), aperçu Couleurs, relief des flaques, séchage avec relief.
+import sim_wetness as _SW  # noqa: E402
 from jerem_toolbox.core import maya_utils as _MU  # noqa: E402
-_g = _Graph()
-_patch = {"cmds": _g, "refresh_leak_sources": lambda: None, "wet_shaders": lambda: ["W"],
-          "info": lambda *a, **k: None, "warn": lambda *a, **k: None, "_tag": lambda *a: None}
-_saved = {k: getattr(WT, k) for k in _patch}
-_saved_mu = _MU.cmds
-try:
-    for _k, _v in _patch.items():
-        setattr(WT, _k, _v)
-    _MU.cmds = _g
-    _orig = dict(_g.con)
-    _n = WT.preview_mask("final")
-    check(_n == 2, "apercu : 2 SG trouves (dont celui branche par aiSurfaceShader) : %r" % _n)
-    check("JTB_Wet_preview.outColor>SG1.surfaceShader" in _g.con, "apercu : SG1 montre le masque")
-    check("JTB_Wet_preview.outColor>SG2.aiSurfaceShader" in _g.con,
-          "apercu : aiSurfaceShader (prioritaire pour Arnold) bascule aussi")
-    WT.preview_mask("puddles")                          # changer d'etape garde les originaux
-    check(WT.preview_mask(None) == 2 and _g.con == _orig, "retour aux shaders : branchements d'origine %r" % _g.con)
-    check("JTB_Wet_preview" not in _g.nodes, "retour aux shaders : noeud d'apercu supprime")
-finally:
-    for _k, _v in _saved.items():
-        setattr(WT, _k, _v)
-    _MU.cmds = _saved_mu
+for _e in _SW.run():
+    errors.append(u"Wetness (graphe simulé) : %s" % _e)
+_bornes = {k: (lo, hi) for _t, _sl in WT.SECTIONS for k, _x, lo, hi, _h, _r, _a in _sl}
+for _m in WT.METEOS:
+    _v = WT.PRESETS.get(_m)
+    check(_v is not None, "Wetness : météo %s absente des presets" % _m)
+    for _k, (_lo, _hi) in (_bornes.items() if _v else []):
+        check(_lo - 1e-9 <= _v[_k] <= _hi + 1e-9, "Wetness : météo %s, %s = %s hors du curseur" % (_m, _k, _v[_k]))
+    check(_v is None or not _v.get("puddle_bump_on"), "Wetness : une météo ne pose jamais le relief")
+check(WT.bump_depth(0) == 0 and WT.bump_depth(1) > WT.bump_depth(0.3) > 0 and not WT.DEFAULTS["puddle_bump_on"],
+      "Wetness : relief des flaques jamais par défaut")
 
 # NON-REGRESSION 0.12.3 : un calque neuf a la meme force qu'en 0.11.1 (sinon masque terne)
 check(WT.normalize_layer({"type": "noise"})["opacity"] == 1.0, "calque neuf : opacite 1 (comme 0.11.1)")

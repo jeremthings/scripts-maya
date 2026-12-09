@@ -29,6 +29,31 @@ Il complète les autres fichiers sans les répéter :
 
 ---
 
+## Itération 0.36.7 - 2026-12-09 : Wetness, relief des flaques au choix, aperçu du masque visible et en couleurs, météos
+
+Demandes : « le bump à cocher dans la wetness, sur le sol uniquement en Y, pas par défaut » ; « voir le masque en
+couleur dans le rendu, je ne le vois toujours pas » ; « l'exemple avec le bump au sol » ; « contact au sol avec le
+cube, il y a une détection ? » ; « des presets de pluie réalistes, à cocher, qui adaptent les paramètres ».
+
+| Domaine | Amélioration | Statut |
+|---|---|---|
+| OUT | Relief des flaques : bump2d par shader, bumpValue = masque des flaques (sol seulement), posé sur la normale existante ; à cocher (sélection), jamais par défaut ; retiré / séché proprement | ✅ 🧪 |
+| OUT | Aperçu du masque PAR LE SHADER (émission, le reste éteint, tout mémorisé et remis) : l'IPR recharge un attribut de shader à coup sûr ; mouiller termine d'abord un aperçu en cours | ✅ 🧪 |
+| OUT | Aperçu Couleurs : R taches (murs), V coulures, B flaques | ✅ 🧪 |
+| OUT | Contact au sol : c'était déjà le calque « Occlusion : creux mouillés » ; ajouté à l'exemple (« Contact au sol ») | ✅ 🧪 |
+| OUT | 4 météos réalistes de plus ; rangée de boutons exclusifs « Météo » (la choisie reste allumée, couleur d'accent) | ✅ |
+| CODE | dev/sim_wetness.py (aperçu, couleurs, relief, séchage avec relief) remplace l'ancien test de l'aperçu par SG ; preuve par sabotage : l'ordre fautif du séchage est détecté ; bornes des météos testées | ✅ |
+| DOC | Skill audit-securite : sabotage = `python -B` + cache vidé | ✅ |
+
+| Domaine | Risque | Problème possible | Prévention / parade |
+|---|---|---|---|
+| OUT | 🔴 | Séchage d'un shader avec relief : la normal map d'origine pouvait être perdue (ordre de remise en place) | Trouvé à la relecture avant livraison ; relief retiré AVANT la remise en place ; test qui l'attrape |
+| OUT | 🟠 | Force du relief non calibrée dans Maya (×3 sur bumpDepth) | Curseur de force ; TESTS §40.37 |
+| OUT | 🟢 | Aperçu sur un shader référencé : attributs non modifiables | Sauté avec un message (Script Editor), les autres passent |
+
+### Idées de micro-gains
+- Wetness : survol d'un bouton Météo = aperçu des valeurs (intensité, flaques, coulures) en infobulle.
+
 ## Itération 0.36.6 - 2026-12-08 : salissure qui salit (et pas noir plein), variations grand / moyen / petit
 
 Retour de Jérémie : « la salissure est noir noir noir et marche pas bien, la couleur, et les variations de noise

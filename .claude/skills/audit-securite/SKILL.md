@@ -67,6 +67,11 @@ Dans `dev/audit_code.py` :
 
 Une règle qui crie souvent pour rien sera ignorée : mieux vaut une règle étroite et juste.
 
+**Prouver qu'un test voit le bug** : saboter le code (remettre l'ancien comportement), relancer le test : il
+DOIT échouer, puis remettre le code. Toujours avec `python -B` et après `find . -name __pycache__ -exec rm -rf {} +` :
+un fichier saboté de même taille, écrit dans la même seconde, est servi depuis le cache périmé (vu le 2026-12-09 :
+le test semblait échouer sur le BON code).
+
 ## 4. Ce qu'on rend à Jérémie
 
 En français, court, du plus grave au moins grave :
