@@ -156,12 +156,36 @@ Chaque règle vient d'un outil qui marche déjà ou d'un bug déjà payé (réf�
   dans les défauts [Wetness v0.12.3].
 - **A4. Masque peint optionnel** (texture ou colorSet) qui multiplie le procédural.
 
-## 6. Architecture réelle (v0.1, 🧪)
+## 6. Architecture réelle (v0.2 depuis la toolbox 0.37.0, 🧪)
 
-Ce qui a été construit diffère de la proposition initiale sur trois points, tous pour la
-robustesse : **blendColors** au lieu d'aiLayerRgba (natif Maya, toujours disponible, un
-nœud = une couche, facile à recoudre), **pas de nœud contrôleur** (l'état vit dans le graphe :
-rien à désynchroniser), **fichiers plats** (un paquet de 5 modules suffit).
+**v0.2 : les couches vivent dans des PILES** (demande de Jérémie). Par shader : un **aiLayerRgba**
+sur baseColor, un **aiLayerFloat** sur specularRoughness, un **aiLayerFloat** sur metalness.
+Emplacement 1 = l'original de l'artiste (source ou valeur, I1) ; emplacements 2 à 8 = les couches
+(2 = la plus basse) ; le masque d'une couche pilote `mix<k>` des trois piles. Toujours P1 : on
+mélange les entrées d'UN shader.
+
+- **Ordre** = ordre des emplacements. **Monter / descendre = échanger deux emplacements**
+  (branchements et valeurs) : aucun nœud recréé (S3, plus sûr que la v0.1 qui retirait / reposait).
+- **Retirer** : nœuds de la couche supprimés (débranchés d'abord), emplacements du dessus tassés
+  d'un cran ; la dernière couche retirée supprime les piles et rebranche l'original (I2).
+- **Salissures (teinte)** : `operation<k>` = multiply (tout ce qu'il y a dessous x la couleur) ; si
+  MtoA ne nomme pas ce mode, repli : aiMultiply(original, couleur) dans l'emplacement.
+- **Cartes perso** (A4, demandé) : par couche, une **carte N&B** qui multiplie le masque (nœud
+  `carte` toujours présent, input2R = 1 sans carte), une **texture couleur** dans l'emplacement
+  (double texture mélangée par le masque), une **carte de hauteur** (famille `hauteur`). Fichier en
+  aiTriplanar repère objet (I6 : raw pour les masques). Chemin vide = débranché, nœuds gardés (S3).
+- **Famille hauteur** (couche Enduit) : mélange par hauteur = 55 % des 3 bruits + 45 % des creux de
+  la carte de hauteur du dessous, rampe nette ; relief au BORD (le bump lit le masque : permis, P3,
+  car ni courbure ni occlusion en amont). La carte de hauteur a sa propre taille de répétition (cm),
+  la même que la texture qu'elle accompagne.
+- **Crasse (occlusion)** : AO et courbure des creux **partagées** (P2), la portée règle farClip.
+- **Variations** : 3 bruits (x1/4, x1, x4) dosés, moyenne normalisée ; relief des couches = ces bruits.
+- **Aperçu du masque** : par le shader (émission), plus par le shading group (leçon Wetness 0.36.7).
+- **Compatibilité** : les couches v0.1 (blendColors) restent lues et retirables ; elles sont converties
+  au premier ajout, ou par ⋯ > Convertir les anciennes couches.
+
+Historique v0.1 : **blendColors** au lieu d'aiLayerRgba (natif Maya, un nœud = une couche),
+**pas de nœud contrôleur** (l'état vit dans le graphe : rien à désynchroniser), **fichiers plats**.
 
 ```
 jerem_grunge/            à côté de jerem_toolbox (réutilise core/ et ui/)

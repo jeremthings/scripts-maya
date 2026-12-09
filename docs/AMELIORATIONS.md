@@ -29,6 +29,36 @@ Il complète les autres fichiers sans les répéter :
 
 ---
 
+## Itération 0.37.0 - 2026-12-09 : Grunge en layers RGBA, cartes perso, enduit par hauteur
+
+Demandes : « passe Grunge en layers RGBA, audite-le bien, avec la bump ; falloff nickel, noises ; pouvoir rajouter
+des maps (custom maps de grunge ou n'importe quelle texture N&B) pour des doubles textures qui se blendent » ; image
+d'un mur de briques enduit : « je veux pouvoir faire ce genre de chose avec mix de shader nickel ».
+
+| Domaine | Amélioration | Statut |
+|---|---|---|
+| OUT | Piles aiLayerRgba / aiLayerFloat par shader (P1), emplacements 2-8, échange pour l'ordre (S3), tassement au retrait, retour exact (I2) | ✅ 🧪 |
+| OUT | Teinte = operation multiply du layer (libellé vérifié avant usage), repli aiMultiply si absent | ✅ 🧪 |
+| OUT | Cartes perso par couche : N&B (masque), texture couleur (emplacement), hauteur ; triplanaire objet ; débranchées sans recréer de nœud | ✅ 🧪 |
+| OUT | Couche Enduit : mélange par hauteur (bruits + creux de la carte de hauteur), bord net, relief au bord (P3 respecté : rien à rayons en amont) ; SMT « Mur enduit » | ✅ 🧪 |
+| OUT | Crasse : AO + creux partagés (P2, corrige la v0.36.5) | ✅ 🧪 |
+| OUT | Banc « murs enduits » : briques, hauteur et enduit générés (pur Python, pas de texture tierce dans un dépôt public), 3 dosages | ✅ 🧪 |
+| UI | « Cartes ▾ » (pas de hauteur en plus : la fenêtre tient sur un portable), couches marquées carte / texture / hauteur / ancien format ; ⋯ Convertir | ✅ |
+| CODE | test_grunge réécrit pour les piles : insertion, partage, curseur sans nœud, échange (mêmes nœuds), tassement, retour exact, cartes (mêmes nœuds remis), enduit + hauteur, multiply réel et repli, conversion v0.1, aperçu, rapport, banc (4 modes, noms ASCII) ; P3 testé sur tout l'amont du relief | ✅ |
+| CODE | Simulation 2D du masque d'enduit sur les textures générées pour régler les dosages à l'œil avant Maya | ✅ |
+| DOC | docs/GRUNGE.md §6 (architecture v0.2), skill grunge-arnold | ✅ |
+
+| Domaine | Risque | Problème possible | Prévention / parade |
+|---|---|---|---|
+| OUT | 🟠 | Nom de la sortie d'aiLayerFloat (outValue ?) ou du mode multiply différent selon MtoA | Sortie cherchée parmi des candidats ; mode vérifié par son libellé, repli ; le Rapport Grunge liste les vrais attributs |
+| OUT | 🟠 | Carte de hauteur décalée de la texture des briques (autre projection, autre taille) : l'enduit ne suit pas les joints | Taille demandée à la pose ; même triplanaire objet que la démo ; à refaire en UV si la texture d'origine est en UV |
+| OUT | 🟠 | Scènes avec couches v0.1 : la conversion retire puis repose (nœuds neufs) | Faite au premier ajout ou à la demande, jamais à l'ouverture ; un Ctrl+Z |
+| OUT | 🟢 | Max 7 couches (8 emplacements, le 1er = l'original) | Comme avant ; message clair |
+
+### Idées de micro-gains
+- Cartes ▾ : glisser une image sur la fenêtre = carte N&B de la couche choisie.
+- Carte de hauteur lue automatiquement si le shader a déjà un bump / displacement branché.
+
 ## Itération 0.36.8 - 2026-12-09 : banc d'essai Grunge (sol + cube)
 
 Demande : « plein de scènes avec le sol et un cube pour tester et paramétrer plein de damage control ».

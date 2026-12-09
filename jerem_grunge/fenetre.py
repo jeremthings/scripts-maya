@@ -11,6 +11,7 @@ Charte : docs/DESIGN.md (ToolDialog, un seul gros bouton, statut après chaque c
 from __future__ import division, print_function
 
 import math
+import os
 import random
 
 from jerem_grunge import spec
@@ -273,6 +274,23 @@ def show():
             self.btn_couleur = button(u"Couleur...", self._couleur, kind="flat",
                                       tip=u"Couleur de la couche (la rugosité et le métal suivent la couche).")
             r.addWidget(self.btn_couleur)
+            # cartes perso : n'importe quelle texture N&B (masque), une texture couleur (double texture mélangée
+            # par le masque), la carte de hauteur du matériau du dessous (enduit : mélange par hauteur)
+            self.btn_cartes = QtWidgets.QToolButton()
+            self.btn_cartes.setText(u"Cartes ▾")
+            self.btn_cartes.setPopupMode(QtWidgets.QToolButton.InstantPopup)
+            self.btn_cartes.setToolTip(u"Tes textures dans la couche : carte N&B qui découpe le masque, texture "
+                                       u"couleur à la place de la couleur unie, carte de hauteur (enduit).")
+            mc = QtWidgets.QMenu(self.btn_cartes)
+            self.act_carte = mc.addAction(u"Carte N&B (découpe le masque)…", lambda: self._carte("carte"))
+            self.act_tex = mc.addAction(u"Texture couleur (remplace la couleur unie)…", lambda: self._carte("texture"))
+            self.act_haut = mc.addAction(u"Carte de hauteur du dessous (enduit)…", lambda: self._carte("hauteur"))
+            mc.addSeparator()
+            self.act_carte_x = mc.addAction(u"Retirer la carte N&B", lambda: self._cartes_set({"carte": u""}))
+            self.act_tex_x = mc.addAction(u"Retirer la texture couleur", lambda: self._cartes_set({"texture": u""}))
+            self.act_haut_x = mc.addAction(u"Retirer la carte de hauteur", lambda: self._cartes_set({"hauteur": u""}))
+            self.btn_cartes.setMenu(mc)
+            r.addWidget(self.btn_cartes)
             r.addStretch(1)
             r.addWidget(button(u"Retirer", self._retirer, kind="flat",
                                tip=u"Retire la couche choisie ; celles du dessus et du dessous se recollent. Ctrl+Z."))
@@ -322,7 +340,8 @@ def show():
             for i, (mode, txt) in enumerate(banc.MODES):
                 self.add_more(u"Banc d'essai sol + cube : %s…" % txt.lower(), lambda m=mode: self._banc(m),
                               separator=(i == 0))
-            self.add_more(u"Diagnostic (Script Editor)", self._diagnostic, separator=True)
+            self.add_more(u"Convertir les anciennes couches (layers RGBA)", self._convertir, separator=True)
+            self.add_more(u"Diagnostic (Script Editor)", self._diagnostic)
             self.add_more(u"Rapport pour Claude…", self._rapport)
 
             self._mode(self.mode)
@@ -720,6 +739,76 @@ def show():
                 for w in (sp, sl, lb):
                     w.setEnabled(ok)
             self.btn_couleur.setEnabled(on)
+            self.btn_cartes.setEnabled(on)
+            hauteur = bool(couche and spec.COUCHES[couche]["famille"] == "hauteur")
+            self.act_haut.setEnabled(hauteur)
+            self.act_haut_x.setEnabled(hauteur)
+
+        def _couche_actuelle(self):
+            uid = self._uid()
+            c = [x for x in self._couches if x["uid"] == uid]
+            return c[0] if c else None
+
+        @sur
+        def _carte(self, cle):
+            c = self._couche_actuelle()
+            if not c:
+                self.status(u"Choisis une couche dans la liste.", "warn")
+                return
+            titres = {"carte": u"Carte N&B : blanc = la couche est là", "texture": u"Texture couleur de la couche",
+                      "hauteur": u"Carte de hauteur du matériau du dessous (blanc = haut)"}
+            chemin, _f = QtWidgets.QFileDialog.getOpenFileName(
+                self, titres[cle], c["valeurs"].get(cle) or u"",
+                u"Images (*.png *.jpg *.jpeg *.tif *.tiff *.exr *.tx *.tga *.bmp);;Tous (*)")
+            if not chemin:
+                return
+            d = {cle: chemin}
+            if cle == "hauteur":
+                taille, ok_ = QtWidgets.QInputDialog.getDouble(
+                    self, u"Carte de hauteur", u"Taille d'une répétition de TA texture du dessous (cm) :\n"
+                    u"la même que sa projection, pour que l'enduit tombe pile dans les joints.",
+                    float(c["valeurs"].get("hauteur_taille", 100.0)), 1.0, 100000.0, 1)
+                if not ok_:
+                    return
+                d["hauteur_taille"] = taille
+            self._cartes_set(d)
+
+        @sur
+        def _cartes_set(self, d):
+            from jerem_grunge import maya_grunge as mg
+            from jerem_toolbox.core.maya_utils import undo_chunk
+            c = self._couche_actuelle()
+            if not (c and self._shader):
+                self.status(u"Choisis une couche dans la liste.", "warn")
+                return
+            if c.get("ancien"):
+                self.status(u"Couche de l'ancien format : ⋯ > Convertir les anciennes couches, puis recommence.",
+                            "warn")
+                return
+            v = dict(c["valeurs"], **d)
+            with undo_chunk("grungeCartes"):
+                mg.regler(self._shader, c["uid"], v)
+            c["valeurs"] = spec.valeurs(c["couche"], v)
+            noms = [u"%s : %s" % (k, os.path.basename(x) if x else u"retirée") for k, x in d.items()
+                    if k in ("carte", "texture", "hauteur")]
+            self.status(u"Cartes : %s. Ctrl+Z pour annuler." % u", ".join(noms), "ok")
+            it = self.couches.selectedItems()
+            if it:
+                it[0].setText(self._texte_couche(c))
+
+        @sur
+        def _convertir(self):
+            from jerem_grunge import maya_grunge as mg
+            from jerem_toolbox.core.maya_utils import undo_chunk
+            shaders, _b = mg.shaders_selection()
+            n = 0
+            with undo_chunk("grungeConvertir"):
+                for sh in shaders:
+                    n += mg.convertir_v1(sh)
+            self.status(u"%d couche(s) de l'ancien format passées en layers RGBA. Ctrl+Z pour annuler." % n
+                        if n else u"Aucune couche de l'ancien format dans la sélection.", "ok" if n else "info")
+            self._sig = None
+            self._tick()
 
         @sur
         def _couche_choisie(self):
@@ -739,8 +828,11 @@ def show():
         @staticmethod
         def _texte_couche(c):
             v = c["valeurs"]
-            return u"%s · %d %%%s" % (spec.COUCHES[c["couche"]]["nom"], round(v["quantite"] * 100),
-                                      u" · préparé" if c.get("prepare") else u"")
+            extra = u"".join(u" · " + t for k, t in (("carte", u"carte"), ("texture", u"texture"),
+                                                     ("hauteur", u"hauteur")) if v.get(k))
+            return u"%s · %d %%%s%s%s" % (spec.COUCHES[c["couche"]]["nom"], round(v["quantite"] * 100),
+                                          u" · préparé" if c.get("prepare") else u"", extra,
+                                          u" · ancien format" if c.get("ancien") else u"")
 
         # ------------------------------------------------------------------ lecture de la sélection
         @sur

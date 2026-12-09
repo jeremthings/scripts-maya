@@ -56,8 +56,14 @@ def attendus():
             if plan["relief"]:
                 ajoute(types[plan["relief"][0]], "outNormal")
                 ajoute(types[plan["relief"][0]], "normalCamera")
-    for role, attr, sortie, couleur in spec.ENTREES:
-        out.setdefault("blendColors", set()).update(["color2", sortie, "color2R" if not couleur else "color2"])
+    for role, attr, sortie, couleur in spec.ENTREES:               # format v0.1, encore relu
+        out.setdefault("blendColors", set()).update(["color2", sortie, "color2R" if not couleur else "color2",
+                                                     "blender"])
+    for role, attr, t, sorties, couleur in spec.PILES:              # v0.2 : piles (input1..8, mix1..8...)
+        out.setdefault(t, set()).update(["input", "mix", "enable", sorties[0]] +
+                                        (["operation"] if t == "aiLayerRgba" else []))
+    out.setdefault("file", set()).update(["fileTextureName", "colorSpace", "ignoreColorSpaceFileRules", "outColor"])
+    out.setdefault("aiTriplanar", set()).update(["input", "scale", "coordSpace", "outColor"])
     out.setdefault("aiFlat", set()).update(["colorR", "colorG", "colorB", "outColor"])
     return dict((t, sorted(v)) for t, v in out.items())
 
@@ -212,15 +218,22 @@ def _shader(sh, j):
     info["prepare"] = j.essai("préparé", mg.shader_prepare, sh)
     info["meshes_prepares"] = u"%d / %d" % (sum(1 for m in meshes if j.essai("colorSet", preparer.est_prepare, m)),
                                             len(meshes))
-    ch = j.essai("chaîne", mg.chaine, sh) or []
-    # ce qui est vraiment sous la pile (texture, valeur) : la source d'origine
-    bas = ch[0] if ch else None
-    for role, attr, sortie, couleur in spec.ENTREES:
+    # ce qui est vraiment sous les couches (texture, valeur) : la source d'origine (emplacement 1 des piles,
+    # ou color2 de la couche v0.1 la plus basse)
+    ps = j.essai("piles", mg.piles, sh) or {}
+    v1 = j.essai("chaîne v0.1", mg.chaine_v1, sh) or []
+    bas = v1[0] if v1 else None
+    for (role, attr, sortie, couleur), (prole, _pa, _t, _so, _c) in zip(spec.ENTREES, spec.PILES):
         node = None
         if bas:
             nds = j.essai("noeuds", mg.noeuds_couche, sh, bas) or {}
             node = nds.get(role)
-        plug = (node + ".color2") if node else "%s.%s" % (sh, attr)
+        if node:
+            plug = node + ".color2"
+        elif ps.get(prole):
+            plug = ps[prole] + ".input1"
+        else:
+            plug = "%s.%s" % (sh, attr)
         src = mg._source(plug) or (mg._source(plug + "R") if node else None)
         if src:
             n = src.split(".")[0]
@@ -240,10 +253,18 @@ def _shader(sh, j):
         plan = spec.reseau_couche(sh, c["couche"], c["uid"], c["valeurs"], c["prepare"])
         par_nom = {}
         absents = []
+        # nœuds de la couche qui ne remontent plus au shader (lien coupé) : retrouvés par uid + tag (C3), pour
+        # dire QUEL lien manque au lieu de « nœud absent »
+        orphelins = {}
+        for n in cmds.ls("*%s*" % c["uid"]) or []:
+            if mg._attr(n, "jtbUid") == c["uid"] and mg._attr(n, mg.TAG) == sh:
+                orphelins.setdefault(mg._attr(n, "jtbRole"), n)
         for nm in list(plan["noeuds"]) + list(plan["partages"]):
             role = nm.split(spec.PREFIXE)[-1].split("_")[-1]
             if role in nds:
                 par_nom[nm] = nds[role]
+            elif role in orphelins:
+                par_nom[nm] = orphelins[role]
             else:
                 absents.append(role)
         casses = []

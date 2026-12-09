@@ -3,6 +3,28 @@
 Format : [version] - date. Sections : Ajouté / Modifié / Corrigé / Retiré.
 Versionnement : voir docs/CONVENTIONS.md.
 
+## [0.37.0] - 2026-12-09
+
+### Modifié
+- Grunge v0.2 : les couches passent en **layers RGBA** : par shader, un aiLayerRgba (couleur) et deux
+  aiLayerFloat (rugosité, métal) ; l'original de l'artiste en emplacement 1, une couche par emplacement. Monter /
+  descendre une couche échange des branchements (aucun nœud recréé, plus sûr en IPR). Salissures : mode multiply
+  du layer. Crasse : occlusion et courbure partagées avec les autres couches (plus léger). Les couches de
+  l'ancien format sont relues, et converties au premier ajout (ou ⋯ > Convertir).
+- Grunge : l'aperçu du masque passe par le shader (visible en IPR), comme Wetness.
+
+### Ajouté
+- Grunge : bouton « Cartes ▾ » : carte N&B perso (n'importe quelle texture noir et blanc, grunge map) qui
+  découpe le masque d'une couche ; texture couleur à la place de la couleur unie (double texture mélangée par le
+  masque) ; carte de hauteur du matériau du dessous. Projection triplanaire (sans UV), repère objet.
+- Grunge : couche « Enduit (par-dessus) » : mélange par HAUTEUR, l'enduit remplit d'abord les creux (joints,
+  briques en retrait) avec un bord net et un relief d'épaisseur ; matériau intelligent « Mur enduit ».
+- Grunge : banc d'essai « Murs de briques enduits » (3 dosages) avec textures de briques, carte de hauteur et
+  enduit générées par la toolbox.
+
+### Corrigé
+- Banc d'essai : noms de nœuds sans accent (Maya les refuse).
+
 ## [0.36.8] - 2026-12-09
 
 ### Ajouté

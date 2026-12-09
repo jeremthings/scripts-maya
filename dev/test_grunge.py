@@ -45,7 +45,7 @@ class FauxMaya(object):
     def allNodeTypes(self):
         return ["aiStandardSurface", "aiCurvature", "aiNoise", "aiRange", "aiMultiply", "aiStateVector",
                 "aiUserDataColor", "blendColors", "bump2d", "aiFlat", "shadingEngine", "file",
-                "aiAmbientOcclusion", "aiAdd"]
+                "aiAmbientOcclusion", "aiAdd", "aiLayerRgba", "aiLayerFloat", "aiTriplanar"]
 
     def delete(self, ns):
         for n in ns if isinstance(ns, (list, tuple, set)) else [ns]:
@@ -59,12 +59,14 @@ class FauxMaya(object):
     # --- attributs
     def attributeQuery(self, a, node=None, exists=False, listEnum=False):
         if listEnum:
-            return None
+            en = getattr(self, "enums", {})
+            return [en[a.rstrip("0123456789")]] if a.rstrip("0123456789") in en else None
         t = self.types.get(node)
         if (node, a) in self.dyn:
             return True
         if t == "aiStandardSurface":
-            return a in ("baseColor", "specularRoughness", "metalness", "normalCamera", "coat")
+            return a in ("baseColor", "specularRoughness", "metalness", "normalCamera", "coat", "base", "specular",
+                         "emission", "emissionColor")
         if t == "shadingEngine":
             return a in ("surfaceShader", "aiSurfaceShader")
         return t is not None and not a.startswith("jtb")
@@ -184,7 +186,9 @@ def lancer():
     from jerem_grunge import rapport
     att = rapport.attendus()
     ok("aiCurvature" in att and "radius" in att["aiCurvature"], "rapport : attributs attendus (courbure)")
-    ok("bumpDepth" in att.get("bump2d", []) and "blender" in att.get("blendColors", []), "rapport : bump et mix")
+    ok("bumpDepth" in att.get("bump2d", []) and "mix" in att.get("aiLayerRgba", [])
+       and "operation" in att.get("aiLayerRgba", []) and "mix" in att.get("aiLayerFloat", []),
+       "rapport : bump et piles (aiLayerRgba / aiLayerFloat)")
     ok(rapport.anonyme("C:/Users/qqn/proj/tex/rock_D.tif") == "rock_D.tif", "rapport : chemin anonymisé")
     md = rapport.markdown({"date": "d", "note": u"trop orange", "env": {"maya": "2022"},
                            "compat": {"types": ["aiNoise"], "types_absents": [],
@@ -229,7 +233,18 @@ def lancer():
                 ok(abs(back["portee"] - v["portee"]) < 1e-3, "%s : portée relue" % couche)
             ok(back["couleur"] == v["couleur"], "%s : couleur relue" % couche)
             rel = [s for s, d in plan["liens"] if d.endswith(".bumpValue")]
-            ok(all("bruit" in s for s in rel), "%s : le relief ne lit que le bruit (P3)" % couche)
+            amont, pile_ = set(), [r.split(".")[0] for r in rel]          # tout ce qui alimente le relief
+            while pile_:
+                n_ = pile_.pop()
+                if n_ not in amont:
+                    amont.add(n_)
+                    pile_ += [s.split(".")[0] for s, d in plan["liens"] if d.split(".")[0] == n_]
+            ok(not [n_ for n_ in amont if n_ in plan["partages"]],
+               "%s : jamais de masque à rayons (courbure, occlusion) sous un relief (P3) %r" % (couche, sorted(amont)))
+            if not spec.COUCHES[couche].get("bord"):       # relief de bruit : les bruits seuls
+                ok(all(n_.rsplit("_", 1)[-1] in ("norme", "addA", "addB", "poidsG", "poidsM", "poidsP", "bruit",
+                                                 "bruitG", "bruitP") for n_ in amont),
+                   "%s : le relief ne lit que les bruits %r" % (couche, sorted(amont)))
     ok(spec.nouvel_uid({"u00001"}, 1) != "u00001", "uid neuf")
     ok(len(fenetre.pixels_vignette(spec.smart("SMT_Beton_Sale"), 12, 10)) == 10, "vignette : taille")
 
@@ -270,111 +285,164 @@ def lancer():
 
 
 def _graphe(m, mg, spec, ok):
+    """Moteur v0.2 (piles aiLayerRgba / aiLayerFloat) sur le graphe simulé."""
+    def grg():
+        return [n for n in m.types if "_GRG_" in n]
+
+    def pile(r):
+        return mg.piles("rock_SH").get(r)
+    # ---------------------------------------------------------------- insertion (I1)
     uid1, msg = mg.ajouter("rock_SH", "rouille", {"quantite": 0.5})
     ok(uid1 is not None, "ajout rouille : %s" % msg)
-    ok(len(mg.chaine("rock_SH")) == 1, "une couche dans la chaîne")
-    c1 = mg.chaine("rock_SH")[0]
-    ok(m.con.get(c1 + ".color2") == "tex.outColor", "la texture de l'artiste passe DESSOUS la rouille (I1)")
-    ok(m.con.get("rock_SH.baseColor") == c1 + ".output", "le shader lit la couche")
-    nds1 = mg.noeuds_couche("rock_SH", c1)
+    pc, pr, pm = pile("pileC"), pile("pileR"), pile("pileM")
+    ok(m.types.get(pc) == "aiLayerRgba" and m.types.get(pr) == "aiLayerFloat" and m.types.get(pm) == "aiLayerFloat",
+       "piles : aiLayerRgba (couleur), aiLayerFloat (rugosité, métal)")
+    ok(m.con.get("rock_SH.baseColor") == pc + ".outColor", "le shader lit la pile couleur")
+    ok(m.con.get(pc + ".input1") == "tex.outColor", "emplacement 1 = la texture de l'artiste (I1)")
+    ok(m.getAttr(pr + ".input1") == 0.4, "emplacement 1 rugosité = la valeur d'origine : %r" % m.getAttr(pr + ".input1"))
+    ms = mg.chaine("rock_SH")
+    ok(len(ms) == 1 and all(m.con.get("%s.mix2" % p_) == ms[0] + ".outColorR" for p_ in (pc, pr, pm)),
+       "la couche est en emplacement 2, son masque pilote les 3 piles")
+    nds1 = mg.noeuds_couche("rock_SH", ms[0])
     ok(m.con.get("rock_SH.normalCamera") == nds1.get("relief", "?") + ".outNormal", "relief branché sur le shader")
     ok(m.con.get(nds1.get("relief", "?") + ".normalCamera") == "nrm.outNormal", "normal map gardée dessous (I3)")
-    mixr = nds1.get("mixR", "?")
-    ok(m.getAttr(mixr + ".color2") == [(0.4, 0.4, 0.4)], "rugosité constante reprise : %r" % m.getAttr(mixr + ".color2"))
+    ok(m.con.get(nds1.get("relief", "?") + ".bumpValue") == nds1.get("norme", "?") + ".outColorR",
+       "relief sur le bruit seul, 3 tailles (P3)")
+    # ---------------------------------------------------------------- 2e couche, partage, réglages
     uid2, _m = mg.ajouter("rock_SH", "salete")
-    ok(len(mg.chaine("rock_SH")) == 2 and mg.chaine("rock_SH")[0] == c1, "saleté posée au-dessus")
+    ms = mg.chaine("rock_SH")
+    ok(len(ms) == 2 and m.con.get(pc + ".mix3") == ms[1] + ".outColorR", "saleté en emplacement 3, au-dessus")
     ok(len(m.ls("rock_SH_GRG_creux*")) == 1, "courbure des creux partagée, pas dupliquée (P2)")
+    nds2 = mg.noeuds_couche("rock_SH", ms[1])
+    ok("teinte" in nds2 and m.con.get(nds2["teinte"] + ".input1") == "tex.outColor"
+       and m.con.get(pc + ".input3") == nds2["teinte"] + ".outColor",
+       "saleté (teinte) sans mode multiply : repli, la teinte multiplie la texture")
     avant = len(m.types)
-    mg.regler("rock_SH", uid1, spec.valeurs("rouille", {"quantite": 0.8, "echelle": 40.0}))
+    mg.regler("rock_SH", uid1, spec.valeurs("rouille", {"quantite": 0.8, "echelle": 40.0, "couleur": (0.3, 0.1, 0.05)}))
     ok(len(m.types) == avant, "un curseur ne crée aucun nœud (S2)")
+    ok(m.getAttr(pc + ".input2") == [(0.3, 0.1, 0.05)], "couleur de la couche = input de son emplacement")
     lu = [c for c in mg.lire("rock_SH") if c["uid"] == uid1]
-    ok(lu and abs(lu[0]["valeurs"]["quantite"] - 0.8) < 1e-3 and abs(lu[0]["valeurs"]["echelle"] - 40.0) < 0.01,
-       "réglage relu depuis les nœuds")
+    ok(lu and abs(lu[0]["valeurs"]["quantite"] - 0.8) < 1e-3 and abs(lu[0]["valeurs"]["echelle"] - 40.0) < 0.01
+       and abs(lu[0]["valeurs"]["couleur"][0] - 0.3) < 1e-3, "réglages relus depuis les nœuds")
     ok([c["couche"] for c in mg.lire("rock_SH")] == ["rouille", "salete"], "ordre relu de bas en haut")
-    # déplacer : uids neufs, ordre inversé
-    mg.deplacer("rock_SH", uid1, 1)
-    apres = mg.lire("rock_SH")
-    ok([c["couche"] for c in apres] == ["salete", "rouille"], "déplacer : ordre inversé %r" % [c["couche"] for c in apres])
-    ok(uid1 not in [c["uid"] for c in apres] and uid2 not in [c["uid"] for c in apres],
-       "déplacer : noms jamais réutilisés (S3)")
-    ok(abs([c for c in apres if c["couche"] == "rouille"][0]["valeurs"]["quantite"] - 0.8) < 1e-3,
+    # ---------------------------------------------------------------- déplacer = échanger (S3)
+    avant = set(m.types)
+    ok(mg.deplacer("rock_SH", uid1, 1), "déplacer : fait")
+    ok([c["couche"] for c in mg.lire("rock_SH")] == ["salete", "rouille"], "déplacer : ordre inversé")
+    ok(set(m.types) == avant and [c["uid"] for c in mg.lire("rock_SH")] == [uid2, uid1],
+       "déplacer : aucun nœud créé ni supprimé, mêmes uids (branchements échangés)")
+    ok(abs([c for c in mg.lire("rock_SH") if c["uid"] == uid1][0]["valeurs"]["quantite"] - 0.8) < 1e-3,
        "déplacer : réglages gardés")
-    # tout retirer : l'original revient exactement
-    n = mg.retirer_tout("rock_SH")
-    ok(n == 2, "2 couches retirées (%d)" % n)
+    ok(m.getAttr(pc + ".input3") == [(0.3, 0.1, 0.05)], "déplacer : la couleur suit la couche")
+    # ---------------------------------------------------------------- retirer le bas : tassement
+    mg.retirer("rock_SH", uid2)
+    ok([c["uid"] for c in mg.lire("rock_SH")] == [uid1] and m.con.get(pc + ".mix2", "").startswith(
+        "rock_SH_GRG_rouille"), "retirer le bas : la rouille descend en emplacement 2")
+    ok(not m.con.get(pc + ".mix3") and m.getAttr(pc + ".enable3") in (0, False, 0.0), "emplacement 3 vidé")
+    ok(not [d for d, s_ in m.con.items() if not m.objExists(d.split(".")[0]) or not m.objExists(s_.split(".")[0])],
+       "retirer : aucune connexion fantôme")
+    # ---------------------------------------------------------------- tout retirer : l'original revient (I2)
+    ok(mg.retirer_tout("rock_SH") == 1, "tout retirer")
     ok(m.con.get("rock_SH.baseColor") == "tex.outColor", "texture rebranchée (I2)")
     ok(m.con.get("rock_SH.normalCamera") == "nrm.outNormal", "normal map rebranchée")
     ok("rock_SH.specularRoughness" not in m.con and m.getAttr("rock_SH.specularRoughness") == 0.4,
        "rugosité : valeur d'origine")
-    ok(not [n for n in m.types if "_GRG_" in n], "plus aucun nœud _GRG_ : %r" % [n for n in m.types if "_GRG_" in n])
-    # retirer une couche du MILIEU recolle dessus / dessous
-    a, _ = mg.ajouter("rock_SH", "usure")
-    b, _ = mg.ajouter("rock_SH", "poussiere")
-    c, _ = mg.ajouter("rock_SH", "coulures")
-    mg.retirer("rock_SH", b)
-    ch = mg.chaine("rock_SH")
-    ok([mg._attr(x, "jtbCouche") for x in ch] == ["usure", "coulures"], "milieu retiré : chaîne recollée")
-    ok(m.con.get(ch[1] + ".color2") == ch[0] + ".output", "milieu retiré : coulures lit usure")
-    # retirer une couche ne doit PAS supprimer un nœud partagé encore utilisé par une autre couche
-    # (bug remonté par Jérémie 0.36.4 : « retirer ne marche pas » ; poussière et coulures partagent « normale »)
-    mg.retirer_tout("rock_SH")
+    ok(not grg(), "plus aucun nœud _GRG_ : %r" % grg())
+    # ---------------------------------------------------------------- nœud partagé encore utilisé
     p1, _ = mg.ajouter("rock_SH", "poussiere")
     p2, _ = mg.ajouter("rock_SH", "coulures")
     normale = [n for n in m.types if n.endswith("_GRG_normale")]
-    ok(len(normale) == 1, "un seul nœud normale partagé : %r" % normale)
     mg.retirer("rock_SH", p1)
-    ok(normale and m.objExists(normale[0]), "retirer poussière : le nœud normale (utilisé par coulures) survit")
-    ok(normale and any(s_.startswith(normale[0] + ".") for s_ in m.con.values()),
-       "retirer poussière : coulures lit toujours la normale")
-    ok(not [d for d, s_ in m.con.items() if not m.objExists(d.split(".")[0]) or not m.objExists(s_.split(".")[0])],
-       "retirer : aucune connexion fantôme vers un nœud supprimé")
-    mg.retirer("rock_SH", p2)
-    ok(not [n for n in m.types if "_GRG_" in n], "dernière couche retirée : plus aucun nœud _GRG_ : %r" % [
-        n for n in m.types if "_GRG_" in n])
-    a, _ = mg.ajouter("rock_SH", "usure")
-    b, _ = mg.ajouter("rock_SH", "poussiere")
-    c, _ = mg.ajouter("rock_SH", "coulures")
-    # crasse (occlusion + creux) : demandée par Jérémie (« AO + curvature qui rajoute du noir sali »)
+    ok(normale and m.objExists(normale[0]) and any(s_.startswith(normale[0] + ".") for s_ in m.con.values()),
+       "retirer poussière : la normale partagée (coulures) survit et reste branchée")
     mg.retirer_tout("rock_SH")
+    ok(not grg(), "plus aucun nœud _GRG_ (2)")
+    # ---------------------------------------------------------------- crasse : AO + creux PARTAGÉS (P2)
+    mg.ajouter("rock_SH", "salete")
     k, msg = mg.ajouter("rock_SH", "crasse")
     ok(k is not None, "ajout crasse : %s" % msg)
-    ndk = mg.noeuds_couche("rock_SH", mg.chaine("rock_SH")[0])
-    ok(all(r in ndk for r in ("ao", "courbe", "somme", "bruit", "masque")), "crasse : réseau complet %r" % sorted(ndk))
-    ok(m.con.get(ndk.get("somme", "?") + ".input1") == ndk.get("ao", "?") + ".outColor", "crasse : occlusion branchée")
-    ok(m.getAttr(ndk["ao"] + ".white") == [(0.0, 0.0, 0.0)] if "ao" in ndk else False,
-       "crasse : occlusion inversée (1 = coincé)")
+    ok(len(m.ls("rock_SH_GRG_ao*")) == 1 and len(m.ls("rock_SH_GRG_creux*")) == 1, "crasse : AO et creux partagés")
+    rayon = m.getAttr("rock_SH_GRG_creux.radius")
     mg.regler("rock_SH", k, spec.valeurs("crasse", {"portee": 42.0}))
-    ok(abs(m.getAttr(ndk["ao"] + ".farClip") - 42.0) < 1e-6 if "ao" in ndk else False, "crasse : portée = farClip")
-    ok(abs(mg.lire("rock_SH")[0]["valeurs"]["portee"] - 42.0) < 1e-3, "crasse : portée relue")
-    ok(not m.ls("rock_SH_GRG_creux*"), "crasse : ne touche pas la courbure partagée de la Saleté")
-    # « noir noir noir » (0.36.5) : la crasse TEINTE la texture, elle ne la remplace pas
-    ok(m.con.get(ndk.get("teinte", "?") + ".input1") == "tex.outColor", "crasse : la texture passe dans la teinte")
-    ok(m.con.get(ndk.get("mixC", "?") + ".color1") == ndk.get("teinte", "?") + ".outColor",
-       "crasse : la couche montre texture x teinte, pas un aplat noir")
-    mg.regler("rock_SH", k, spec.valeurs("crasse", {"couleur": (0.5, 0.2, 0.1), "grand": 0.9, "petit": 0.0}))
-    ok(m.getAttr(ndk["teinte"] + ".input2") == [(0.5, 0.2, 0.1)] if "teinte" in ndk else False,
-       "crasse : le bouton Couleur règle la teinte")
-    lu = mg.lire("rock_SH")[0]["valeurs"]
-    ok(abs(lu["grand"] - 0.9) < 1e-3 and abs(lu["petit"]) < 1e-3 and abs(lu["couleur"][1] - 0.2) < 1e-3,
-       "crasse : variations et couleur relues %r" % lu)
-    ok(abs(m.getAttr(ndk["norme"] + ".inputMax") - (0.9 + lu["moyen"])) < 1e-3, "variations : moyenne normalisée")
-    # retirer la couche SOUS une saleté : la teinte de la saleté relit ce qu'il y avait dessous
-    s1, _ = mg.ajouter("rock_SH", "salete")
-    mg.retirer("rock_SH", k)
-    nds_s = mg.noeuds_couche("rock_SH", mg.chaine("rock_SH")[0])
-    ok(m.con.get(nds_s.get("teinte", "?") + ".input1") == "tex.outColor",
-       "retirer dessous : la teinte de la saleté relit la texture")
-    mg.retirer("rock_SH", s1)
-    ok(not [n for n in m.types if "_GRG_" in n], "crasse retirée : plus aucun nœud _GRG_")
-    a, _ = mg.ajouter("rock_SH", "usure")
-    b, _ = mg.ajouter("rock_SH", "poussiere")
-    c, _ = mg.ajouter("rock_SH", "coulures")
-    # aperçu du masque
-    ok(mg.apercu_on("rock_SH", c) == 1 and m.con.get("rock_SG.surfaceShader", "").startswith("rock_SH_GRG_apercu"),
-       "aperçu : le SG montre le masque")
+    ok(abs(m.getAttr("rock_SH_GRG_ao.farClip") - 42.0) < 1e-6, "crasse : portée = distance de l'occlusion")
+    ok(m.getAttr("rock_SH_GRG_creux.radius") == rayon, "crasse : ne change pas la courbure de la saleté")
+    # ---------------------------------------------------------------- carte N&B et texture couleur
+    mk = [c for c in mg.lire("rock_SH") if c["uid"] == k][0]
+    ndk = mg.noeuds_couche("rock_SH", mk["noeud"])
+    mg.regler("rock_SH", k, dict(mk["valeurs"], carte=u"/maps/grunge_rayures.png"))
+    ndk = mg.noeuds_couche("rock_SH", mk["noeud"])
+    ok(m.getAttr(ndk.get("carteF", "?") + ".fileTextureName") == u"/maps/grunge_rayures.png"
+       and m.con.get(ndk.get("carte", "?") + ".input2R") == ndk.get("carteT", "?") + ".outColorR",
+       "carte N&B : triplanaire branchée sur le masque")
+    ok(m.con.get(ndk.get("carteT", "?") + ".input") == ndk.get("carteF", "?") + ".outColor", "carte : fichier -> triplanaire")
+    ok(mg.lire("rock_SH")[-1]["valeurs"]["carte"] == u"/maps/grunge_rayures.png", "carte relue")
+    noeuds = set(m.types)
+    mg.regler("rock_SH", k, dict(mk["valeurs"], carte=u""))
+    ok(ndk.get("carte", "?") + ".input2R" not in m.con and m.getAttr(ndk["carte"] + ".input2R") == 1.0,
+       "carte retirée : le masque redevient procédural")
+    mg.regler("rock_SH", k, dict(mk["valeurs"], carte=u"/maps/autre.png"))
+    ok(set(m.types) == noeuds, "carte remise : mêmes nœuds (jamais recréés sous le même nom, S3)")
+    mg.regler("rock_SH", k, dict(mk["valeurs"], carte=u"/maps/autre.png", texture=u"/maps/rouille_albedo.png"))
+    ndk = mg.noeuds_couche("rock_SH", mk["noeud"])
+    dst = (ndk["teinte"] + ".input2") if "teinte" in ndk else "%s.input%d" % (pile("pileC"), mk["emplacement"])
+    ok(m.con.get(dst) == ndk.get("texT", "?") + ".outColor", "texture couleur : double texture mélangée par le masque")
+    mg.regler("rock_SH", k, dict(mk["valeurs"], texture=u""))
+    ok(dst not in m.con, "texture couleur retirée : couleur unie de retour")
+    mg.retirer_tout("rock_SH")
+    ok(not grg(), "cartes comprises : plus aucun nœud _GRG_ : %r" % grg())
+    # ---------------------------------------------------------------- enduit : mélange par hauteur (0.36.9)
+    e, msg = mg.ajouter("rock_SH", "enduit", {"hauteur": u"/maps/briques_hauteur.png", "hauteur_taille": 150.0,
+                                               "texture": u"/maps/enduit_albedo.png"})
+    ok(e is not None, "ajout enduit : %s" % msg)
+    ce = [c for c in mg.lire("rock_SH") if c["uid"] == e][0]
+    nde = mg.noeuds_couche("rock_SH", ce["noeud"])
+    ok(m.con.get(nde.get("haut", "?") + ".inputR") == nde.get("hautT", "?") + ".outColorR",
+       "enduit : la carte de hauteur alimente le creux du masque")
+    ok(m.getAttr(nde.get("hautT", "?") + ".scale") == [(1.0 / 150.0,) * 3], "carte de hauteur : 150 cm comme la texture")
+    ok(ce["valeurs"]["hauteur"] == u"/maps/briques_hauteur.png" and abs(ce["valeurs"]["hauteur_taille"] - 150.0) < 1e-3,
+       "carte de hauteur relue")
+    ok(m.con.get(nde.get("relief", "?") + ".bumpValue") == nde.get("masque", "?") + ".outColorR",
+       "enduit : épaisseur au bord (le relief lit le masque)")
+    ok(m.con.get("%s.input%d" % (pile("pileC"), ce["emplacement"])) == nde.get("texT", "?") + ".outColor",
+       "enduit : sa texture couleur dans son emplacement")
+    mg.retirer_tout("rock_SH")
+    ok(not grg(), "enduit retiré : plus aucun nœud _GRG_ : %r" % grg())
+    # ---------------------------------------------------------------- vrai mode multiply (MtoA qui le nomme)
+    m.enums = {"operation": "Over:Multiply:Screen"}
+    s3, _ = mg.ajouter("rock_SH", "salete")
+    nd3 = mg.noeuds_couche("rock_SH", mg.chaine("rock_SH")[0])
+    ok("teinte" not in nd3 and m.getAttr(pile("pileC") + ".operation2") == 1,
+       "saleté : mode multiply du layer (tout ce qu'il y a dessous x la couleur)")
+    del m.enums
+    mg.retirer_tout("rock_SH")
+    # ---------------------------------------------------------------- conversion d'une couche v0.1
+    for n, t in (("rock_SH_GRG_rouille_old1_masque", "aiRange"), ("rock_SH_GRG_rouille_old1_mixC", "blendColors"),
+                 ("rock_SH_GRG_rouille_old1_mixR", "blendColors"), ("rock_SH_GRG_rouille_old1_mixM", "blendColors")):
+        m.types[n] = t
+        mg._tag(n, "rock_SH", n.rsplit("_", 1)[-1], "old1")
+    mg._tag("rock_SH_GRG_rouille_old1_mixC", "rock_SH", "mixC", "old1", jtbCouche="rouille", jtbPrepare="0")
+    for r, attr, sortie, _c in spec.ENTREES:
+        node = "rock_SH_GRG_rouille_old1_" + r
+        src = m.con.get("rock_SH." + attr)
+        if src:
+            m.connectAttr(src, node + (".color2" if r == "mixC" else ".color2R"))
+        else:
+            m.setAttr(node + ".color2", 0.4, 0.4, 0.4)
+        m.connectAttr(node + "." + sortie, "rock_SH." + attr)
+        m.connectAttr("rock_SH_GRG_rouille_old1_masque.outColorR", node + ".blender")
+    ok([c.get("ancien") for c in mg.lire("rock_SH")] == [True], "couche v0.1 lue (ancien format)")
+    mg.ajouter("rock_SH", "salete")
+    ok([c["couche"] for c in mg.lire("rock_SH")] == ["rouille", "salete"] and not mg.chaine_v1("rock_SH"),
+       "ajout sur un shader v0.1 : l'ancienne couche est convertie en pile, ordre gardé")
+    ok(m.con.get(pile("pileC") + ".input1") == "tex.outColor", "conversion : l'original reste en emplacement 1")
+    # ---------------------------------------------------------------- aperçu par le shader
+    c = mg.lire("rock_SH")[-1]
+    avant = dict(m.con)
+    ok(mg.apercu_on("rock_SH", c["uid"]) == 1 and m.con.get("rock_SH.emissionColor", "").startswith("rock_SH_GRG_apercu"),
+       "aperçu : le shader émet le masque")
     mg.apercu_off("rock_SH")
-    ok(m.con.get("rock_SG.surfaceShader") == "rock_SH.outColor", "aperçu : retour au shader")
-    # rapport : une scène saine n'a aucun lien cassé, une connexion coupée est signalée
+    ok(m.con == avant and "rock_SH_GRG_apercu" not in m.types, "aperçu : retour exact au shader")
+    # ---------------------------------------------------------------- rapport : lien cassé signalé
     from jerem_grunge import rapport
     _rc = rapport._cmds
     rapport._cmds = lambda: m
@@ -383,19 +451,20 @@ def _graphe(m, mg, spec, ok):
         uid, _msg = mg.ajouter("rock_SH", "rouille")
         info = rapport._shader("rock_SH", rapport._Journal())
         c0 = info["couches"][0]
-        ok(not c0["liens_casses"] and not c0["roles_absents"], "rapport : couche saine = rien à voir")
+        ok(not c0["liens_casses"] and not c0["roles_absents"], "rapport : couche saine = rien à voir %r" % c0)
         ok("tex.outColor" in info["entrees_origine"].get("baseColor", ""), "rapport : texture d'origine retrouvée")
-        bl = [d for d, s_ in m.con.items() if d.endswith("_mixR.blender")][0]
+        bl = [d for d, s_ in m.con.items() if d.endswith("_carte.input1R")][0]
         del m.con[bl]
         c1 = rapport._shader("rock_SH", rapport._Journal())["couches"][0]
-        ok(any("mixR.blender" in l for l in c1["liens_casses"]), "rapport : lien coupé signalé")
+        ok(any("carte.input1R" in l for l in c1["liens_casses"]), "rapport : lien coupé signalé")
         mg.retirer_tout("rock_SH")
     finally:
         rapport._cmds = _rc
-    # limite de couches
+    # ---------------------------------------------------------------- limite
     for _i in range(10):
         mg.ajouter("rock_SH", "taches")
     ok(len(mg.chaine("rock_SH")) == spec.MAX_COUCHES, "pas plus de %d couches" % spec.MAX_COUCHES)
+    ok(mg.emplacements("rock_SH")[-1][0] == spec.EMPLACEMENTS, "7 couches = emplacements 2 à 8")
 
 
 class FauxScene(FauxMaya):
@@ -453,8 +522,12 @@ class FauxScene(FauxMaya):
 def banc(ok):
     """Banc d'essai : chaque station reçoit sa couche sur le cube ET la dalle, aucune ne rate (0.36.8)."""
     from jerem_grunge import banc as B, maya_grunge as mg
+    import tempfile
+    from jerem_toolbox.core import prefs as _prefs
+    _ud = _prefs.user_dir
+    _prefs.user_dir = lambda: tempfile.mkdtemp()            # les textures générées du mur : dossier jetable
     for mode, attendu in (("couches", len(spec_mod().ORDRE_COUCHES)), ("smart", len(spec_mod().SMART)),
-                          ("vierge", B.VIERGES)):
+                          ("mur", len(B.DOSAGES_MUR)), ("vierge", B.VIERGES)):
         m = FauxScene()
         m.types["defaultRenderGlobals"] = "renderGlobals"
         sauve = (mg._cmds, B._cmds, mg.shader_prepare)
@@ -462,19 +535,23 @@ def banc(ok):
         mg.shader_prepare = lambda s_: False
         try:
             stations, bilan, vue = B.build(mode)
+            pieces = ("mur",) if mode == "mur" else ("cube", "sol")
             comptes = dict(("ST_%s_%s_SH" % (st["id"], p_), len(mg.chaine("ST_%s_%s_SH" % (st["id"], p_))))
-                           for st in stations for p_ in ("cube", "sol"))
+                           for st in stations for p_ in pieces)
+            noms_ko = [n for n in m.types if any(ord(ch) > 127 for ch in n)]
         finally:
             mg._cmds, B._cmds, mg.shader_prepare = sauve
         ok(len(stations) == attendu, "banc %s : %d stations (attendu %d)" % (mode, len(stations), attendu))
         ok(not [b for b in bilan if u"ÉCHEC" in b or u"absent" in b], "banc %s : rien ne rate %r" % (mode, bilan[:3]))
+        ok(not noms_ko, "banc %s : noms de nœuds ASCII (Maya refuse les accents) %r" % (mode, noms_ko[:3]))
         for st in stations:
-            for piece in ("cube", "sol"):
+            for piece in pieces:
                 sh = "ST_%s_%s_SH" % (st["id"], piece)
                 ok(comptes[sh] == len(st["couches"]), "banc %s : %s porte %d couche(s) au lieu de %d" % (
                     mode, sh, comptes[sh], len(st["couches"])))
         ok(len([n for n, t in m.types.items() if n.startswith("cam_")]) >= attendu, "banc %s : une caméra par station"
            % mode)
+    _prefs.user_dir = _ud
 
 
 def spec_mod():

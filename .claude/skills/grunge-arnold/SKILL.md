@@ -11,9 +11,10 @@ sont dans `docs/GRUNGE.md` §4-5 : les relire avant de coder.** Ce qui suit en e
 
 ## 1. Performances (Arnold CPU, MtoA 5.x)
 
-1. **Mélanger les ENTRÉES, pas les shaders.** Une couche (rouille, saleté) qui reste un
-   matériau opaque « standard » se fait dans UN aiStandardSurface : une chaîne de blendColors
-   (mixC / mixR / mixM) sur baseColor, roughness, metalness, même masque. Coût : 1 BSDF.
+1. **Mélanger les ENTRÉES, pas les shaders.** Une couche (rouille, saleté, enduit) qui reste un
+   matériau opaque « standard » se fait dans UN aiStandardSurface : depuis v0.2, des **piles**
+   aiLayerRgba (baseColor) + aiLayerFloat (roughness, metalness), emplacement 1 = l'original,
+   2-8 = les couches, masque sur mix<k> (v0.1 : chaîne de blendColors). Coût : 1 BSDF.
    aiLayerShader / aiMixShader (deux aiStandardSurface) = 2 BSDF évalués partout où le masque
    n'est ni 0 ni 1 : réservé aux couches de **nature différente** (verre + autocollant,
    transmission, SSS, coat qui n'existe que dans la couche).

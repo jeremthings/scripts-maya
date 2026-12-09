@@ -615,6 +615,12 @@ Prends une scène de décor avec un asset déplacé, tourné et mis à l'échell
 | 40.41 | Exemples > Grunge : banc d'essai, une station par couche | 9 stations sol + cube, une caméra chacune ; IPR sur cam_04_crasse | Chaque couche visible sur le cube ET la dalle |
 | 40.42 | Sélectionne un cube du banc, Grunge : règle sa couche, Retirer, Ctrl+Z | Réglage en direct, retrait, retour | Pas de crash |
 | 40.43 | Grunge > ⋯ > Banc d'essai : stations vierges, sur une scène modifiée | Question Sauver / Ne pas sauver / Annuler | Annuler garde ta scène |
+| 40.44 | Grunge > ⋯ > Banc d'essai : murs de briques enduits, IPR sur cam_02_mur_enduit_moyen | L'enduit remplit les joints et les briques en retrait, bords nets, briques qui ressortent | Bord de l'enduit en léger relief |
+| 40.45 | Sélectionne un mur, Grunge : Enduit, Quantité / Douceur / Variations en direct | Plus / moins d'enduit, bord plus net / fondu | Aucun nœud créé pendant un glissé (Hypershade) |
+| 40.46 | Cartes ▾ > Carte N&B sur une couche (n'importe quelle texture noir et blanc) | Le masque est découpé par ta texture | Retirer la carte : retour au procédural |
+| 40.47 | ▲ ▼ sur une couche, puis Ctrl+Z, IPR OUVERTE | L'ordre change, l'IPR suit, pas de crash | |
+| 40.48 | Scène avec couches Grunge d'AVANT (0.36) : Ajouter une couche | Les anciennes passent en layers RGBA, réglages gardés | Rendu inchangé pour les anciennes |
+| 40.49 | Grunge > Rapport… sur un shader | Section compatibilité : attributs aiLayerRgba / aiLayerFloat trouvés | Si « absents » : m'envoyer le rapport |
 
 ## 41. Rapport Grunge (5 min) - v0.35
 

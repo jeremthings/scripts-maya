@@ -30,7 +30,9 @@ FAMILLES = {
     "sol": u"Pied : remonte depuis le bas (terre, humidité)",
     "partout": u"Partout : taches réparties par le bruit seul",
     "occlusion": u"Occlusion : le noir s'accumule là où la lumière passe mal (recoins, dessous, jointures)",
+    "hauteur": u"Hauteur : un matériau qui se dépose d'abord dans les creux de celui du dessous (enduit, boue)",
 }
+HAUTEUR_POIDS = 0.45                 # part de la carte de hauteur dans le masque « hauteur » (le reste : les bruits)
 
 # --------------------------------------------------------------------------- réglages artiste
 # clé: (libellé, min, max, décimales, infobulle)
@@ -76,17 +78,26 @@ COUCHES = {
                    defauts=dict(quantite=0.45, echelle=12.0, douceur=0.6, portee=10.0, relief=0.0),
                    texte=u"Noir sali : occlusion ambiante + creux, cassé par 3 bruits. Salit TA texture (la couleur "
                          u"la teinte, elle ne la remplace pas). Portée = jusqu'où l'occlusion cherche (cm)."),
+    "enduit": dict(nom=u"Enduit (par-dessus)", famille="hauteur", couleur=(0.66, 0.64, 0.60), rough=0.88, metal=0.0,
+                   relief=True, bord=True,
+                   defauts=dict(quantite=0.45, echelle=80.0, douceur=0.06, portee=10.0, relief=0.5,
+                                grand=1.0, moyen=0.5, petit=0.3),
+                   texte=u"Un enduit / plâtre posé PAR-DESSUS : il remplit d'abord les creux (joints, briques en "
+                         u"retrait) avec la carte de hauteur du dessous, bord net et un peu épais. Cartes ▾ : "
+                         u"texture de l'enduit, carte de hauteur de tes briques."),
     "taches": dict(nom=u"Taches", famille="partout", couleur=(0.13, 0.11, 0.09), rough=0.75, metal=0.0,
                    relief=False, defauts=dict(quantite=0.3, echelle=30.0, douceur=0.4, portee=10.0, relief=0.0),
                    texte=u"Taches réparties partout par le bruit : casse l'aspect neuf."),
 }
-ORDRE_COUCHES = ("usure", "rouille", "salete", "crasse", "poussiere", "mousse", "coulures", "terre", "taches")
+ORDRE_COUCHES = ("usure", "rouille", "salete", "crasse", "enduit", "poussiere", "mousse", "coulures", "terre", "taches")
 
 # --------------------------------------------------------------------------- matériaux intelligents
 # Préréglages À NOUS (aucune valeur reprise d'un add-on) : (id, nom, texte, [(couche, {réglages})])
 SMART = [
     ("SMT_Sali_Occlusion", u"Sali (occlusion)", u"Juste du noir sali dans les recoins et sous les pièces.",
      [("crasse", {})]),
+    ("SMT_Mur_Enduit", u"Mur enduit", u"Enduit par-dessus (carte de hauteur dans Cartes ▾), un peu de crasse.",
+     [("enduit", {}), ("crasse", {"quantite": 0.3})]),
     ("SMT_Metal_Rouille", u"Métal rouillé", u"Arêtes nues, rouille dans les creux, un peu de crasse.",
      [("usure", {"quantite": 0.3}), ("rouille", {"quantite": 0.5}), ("salete", {"quantite": 0.25})]),
     ("SMT_Metal_Peint_Use", u"Métal peint usé", u"Peinture écaillée sur les angles, coulures sombres.",
@@ -129,6 +140,15 @@ def valeurs(couche, v=None):
                 out[k] = tuple(max(0.0, min(1.0, float(a))) for a in x)[:3]
             except (TypeError, ValueError):
                 pass
+    for k in ("carte", "texture", "hauteur"):   # chemins : carte N&B (masque), texture couleur, carte de hauteur
+        if isinstance((v or {}).get(k), str):
+            out[k] = v[k].strip()
+        else:
+            out.setdefault(k, u"")
+    try:                                        # taille d'une répétition de la carte de hauteur (cm), comme ta texture
+        out["hauteur_taille"] = max(1.0, float((v or {}).get("hauteur_taille", 100.0)))
+    except (TypeError, ValueError):
+        out["hauteur_taille"] = 100.0
     if not c["relief"]:
         out["relief"] = 0.0
     return out
@@ -186,9 +206,17 @@ def nom(shader, role, uid=None, couche=None):
 # color2 = ce qu'il y avait dessous, blender = masque). Les couches s'empilent en chaîne :
 # shader.baseColor <- couche N <- ... <- couche 1 <- original de l'artiste (texture ou valeur).
 # Nœud natif Maya traduit par MtoA, déjà éprouvé par Wetness. Un seul shader, un seul BSDF (P1).
-ENTREES = (("mixC", "baseColor", "output", True),
+ENTREES = (("mixC", "baseColor", "output", True),          # format v0.1 (blendColors), gardé pour relire / retirer
            ("mixR", "specularRoughness", "outputR", False),
            ("mixM", "metalness", "outputR", False))
+
+# v0.2 (demandé par Jérémie) : par shader, UNE pile par entrée. Emplacement 1 = l'original de l'artiste,
+# emplacements 2 à 8 = les couches dans l'ordre (2 = la plus basse). Le masque d'une couche pilote mix<k>.
+# (rôle, entrée du shader, type de nœud, sorties possibles, couleur ?)
+PILES = (("pileC", "baseColor", "aiLayerRgba", ("outColor",), True),
+         ("pileR", "specularRoughness", "aiLayerFloat", ("outValue", "outFloat", "outColorR"), False),
+         ("pileM", "metalness", "aiLayerFloat", ("outValue", "outFloat", "outColorR"), False))
+EMPLACEMENTS = 8                 # aiLayerRgba / aiLayerFloat : input1 à input8
 
 
 def accepte(n_couches):
@@ -246,16 +274,24 @@ def reseau_couche(shader, couche, uid, v, prepare=False):
         liens.append((pos + ".outValueY", N("famille") + ".inputR"))
         fam_plug = N("famille") + ".outColorR"
     elif fam == "occlusion":
-        # occlusion ambiante inversée (1 = coincé, à l'ombre) + sa propre courbure des creux (pas celle partagée :
-        # sa portée réglerait aussi la Saleté / la Rouille)
-        noeuds[N("ao")] = ("aiAmbientOcclusion", {"samples": 3, "spread": 1.0, "falloff": 0.0, "nearClip": 0.0,
-                                                  "farClip": float(v["portee"]), "white": (0.0, 0.0, 0.0),
-                                                  "black": (1.0, 1.0, 1.0)})
-        noeuds[N("courbe")] = ("aiCurvature", {"output": 1, "samples": 3, "radius": 2.0})
+        # occlusion ambiante inversée (1 = coincé, à l'ombre) + courbure des creux : UNE de chaque par asset,
+        # partagées (règle P2) ; la portée de la crasse règle la distance de l'occlusion
+        ao = nom(shader, "ao")
+        partages[ao] = ("aiAmbientOcclusion", {"samples": 3, "spread": 1.0, "falloff": 0.0, "nearClip": 0.0,
+                                               "farClip": float(v["portee"]), "white": (0.0, 0.0, 0.0),
+                                               "black": (1.0, 1.0, 1.0)})
+        creux = nom(shader, "creux")
+        partages[creux] = ("aiCurvature", {"output": 1, "samples": 3, "radius": 8.0})
         noeuds[N("somme")] = ("aiAdd", {})
-        liens.append((N("ao") + ".outColor", N("somme") + ".input1"))
-        liens.append((N("courbe") + ".outColor", N("somme") + ".input2"))
+        liens.append((ao + ".outColor", N("somme") + ".input1"))
+        liens.append((creux + ".outColor", N("somme") + ".input2"))
         fam_plug = N("somme") + ".outColorR"
+    elif fam == "hauteur":
+        # creux du matériau du dessous : (1 - hauteur) ; sans carte, input = 0.5 (uniforme). La carte de hauteur
+        # se branche sur haut.inputR (Cartes ▾), à la même taille que la texture qu'elle accompagne
+        noeuds[N("haut")] = ("aiRange", {"input": (0.5, 0.5, 0.5), "inputMin": 0.0, "inputMax": 1.0,
+                                         "outputMin": HAUTEUR_POIDS, "outputMax": 0.0, "smoothstep": False})
+        fam_plug = N("haut") + ".outColorR"
     # "partout" : pas de famille, le bruit seul
 
     # --- 2. le bruit qui casse (espace objet : ne glisse pas quand l'asset bouge, E1)
@@ -267,7 +303,6 @@ def reseau_couche(shader, couche, uid, v, prepare=False):
                                        "scale": (ech / 4.0, sy / 4.0, ech / 4.0)})
     noeuds[N("bruitP")] = ("aiNoise", {"octaves": 3, "distortion": 0.8, "coordSpace": 1,
                                        "scale": (ech * 4.0, sy * 4.0, ech * 4.0)})
-    bruit = N("bruit") + ".outColorR"
     for role, src, k in (("poidsG", N("bruitG"), "grand"), ("poidsM", N("bruit"), "moyen"),
                          ("poidsP", N("bruitP"), "petit")):
         noeuds[N(role)] = ("aiMultiply", {"input2R": float(v[k])})
@@ -280,13 +315,25 @@ def reseau_couche(shader, couche, uid, v, prepare=False):
                                       "outputMax": 1.0, "smoothstep": False})
     liens.append((N("addB") + ".outColorR", N("norme") + ".inputR"))
     variation = N("norme") + ".outColorR"
-    if fam_plug:
+    if fam == "hauteur":            # mélange par hauteur : bruits ET creux s'additionnent (0..1)
+        noeuds[N("varP")] = ("aiMultiply", {"input2R": 1.0 - HAUTEUR_POIDS})
+        liens.append((variation, N("varP") + ".input1R"))
+        noeuds[N("mul")] = ("aiAdd", {})
+        liens.append((N("varP") + ".outColorR", N("mul") + ".input1R"))
+        liens.append((fam_plug, N("mul") + ".input2R"))
+        x = N("mul") + ".outColorR"
+    elif fam_plug:
         noeuds[N("mul")] = ("aiMultiply", {})
         liens.append((fam_plug, N("mul") + ".input1R"))
         liens.append((variation, N("mul") + ".input2R"))
         x = N("mul") + ".outColorR"
     else:
         x = variation
+    # carte perso (n'importe quelle texture N&B, grunge map) : multiplie le masque. Le nœud existe toujours
+    # (input2R = 1 tant qu'aucune carte n'est branchée) : brancher une carte = une connexion, pas une structure
+    noeuds[N("carte")] = ("aiMultiply", {"input2R": 1.0})
+    liens.append((x, N("carte") + ".input1R"))
+    x = N("carte") + ".outColorR"
 
     # --- 3. la rampe : quantité + douceur (un seul nœud, curseurs = setAttr seulement, S2)
     lo, hi = seuils(v["quantite"], v["douceur"])
@@ -297,28 +344,32 @@ def reseau_couche(shader, couche, uid, v, prepare=False):
 
     # --- 4. relief : bump sur le BRUIT seul, le masque ne fait que doser la profondeur (P3)
     relief = None
-    if c["relief"]:
-        noeuds[N("dose")] = ("aiMultiply", {"input2R": float(v["relief"]) * 0.05})
+    if c["relief"] and c.get("bord"):
+        # épaisseur au BORD du matériau posé : le bump lit le masque lui-même. Permis ici (P3) : ce masque n'a
+        # ni courbure ni occlusion en amont, seulement des bruits et des textures
+        noeuds[N("dose")] = ("aiMultiply", {"input1R": 1.0, "input2R": float(v["relief"]) * facteur_relief(couche)})
+        noeuds[N("relief")] = ("bump2d", {"bumpInterp": 0})
+        liens.append((N("dose") + ".outColorR", N("relief") + ".bumpDepth"))
+        liens.append((masque, N("relief") + ".bumpValue"))
+        relief = (N("relief"), N("relief") + ".normalCamera")
+    elif c["relief"]:
+        noeuds[N("dose")] = ("aiMultiply", {"input2R": float(v["relief"]) * facteur_relief(couche)})
         noeuds[N("relief")] = ("bump2d", {"bumpInterp": 0})
         liens.append((masque, N("dose") + ".input1R"))
         liens.append((N("dose") + ".outColorR", N("relief") + ".bumpDepth"))
-        liens.append((bruit, N("relief") + ".bumpValue"))
+        liens.append((variation, N("relief") + ".bumpValue"))     # bruit seul (P3), 3 tailles
         relief = (N("relief"), N("relief") + ".normalCamera")
-    # --- 5. le mélange dans les entrées du shader (chaînes branchées par maya_grunge)
-    teinte = None
-    if c.get("teinte"):             # salissure : TA texture x la couleur (assombrie, teintée), pas un aplat
-        noeuds[N("teinte")] = ("aiMultiply", {"input2": tuple(v["couleur"])})
-        noeuds[N("mixC")] = ("blendColors", {})
-        liens.append((N("teinte") + ".outColor", N("mixC") + ".color1"))
-        teinte = N("teinte") + ".input1"
-    else:
-        noeuds[N("mixC")] = ("blendColors", {"color1": tuple(v["couleur"])})
-    noeuds[N("mixR")] = ("blendColors", {"color1": (c["rough"],) * 3})
-    noeuds[N("mixM")] = ("blendColors", {"color1": (c["metal"],) * 3})
-    for m in ("mixC", "mixR", "mixM"):
-        liens.append((masque, N(m) + ".blender"))
+    # --- 5. ce que la couche pose dans les piles (maya_grunge choisit l'emplacement). Couches « teinte »
+    #        (salissures) : mode multiply du layer = TOUT ce qu'il y a dessous x la couleur
+    entrees = {"C": tuple(v["couleur"]), "R": float(c["rough"]), "M": float(c["metal"]),
+               "operation": "multiply" if c.get("teinte") else "over"}
     return {"noeuds": noeuds, "liens": liens, "masque": masque, "partages": partages, "relief": relief,
-            "valeurs": v, "teinte": teinte}
+            "valeurs": v, "entrees": entrees, "teinte": bool(c.get("teinte"))}
+
+
+def facteur_relief(couche):
+    """Curseur Relief (0-1) -> bumpDepth : le bord net d'un enduit marque plus vite qu'un bruit. Pur."""
+    return 0.02 if COUCHES.get(couche, {}).get("bord") else 0.05
 
 
 def somme_poids(v):
@@ -337,7 +388,7 @@ def role_portee(famille, prepare):
     if famille == "creux":
         return ("creux", "radius", True)
     if famille == "occlusion":
-        return ("ao", "farClip", False)
+        return ("ao", "farClip", True)
     return None
 
 
@@ -353,12 +404,12 @@ def reglages_noeuds(couche, v, prepare=False):
            ("bruitG", "scale"): (ech / 4.0, sy / 4.0, ech / 4.0), ("bruitP", "scale"): (ech * 4.0, sy * 4.0, ech * 4.0),
            ("poidsG", "input2R"): float(v["grand"]), ("poidsM", "input2R"): float(v["moyen"]),
            ("poidsP", "input2R"): float(v["petit"]), ("norme", "inputMax"): somme_poids(v),
-           (("teinte", "input2") if c.get("teinte") else ("mixC", "color1")): tuple(v["couleur"])}
+           ("@C", "input"): tuple(v["couleur"])}         # « @C » = l'emplacement de la couche dans la pile C
     rp = role_portee(c["famille"], prepare)
     if rp:
         out[(rp[0], rp[1])] = float(v["portee"])
     if c["relief"]:
-        out[("dose", "input2R")] = float(v["relief"]) * 0.05
+        out[("dose", "input2R")] = float(v["relief"]) * facteur_relief(couche)
     return out
 
 
@@ -366,7 +417,7 @@ def valeurs_depuis_noeuds(couche, lus, prepare=False):
     """Inverse de reglages_noeuds : relit les curseurs depuis les attributs lus {"role.attr": valeur}."""
     v = valeurs(couche)
     try:
-        coul = lus.get("teinte.input2", lus.get("mixC.color1"))
+        coul = lus.get("@C.input", lus.get("teinte.input2", lus.get("mixC.color1")))
         v["couleur"] = tuple(max(0.0, min(1.0, float(x))) for x in coul)[:3]
     except (KeyError, TypeError, ValueError):
         pass
@@ -399,7 +450,7 @@ def valeurs_depuis_noeuds(couche, lus, prepare=False):
     except (KeyError, TypeError, ValueError, IndexError):
         pass
     try:
-        v["relief"] = round(borne("relief", float(lus["dose.input2R"]) / 0.05), 4)
+        v["relief"] = round(borne("relief", float(lus["dose.input2R"]) / facteur_relief(couche)), 4)
     except (KeyError, TypeError, ValueError):
         pass
     try:
