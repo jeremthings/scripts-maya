@@ -42,12 +42,34 @@ REGLAGES = {
     "douceur": (u"Douceur", 0.01, 1.0, 2, u"Bord net (bas) ou fondu (haut)."),
     "portee": (u"Portée (cm)", 0.1, 500.0, 1, u"Jusqu'où la couche mord depuis l'arête / le haut / le bas."),
     "relief": (u"Relief", 0.0, 1.0, 2, u"Petit relief (bump) dans la couche. 0 = plat."),
+    "pente": (u"Pente (dépôts)", 0.0, 1.0, 2, u"Couches posées par le dessus (poussière, mousse) : 0 = seulement le "
+                                              u"plat du dessus, 1 = descend loin sur les côtés. Lit la normale."),
     "grand": (u"Variation : grandes taches", 0.0, 1.0, 2, u"Poids du bruit 4x plus grand que la taille des taches."),
     "moyen": (u"Variation : moyennes", 0.0, 1.0, 2, u"Poids du bruit à la taille des taches."),
     "petit": (u"Variation : petits détails", 0.0, 1.0, 2, u"Poids du bruit 4x plus fin : grain, piqûres."),
 }
-ORDRE_REGLAGES = ("quantite", "echelle", "douceur", "portee", "relief", "grand", "moyen", "petit")
-VARIATIONS_DEFAUT = dict(grand=0.5, moyen=1.0, petit=0.35)
+ORDRE_REGLAGES = ("quantite", "echelle", "douceur", "portee", "pente", "relief", "grand", "moyen", "petit")
+VARIATIONS_DEFAUT = dict(grand=0.5, moyen=1.0, petit=0.35, pente=0.4)
+
+
+def seuils_pente(pente):
+    """(min, max) de la normale Y (-1 dessous .. 1 dessus) pour les dépôts : pente 0.4 = l'ancien 0.39..0.94. Pur."""
+    lo = 0.75 - 0.9 * max(0.0, min(1.0, float(pente)))
+    return lo, lo + 0.55
+
+
+def reglage_utile(couche, k):
+    """Ce curseur agit-il sur cette couche ? (la fenêtre grise les autres). Pur."""
+    c = COUCHES.get(couche)
+    if not c:
+        return True
+    if k == "relief":
+        return bool(c["relief"])
+    if k == "pente":
+        return c["famille"] == "dessus"
+    if k == "portee":
+        return c["famille"] not in ("dessus", "partout", "hauteur")
+    return True
 
 # --------------------------------------------------------------------------- couches
 # famille, couleur, rugosité, métal, relief possible, valeurs par défaut, texte
@@ -65,7 +87,7 @@ COUCHES = {
                       relief=False, defauts=dict(quantite=0.35, echelle=15.0, douceur=0.5, portee=10.0, relief=0.0),
                       texte=u"Voile clair et mat sur les faces tournées vers le haut."),
     "mousse": dict(nom=u"Mousse", famille="dessus", couleur=(0.06, 0.11, 0.03), rough=0.9, metal=0.0,
-                   relief=True, defauts=dict(quantite=0.25, echelle=25.0, douceur=0.35, portee=10.0, relief=0.5),
+                   relief=True, couvre=True, defauts=dict(quantite=0.25, echelle=25.0, douceur=0.35, portee=10.0, relief=0.5),
                    texte=u"Végétation sur le dessus, par plaques, avec du volume."),
     "coulures": dict(nom=u"Coulures", famille="coulures", couleur=(0.05, 0.045, 0.04), rough=0.6, metal=0.0,
                      relief=False, defauts=dict(quantite=0.4, echelle=6.0, douceur=0.4, portee=60.0, relief=0.0),
@@ -79,7 +101,7 @@ COUCHES = {
                    texte=u"Noir sali : occlusion ambiante + creux, cassé par 3 bruits. Salit TA texture (la couleur "
                          u"la teinte, elle ne la remplace pas). Portée = jusqu'où l'occlusion cherche (cm)."),
     "enduit": dict(nom=u"Enduit (par-dessus)", famille="hauteur", couleur=(0.66, 0.64, 0.60), rough=0.88, metal=0.0,
-                   relief=True, bord=True,
+                   relief=True, bord=True, couvre=True, deplace=0.95,
                    defauts=dict(quantite=0.45, echelle=80.0, douceur=0.06, portee=10.0, relief=0.5,
                                 grand=1.0, moyen=0.5, petit=0.3),
                    texte=u"Un enduit / plâtre posé PAR-DESSUS : il remplit d'abord les creux (joints, briques en "
@@ -111,6 +133,12 @@ SMART = [
      [("usure", {"quantite": 0.25, "portee": 1.0}), ("salete", {"quantite": 0.35}), ("mousse", {"quantite": 0.15})]),
     ("SMT_Platre_Vieux", u"Plâtre vieilli", u"Longues coulures, crasse, poussière.",
      [("coulures", {"quantite": 0.5, "portee": 150.0}), ("salete", {"quantite": 0.3}), ("poussiere", {"quantite": 0.2})]),
+    ("SMT_Intemperies", u"Intempéries (weathering)",
+     u"Asset resté dehors : poussière sur tout ce qui regarde le ciel (normale), coulures sur les côtés, crasse "
+     u"d'occlusion, arêtes un peu usées, terre au pied. Règle « Pente » pour que la poussière descende.",
+     [("usure", {"quantite": 0.2, "portee": 1.2}), ("crasse", {"quantite": 0.35}),
+      ("coulures", {"quantite": 0.35, "portee": 90.0}), ("terre", {"quantite": 0.25, "portee": 25.0}),
+      ("poussiere", {"quantite": 0.5, "pente": 0.45, "echelle": 20.0})]),
     ("SMT_Entrepot_Poussiere", u"Entrepôt poussiéreux", u"Poussière épaisse sur le dessus, crasse légère.",
      [("poussiere", {"quantite": 0.6}), ("salete", {"quantite": 0.2})]),
 ]
@@ -145,6 +173,8 @@ def valeurs(couche, v=None):
             out[k] = v[k].strip()
         else:
             out.setdefault(k, u"")
+    pr = (v or {}).get("projection", out.get("projection", "auto"))
+    out["projection"] = pr if pr in dict(PROJECTIONS) else "auto"
     try:                                        # taille d'une répétition de la carte de hauteur (cm), comme ta texture
         out["hauteur_taille"] = max(1.0, float((v or {}).get("hauteur_taille", 100.0)))
     except (TypeError, ValueError):
@@ -217,6 +247,13 @@ PILES = (("pileC", "baseColor", "aiLayerRgba", ("outColor",), True),
          ("pileR", "specularRoughness", "aiLayerFloat", ("outValue", "outFloat", "outColorR"), False),
          ("pileM", "metalness", "aiLayerFloat", ("outValue", "outFloat", "outColorR"), False))
 EMPLACEMENTS = 8                 # aiLayerRgba / aiLayerFloat : input1 à input8
+# Displacement (v0.37.1) : pile « pileD » (aiLayerFloat) entre la source du displacementShader et lui, créée si le
+# shading group a un displacement. Une couche « deplace » (enduit) y pose SON niveau (unités de la carte de hauteur,
+# 0.95 = au-dessus des briques), avec LE MÊME masque que la couleur et la normale : tout coïncide.
+# Couches « couvre » (enduit, mousse) : la normale d'origine s'efface sous le masque (normale lisse Ns), puis le
+# relief de la couche s'ajoute : la normal map des briques ne se voit plus SOUS l'enduit.
+PROJECTIONS = (("auto", u"Auto : comme ta texture (ses UV), sinon triplanaire"), ("uv", u"UV de l'asset"),
+               ("triplanaire", u"Triplanaire (sans UV)"))
 
 
 def accepte(n_couches):
@@ -259,7 +296,8 @@ def reseau_couche(shader, couche, uid, v, prepare=False):
         haut = nom(shader, "normale")
         partages[haut] = ("aiStateVector", {"variable": "N"})
         if fam == "dessus":
-            noeuds[N("famille")] = ("aiRange", {"inputMin": 0.35, "inputMax": 0.9, "outputMin": 0.0,
+            lo_p, hi_p = seuils_pente(v["pente"])
+            noeuds[N("famille")] = ("aiRange", {"inputMin": lo_p, "inputMax": hi_p, "outputMin": 0.0,
                                                 "outputMax": 1.0, "smoothstep": True})
         else:                       # sans préparation : faces verticales seulement (|Ny| petit)
             noeuds[N("famille")] = ("aiRange", {"inputMin": 0.0, "inputMax": 0.6, "outputMin": 1.0,
@@ -344,6 +382,12 @@ def reseau_couche(shader, couche, uid, v, prepare=False):
 
     # --- 4. relief : bump sur le BRUIT seul, le masque ne fait que doser la profondeur (P3)
     relief = None
+    if c.get("couvre"):             # la normale d'origine s'efface sous la couche (lisse = sans bump ni normal map)
+        lisse = nom(shader, "lisse")
+        partages[lisse] = ("aiStateVector", {"variable": "Ns"})
+        noeuds[N("nrmMix")] = ("blendColors", {})
+        liens.append((lisse + ".outValue", N("nrmMix") + ".color1"))
+        liens.append((masque, N("nrmMix") + ".blender"))
     if c["relief"] and c.get("bord"):
         # épaisseur au BORD du matériau posé : le bump lit le masque lui-même. Permis ici (P3) : ce masque n'a
         # ni courbure ni occlusion en amont, seulement des bruits et des textures
@@ -362,9 +406,18 @@ def reseau_couche(shader, couche, uid, v, prepare=False):
     # --- 5. ce que la couche pose dans les piles (maya_grunge choisit l'emplacement). Couches « teinte »
     #        (salissures) : mode multiply du layer = TOUT ce qu'il y a dessous x la couleur
     entrees = {"C": tuple(v["couleur"]), "R": float(c["rough"]), "M": float(c["metal"]),
-               "operation": "multiply" if c.get("teinte") else "over"}
+               "operation": "multiply" if c.get("teinte") else "over", "D": c.get("deplace")}
+    # le segment de normale de la couche : (entrée = ce qu'il y a dessous, sortie = ce que lit le shader)
+    normale = None
+    if c.get("couvre") and relief:
+        liens.append((N("nrmMix") + ".output", relief[1]))
+        normale = (N("nrmMix") + ".color2", relief[0] + ".outNormal")
+    elif c.get("couvre"):
+        normale = (N("nrmMix") + ".color2", N("nrmMix") + ".output")
+    elif relief:
+        normale = (relief[1], relief[0] + ".outNormal")
     return {"noeuds": noeuds, "liens": liens, "masque": masque, "partages": partages, "relief": relief,
-            "valeurs": v, "entrees": entrees, "teinte": bool(c.get("teinte"))}
+            "valeurs": v, "entrees": entrees, "teinte": bool(c.get("teinte")), "normale": normale}
 
 
 def facteur_relief(couche):
@@ -408,6 +461,10 @@ def reglages_noeuds(couche, v, prepare=False):
     rp = role_portee(c["famille"], prepare)
     if rp:
         out[(rp[0], rp[1])] = float(v["portee"])
+    if c["famille"] == "dessus":
+        lo_p, hi_p = seuils_pente(v["pente"])
+        out[("famille", "inputMin")] = lo_p
+        out[("famille", "inputMax")] = hi_p
     if c["relief"]:
         out[("dose", "input2R")] = float(v["relief"]) * facteur_relief(couche)
     return out
@@ -453,8 +510,12 @@ def valeurs_depuis_noeuds(couche, lus, prepare=False):
         v["relief"] = round(borne("relief", float(lus["dose.input2R"]) / facteur_relief(couche)), 4)
     except (KeyError, TypeError, ValueError):
         pass
+    fam = COUCHES.get(couche, COUCHES["taches"])["famille"]
     try:
-        v["portee"] = round(borne("portee", float(lus["famille.inputMax"])), 3)
+        if fam == "dessus":
+            v["pente"] = round(borne("pente", (0.75 - float(lus["famille.inputMin"])) / 0.9), 4)
+        elif fam not in ("partout", "hauteur"):
+            v["portee"] = round(borne("portee", float(lus["famille.inputMax"])), 3)
     except (KeyError, TypeError, ValueError):
         pass
     return v

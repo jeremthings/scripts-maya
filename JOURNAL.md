@@ -11,7 +11,7 @@ Format : une entrée par session, la plus récente en haut.
 ## EN ATTENTE (à relire en premier après une coupure)
 
 > Mémoire de travail qui survit aux coupures de session. Mise à jour à chaque itération.
-> Dernière mise à jour : v0.36.0 (fil animé dans Enchaînements, audit ; v0.35.0 : rapport Grunge pour itérer à distance ; v0.34.0 : Asset propre, Scene Doctor sur la sélection, Recettes ▾, fil animé du Labo ; v0.33.0 : Grunge v0.1 : « Damage Control » pour Arnold, paquet jerem_grunge, labos ; v0.32.0 : Fog 3D et Brume animés d'un coup, curseurs contrastés, Lumière de la scène, timeline fluide ; v0.31.1 : ré-audit Fog Card : tirage par chemin, sélection sans carte, plus rapide ; v0.31.0 : Fog Card : animer d'un coup les anciennes cartes, hasard + décalage, direction, conversion ; v0.30.0 : Fog 3D, démo Labo Brume 3D ; v0.29.0 : Fog Card ingéré et simplifié ; v0.28.0 : scène d'exemple Wetness ; v0.27.1 : ré-audit : Rapport plus robuste, curseurs Wetness / Thumb Cam ; v0.27.0 : Rapport de modifs, règles Render Layers, scripts dans Enchaînements, Breakup : masque + temps réel fiabilisé ; v0.26.1 : Breakup : réglage en direct par les branchements, erreurs affichées ; v0.26.0 : Breakup Edges : mix optionnel, preset surligné, un glissé = un Ctrl+Z ; v0.25.1 : exemple Breakup Edges ; v0.25.0 : Breakup Edges ; v0.24.0 : Render Layers simplifié, lu tel que Maya rend, APPLIQUER corrigé et vérifié ; v0.23.0 : passage Qt terminé : Organizer, Thumb Cam, Texture Builder, Material Unifier ; Crash Test dans Labo ; v0.22.0 : Render Passes lit et modifie TES render layers, clay, shadow catcher, sets ; v0.21.2 : licence MIT ; v0.21.1 : tailles Quick Sets / Model Check ; v0.21.0 : tes propres passes : nom + départ, générateurs ; outil Exemples ; v0.20.0 : Render Passes : atmosphère, AOV, StandIn, attrape-ombres, scène exemple ; v0.19.0 : coins harpés, Render Passes 🧪 ; v0.18.2 : ré-audit complet, test singe, Brick Wall sans crash ; v0.18.1 : Save +1 toutes conventions ; v0.18.0 : audit UI automatique, étagère 7 boutons, Brick Wall + Houdini), 2026-12-07.
+> Dernière mise à jour : v0.38.0 (Grunge : displacement / normale qui coïncident, weathering ; v0.36.0 : fil animé dans Enchaînements, audit ; v0.35.0 : rapport Grunge pour itérer à distance ; v0.34.0 : Asset propre, Scene Doctor sur la sélection, Recettes ▾, fil animé du Labo ; v0.33.0 : Grunge v0.1 : « Damage Control » pour Arnold, paquet jerem_grunge, labos ; v0.32.0 : Fog 3D et Brume animés d'un coup, curseurs contrastés, Lumière de la scène, timeline fluide ; v0.31.1 : ré-audit Fog Card : tirage par chemin, sélection sans carte, plus rapide ; v0.31.0 : Fog Card : animer d'un coup les anciennes cartes, hasard + décalage, direction, conversion ; v0.30.0 : Fog 3D, démo Labo Brume 3D ; v0.29.0 : Fog Card ingéré et simplifié ; v0.28.0 : scène d'exemple Wetness ; v0.27.1 : ré-audit : Rapport plus robuste, curseurs Wetness / Thumb Cam ; v0.27.0 : Rapport de modifs, règles Render Layers, scripts dans Enchaînements, Breakup : masque + temps réel fiabilisé ; v0.26.1 : Breakup : réglage en direct par les branchements, erreurs affichées ; v0.26.0 : Breakup Edges : mix optionnel, preset surligné, un glissé = un Ctrl+Z ; v0.25.1 : exemple Breakup Edges ; v0.25.0 : Breakup Edges ; v0.24.0 : Render Layers simplifié, lu tel que Maya rend, APPLIQUER corrigé et vérifié ; v0.23.0 : passage Qt terminé : Organizer, Thumb Cam, Texture Builder, Material Unifier ; Crash Test dans Labo ; v0.22.0 : Render Passes lit et modifie TES render layers, clay, shadow catcher, sets ; v0.21.2 : licence MIT ; v0.21.1 : tailles Quick Sets / Model Check ; v0.21.0 : tes propres passes : nom + départ, générateurs ; outil Exemples ; v0.20.0 : Render Passes : atmosphère, AOV, StandIn, attrape-ombres, scène exemple ; v0.19.0 : coins harpés, Render Passes 🧪 ; v0.18.2 : ré-audit complet, test singe, Brick Wall sans crash ; v0.18.1 : Save +1 toutes conventions ; v0.18.0 : audit UI automatique, étagère 7 boutons, Brick Wall + Houdini), 2026-12-07.
 
 ### État
 - Version **0.36.0** sur `main` (Jérémie crée les tags / releases ; la session ne peut pas pousser de tags).
@@ -46,6 +46,11 @@ Format : une entrée par session, la plus récente en haut.
   renommer l'installeur, gen_docs, check OK, push, zip (git archive) envoyé à Jérémie.
 
 ### En attente de Jérémie
+- **0.38.0 Grunge : displacement / bump / normale qui coïncident + weathering** : pile displacement, normale lisse
+  sous l'Enduit / la Mousse, chaîne de normales dans l'ordre des couches, hauteur sur les UV de l'artiste, Pente,
+  SMT Intempéries, 2 exemples (tous les types de shader, intempéries). À confirmer EN PRIORITÉ : §40.51 (la normale
+  lisse Ns se mélange bien avec la sortie d'un bump / aiNormalMap ; sinon passer à « N »), §40.52 (displacement
+  qui suit la couleur). Pas encore de bascule de projection dans la fenêtre (valeur posée à l'ajout).
 - **0.37.0 Grunge v0.2 (layers RGBA)** : piles aiLayerRgba / aiLayerFloat, cartes perso (N&B, texture, hauteur),
   couche Enduit (mélange par hauteur), banc « murs enduits ». À confirmer dans Maya EN PRIORITÉ : nom de la sortie
   d'aiLayerFloat et du mode multiply (Rapport Grunge, TESTS §40.49), puis le rendu du mur (§40.44). Décision prise
@@ -154,6 +159,24 @@ Format : une entrée par session, la plus récente en haut.
 - P2 : tests automatiques dans mayapy sur la scène Crash Test.
 
 ---
+
+## 2026-12-09 : v0.38.0, Grunge : displacement, bump et normale qui coïncident ; weathering
+
+- Demande : « le mix de displacement et de bump avec la normale, que tout coïncide » + tests dans les exemples de
+  tous les types de shader ; puis (en cours de route) un exemple weathering à masques basés sur la normale.
+- Décisions : UN masque par couche pilote couleur, rugosité, métal, normale ET displacement (rien ne peut se
+  décaler). La normale d'origine est EFFACÉE sous les couches qui couvrent (sinon la normal map des briques
+  traverse l'enduit). Chaîne de normales reconstruite entière (ordre = emplacements) plutôt que recousue au cas
+  par cas : plus simple à prouver. Displacement : pile séparée, créée seulement si le SG a un displacement.
+- Audit pendant l'itération : (1) recoudre sur shader.normalCamera aurait écrasé le bump des flaques de Wetness
+  posé au-dessus, voire fait une boucle -> notion de « bout » de chaîne, test dédié ; (2) projection auto en UV
+  pour TOUTES les cartes aurait attaché une grunge map à la répétition de la texture de l'artiste -> seule la
+  carte de hauteur suit ses UV.
+- Testé hors Maya : test_grunge (graphe simulé) : même masque partout, ordre des normales après ▲ ▼, retrait =
+  connexions exactes d'origine (normale + displacement), sans normale d'origine, bump étranger au-dessus,
+  projections, 6 modes du banc dont « shaders » (pile displacement là où il faut, hauteur sur les UV des briques,
+  normale d'origine retrouvée) ; sabotages (_rechainer, pile displacement, place2d, bout) tous vus. check.py OK.
+- PAS testé : rendu réel (espace de Ns vs bump2d / aiNormalMap, niveau 0.95 vs aiDispZeroValue 0.5, aspect).
 
 ## 2026-12-08 : v0.36.0, fil animé dans Enchaînements + audit
 

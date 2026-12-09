@@ -43,6 +43,12 @@ sont dans `docs/GRUNGE.md` §4-5 : les relire avant de coder.** Ce qui suit en e
 - Retrouver le réseau par les branchements + tag, pas par les noms. Curseurs = setAttr seulement
   si la valeur change. Jamais supprimer / recréer un nœud sous le même nom pendant l'IPR (uid).
 
+- **Couleur, normale et displacement d'une couche lisent LE MÊME masque** (sinon ils se décalent). Une couche qui
+  couvre (enduit, mousse) efface la normale du dessous sous son masque (normale lisse Ns) avant son relief.
+  La chaîne de normales suit l'ordre des emplacements et s'arrête au « bout » : jamais court-circuiter un bump
+  posé au-dessus par un autre outil (Wetness). Une carte qui doit tomber pile sur la texture de l'artiste
+  (hauteur) prend SON place2d ; une grunge map reste en triplanaire.
+
 ## 3. Nomenclature
 
 - Nœuds : `<shader>_GRG_<couche>_<role>` (ex. `chaise_MAT_GRG_rouille_masque`).

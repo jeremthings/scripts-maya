@@ -80,6 +80,29 @@ EXAMPLES = [
      "steps": [u"IPR sur banc_vue_ensemble, puis la caméra de la station qui t'intéresse.",
                u"Sélectionne le cube, Grunge : toutes les couches du matériau, règle-les une à une.",
                u"Monte / descends une couche (▲ ▼) : la couche du dessus couvre les autres."]},
+    {"id": "grunge_banc_shaders", "title": u"Grunge : enduit sur tous les types de shader", "level": u"Moyen",
+     "tools": ["grunge"], "file": None, "builder": "grunge_banc", "mode": "shaders",
+     "why": u"Le même mur de briques (UV) en 5 versions : albédo seul, + bump, + normal map, + displacement, normal "
+            u"map + displacement. Enduit + crasse par-dessus : la couleur, la normale et le displacement de "
+            u"l'enduit lisent LE MÊME masque, sur les mêmes UV que les briques. Tout doit coïncider.",
+     "steps": [u"IPR sur cam_03_shader_normal : sous l'enduit, la normal map des briques disparaît (enduit lisse), "
+               u"au bord de l'enduit un petit bourrelet.",
+               u"cam_04_shader_displacement : l'enduit REMPLIT les joints en vrai relief (displacement), pile là "
+               u"où il est peint.",
+               u"Sélectionne un mur, Grunge : bouge Quantité de l'enduit, couleur, relief et displacement suivent "
+               u"ensemble.",
+               u"Monte / descends l'enduit (▲ ▼) : la normale suit l'ordre. Retirer tout : le shader revient "
+               u"exactement (normale et displacement compris)."]},
+    {"id": "grunge_banc_intemperies", "title": u"Grunge : asset poussiéreux et patiné (weathering)",
+     "level": u"Simple", "tools": ["grunge"], "file": None, "builder": "grunge_banc", "mode": "intemperies",
+     "why": u"Un petit asset resté dehors (socle, colonne, boule, caisse penchée) : le matériau Intempéries "
+            u"en léger / moyen / abîmé, puis la poussière seule avec 3 pentes. La poussière lit la NORMALE : "
+            u"elle tombe sur ce qui regarde le ciel.",
+     "steps": [u"IPR sur banc_vue_ensemble, puis cam_02_intemperies_moyen.",
+               u"Sélectionne l'asset, Grunge : Poussière, bouge « Pente (dépôts) » : 0 = seulement le dessus, 1 = "
+               u"elle descend sur les côtés.",
+               u"Quantité, Taille des taches, Variations (grand · moyen · petit), Couleur… sur chaque couche.",
+               u"Sur ton asset : vignette « Intempéries (weathering) », Léger / Moyen / Abîmé, AJOUTER."]},
     {"id": "grunge_banc_vierge", "title": u"Grunge : banc d'essai vierge (sol + cube)", "level": u"Simple",
      "tools": ["grunge"], "file": None, "builder": "grunge_banc", "mode": "vierge",
      "why": u"6 stations sol + cube texturées SANS grunge : pose tes propres couches et compare.",

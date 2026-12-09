@@ -7,8 +7,11 @@ Une station = une dalle (sol) + un cube posé dessus, légèrement tourné : ar�
 contact au sol, tout ce que les masques lisent. Les deux sont texturés (un bruit tient lieu de texture) pour
 voir que la salissure TEINTE la texture. La couche est posée sur le cube ET sur la dalle.
 
-Modes : « couches » (une station par couche), « smart » (une par matériau intelligent), « vierge » (stations
-sans grunge, pour tes propres réglages). La scène neuve est demandée par l'appelant (question avant).
+Modes : « couches » (une station par couche), « smart » (une par matériau intelligent), « mur » (briques
+enduites), « shaders » (le même mur en albédo seul, + bump, + normal map, + displacement, tout : l'enduit doit
+COÏNCIDER partout, couleur, normale et displacement), « intemperies » (un asset dehors : poussière lue sur la
+normale, coulures, crasse ; dosages et pente), « vierge » (stations sans grunge). La scène neuve est demandée
+par l'appelant (question avant).
 """
 from __future__ import print_function
 
@@ -23,10 +26,20 @@ CUBE = 100.0         # cm
 VIERGES = 6
 MODES = (("couches", u"Une station par couche"), ("smart", u"Une station par matériau intelligent"),
          ("mur", u"Murs de briques enduits (mélange par hauteur)"),
+         ("shaders", u"Tous les types de shader : albédo, bump, normal map, displacement"),
+         ("intemperies", u"Intempéries : un asset poussiéreux et patiné (normale, dosages, pente)"),
          ("vierge", u"%d stations vierges (tes réglages)" % VIERGES))
 MUR = (300.0, 200.0, 20.0)       # cm : largeur, hauteur, épaisseur
 TUILE = 150.0                    # cm : une répétition des textures de briques générées
 DOSAGES_MUR = ((u"léger", 0.4), (u"moyen", 0.55), (u"fort", 0.7))
+# (id, titre, ce que porte le shader du mur) : le même mur, chaque type de shader, enduit + crasse dessus
+TYPES_SHADER = (("albedo", u"Albédo seul", ()), ("bump", u"Albédo + bump", ("bump",)),
+                ("normal", u"Albédo + normal map", ("normal",)),
+                ("displacement", u"Albédo + displacement", ("displacement",)),
+                ("tout", u"Normal map + displacement", ("normal", "displacement")))
+DOSAGES_INTEMPERIES = ((u"léger", 0.6), (u"moyen", 1.0), (u"abîmé", 1.45))
+PENTES = (0.0, 0.5, 1.0)          # poussière seule : plat du dessus -> descend loin sur les côtés
+DISP_ECHELLE = 3.0                # cm : profondeur du displacement des briques
 # couleurs de base des cubes (texturés), en boucle : clair, bleu, rouge, bois, vert, métal
 TEINTES = ((0.62, 0.58, 0.52), (0.12, 0.22, 0.32), (0.45, 0.10, 0.06), (0.30, 0.18, 0.09),
            (0.20, 0.30, 0.16), (0.40, 0.40, 0.42))
@@ -67,13 +80,25 @@ def plan(mode="couches"):
                  [("enduit", spec.valeurs("enduit", {"quantite": q})), ("crasse", spec.valeurs("crasse",
                                                                                                 {"quantite": 0.3}))])
                 for nom, q in DOSAGES_MUR]
+    elif mode == "shaders":
+        couches = [("enduit", spec.valeurs("enduit", {"quantite": 0.55})),
+                   ("crasse", spec.valeurs("crasse", {"quantite": 0.3}))]
+        brut = [("shader_%s" % tid, titre, couches, {"types": types}) for tid, titre, types in TYPES_SHADER]
+    elif mode == "intemperies":
+        brut = [("intemperies_%s" % nom, u"Intempéries (%s)" % nom, spec.smart("SMT_Intemperies", d))
+                for nom, d in DOSAGES_INTEMPERIES]
+        brut += [("poussiere_pente_%02d" % int(pe * 10), u"Poussière, pente %.1f" % pe,
+                  [("poussiere", spec.valeurs("poussiere", {"quantite": 0.55, "pente": pe}))]) for pe in PENTES]
     else:
         brut = [("vierge_%02d" % (i + 1), u"Vierge %d" % (i + 1), []) for i in range(VIERGES)]
     out = []
-    for i, (sid, titre, couches) in enumerate(brut):
+    for i, b in enumerate(brut):
+        sid, titre, couches = b[:3]
         x, z = position(i)
-        out.append({"id": "%02d_%s" % (i + 1, ident(sid)), "titre": titre, "couches": couches, "x": x, "z": z,
-                    "mur": mode == "mur"})
+        st = {"id": "%02d_%s" % (i + 1, ident(sid)), "titre": titre, "couches": couches, "x": x, "z": z,
+              "mur": mode == "mur", "genre": mode if mode in ("shaders", "intemperies") else ""}
+        st.update(b[3] if len(b) > 3 else {})
+        out.append(st)
     return out
 
 
@@ -136,19 +161,40 @@ def textures_mur(taille=512):
     return albedo, hauteur, enduit
 
 
+def normal_map(hauteur, force=4.0):
+    """Normal map tangente (OpenGL, Y = haut de l'image = +V) calculée depuis une carte de hauteur (lignes 0..1),
+    raccord sur les bords (la texture se répète). Lignes RGB 0..1. Pur."""
+    h = len(hauteur)
+    w = len(hauteur[0]) if h else 0
+    out = []
+    for y in range(h):
+        ligne = []
+        for x in range(w):
+            du = (hauteur[y][(x + 1) % w] - hauteur[y][(x - 1) % w]) * 0.5 * force
+            dv = (hauteur[(y - 1) % h][x] - hauteur[(y + 1) % h][x]) * 0.5 * force    # ligne 0 = haut = +V
+            nx, ny, nz = -du, -dv, 1.0
+            n = (nx * nx + ny * ny + nz * nz) ** 0.5
+            ligne += [nx / n * 0.5 + 0.5, ny / n * 0.5 + 0.5, nz / n * 0.5 + 0.5]
+        out.append(ligne)
+    return out
+
+
 def ecrire_textures(dossier, taille=512):
-    """Écrit (une fois) briques_albedo.png, briques_hauteur.png, enduit_albedo.png. Retour {nom: chemin}."""
+    """Écrit (une fois) briques_albedo.png, briques_hauteur.png, briques_normal.png, enduit_albedo.png.
+    Retour {nom: chemin}."""
     import os
     from jerem_toolbox.tools.lighting.fog_card import _png
     if not os.path.isdir(dossier):
         os.makedirs(dossier)
-    noms = {"albedo": "briques_albedo.png", "hauteur": "briques_hauteur.png", "enduit": "enduit_albedo.png"}
+    noms = {"albedo": "briques_albedo.png", "hauteur": "briques_hauteur.png", "enduit": "enduit_albedo.png",
+            "normal": "briques_normal.png"}
     chemins = dict((k, os.path.join(dossier, n).replace("\\", "/")) for k, n in noms.items())
     if not all(os.path.isfile(c) for c in chemins.values()):
         a, h, e = textures_mur(taille)
         _png(chemins["albedo"], taille, taille, a, 3)
         _png(chemins["hauteur"], taille, taille, h, 1)
         _png(chemins["enduit"], taille, taille, e, 3)
+        _png(chemins["normal"], taille, taille, normal_map(h, force=taille / 64.0), 3)
     return chemins
 
 
@@ -230,6 +276,110 @@ def _station_mur(st, i, tex):
     return grp, [sh], cam
 
 
+def _fichier_uv(nom, chemin, couleur, p2d):
+    """Fichier lu par les UV (place2d partagé de la station) : toutes les cartes du mur tombent pile ensemble."""
+    cmds = _cmds()
+    f = cmds.shadingNode("file", asTexture=True, name=nom + "_file")
+    cmds.setAttr(f + ".fileTextureName", chemin, type="string")
+    _ok(cmds.setAttr, f + ".ignoreColorSpaceFileRules", 1)
+    try:
+        from jerem_toolbox.core import colorspace
+        cs = colorspace.find("srgb" if couleur else "raw")
+        if cs:
+            cmds.setAttr(f + ".colorSpace", cs, type="string")
+    except Exception:
+        pass
+    for a, b in (("outUV", "uvCoord"), ("outUvFilterSize", "uvFilterSize")):
+        cmds.connectAttr("%s.%s" % (p2d, a), "%s.%s" % (f, b), force=True)
+    return f
+
+
+def _station_types(st, i, tex):
+    """Un mur UV (plan vertical 3 x 2 m) dont le shader a un type : albédo, bump, normal map, displacement."""
+    from jerem_grunge import maya_grunge as mg
+    cmds = _cmds()
+    nom = "ST_" + st["id"]
+    dalle = cmds.polyPlane(name=nom + "_sol", width=DALLE + 100, height=DALLE, subdivisionsX=12, subdivisionsY=12)[0]
+    mur = cmds.polyPlane(name=nom + "_mur", width=MUR[0], height=MUR[1], subdivisionsX=90, subdivisionsY=60,
+                         axis=(0, 0, 1))[0]
+    cmds.xform(mur, translation=(0, MUR[1] / 2.0, 0))
+    sh_sol, sg_sol = _shader(nom + "_sol", (0.32, 0.31, 0.29), 0.7)
+    sh = cmds.shadingNode("aiStandardSurface", asShader=True, name=nom + "_mur_SH")
+    sg = cmds.sets(renderable=True, noSurfaceShader=True, empty=True, name=nom + "_mur_SG")
+    cmds.connectAttr(sh + ".outColor", sg + ".surfaceShader", force=True)
+    p2d = cmds.shadingNode("place2dTexture", asUtility=True, name=nom + "_place2d")
+    _ok(cmds.setAttr, p2d + ".repeatU", MUR[0] / TUILE)            # une répétition = TUILE cm, comme au mode mur
+    _ok(cmds.setAttr, p2d + ".repeatV", MUR[1] / TUILE)
+    cmds.connectAttr(_fichier_uv(nom + "_alb", tex["albedo"], True, p2d) + ".outColor", sh + ".baseColor",
+                     force=True)
+    cmds.setAttr(sh + ".specularRoughness", 0.78)
+    types = st.get("types", ())
+    if "bump" in types:
+        b = cmds.shadingNode("bump2d", asUtility=True, name=nom + "_briques_bump")
+        cmds.connectAttr(_fichier_uv(nom + "_haut", tex["hauteur"], False, p2d) + ".outColorR", b + ".bumpValue",
+                         force=True)
+        _ok(cmds.setAttr, b + ".bumpDepth", 0.6)
+        cmds.connectAttr(b + ".outNormal", sh + ".normalCamera", force=True)
+    if "normal" in types:
+        f = _fichier_uv(nom + "_nrm", tex["normal"], False, p2d)
+        if mg.type_dispo("aiNormalMap"):
+            n = cmds.shadingNode("aiNormalMap", asUtility=True, name=nom + "_normalMap")
+            cmds.connectAttr(f + ".outColor", n + ".input", force=True)
+            cmds.connectAttr(n + ".outValue", sh + ".normalCamera", force=True)
+        else:                                       # repli : bump2d en mode « tangent space normals »
+            n = cmds.shadingNode("bump2d", asUtility=True, name=nom + "_normalMap")
+            _ok(cmds.setAttr, n + ".bumpInterp", 1)
+            cmds.connectAttr(f + ".outAlpha", n + ".bumpValue", force=True)
+            cmds.connectAttr(n + ".outNormal", sh + ".normalCamera", force=True)
+    if "displacement" in types:
+        f = _fichier_uv(nom + "_disp", tex["hauteur"], False, p2d)
+        d = cmds.shadingNode("displacementShader", asShader=True, name=nom + "_displacement")
+        cmds.connectAttr(f + ".outColorR", d + ".displacement", force=True)   # PNG gris : pas d'alpha
+        _ok(cmds.setAttr, d + ".scale", DISP_ECHELLE)
+        cmds.connectAttr(d + ".displacement", sg + ".displacementShader", force=True)
+        for forme in cmds.listRelatives(mur, shapes=True) or []:
+            for a, v in (("aiSubdivType", 1), ("aiSubdivIterations", 2), ("aiDispZeroValue", 0.5),
+                         ("aiDispHeight", 1.0)):
+                _ok(cmds.setAttr, forme + "." + a, v)
+    cmds.sets(dalle, edit=True, forceElement=sg_sol)
+    cmds.sets(mur, edit=True, forceElement=sg)
+    grp = cmds.group(dalle, mur, name=nom + "_grp")
+    cmds.xform(grp, translation=(st["x"], 0, st["z"]))
+    oeil = (st["x"] + 80.0, 110.0, st["z"] + 330.0)
+    cam, _s = cmds.camera(name="cam_" + st["id"], focalLength=35)
+    cmds.xform(cam, translation=oeil, rotation=regard(oeil, (st["x"], 95.0, st["z"])))
+    return grp, [sh], cam
+
+
+def _station_asset(st, i):
+    """Un petit asset resté dehors (socle biseauté, colonne, boule, caisse penchée) : faces vers le ciel, côtés,
+    dessous, recoins : tout ce que lisent les masques par la normale et l'occlusion."""
+    cmds = _cmds()
+    nom = "ST_" + st["id"]
+    dalle = cmds.polyPlane(name=nom + "_sol", width=DALLE, height=DALLE, subdivisionsX=12, subdivisionsY=12)[0]
+    socle = cmds.polyCube(name=nom + "_socle", width=120, height=30, depth=120, sx=6, sy=2, sz=6)[0]
+    _ok(cmds.polyBevel3, socle, offset=2.0, segments=2)
+    cmds.xform(socle, translation=(0, 15, 0))
+    col = cmds.polyCylinder(name=nom + "_colonne", radius=22, height=90, sx=24, sy=6)[0]
+    cmds.xform(col, translation=(0, 75, 0))
+    boule = cmds.polySphere(name=nom + "_boule", radius=28, sx=24, sy=16)[0]
+    cmds.xform(boule, translation=(0, 148, 0))
+    caisse = cmds.polyCube(name=nom + "_caisse", width=45, height=45, depth=45, sx=4, sy=4, sz=4)[0]
+    _ok(cmds.polyBevel3, caisse, offset=1.5, segments=2)
+    cmds.xform(caisse, translation=(75, 21, 55), rotation=(8, 30, 12))
+    sh_sol, sg_sol = _shader(nom + "_sol", (0.32, 0.31, 0.29), 0.7)
+    sh, sg = _shader(nom + "_asset", TEINTES[(i + 1) % len(TEINTES)], 0.4)
+    cmds.sets(dalle, edit=True, forceElement=sg_sol)
+    for o in (socle, col, boule, caisse):
+        cmds.sets(o, edit=True, forceElement=sg)
+    grp = cmds.group(dalle, socle, col, boule, caisse, name=nom + "_grp")
+    cmds.xform(grp, translation=(st["x"], 0, st["z"]))
+    oeil = (st["x"] + 210.0, 170.0, st["z"] + 250.0)
+    cam, _s = cmds.camera(name="cam_" + st["id"], focalLength=35)
+    cmds.xform(cam, translation=oeil, rotation=regard(oeil, (st["x"], 60.0, st["z"])))
+    return grp, [sh], cam
+
+
 def _station(st, i):
     """Dalle + cube + caméra d'une station. Retour (groupe, [shaders], caméra)."""
     cmds = _cmds()
@@ -260,17 +410,25 @@ def build(mode="couches"):
     stations = plan(mode)
     bilan, cams = [], []
     tex = None
-    if mode == "mur":
+    if mode in ("mur", "shaders"):
         import os
         from jerem_toolbox.core import prefs
         tex = ecrire_textures(os.path.join(prefs.user_dir(), "grunge_demo"))
     for i, st in enumerate(stations):
         try:
-            grp, shaders, cam = _station_mur(st, i, tex) if st.get("mur") else _station(st, i)
+            if st.get("genre") == "shaders":
+                grp, shaders, cam = _station_types(st, i, tex)
+            elif st.get("genre") == "intemperies":
+                grp, shaders, cam = _station_asset(st, i)
+            else:
+                grp, shaders, cam = _station_mur(st, i, tex) if st.get("mur") else _station(st, i)
             cams.append(cam)
             for sh in shaders:
                 for couche, v in st["couches"]:
-                    if couche == "enduit" and tex:            # l'enduit lit la hauteur des briques, même tuile
+                    if couche == "enduit" and tex and st.get("genre") == "shaders":
+                        # mêmes UV que les briques (place2d de l'artiste retrouvé : projection auto)
+                        v = dict(v, hauteur=tex["hauteur"], texture=tex["enduit"], projection="auto")
+                    elif couche == "enduit" and tex:            # l'enduit lit la hauteur des briques, même tuile
                         v = dict(v, hauteur=tex["hauteur"], hauteur_taille=TUILE, texture=tex["enduit"])
                     uid, msg = mg.ajouter(sh, couche, v, prepare=False)
                     if uid is None:

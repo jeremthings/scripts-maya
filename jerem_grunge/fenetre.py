@@ -733,9 +733,8 @@ def show():
                 it[0].setText(self._texte_couche(c[0]))
 
         def _activer_reglages(self, on, couche=None):
-            relief = bool(couche and spec.COUCHES[couche]["relief"])
             for k, (sp, sl, lb) in self.spins.items():
-                ok = on and (k != "relief" or relief)
+                ok = on and (not couche or spec.reglage_utile(couche, k))
                 for w in (sp, sl, lb):
                     w.setEnabled(ok)
             self.btn_couleur.setEnabled(on)

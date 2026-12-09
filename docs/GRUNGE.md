@@ -180,6 +180,19 @@ mélange les entrées d'UN shader.
   la même que la texture qu'elle accompagne.
 - **Crasse (occlusion)** : AO et courbure des creux **partagées** (P2), la portée règle farClip.
 - **Variations** : 3 bruits (x1/4, x1, x4) dosés, moyenne normalisée ; relief des couches = ces bruits.
+- **Normales (0.38.0)** : chaque couche a un SEGMENT de normale : `relief` (bump2d) seul, ou pour les
+  couches qui **couvrent** (Enduit, Mousse) `nrmMix` (blendColors : normale d'en dessous -> normale lisse
+  `aiStateVector Ns`, partagée, sous le masque) puis le relief. La chaîne est **reconstruite dans l'ordre des
+  emplacements** à chaque ajout / retrait / échange, entre la normale de l'artiste (trouvée en descendant depuis
+  le bout, en sautant nos nœuds) et le **bout** : shader.normalCamera, ou l'entrée d'un bump posé au-dessus par
+  un autre outil (Wetness), jamais court-circuité.
+- **Displacement (0.38.0)** : `pileD` (aiLayerFloat) entre la source du displacementShader du shading group et
+  lui ; emplacement 1 = l'original, emplacements alignés sur la couleur (trous éteints). Une couche `deplace`
+  (Enduit : 0.95) y pose son niveau avec le même masque : **couleur, normale et displacement coïncident**.
+- **Projection des cartes** : la carte de hauteur suit le place2d de la texture de l'artiste (auto) ; grunge map
+  et texture en triplanaire objet (Taille des taches) ; « uv » / « triplanaire » forçables (valeur `projection`).
+- **Dépôts par le dessus** : masque = normale Y dans une rampe réglée par **Pente** (0 = le plat du dessus, 1 =
+  descend sur les côtés).
 - **Aperçu du masque** : par le shader (émission), plus par le shading group (leçon Wetness 0.36.7).
 - **Compatibilité** : les couches v0.1 (blendColors) restent lues et retirables ; elles sont converties
   au premier ajout, ou par ⋯ > Convertir les anciennes couches.

@@ -45,7 +45,8 @@ class FauxMaya(object):
     def allNodeTypes(self):
         return ["aiStandardSurface", "aiCurvature", "aiNoise", "aiRange", "aiMultiply", "aiStateVector",
                 "aiUserDataColor", "blendColors", "bump2d", "aiFlat", "shadingEngine", "file",
-                "aiAmbientOcclusion", "aiAdd", "aiLayerRgba", "aiLayerFloat", "aiTriplanar"]
+                "aiAmbientOcclusion", "aiAdd", "aiLayerRgba", "aiLayerFloat", "aiTriplanar", "place2dTexture",
+                "displacementShader", "aiNormalMap"]
 
     def delete(self, ns):
         for n in ns if isinstance(ns, (list, tuple, set)) else [ns]:
@@ -88,6 +89,8 @@ class FauxMaya(object):
         if (n, a) in self.val:
             v = self.val[(n, a)]
             return [v] if isinstance(v, tuple) else v
+        if a.rstrip("0123456789") == "enable":
+            return True                               # comme MtoA : emplacements allumés par défaut
         return [(0.0, 0.0, 0.0)] if a in TRIPLES else 0.0
 
     # --- connexions
@@ -216,7 +219,7 @@ def lancer():
     for couche in spec.COUCHES:
         for prep in (False, True):
             v = spec.valeurs(couche, {"quantite": 0.63, "douceur": 0.27, "echelle": 17.0, "portee": 9.0, "relief": 0.4,
-                                      "couleur": (0.3, 0.2, 0.1)})
+                                      "couleur": (0.3, 0.2, 0.1), "pente": 0.7})
             plan = spec.reseau_couche("rock_SH", couche, "u00001", v, prep)
             connus = set(plan["noeuds"]) | set(plan["partages"])
             for s, d in plan["liens"]:
@@ -231,6 +234,10 @@ def lancer():
                 ok(abs(back[k] - v[k]) < 1e-3, "%s (préparé=%s) : %s relu %r au lieu de %r" % (couche, prep, k, back[k], v[k]))
             if spec.role_portee(spec.COUCHES[couche]["famille"], prep):
                 ok(abs(back["portee"] - v["portee"]) < 1e-3, "%s : portée relue" % couche)
+            if spec.COUCHES[couche]["famille"] == "dessus":
+                ok(abs(back["pente"] - 0.7) < 1e-3, "%s : pente relue %r" % (couche, back["pente"]))
+                fam_ = plan["noeuds"]["rock_SH_GRG_%s_u00001_famille" % couche][1]
+                ok(abs(fam_["inputMin"] - spec.seuils_pente(0.7)[0]) < 1e-6, "%s : la pente règle la normale" % couche)
             ok(back["couleur"] == v["couleur"], "%s : couleur relue" % couche)
             rel = [s for s, d in plan["liens"] if d.endswith(".bumpValue")]
             amont, pile_ = set(), [r.split(".")[0] for r in rel]          # tout ce qui alimente le relief
@@ -246,6 +253,12 @@ def lancer():
                                                  "bruitG", "bruitP") for n_ in amont),
                    "%s : le relief ne lit que les bruits %r" % (couche, sorted(amont)))
     ok(spec.nouvel_uid({"u00001"}, 1) != "u00001", "uid neuf")
+    lo0, _h = spec.seuils_pente(0.0)
+    lo1, _h = spec.seuils_pente(1.0)
+    ok(lo1 < lo0, "pente 1 = la poussière descend plus bas sur les côtés que pente 0")
+    ok(spec.reglage_utile("poussiere", "pente") and not spec.reglage_utile("rouille", "pente")
+       and not spec.reglage_utile("salete", "relief") and spec.reglage_utile("usure", "portee"),
+       "curseurs utiles par couche (la fenêtre grise les autres)")
     ok(len(fenetre.pixels_vignette(spec.smart("SMT_Beton_Sale"), 12, 10)) == 10, "vignette : taille")
 
     # préparation : cube = 6 pièces (arêtes à 90°), plan 3x3 = 1 pièce, centre à 1 case du bord
@@ -273,6 +286,18 @@ def lancer():
     mg.shader_prepare = lambda s: False
     try:
         _graphe(m, mg, spec, ok)
+    finally:
+        mg._cmds, mg.shader_prepare = sauve
+    m = scene_coherence()
+    sauve = (mg._cmds, mg.shader_prepare)
+    mg._cmds = lambda: m
+    mg.shader_prepare = lambda s: False
+    try:
+        _coherence(m, mg, spec, ok)
+    except Exception as e:  # noqa
+        import traceback
+        traceback.print_exc()
+        ok(False, "cohérence normale / displacement : %s: %s" % (type(e).__name__, e))
     finally:
         mg._cmds, mg.shader_prepare = sauve
     try:
@@ -467,6 +492,101 @@ def _graphe(m, mg, spec, ok):
     ok(mg.emplacements("rock_SH")[-1][0] == spec.EMPLACEMENTS, "7 couches = emplacements 2 à 8")
 
 
+def scene_coherence():
+    """Shader UV complet : albédo (place2d), normale (bump2d), displacement (displacementShader sur le SG)."""
+    m = scene()
+    for n, t in (("p2d", "place2dTexture"), ("hmap", "file"), ("disp", "displacementShader")):
+        m.types[n] = t
+    m.connectAttr("p2d.outUV", "tex.uvCoord")
+    m.connectAttr("p2d.outUV", "hmap.uvCoord")
+    m.connectAttr("hmap.outColorR", "disp.displacement")
+    m.connectAttr("disp.displacement", "rock_SG.displacementShader")
+    return m
+
+
+def _coherence(m, mg, spec, ok):
+    """v0.37.1 : couleur, normale et displacement d'une couche lisent LE MÊME masque, l'enduit efface la normale
+    du dessous, l'ordre des normales suit celui des couleurs, et tout revient exactement."""
+    avant = dict(m.con)
+    avant_types = set(m.types)
+    u_r, _m = mg.ajouter("rock_SH", "rouille")
+    pc = mg.piles("rock_SH")["pileC"]
+    ok(m.getAttr(pc + ".enable5") in (False, 0) and m.getAttr(pc + ".enable8") in (False, 0),
+       "emplacements vides éteints à la création")
+    ok(mg.piles("rock_SH").get("pileD") is None, "pas de pile displacement pour une couche qui ne déplace pas")
+    u_e, _m = mg.ajouter("rock_SH", "enduit", {"hauteur": "h.png", "texture": "e.png"})
+    lu = dict((c["couche"], c) for c in mg.lire("rock_SH"))
+    nr = mg.noeuds_couche("rock_SH", lu["rouille"]["noeud"])
+    ne = mg.noeuds_couche("rock_SH", lu["enduit"]["noeud"])
+    pd = mg.piles("rock_SH").get("pileD")
+    ok(pd and m.con.get("disp.displacement") == mg._sortie_d(pd), "displacement : la pile s'insère avant le shader")
+    ok(pd and m.con.get(pd + ".input1") == "hmap.outColorR", "displacement : l'original en emplacement 1 (I1)")
+    masque = ne["masque"] + ".outColorR"
+    ok(pd and m.con.get(pd + ".mix3") == masque and m.con.get(pc + ".mix3") == masque
+       and m.con.get(ne["nrmMix"] + ".blender") == masque,
+       "couleur, normale et displacement de l'enduit : LE MÊME masque")
+    ok(pd and abs(m.getAttr(pd + ".input3") - 0.95) < 1e-6 and m.getAttr(pd + ".enable2") in (False, 0),
+       "displacement : niveau de l'enduit en 3, la rouille (2) ne déplace rien")
+    ok(m.con.get("rock_SH.normalCamera") == ne["relief"] + ".outNormal"
+       and m.con.get(ne["relief"] + ".normalCamera") == ne["nrmMix"] + ".output"
+       and m.con.get(ne["nrmMix"] + ".color2") == nr["relief"] + ".outNormal"
+       and m.con.get(nr["relief"] + ".normalCamera") == "nrm.outNormal"
+       and m.con.get(ne["nrmMix"] + ".color1", "").endswith("_GRG_lisse.outValue"),
+       "normales : artiste -> rouille -> (lisse sous l'enduit) -> relief de l'enduit -> shader")
+    ok(m.con.get(ne["hautF"] + ".uvCoord") == "p2d.outUV" and "hautT" not in ne,
+       "carte de hauteur sur les UV de l'artiste (projection auto) : elle coïncide avec ses briques")
+    ok(m.types.get(ne.get("texT")) == "aiTriplanar", "texture de l'enduit en triplanaire (Taille des taches)")
+    ok(m.con.get(ne["haut"] + ".inputR") == ne["hautF"] + ".outColorR", "carte de hauteur branchée sur le masque")
+    # déplacer : les normales suivent
+    ok(mg.deplacer("rock_SH", u_e, -1), "déplacer l'enduit sous la rouille")
+    ok(m.con.get("rock_SH.normalCamera") == nr["relief"] + ".outNormal"
+       and m.con.get(nr["relief"] + ".normalCamera") == ne["relief"] + ".outNormal"
+       and m.con.get(ne["nrmMix"] + ".color2") == "nrm.outNormal",
+       "déplacer : l'ordre des normales suit celui des couleurs")
+    ok(m.con.get(pd + ".mix2") == masque and abs(m.getAttr(pd + ".input2") - 0.95) < 1e-6
+       and m.getAttr(pd + ".enable3") in (False, 0), "déplacer : le displacement suit aussi")
+    mg.retirer("rock_SH", u_r)
+    ok(m.con.get("rock_SH.normalCamera") == ne["relief"] + ".outNormal"
+       and m.con.get(ne["nrmMix"] + ".color2") == "nrm.outNormal", "retirer la rouille : chaîne recousue")
+    mg.retirer("rock_SH", u_e)
+    ok(m.con == avant, "tout retiré : connexions EXACTEMENT d'origine (normale ET displacement) %r" % (
+        sorted(set(m.con.items()) ^ set(avant.items()))[:4],))
+    ok(set(m.types) == avant_types, "tout retiré : aucun nœud oublié %r" % sorted(set(m.types) - avant_types)[:4])
+    # sans normale d'origine : la mousse couvre une normale lisse ; retirée, plus rien sur normalCamera
+    m.disconnectAttr("nrm.outNormal", "rock_SH.normalCamera")
+    u_m, _m = mg.ajouter("rock_SH", "mousse")
+    nm = mg.noeuds_couche("rock_SH", mg.lire("rock_SH")[0]["noeud"])
+    ok(m.con.get(nm["nrmMix"] + ".color2", "").endswith("_GRG_lisse.outValue"), "sans normale : la mousse couvre la lisse")
+    mg.retirer("rock_SH", u_m)
+    ok("rock_SH.normalCamera" not in m.con and not [n for n in m.types if "_GRG_" in n],
+       "sans normale : retour exact, rien de branché")
+    # un autre outil a posé SON bump au-dessus (flaques de Wetness) : jamais court-circuité, jamais de boucle
+    m.connectAttr("nrm.outNormal", "rock_SH.normalCamera")
+    u_1, _m = mg.ajouter("rock_SH", "rouille")
+    n1 = mg.noeuds_couche("rock_SH", mg.lire("rock_SH")[0]["noeud"])
+    m.types["flaque"] = "bump2d"
+    m.connectAttr(n1["relief"] + ".outNormal", "flaque.normalCamera")
+    m.connectAttr("flaque.outNormal", "rock_SH.normalCamera")
+    u_2, _m = mg.ajouter("rock_SH", "mousse")
+    n2 = mg.noeuds_couche("rock_SH", mg.lire("rock_SH")[1]["noeud"])
+    ok(m.con.get("rock_SH.normalCamera") == "flaque.outNormal"
+       and m.con.get("flaque.normalCamera") == n2["relief"] + ".outNormal"
+       and m.con.get(n2["nrmMix"] + ".color2") == n1["relief"] + ".outNormal",
+       "bump d'un autre outil au-dessus : gardé, la nouvelle couche s'insère dessous")
+    mg.retirer("rock_SH", u_2)
+    mg.retirer("rock_SH", u_1)
+    ok(m.con.get("rock_SH.normalCamera") == "flaque.outNormal" and m.con.get("flaque.normalCamera") == "nrm.outNormal",
+       "tout retiré sous le bump d'un autre outil : il retrouve la normale d'origine")
+    m.disconnectAttr("flaque.outNormal", "rock_SH.normalCamera")
+    m.connectAttr("nrm.outNormal", "rock_SH.normalCamera")
+    m.disconnectAttr("nrm.outNormal", "flaque.normalCamera")
+    m.disconnectAttr("nrm.outNormal", "rock_SH.normalCamera")
+    # projection triplanaire demandée
+    u_t, _m = mg.ajouter("rock_SH", "taches", {"carte": "c.png", "projection": "triplanaire"})
+    ok([n for n, t in m.types.items() if t == "aiTriplanar"], "projection triplanaire : un aiTriplanar")
+    mg.retirer("rock_SH", u_t)
+
+
 class FauxScene(FauxMaya):
     """FauxMaya + ce que le banc d'essai appelle pour la géométrie, les caméras et les lumières."""
 
@@ -483,6 +603,12 @@ class FauxScene(FauxMaya):
         return [self._obj(name)]
 
     def polyCube(self, name=None, **k):
+        return [self._obj(name)]
+
+    def polyCylinder(self, name=None, **k):
+        return [self._obj(name)]
+
+    def polySphere(self, name=None, **k):
         return [self._obj(name)]
 
     def polyBevel3(self, *a, **k):
@@ -527,7 +653,8 @@ def banc(ok):
     _ud = _prefs.user_dir
     _prefs.user_dir = lambda: tempfile.mkdtemp()            # les textures générées du mur : dossier jetable
     for mode, attendu in (("couches", len(spec_mod().ORDRE_COUCHES)), ("smart", len(spec_mod().SMART)),
-                          ("mur", len(B.DOSAGES_MUR)), ("vierge", B.VIERGES)):
+                          ("mur", len(B.DOSAGES_MUR)), ("shaders", len(B.TYPES_SHADER)),
+                          ("intemperies", len(B.DOSAGES_INTEMPERIES) + len(B.PENTES)), ("vierge", B.VIERGES)):
         m = FauxScene()
         m.types["defaultRenderGlobals"] = "renderGlobals"
         sauve = (mg._cmds, B._cmds, mg.shader_prepare)
@@ -535,10 +662,25 @@ def banc(ok):
         mg.shader_prepare = lambda s_: False
         try:
             stations, bilan, vue = B.build(mode)
-            pieces = ("mur",) if mode == "mur" else ("cube", "sol")
+            pieces = {"mur": ("mur",), "shaders": ("mur",), "intemperies": ("asset",)}.get(mode, ("cube", "sol"))
             comptes = dict(("ST_%s_%s_SH" % (st["id"], p_), len(mg.chaine("ST_%s_%s_SH" % (st["id"], p_))))
                            for st in stations for p_ in pieces)
             noms_ko = [n for n in m.types if any(ord(ch) > 127 for ch in n)]
+            if mode == "shaders":
+                for st in stations:
+                    sh = "ST_%s_mur_SH" % st["id"]
+                    p2d = "ST_%s_place2d" % st["id"]
+                    dep = "displacement" in st["types"]
+                    pd = mg.piles(sh).get("pileD")
+                    ok(bool(pd) == dep, "banc shaders %s : pile displacement %s" % (st["id"], "attendue" if dep else
+                                                                                   "inattendue"))
+                    nds = mg.noeuds_couche(sh, [c for c in mg.lire(sh) if c["couche"] == "enduit"][0]["noeud"])
+                    ok(m.con.get(nds.get("hautF", "?") + ".uvCoord") == p2d + ".outUV",
+                       "banc shaders %s : la hauteur de l'enduit suit les UV des briques" % st["id"])
+                    orig = mg._normale_origine(sh)
+                    voulu = ("ST_%s_normalMap.outValue" % st["id"] if "normal" in st["types"] else
+                               "ST_%s_briques_bump.outNormal" % st["id"] if "bump" in st["types"] else None)
+                    ok(orig == voulu, "banc shaders %s : normale d'origine sous les couches %r" % (st["id"], orig))
         finally:
             mg._cmds, B._cmds, mg.shader_prepare = sauve
         ok(len(stations) == attendu, "banc %s : %d stations (attendu %d)" % (mode, len(stations), attendu))

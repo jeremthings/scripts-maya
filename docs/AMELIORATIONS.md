@@ -29,6 +29,36 @@ Il complète les autres fichiers sans les répéter :
 
 ---
 
+## Itération 0.38.0 - 2026-12-09 : displacement, bump et normale qui coïncident ; weathering
+
+Demandes : « le plus important c'est le mix de displacement et de bump avec la normale, que tout ça coïncide super
+bien ; je veux les tests dans les exemples de tous les types de shader » ; « un exemple weathering, avec des masques
+basés sur la normale, rendre dusty et weathered un asset, customizable avec des paramètres bien choisis ».
+
+| Domaine | Amélioration | Statut |
+|---|---|---|
+| OUT | Pile displacement (aiLayerFloat) insérée avant le displacementShader du SG, emplacements alignés sur la couleur ; niveau de l'Enduit (0.95) avec le même masque ; retour exact | ✅ 🧪 |
+| OUT | Couches « couvre » (Enduit, Mousse) : blendColors normale d'origine -> normale lisse (aiStateVector Ns partagé) sous le masque, puis le relief de la couche | ✅ 🧪 |
+| OUT | Chaîne de normales reconstruite dans l'ordre des emplacements à chaque ajout / retrait / ▲ ▼ ; ne touche jamais un bump posé au-dessus par un autre outil | ✅ 🧪 |
+| OUT | Carte de hauteur en projection auto = place2d de la texture de l'artiste (mêmes UV, même répétition) ; grunge map et texture restent en triplanaire (Taille des taches) | ✅ 🧪 |
+| OUT | Réglage Pente pour les dépôts par le dessus (normale Y) ; SMT « Intempéries (weathering) » | ✅ 🧪 |
+| OUT | Banc « tous les types de shader » (5 murs UV, normal map calculée depuis la hauteur en pur Python) et banc « Intempéries » (asset socle / colonne / boule / caisse) ; 2 entrées Exemples | ✅ 🧪 |
+| UI | Curseurs sans effet grisés selon la couche (Pente, Portée, Relief) | ✅ |
+| CODE | test_grunge : même masque pour couleur / normale / displacement, ordre des normales après ▲ ▼, retrait = connexions EXACTES d'origine, sans normale d'origine, bump d'un autre outil au-dessus, projections, bancs 6 modes ; 4 sabotages vus | ✅ |
+| DOC | GRUNGE.md §6, TESTS §40.50-40.55 | ✅ |
+
+| Domaine | Risque | Problème possible | Prévention / parade |
+|---|---|---|---|
+| OUT | 🟠 | Normale lisse : aiStateVector « Ns » mélangé avec la sortie d'un bump2d / aiNormalMap : espaces différents selon MtoA ? | Les deux sont des normales monde dans MtoA (à confirmer §40.51) ; repli : variable « N » |
+| OUT | 🟠 | displacementShader partagé par plusieurs shading groups : la pile du shader A déplace aussi B | Rare (un displacement par asset) ; à signaler si vu ; parade future : dupliquer le displacementShader |
+| OUT | 🟠 | Niveau 0.95 calé sur une hauteur 0..1 et aiDispZeroValue 0.5 ; une carte de hauteur dans une autre plage fait déborder ou disparaître l'enduit | Réglage « niveau du displacement » à ajouter si besoin (backlog) |
+| OUT | 🟢 | Projection choisie à la pose seulement (pas de bascule après) | Retirer puis reposer la carte ; auto couvre le cas normal |
+
+### Idées de micro-gains
+- Carte de hauteur proposée toute seule : la source du displacement ou du bump de l'artiste (déjà trouvée par le
+  code) pré-remplie dans Cartes ▾ > Hauteur.
+- Bouton « Dehors / Dedans » sur Intempéries : coulures et terre en plus dehors, poussière seule dedans.
+
 ## Itération 0.37.0 - 2026-12-09 : Grunge en layers RGBA, cartes perso, enduit par hauteur
 
 Demandes : « passe Grunge en layers RGBA, audite-le bien, avec la bump ; falloff nickel, noises ; pouvoir rajouter

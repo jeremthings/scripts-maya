@@ -3,6 +3,31 @@
 Format : [version] - date. Sections : Ajouté / Modifié / Corrigé / Retiré.
 Versionnement : voir docs/CONVENTIONS.md.
 
+## [0.38.0] - 2026-12-09
+
+### Ajouté
+- Grunge : **displacement** suivi par les couches : une pile aiLayerFloat s'insère avant le displacementShader du
+  shading group ; l'Enduit y pose son niveau avec LE MÊME masque que sa couleur et sa normale (tout coïncide).
+- Grunge : **normales cohérentes** : l'Enduit et la Mousse effacent la normale du dessous (normal map, bump) sous
+  leur masque, puis ajoutent leur propre relief ; la chaîne de normales suit l'ordre des couches (▲ ▼ compris).
+- Grunge : carte de hauteur posée sur les **UV de ta texture** (place2d retrouvé) : elle tombe pile sur tes
+  briques ; triplanaire si ta texture n'a pas d'UV.
+- Grunge : réglage **Pente (dépôts)** pour la Poussière et la Mousse (masque lu sur la normale : 0 = le dessus
+  seul, 1 = descend sur les côtés) ; les curseurs sans effet sur une couche sont grisés.
+- Grunge : matériau intelligent **Intempéries (weathering)** : poussière vers le ciel, coulures, crasse, arêtes
+  usées, terre au pied.
+- Banc d'essai et Exemples : **« Enduit sur tous les types de shader »** (albédo, + bump, + normal map, +
+  displacement, normal map + displacement, normal map générée par la toolbox) et **« Intempéries »** (un asset
+  dehors en 3 dosages, la poussière en 3 pentes).
+
+### Modifié
+- Grunge : emplacements vides des piles éteints dès leur création ; retirer une couche fait descendre TOUS les
+  emplacements du dessus.
+
+### Corrigé
+- Grunge : le relief d'une couche ne court-circuite plus le bump posé AU-DESSUS par un autre outil (flaques de
+  Wetness).
+
 ## [0.37.0] - 2026-12-09
 
 ### Modifié

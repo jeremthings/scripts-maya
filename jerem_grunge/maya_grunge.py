@@ -23,7 +23,7 @@ import json
 from jerem_grunge import spec
 
 TAG = spec.TAG
-PARTAGES = ("curv", "creux", "normale", "position", "prep", "ao")   # nœuds partagés par les couches d'un shader
+PARTAGES = ("curv", "creux", "normale", "position", "prep", "ao", "lisse")   # nœuds partagés par les couches d'un shader
 TOOL = "Grunge"
 
 
@@ -257,9 +257,58 @@ def _pile_sortie(pile, role):
     return None
 
 
+SORTIES_D = ("outValue", "outFloat", "outColorR")
+
+
+def _sortie_d(pile):
+    for a in SORTIES_D:
+        if _cmds().attributeQuery(a, node=pile, exists=True):
+            return "%s.%s" % (pile, a)
+    return "%s.%s" % (pile, SORTIES_D[0])
+
+
+def _displacement(shader):
+    """Le displacementShader du (premier) shading group de ce shader, ou None."""
+    cmds = _cmds()
+    for sg in cmds.listConnections(shader, type="shadingEngine") or []:
+        src = _source(sg + ".displacementShader")
+        if src:
+            return src.split(".")[0]
+    return None
+
+
+def _pile_d(shader):
+    n = spec.nom(shader, "pileD")
+    return n if (_cmds().objExists(n) and _attr(n, "jtbRole") == "pileD" and _attr(n, TAG) == shader) else None
+
+
+def _creer_pile_d(shader):
+    """Pile du displacement (créée si le shading group a un displacementShader) : emplacement 1 = ce qui
+    pilotait le displacement (I1), emplacements 2..8 alignés sur ceux de la couleur."""
+    cmds = _cmds()
+    n = _pile_d(shader)
+    if n:
+        return n
+    d = _displacement(shader)
+    if not d or not type_dispo("aiLayerFloat") or not cmds.attributeQuery("displacement", node=d, exists=True):
+        return None
+    src, val = _valeur_entree(d, "displacement")
+    n = _creer("aiLayerFloat", spec.nom(shader, "pileD"), shader, "pileD")
+    if src:
+        cmds.connectAttr(src, n + ".input1", force=True)
+    else:
+        _set(n + ".input1", val[0] if isinstance(val, (list, tuple)) else val)
+    _set(n + ".enable1", True)
+    _set(n + ".mix1", 1.0)
+    for k in range(2, spec.EMPLACEMENTS + 1):
+        _set("%s.enable%d" % (n, k), False)
+    cmds.connectAttr(_sortie_d(n), d + ".displacement", force=True)
+    return n
+
+
 def piles(shader):
     """{role: nœud} des piles du shader, retrouvées par les branchements puis le tag (C2)."""
-    out = {}
+    out = {"pileD": _pile_d(shader)}
     for role, attr, t, _s, _c in spec.PILES:
         src = _source("%s.%s" % (shader, attr))
         n = src.split(".")[0] if src else None
@@ -353,6 +402,10 @@ def _creer_piles(shader):
                  ((val,) * 3 if couleur else (val[0] if isinstance(val, (list, tuple)) else val)))
         _set(n + ".enable1", True)
         _set(n + ".mix1", 1.0)
+        for k in range(2, spec.EMPLACEMENTS + 1):       # emplacements vides : éteints (rien ne passe)
+            _set("%s.enable%d" % (n, k), False)
+            if cmds.attributeQuery("input%dA" % k, node=n, exists=True):
+                _set("%s.input%dA" % (n, k), 1.0)
         cmds.connectAttr(_pile_sortie(n, role), "%s.%s" % (shader, attr), force=True)
         out[role] = n
     return out
@@ -377,6 +430,19 @@ def _defaire_piles(shader):
             val = tuple(val[0]) if isinstance(val, list) else val
             _set(plug, val if couleur else (val[0] if isinstance(val, tuple) else val))
         cmds.delete(n)
+    n = _pile_d(shader)
+    if n:
+        src = _source(n + ".input1")
+        for dst in cmds.listConnections(n, source=False, destination=True, plugs=True) or []:
+            if dst.split(".")[-1] != "displacement":
+                continue
+            cmds.disconnectAttr(_source(dst), dst)
+            if src:
+                cmds.connectAttr(src, dst, force=True)
+            else:
+                val = cmds.getAttr(n + ".input1")
+                _set(dst, val[0] if isinstance(val, (list, tuple)) else val)
+        cmds.delete(n)
 
 
 # =========================================================================== lecture
@@ -395,7 +461,7 @@ def noeuds_couche(shader, porteur):
     for n in cmds.ls("*%s*" % uid) or []:
         if _attr(n, "jtbUid") == uid and _attr(n, TAG) == shader and (n in amont or _attr(n, "jtbRole") in
                                                                        ("carteF", "carteT", "texF", "texT",
-                                                                        "hautF", "hautT")):
+                                                                        "hautF", "hautT", "relief", "nrmMix")):
             out[_attr(n, "jtbRole")] = n
     for role in PARTAGES:
         for n in cmds.ls(spec.nom(shader, role) + "*") or []:
@@ -454,6 +520,60 @@ def _tri_echelle(v):
     return (1.0 / t,) * 3
 
 
+def _place2d_origine(shader):
+    """Le place2dTexture des textures de l'ARTISTE (couleur, normale, displacement), ou None : une carte posée
+    avec lui tombe pile sur sa texture (mêmes UV, même répétition)."""
+    cmds = _cmds()
+    pc = piles(shader).get("pileC")
+    depart = [_source(pc + ".input1") if pc else _source(shader + ".baseColor"), _normale_origine(shader)]
+    pd = piles(shader).get("pileD")
+    d = _displacement(shader)
+    depart.append(_source(pd + ".input1") if pd else (_source(d + ".displacement") if d else None))
+    for plug in depart:
+        if not plug:
+            continue
+        for n in cmds.listHistory(plug.split(".")[0], pruneDagObjects=True) or []:
+            if cmds.nodeType(n) == "place2dTexture":
+                return n
+    return None
+
+
+def _projeter(shader, f, rt, uid, couche, v, couleur):
+    """Branche la projection du fichier f. Retour (nœud projecteur ou None, plug de sortie).
+    uv, ou auto pour la carte de HAUTEUR (elle doit tomber pile sur la texture de l'artiste) : le place2d de
+    l'artiste (aucun nœud créé). Sinon (grunge map, texture : réglées par « Taille des taches ») : aiTriplanar
+    repère objet ; « uv » sans place2d chez l'artiste : un place2d à soi."""
+    cmds = _cmds()
+    mode = v.get("projection", "auto")
+    if mode == "auto" and rt != "hautT":
+        mode = "triplanaire"
+    p2d = _place2d_origine(shader) if mode in ("auto", "uv") else None
+    if p2d:
+        for a, b in (("outUV", "uvCoord"), ("outUvFilterSize", "uvFilterSize")):
+            try:
+                cmds.connectAttr("%s.%s" % (p2d, a), "%s.%s" % (f, b), force=True)
+            except Exception:
+                pass
+        return None, f + (".outColor" if couleur else ".outColorR")
+    if mode == "uv" or not type_dispo("aiTriplanar"):
+        p = cmds.shadingNode("place2dTexture", asUtility=True, name=spec.nom(shader, rt, uid, couche))
+        _tag(p, shader, rt, uid)
+        for a, b in (("outUV", "uvCoord"), ("outUvFilterSize", "uvFilterSize")):
+            cmds.connectAttr("%s.%s" % (p, a), "%s.%s" % (f, b), force=True)
+        return p, f + (".outColor" if couleur else ".outColorR")
+    tri = cmds.shadingNode("aiTriplanar", asUtility=True, name=spec.nom(shader, rt, uid, couche))
+    _tag(tri, shader, rt, uid)
+    cmds.connectAttr(f + ".outColor", tri + ".input", force=True)
+    _set(tri + ".coordSpace", "object")                 # E1 : ne glisse pas quand l'asset bouge
+    return tri, tri + (".outColor" if couleur else ".outColorR")
+
+
+def _sortie_carte(f, tri, couleur):
+    if tri and _cmds().nodeType(tri) == "aiTriplanar":
+        return tri + (".outColor" if couleur else ".outColorR")
+    return f + (".outColor" if couleur else ".outColorR")
+
+
 def _cartes(shader, uid, couche, k, v, nds):
     """Carte N&B (multiplie le masque) et texture couleur (remplace la couleur unie) d'une couche, à la
     demande. Chemin vide = débranché (nœuds gardés : jamais recréés sous le même nom, S3)."""
@@ -473,14 +593,11 @@ def _cartes(shader, uid, couche, k, v, nds):
             continue
         if chemin:
             if not f:
-                if not (type_dispo("file") and type_dispo("aiTriplanar")):
+                if not type_dispo("file"):
                     continue
                 f = cmds.shadingNode("file", asTexture=True, name=spec.nom(shader, rf, uid, couche))
                 _tag(f, shader, rf, uid)
-                tri = cmds.shadingNode("aiTriplanar", asUtility=True, name=spec.nom(shader, rt, uid, couche))
-                _tag(tri, shader, rt, uid)
-                cmds.connectAttr(f + ".outColor", tri + ".input", force=True)
-                _set(tri + ".coordSpace", "object")                 # E1 : ne glisse pas quand l'asset bouge
+                tri, _sortie = _projeter(shader, f, rt, uid, couche, v, couleur)
                 _set(f + ".ignoreColorSpaceFileRules", True)
                 try:
                     from jerem_toolbox.core import colorspace
@@ -491,12 +608,14 @@ def _cartes(shader, uid, couche, k, v, nds):
                     pass
                 nds[rf], nds[rt] = f, tri
             _set(f + ".fileTextureName", chemin)
-            _set(tri + ".scale", (1.0 / v.get("hauteur_taille", 100.0),) * 3 if cle == "hauteur" else _tri_echelle(v))
-            src = tri + (".outColor" if couleur else ".outColorR")
+            if tri and cmds.nodeType(tri) == "aiTriplanar":
+                _set(tri + ".scale", (1.0 / v.get("hauteur_taille", 100.0),) * 3 if cle == "hauteur"
+                     else _tri_echelle(v))
+            src = _sortie_carte(f, tri, couleur)
             if _source(dst) != src:
                 cmds.connectAttr(src, dst, force=True)
             n_fait += 1
-        elif tri and _source(dst) and _source(dst).split(".")[0] == tri:
+        elif f and _source(dst) and _source(dst).split(".")[0] in (tri, f):
             cmds.disconnectAttr(_source(dst), dst)
             _set(f + ".fileTextureName", u"")
             if couleur:
@@ -536,6 +655,106 @@ def _poser_entrees(shader, k, plan, nds, uid, couche):
             _set("%s.input%d" % (pile, k), val)
         cmds.connectAttr(masque, "%s.mix%d" % (pile, k), force=True)
         _set("%s.enable%d" % (pile, k), True)
+    if e.get("D") is not None:          # displacement : le niveau de la couche, avec LE MÊME masque
+        pd = _creer_pile_d(shader)
+        if pd:
+            _set("%s.input%d" % (pd, k), float(e["D"]))
+            cmds.connectAttr(masque, "%s.mix%d" % (pd, k), force=True)
+            _set("%s.enable%d" % (pd, k), True)
+
+
+# =========================================================================== normales (v0.37.1)
+# La chaîne de normales suit l'ordre des emplacements : original de l'artiste (normal map, bump) -> couche 2
+# -> ... -> couche 8 -> shader.normalCamera. Chaque couche y met son SEGMENT (entrée, sortie) :
+#   couvre + relief : nrmMix (lisse sous le masque) -> bump de la couche ; couvre : nrmMix ; relief : bump.
+# Toujours reconstruite entière (ajout, retrait, déplacement) : l'ordre des normales = l'ordre des couleurs.
+def _segment(nds):
+    if "nrmMix" in nds and "relief" in nds:
+        return nds["nrmMix"] + ".color2", nds["relief"] + ".outNormal"
+    if "nrmMix" in nds:
+        return nds["nrmMix"] + ".color2", nds["nrmMix"] + ".output"
+    if "relief" in nds:
+        return nds["relief"] + ".normalCamera", nds["relief"] + ".outNormal"
+    return None
+
+
+def _est_segment(n, shader):
+    return _attr(n, TAG) == shader and _attr(n, "jtbRole") in ("relief", "nrmMix")
+
+
+def _bout(shader):
+    """Où la chaîne Grunge débouche : shader.normalCamera, ou l'entrée d'un nœud posé AU-DESSUS par un autre
+    outil (bump des flaques de Wetness...) : on ne le court-circuite jamais (I3)."""
+    cmds = _cmds()
+    plug = shader + ".normalCamera"
+    for _i in range(64):
+        src = _source(plug)
+        if not src:
+            break
+        n = src.split(".")[0]
+        if _est_segment(n, shader):
+            return plug
+        if not (cmds.attributeQuery("normalCamera", node=n, exists=True) and _source(n + ".normalCamera")):
+            break
+        plug = n + ".normalCamera"
+    return shader + ".normalCamera"
+
+
+def _normale_origine(shader, bout=None):
+    """Plug de la normale de l'ARTISTE (sous toutes les couches), ou None : on descend la chaîne depuis
+    son bout en sautant les nœuds Grunge de ce shader (C2)."""
+    plug = _source(bout or _bout(shader))
+    for _i in range(64):
+        if not plug:
+            return None
+        n = plug.split(".")[0]
+        if _attr(n, TAG) != shader:
+            return plug
+        role = _attr(n, "jtbRole")
+        if role == "lisse":
+            return None
+        if role == "relief":
+            plug = _source(n + ".normalCamera")
+        elif role == "nrmMix":
+            plug = _source(n + ".color2")
+        else:
+            return plug
+    return plug
+
+
+def _brancher(src, dst):
+    cmds = _cmds()
+    cur = _source(dst)
+    if src:
+        if cur != src:
+            cmds.connectAttr(src, dst, force=True)
+    elif cur:
+        cmds.disconnectAttr(cur, dst)
+
+
+def _avant_chaine(shader):
+    """(origine, bout) lus AVANT de toucher au graphe (ajout, retrait, déplacement)."""
+    bout = _bout(shader)
+    return _normale_origine(shader, bout), bout
+
+
+def _rechainer(shader, avant):
+    """Recoud la chaîne de normales dans l'ordre des emplacements, entre la normale d'origine et le bout."""
+    origine, bout = avant
+    lisse = spec.nom(shader, "lisse")
+    prev = origine
+    for _k, m in emplacements(shader):
+        seg = _segment(noeuds_couche(shader, m))
+        if not seg:
+            continue
+        entree, sortie = seg
+        if prev is None and entree.endswith(".color2"):
+            # rien dessous : la couche couvre une normale lisse
+            _brancher(lisse + ".outValue" if _cmds().objExists(lisse) else None, entree)
+        else:
+            _brancher(prev, entree)
+        prev = sortie
+    _brancher(prev, bout)
 
 
 def ajouter(shader, couche, v=None, prepare=None):
@@ -557,6 +776,7 @@ def ajouter(shader, couche, v=None, prepare=None):
     pris = set(_attr(m, "jtbUid") for m in cmds.ls("*" + spec.PREFIXE + "*") or [] if _attr(m, "jtbUid"))
     uid = spec.nouvel_uid(pris)
     plan = spec.reseau_couche(shader, couche, uid, v, prepare)
+    avant = _avant_chaine(shader)               # lue AVANT de toucher à la chaîne
     reel = {}
     for nm, (t, attrs) in sorted(plan["partages"].items()):
         if not type_dispo(t):
@@ -585,13 +805,9 @@ def ajouter(shader, couche, v=None, prepare=None):
     _tag(N("masque"), shader, "masque", uid, jtbCouche=couche, jtbPrepare="1" if prepare else "0")
     nds = {"masque": N("masque"), "carte": N("carte")}
     _poser_entrees(shader, k, plan, nds, uid, couche)
-    # relief : le bump s'empile sur la normale existante (I3)
-    if plan["relief"]:
-        bump, entree = plan["relief"]
-        src = _source(shader + ".normalCamera")
-        if src:
-            cmds.connectAttr(src, plug(entree), force=True)
-        cmds.connectAttr(reel[bump] + ".outNormal", shader + ".normalCamera", force=True)
+    # normale : la couche s'empile EN HAUT de la chaîne de normales, sur celle de l'artiste (I3)
+    if plan.get("normale"):
+        _rechainer(shader, avant)
     vv = plan["valeurs"]
     if spec.COUCHES[couche]["famille"] == "hauteur":
         nds["haut"] = N("haut")
@@ -622,10 +838,11 @@ def regler(shader, uid, v):
         if _set(plug, val):
             n += 1
     vv = spec.valeurs(couche, v)
+    cmds = _cmds()
     for rt in ("carteT", "texT"):
-        if rt in nds:
+        if rt in nds and cmds.nodeType(nds[rt]) == "aiTriplanar":
             _set(nds[rt] + ".scale", _tri_echelle(vv))
-    if "hautT" in nds:
+    if "hautT" in nds and cmds.nodeType(nds["hautT"]) == "aiTriplanar":
         _set(nds["hautT"] + ".scale", (1.0 / vv["hauteur_taille"],) * 3)
     if "carte" in v or "texture" in v or "hauteur" in v:
         _cartes(shader, uid, couche, k, spec.valeurs(couche, v), nds)
@@ -640,8 +857,7 @@ def retirer(shader, uid):
     if m is None:
         return retirer_v1(shader, uid)
     nds = noeuds_couche(shader, m)
-    if "relief" in nds:
-        _retirer_bump(shader, nds["relief"])
+    avant = _avant_chaine(shader)
     apercu_off(shader)
     propres = [n for r, n in nds.items() if r not in PARTAGES]
     _debrancher(propres)            # l'IPR voit d'abord un graphe propre, puis les nœuds partent
@@ -649,14 +865,11 @@ def retirer(shader, uid):
     haut = emplacements(shader)
     ps = piles(shader)
     for pile in [p_ for p_ in ps.values() if p_]:
-        dernier = k
+        # TOUS les emplacements au-dessus descendent (la pile du displacement peut avoir des trous)
         for j in range(k + 1, spec.EMPLACEMENTS + 1):
-            d = _lire_slot(pile, j)
-            if not (d.get("mix", (None, None))[0] or d.get("enable", (None, False))[1]):
-                break
-            _ecrire_slot(pile, j - 1, d)
-            dernier = j
-        _vider_slot(pile, dernier)
+            _ecrire_slot(pile, j - 1, _lire_slot(pile, j))
+        _vider_slot(pile, spec.EMPLACEMENTS)
+    _rechainer(shader, avant)
     if not haut:
         _defaire_piles(shader)
     _nettoyer_partages(shader)
@@ -681,10 +894,12 @@ def deplacer(shader, uid, sens):
     if m is None or k + sens not in ks:
         return False
     j = k + sens
+    avant = _avant_chaine(shader)
     for pile in [p_ for p_ in piles(shader).values() if p_]:
         a, b = _lire_slot(pile, k), _lire_slot(pile, j)
         _ecrire_slot(pile, k, b)
         _ecrire_slot(pile, j, a)
+    _rechainer(shader, avant)               # les normales suivent l'ordre des couleurs
     return True
 
 

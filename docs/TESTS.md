@@ -621,6 +621,12 @@ Prends une scène de décor avec un asset déplacé, tourné et mis à l'échell
 | 40.47 | ▲ ▼ sur une couche, puis Ctrl+Z, IPR OUVERTE | L'ordre change, l'IPR suit, pas de crash | |
 | 40.48 | Scène avec couches Grunge d'AVANT (0.36) : Ajouter une couche | Les anciennes passent en layers RGBA, réglages gardés | Rendu inchangé pour les anciennes |
 | 40.49 | Grunge > Rapport… sur un shader | Section compatibilité : attributs aiLayerRgba / aiLayerFloat trouvés | Si « absents » : m'envoyer le rapport |
+| 40.50 | Exemples > Grunge : enduit sur tous les types de shader, IPR sur banc_vue_ensemble | 5 murs : albédo, bump, normal map, displacement, normal + displacement ; enduit + crasse sur chacun | Sur les 5, l'enduit est au MÊME endroit (même masque, mêmes UV) |
+| 40.51 | IPR sur cam_03_shader_normal, soleil rasant | Briques en relief (normal map) ; SOUS l'enduit, surface lisse ; petit bourrelet au bord de l'enduit | Pas de motif de briques qui « traverse » l'enduit ; si l'enduit paraît noir / faux : m'envoyer une capture (espace de la normale lisse) |
+| 40.52 | IPR sur cam_04_shader_displacement puis cam_05 | Les joints et briques en retrait sont REMPLIS par l'enduit en vrai relief | Le relief de l'enduit suit exactement sa couleur (pas de décalage) |
+| 40.53 | Sur un mur : ▲ ▼ l'enduit sous la crasse, puis Retirer tout | Normale et displacement suivent ; après retrait, le mur est exactement comme avant | Hypershade : plus aucun nœud _GRG_, displacementShader rebranché sur sa texture |
+| 40.54 | Exemples > Grunge : asset poussiéreux et patiné, IPR | 3 dosages Intempéries ; 3 pentes de poussière : dessus seul -> descend sur les côtés | La poussière tombe sur ce qui regarde le ciel (dessus de la boule, du socle, de la caisse penchée) |
+| 40.55 | Sur un asset mouillé (Wetness, relief des flaques coché), ajoute une couche Grunge avec relief, puis retire-la | Les flaques gardent leur relief | Sécher ensuite : normale d'origine rebranchée |
 
 ## 41. Rapport Grunge (5 min) - v0.35
 
